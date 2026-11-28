@@ -263,9 +263,7 @@ final class Lobby {
         b.setProjectionMatrix(proj);
         b.begin();
         img(b, "logo", 6, 8, 100, 100);   // símbolo SEM LIMITES (quadrado), encostado no perfil
-        img(b, "modo_4x4", 24, 650, 100, 100);
-        text(b, font, "SALA PERSONALIZADA", 134, 690, 1.45f, GOLD, false);
-        text(b, font, "Amigos · até 8 jogadores", 134, 728, 1.15f, WHITE, false);
+        img(b, "painel_sala", 15, 640, 290, 120);
         img(b, "personagem", 118, 20, 70, 64);
         text(b, font, "JOGADOR", 202, 46, 1.9f, WHITE, false);
         text(b, font, "Nv. " + Progresso.nivel(), 202, 72, 1.4f, GOLD, false);
@@ -280,31 +278,20 @@ final class Lobby {
         img(b, "mensagens", 1500, 14, 62, 62);
         img(b, "config", 1585, 14, 62, 62);
         // menu lateral
-        img(b, "armas", 24, 190, 58, 58);
-        text(b, font, "ARMAS", 100, 226, 2.0f, WHITE, false);
-        img(b, "personagem", 24, 285, 58, 58);
-        text(b, font, "PERSONAGEM", 100, 321, 2.0f, WHITE, false);
-        img(b, "inventario", 24, 375, 58, 58);
-        text(b, font, "INVENTÁRIO", 100, 411, 2.0f, WHITE, false);
-        img(b, "loja", 24, 467, 58, 58);
-        text(b, font, "LOJA", 100, 503, 2.0f, WHITE, false);
-        img(b, "config", 24, 560, 58, 58);
-        text(b, font, "CONFIGURAÇÕES", 100, 596, 2.0f, WHITE, false);
+        img(b, "painel_armas", 15, 185, 290, 66);
+        img(b, "painel_personagem", 15, 280, 290, 66);
+        img(b, "painel_inventario", 15, 370, 290, 66);
+        img(b, "painel_loja", 15, 462, 290, 66);
+        img(b, "painel_configuracoes", 15, 555, 290, 66);
         // painéis da direita
         img(b, "evento", 1274, 150, 54, 54);
         text(b, font, "EVENTO ESPECIAL", 1345, 172, 1.6f, GOLD, false);
         text(b, font, "A SECA DE 1915", 1345, 210, 1.9f, WHITE, false);
-        img(b, "passe", 1290, 295, 62, 62);
-        text(b, font, "PASSE DE BATALHA", 1392, 330, 1.7f, WHITE, false);
-        img(b, "recompensas", 1344, 402, 58, 58);
-        text(b, font, "RECOMPENSAS", 1414, 428, 1.6f, WHITE, false);
-        text(b, font, "DIÁRIAS", 1414, 455, 1.6f, WHITE, false);
-        img(b, "eventos", 1344, 488, 58, 58);
-        text(b, font, "EVENTOS", 1416, 528, 2.0f, WHITE, false);
-        img(b, "treino", 1262, 636, 62, 62);
-        text(b, font, "TREINAMENTO", 1340, 684, 2.1f, WHITE, false);
-        img(b, "jogar", 1150, 740, 140, 140);
-        text(b, font, "JOGAR", 1300, 826, 4.2f, INK, false);
+        img(b, "painel_passe", 1270, 285, 380, 85);
+        img(b, "painel_recompensas", 1335, 395, 315, 70);
+        img(b, "painel_eventos", 1335, 480, 315, 72);
+        img(b, "painel_treino", 1245, 628, 390, 78);
+        img(b, "painel_jogar", 1130, 722, 520, 176);
         // chat
         img(b, "mensagens", 24, 858, 52, 52);
         text(b, font, "Global", 92, 892, 1.8f, GOLD, false);
