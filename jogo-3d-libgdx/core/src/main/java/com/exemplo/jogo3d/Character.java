@@ -266,6 +266,9 @@ public class Character {
                 candidateTime = 0f;
             }
 
+            // agachar ou levantar enquanto anda troca o clipe na hora (sem esperar a mudança de estado)
+            if (onceClip == null && andandoAgachado() != andandoAgachadoAplicado) applyClip();
+
             switch (current) {
                 case IDLE: anim.current.speed = 1f; break;
                 case WALK: anim.current.speed = MathUtils.clamp(p.speed / WALK_CLIP_SPEED, 0.6f, 1.3f); break;
@@ -344,7 +347,7 @@ public class Character {
         if (armReload > 0.001f) localRot("RightUpperArm", ARM_RELOAD_AXIS, armReload * ARM_RELOAD_DEG);
         if (armLower > 0.001f) localRot("RightUpperArm", ARM_LOWER_AXIS, armLower * ARM_LOWER_DEG);
         if (lean > 0.001f) localRot("Spine1", Vector3.X, lean * 16f);   // corpo inclina para trás ao levar tiro
-        if (crouch > 0.001f) {
+        if (crouch > 0.001f && !andandoAgachadoAplicado) {   // andando agachado, a postura vem do clipe
             float c = crouch;
             addX("Hips", -25f * c);
             addX("Spine", 10f * c);
@@ -493,16 +496,24 @@ public class Character {
         }
     }
 
+    /** Andando agachado: o clipe do modelo já traz a postura (sem somar o agachar por código por cima). */
+    private boolean andandoAgachado() {
+        return crouch > 0.5f && (current == State.WALK || current == State.RUN) && model.getAnimation("AndarAgachado") != null;
+    }
+
     private void applyClip() {
         String clip;
         switch (current) {
             case JUMP: clip = jumpStanding ? "JumpParado" : "Jump"; break;
-            case RUN: clip = "Run"; break;
-            case WALK: clip = "Walk"; break;
+            case RUN: clip = andandoAgachado() ? "AndarAgachado" : "Run"; break;
+            case WALK: clip = andandoAgachado() ? "AndarAgachado" : "Walk"; break;
             default: clip = armed ? "Mirar" : "Idle"; break;
         }
         anim.animate(clip, -1, 1f, null, 0.15f);
+        andandoAgachadoAplicado = andandoAgachado();
     }
+
+    private boolean andandoAgachadoAplicado;
 
     public void dispose() {
         for (Model m : MODELOS.values()) m.dispose();
