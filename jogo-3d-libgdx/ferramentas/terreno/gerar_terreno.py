@@ -131,6 +131,34 @@ soma2 = mat('ADD', 740, 0)
 lig.new(soma1.outputs['Value'], soma2.inputs[0])
 lig.new(det_a.outputs['Value'], soma2.inputs[1])
 
+# 4b) vale de rio: curva sinuosa em x (z_c = 400·sen(x·2π/1500)); a altura cai perto dela (até -22 m)
+xk = mat('MULTIPLY', -300, -1250, b=2 * math.pi / 1500.0)
+lig.new(sep.outputs['X'], xk.inputs[0])
+sn = no('ShaderNodeMath', -150, -1250)
+sn.operation = 'SINE'
+lig.new(xk.outputs['Value'], sn.inputs[0])
+zc0 = mat('MULTIPLY', 0, -1250, b=400.0)
+lig.new(sn.outputs['Value'], zc0.inputs[0])
+# o rio serpenteia de forma irregular: a curva senoidal é deslocada pelo ruído de máscara
+zc_ru = mat('MULTIPLY', 0, -1400, b=600.0)
+lig.new(mascara.outputs['Fac'], zc_ru.inputs[0])
+zc_c = mat('SUBTRACT', 140, -1400, b=300.0)
+lig.new(zc_ru.outputs['Value'], zc_c.inputs[0])
+zc = mat('ADD', 280, -1300)
+lig.new(zc0.outputs['Value'], zc.inputs[0])
+lig.new(zc_c.outputs['Value'], zc.inputs[1])
+dz = mat('SUBTRACT', 150, -1250)
+lig.new(sep.outputs['Y'], dz.inputs[0])
+lig.new(zc.outputs['Value'], dz.inputs[1])
+dabs = mat('ABSOLUTE', 300, -1250)
+lig.new(dz.outputs['Value'], dabs.inputs[0])
+vale = mapa('vale', 450, -1250, From_Min=0.0, From_Max=160.0, To_Min=-22.0, To_Max=0.0)
+lig.new(dabs.outputs['Value'], vale.inputs['Value'])
+vale.clamp = True
+soma_vale = mat('ADD', 740, 100)
+lig.new(soma2.outputs['Value'], soma_vale.inputs[0])
+lig.new(vale.outputs['Result'], soma_vale.inputs[1])
+
 # 5) borda que sobe: montanhas nas bordas (fecha o mapa, como o anel de montanhas dos battle royales)
 dist = no('ShaderNodeVectorMath', 0, -900)
 dist.operation = 'LENGTH'
@@ -145,7 +173,7 @@ borda = mapa('borda', 260, -900, From_Min=TAM * 0.40, From_Max=TAM * 0.52, To_Mi
 lig.new(dist_def.outputs['Value'], borda.inputs['Value'])
 borda.clamp = True
 soma3 = mat('ADD', 920, 0)
-lig.new(soma2.outputs['Value'], soma3.inputs[0])
+lig.new(soma_vale.outputs['Value'], soma3.inputs[0])
 lig.new(borda.outputs['Result'], soma3.inputs[1])
 
 # 6) aplica a altura à grade (só em z)
