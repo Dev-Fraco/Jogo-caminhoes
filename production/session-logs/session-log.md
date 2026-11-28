@@ -24431,3 +24431,146 @@ e539df4 docs: registro da sessão (hook de fim de sessão)
 cb811e9 docs: registro da sessão (hook de fim de sessão)
 ---
 
+## Session End: 20261128_173205
+### Commits
+02c33b9 docs: registro da sessão (hook de fim de sessão)
+f1d1480 fix: bandeirão segurado pelas duas mãos, aviso de ponto recusado e testes de terreno
+c2dfd09 docs: registro da sessão (hook de fim de sessão)
+d41815f feat: emote BANDEIRÃO SEM LIMITES na partida, com bandeirão 3D sincronizado
+3d81001 docs: registro da sessão (hook de fim de sessão)
+757e419 feat: emotes na partida, sincronizados com os outros jogadores
+d759606 docs: registro da sessão (hook de fim de sessão)
+22244c1 feat: ímã puxa para o abdômen com memória da subida
+27068e0 chore: renomeia sensibilidade geral para sensibilidade de movimento
+5334a96 docs: registro da sessão (hook de fim de sessão)
+88f6be1 docs: registro da sessão (hook de fim de sessão)
+98b5587 feat: sensibilidade geral só fora do tiro
+cc467df docs: registro da sessão (hook de fim de sessão)
+34a77c8 fix: malhas sem buracos (solda vértices antes de reduzir)
+d34701e docs: registro da sessão (hook de fim de sessão)
+ff8ad01 docs: registro da sessão (hook de fim de sessão)
+f2ee7d3 docs: registro da sessão (hook de fim de sessão)
+54a263f feat: resistência vertical da mira em 0,99
+ad3e8fb docs: registro da sessão (hook de fim de sessão)
+23787a8 docs: registro da sessão (hook de fim de sessão)
+3eba778 fix: atração vertical sem ganho por grau
+1ecfd39 docs: registro da sessão (hook de fim de sessão)
+3b93a79 feat: mira com resistência em números e modelos reduzidos
+412120f docs: registro da sessão (hook de fim de sessão)
+88003da docs: registro da sessão (hook de fim de sessão)
+f43f1c6 feat: base masculina (FBX estático) como segundo personagem, no esqueleto do Jake
+08963cf docs: registro da sessão (hook de fim de sessão)
+0948dc5 feat: base feminina nova como personagem principal (esqueleto e animações do Jake)
+9d8ad69 docs: registro da sessão (hook de fim de sessão)
+7aff17d docs: registro da sessão (hook de fim de sessão)
+1b0db64 docs: registro da sessão (hook de fim de sessão)
+4b6dd32 docs: registro da sessão (hook de fim de sessão)
+8575843 feat: arte nova da sala personalizada (botões, modos, cabeçalho, cancelar, iniciar, pronto, VS)
+47b5762 docs: registro da sessão (hook de fim de sessão)
+7123735 feat: painéis novos no lobby (sala personalizada, jogar, passe, recompensas, eventos, treino, armas, personagem, inventário, loja, configurações)
+f7a740c docs: registro da sessão (hook de fim de sessão)
+b321363 feat: partida online compartilhada entre jogadores (posição e dano em tempo real)
+774d4cb docs: registro da sessão (hook de fim de sessão)
+eb6e38d docs: registro da sessão (hook de fim de sessão)
+dfee790 docs: registro da sessão (hook de fim de sessão)
+2269497 docs: registro da sessão (hook de fim de sessão)
+211369a docs: registro da sessão (hook de fim de sessão)
+bd6304f docs: registro da sessão (hook de fim de sessão)
+e2d36c5 feat: endereço do servidor de salas no APK (Render)
+91f1dfa docs: registro da sessão (hook de fim de sessão)
+62c21a7 docs: registro da sessão (hook de fim de sessão)
+8be18ac docs: registro da sessão (hook de fim de sessão)
+1fc64af docs: registro da sessão (hook de fim de sessão)
+476b925 feat: servidor de salas também por HTTP, para hospedagem gratuita (Render)
+95bf435 docs: registro da sessão (hook de fim de sessão)
+5715e6a docs: registro da sessão (hook de fim de sessão)
+0114485 docs: registro da sessão (hook de fim de sessão)
+6b3ede4 feat: sala personalizada online pelo servidor (fase 1)
+b5b4342 docs: registro da sessão (hook de fim de sessão)
+3516000 feat: servidor de salas online (fase 1) e cliente de rede
+35ea58b docs: registro da sessão (hook de fim de sessão)
+93c4bc3 docs: registro da sessão (hook de fim de sessão)
+69e3053 docs: registro da sessão (hook de fim de sessão)
+335fd40 docs: registro da sessão (hook de fim de sessão)
+723f19b docs: registro da sessão (hook de fim de sessão)
+70ea1d3 docs: registro da sessão (hook de fim de sessão)
+e6725bd docs: registro da sessão (hook de fim de sessão)
+173f135 docs: registro da sessão (hook de fim de sessão)
+169df34 docs: registro da sessão (hook de fim de sessão)
+e539df4 docs: registro da sessão (hook de fim de sessão)
+cb811e9 docs: registro da sessão (hook de fim de sessão)
+---
+
+## Session End: 20261128_173517
+### Commits
+02c33b9 docs: registro da sessão (hook de fim de sessão)
+f1d1480 fix: bandeirão segurado pelas duas mãos, aviso de ponto recusado e testes de terreno
+c2dfd09 docs: registro da sessão (hook de fim de sessão)
+d41815f feat: emote BANDEIRÃO SEM LIMITES na partida, com bandeirão 3D sincronizado
+3d81001 docs: registro da sessão (hook de fim de sessão)
+757e419 feat: emotes na partida, sincronizados com os outros jogadores
+d759606 docs: registro da sessão (hook de fim de sessão)
+22244c1 feat: ímã puxa para o abdômen com memória da subida
+27068e0 chore: renomeia sensibilidade geral para sensibilidade de movimento
+5334a96 docs: registro da sessão (hook de fim de sessão)
+88f6be1 docs: registro da sessão (hook de fim de sessão)
+98b5587 feat: sensibilidade geral só fora do tiro
+cc467df docs: registro da sessão (hook de fim de sessão)
+34a77c8 fix: malhas sem buracos (solda vértices antes de reduzir)
+d34701e docs: registro da sessão (hook de fim de sessão)
+ff8ad01 docs: registro da sessão (hook de fim de sessão)
+f2ee7d3 docs: registro da sessão (hook de fim de sessão)
+54a263f feat: resistência vertical da mira em 0,99
+ad3e8fb docs: registro da sessão (hook de fim de sessão)
+23787a8 docs: registro da sessão (hook de fim de sessão)
+3eba778 fix: atração vertical sem ganho por grau
+1ecfd39 docs: registro da sessão (hook de fim de sessão)
+3b93a79 feat: mira com resistência em números e modelos reduzidos
+412120f docs: registro da sessão (hook de fim de sessão)
+88003da docs: registro da sessão (hook de fim de sessão)
+f43f1c6 feat: base masculina (FBX estático) como segundo personagem, no esqueleto do Jake
+08963cf docs: registro da sessão (hook de fim de sessão)
+0948dc5 feat: base feminina nova como personagem principal (esqueleto e animações do Jake)
+9d8ad69 docs: registro da sessão (hook de fim de sessão)
+7aff17d docs: registro da sessão (hook de fim de sessão)
+1b0db64 docs: registro da sessão (hook de fim de sessão)
+4b6dd32 docs: registro da sessão (hook de fim de sessão)
+8575843 feat: arte nova da sala personalizada (botões, modos, cabeçalho, cancelar, iniciar, pronto, VS)
+47b5762 docs: registro da sessão (hook de fim de sessão)
+7123735 feat: painéis novos no lobby (sala personalizada, jogar, passe, recompensas, eventos, treino, armas, personagem, inventário, loja, configurações)
+f7a740c docs: registro da sessão (hook de fim de sessão)
+b321363 feat: partida online compartilhada entre jogadores (posição e dano em tempo real)
+774d4cb docs: registro da sessão (hook de fim de sessão)
+eb6e38d docs: registro da sessão (hook de fim de sessão)
+dfee790 docs: registro da sessão (hook de fim de sessão)
+2269497 docs: registro da sessão (hook de fim de sessão)
+211369a docs: registro da sessão (hook de fim de sessão)
+bd6304f docs: registro da sessão (hook de fim de sessão)
+e2d36c5 feat: endereço do servidor de salas no APK (Render)
+91f1dfa docs: registro da sessão (hook de fim de sessão)
+62c21a7 docs: registro da sessão (hook de fim de sessão)
+8be18ac docs: registro da sessão (hook de fim de sessão)
+1fc64af docs: registro da sessão (hook de fim de sessão)
+476b925 feat: servidor de salas também por HTTP, para hospedagem gratuita (Render)
+95bf435 docs: registro da sessão (hook de fim de sessão)
+5715e6a docs: registro da sessão (hook de fim de sessão)
+0114485 docs: registro da sessão (hook de fim de sessão)
+6b3ede4 feat: sala personalizada online pelo servidor (fase 1)
+b5b4342 docs: registro da sessão (hook de fim de sessão)
+3516000 feat: servidor de salas online (fase 1) e cliente de rede
+35ea58b docs: registro da sessão (hook de fim de sessão)
+93c4bc3 docs: registro da sessão (hook de fim de sessão)
+69e3053 docs: registro da sessão (hook de fim de sessão)
+335fd40 docs: registro da sessão (hook de fim de sessão)
+723f19b docs: registro da sessão (hook de fim de sessão)
+70ea1d3 docs: registro da sessão (hook de fim de sessão)
+e6725bd docs: registro da sessão (hook de fim de sessão)
+173f135 docs: registro da sessão (hook de fim de sessão)
+169df34 docs: registro da sessão (hook de fim de sessão)
+e539df4 docs: registro da sessão (hook de fim de sessão)
+cb811e9 docs: registro da sessão (hook de fim de sessão)
+### Uncommitted Changes
+production/session-logs/.session-end.hash
+production/session-logs/session-log.md
+---
+
