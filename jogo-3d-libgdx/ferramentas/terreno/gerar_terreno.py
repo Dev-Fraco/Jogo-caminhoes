@@ -21,7 +21,7 @@ MONTE_BASE = 300.0       # raio em que o monte encontra o terreno
 ILHA_X, ILHA_Z = -950.0, 700.0   # centro da ilha (a leste/norte do monte, longe da borda)
 ILHA_R = 430.0           # raio do canal que contorna a ilha
 CANAL_LARG = 46.0        # largura do canal (m)
-CANAL_FUNDO = -4.0       # profundidade do rio (m, raso)
+CANAL_FUNDO = 0.0        # o anel circular foi trocado pelo rio traçado (pós-processo)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 malha = bpy.data.meshes.new('Terreno')
@@ -94,7 +94,7 @@ detalhe = ruido(-600, -700, 1 / 60.0, 3.0, 0.5)         # detalhe fino
 # colinas: (fac - 0.5) * 2 * 36 m
 c1 = mat('SUBTRACT', -350, 400, b=0.5)
 lig.new(colinas.outputs['Fac'], c1.inputs[0])
-c2 = mat('MULTIPLY', -200, 400, b=36.0)
+c2 = mat('MULTIPLY', -200, 400, b=55.0)
 lig.new(c1.outputs['Value'], c2.inputs[0])
 
 # cristas: 1 - |2f - 1| elevado, só onde a máscara é alta
@@ -106,7 +106,7 @@ r3 = mat('ABSOLUTE', -50, 0)
 lig.new(r2.outputs['Value'], r3.inputs[0])
 r4 = mat('SUBTRACT', 100, 0, a=1.0)
 lig.new(r3.outputs['Value'], r4.inputs[1])
-mont_alt = mat('MULTIPLY', 250, 0, b=70.0)
+mont_alt = mat('MULTIPLY', 250, 0, b=110.0)
 lig.new(r4.outputs['Value'], mont_alt.inputs[0])
 mm = mapa(-350, -350, 0.45, 0.7, 0.0, 1.0)
 lig.new(mascara.outputs['Fac'], mm.inputs['Value'])
@@ -229,6 +229,41 @@ ix = np.clip(np.round((co[:, 0] + TAM / 2) / PASSO).astype(int), 0, N - 1)
 iy = np.clip(np.round((co[:, 1] + TAM / 2) / PASSO).astype(int), 0, N - 1)
 H = np.zeros((N, N), dtype=np.float32)
 H[iy, ix] = co[:, 2].astype(np.float32)
+# ----- pós-processo: rio traçado até o mar e o mar (o traçado é desenhado em coordenadas da imagem 900×900) -----
+def para_m(pts):
+    return [(px / 900.0 * TAM - TAM / 2, py / 900.0 * TAM - TAM / 2) for px, py in pts]
+
+RIO = para_m([(20, 585), (90, 570), (150, 590), (200, 625), (260, 640), (282, 690), (290, 740), (305, 800), (322, 872)])
+# mar só no canto inferior esquerdo: a costa vai da borda esquerda até a borda de baixo; fora dela é terra
+COSTA = para_m([(0, 600), (120, 650), (230, 740), (300, 820), (335, 900)])
+X = np.arange(N) * PASSO - TAM / 2          # coluna = x
+Z = np.arange(N) * PASSO - TAM / 2          # linha = z
+XX, ZZ = np.meshgrid(X, Z)
+
+def dist_polilinha(pts):
+    d = np.full(XX.shape, np.inf)
+    for (x0, z0), (x1, z1) in zip(pts[:-1], pts[1:]):
+        vx, vz = x1 - x0, z1 - z0
+        t = np.clip(((XX - x0) * vx + (ZZ - z0) * vz) / (vx * vx + vz * vz), 0, 1)
+        d = np.minimum(d, np.hypot(XX - (x0 + t * vx), ZZ - (z0 + t * vz)))
+    return d
+
+# rio: leito raso (2,5 m), largura de ~30 m, bordas suaves até 45 m
+d_rio = dist_polilinha(RIO)
+s_rio = np.clip((45.0 - d_rio) / 30.0, 0, 1)
+s_rio = s_rio * s_rio * (3 - 2 * s_rio)
+# o relevo base tem depressões abaixo de zero; elevo a terra para que só o mar fique abaixo do nível 0
+H = H - H.min() + 4.0
+H = H - 2.5 * s_rio.astype(np.float32)   # o rio é raso e seco: continua acima do nível do mar
+
+# mar: região entre a costa e a borda do canto inferior esquerdo; fundo a -10 m, praia suave de 40 m
+costa_z = np.interp(X, [p[0] for p in COSTA], [p[1] for p in COSTA])
+costa_z = np.where(X > COSTA[-1][0], np.inf, costa_z)   # à direita do fim da costa não há mar
+para_baixo = ZZ - costa_z[None, :]                 # > 0: dentro do mar
+f_fundo = np.clip(para_baixo / 40.0, 0, 1)        # 0 na linha da costa, 1 (fundo) a 40 m para dentro do mar
+mar = para_baixo > 0
+H = np.where(mar, -10.0 * f_fundo, H).astype(np.float32)
+
 np.save(os.path.join(SAIDA, 'heightmap.npy'), H)
 lo, hi = float(H.min()), float(H.max())
 print(f'OK {N}x{N} px, altura {lo:.1f} .. {hi:.1f} m, passo {PASSO} m, lado {TAM} m')
