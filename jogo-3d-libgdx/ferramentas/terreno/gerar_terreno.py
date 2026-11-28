@@ -20,8 +20,8 @@ MONTE_TOPO = 110.0       # raio do topo plano
 MONTE_BASE = 300.0       # raio em que o monte encontra o terreno
 ILHA_X, ILHA_Z = -950.0, 700.0   # centro da ilha (a leste/norte do monte, longe da borda)
 ILHA_R = 430.0           # raio do canal que contorna a ilha
-CANAL_LARG = 55.0        # largura do canal (m)
-CANAL_FUNDO = -16.0      # profundidade do canal (m, abaixo do terreno ao redor)
+CANAL_LARG = 46.0        # largura do canal (m)
+CANAL_FUNDO = -4.0       # profundidade do rio (m, raso)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 malha = bpy.data.meshes.new('Terreno')
@@ -147,8 +147,8 @@ com_monte = mat('ADD', 720, -950)
 lig.new(parte_base.outputs['Value'], com_monte.inputs[0])
 lig.new(parte_topo.outputs['Value'], com_monte.inputs[1])
 
-# canal circular que isola a ilha: distância ao centro da ilha perto do raio, rebaixa até CANAL_FUNDO
-dx_i = mat('SUBTRACT', -600, -1300, b=None)   # placeholder substituído abaixo
+# rio raso que contorna a ilha, de forma irregular (não é um círculo): o raio da curva varia com o ângulo ao
+# redor do centro da ilha, por ruído suave em (cos θ, sen θ) (periódico, sem emenda). A profundidade é pequena.
 nd = no('ShaderNodeVectorMath', -400, -1300)
 nd.operation = 'SUBTRACT'
 lig.new(comb_xy.outputs['Vector'], nd.inputs[0])
@@ -157,16 +157,44 @@ ilha_c.inputs['X'].default_value = ILHA_X
 ilha_c.inputs['Y'].default_value = ILHA_Z
 ilha_c.inputs['Z'].default_value = 0.0
 lig.new(ilha_c.outputs['Vector'], nd.inputs[1])
-dist_ilha = no('ShaderNodeVectorMath', -200, -1300)
+sep_nd = no('ShaderNodeSeparateXYZ', -250, -1300)
+lig.new(nd.outputs['Vector'], sep_nd.inputs['Vector'])
+ang = mat('ARCTAN2', -100, -1300)
+lig.new(sep_nd.outputs['Y'], ang.inputs[0])
+lig.new(sep_nd.outputs['X'], ang.inputs[1])
+ccos = mat('COSINE', 50, -1300)
+lig.new(ang.outputs['Value'], ccos.inputs[0])
+csin = mat('SINE', 50, -1400)
+lig.new(ang.outputs['Value'], csin.inputs[0])
+circ = no('ShaderNodeCombineXYZ', 200, -1350)
+lig.new(ccos.outputs['Value'], circ.inputs['X'])
+lig.new(csin.outputs['Value'], circ.inputs['Y'])
+circ.inputs['Z'].default_value = 0.0
+ruido_rio = no('ShaderNodeTexNoise', 350, -1350)
+ruido_rio.noise_dimensions = '3D'
+ruido_rio.inputs['Scale'].default_value = 0.9    # ondas largas em torno da ilha
+ruido_rio.inputs['Detail'].default_value = 2.0
+ruido_rio.inputs['Roughness'].default_value = 0.5
+lig.new(circ.outputs['Vector'], ruido_rio.inputs['Vector'])
+# raio da curva: ILHA_R ± 80 m, conforme o ruído
+var_r = mat('SUBTRACT', 500, -1350, b=0.5)
+lig.new(ruido_rio.outputs['Fac'], var_r.inputs[0])
+var_m = mat('MULTIPLY', 650, -1350, b=300.0)
+lig.new(var_r.outputs['Value'], var_m.inputs[0])
+raio_rio = mat('ADD', 800, -1350, b=ILHA_R)
+lig.new(var_m.outputs['Value'], raio_rio.inputs[0])
+dist_ilha = no('ShaderNodeVectorMath', -100, -1500)
 dist_ilha.operation = 'LENGTH'
 lig.new(nd.outputs['Vector'], dist_ilha.inputs[0])
-desv = mat('SUBTRACT', 0, -1300, b=ILHA_R)
+desv = mat('SUBTRACT', 950, -1350)
 lig.new(dist_ilha.outputs['Value'], desv.inputs[0])
-desv_abs = mat('ABSOLUTE', 150, -1300)
+lig.new(raio_rio.outputs['Value'], desv.inputs[1])
+desv_abs = mat('ABSOLUTE', 1080, -1350)
 lig.new(desv.outputs['Value'], desv_abs.inputs[0])
-canal = mapa(300, -1300, 0.0, CANAL_LARG / 2.0, 1.0, 0.0)
+# leito raso: profundidade máxima CANAL_FUNDO (poucos metros), bordas suaves até CANAL_LARG/2
+canal = mapa(1200, -1350, 0.0, CANAL_LARG / 2.0, 1.0, 0.0)
 lig.new(desv_abs.outputs['Value'], canal.inputs['Value'])
-fundo = mat('MULTIPLY', 480, -1300, b=CANAL_FUNDO)
+fundo = mat('MULTIPLY', 1350, -1350, b=CANAL_FUNDO)
 lig.new(canal.outputs['Result'], fundo.inputs[0])
 com_canal = mat('ADD', 880, -1150)
 lig.new(com_monte.outputs['Value'], com_canal.inputs[0])
