@@ -155,6 +155,9 @@ final class Sala {
         return Erro.NENHUM;
     }
 
+    /** Marca a sala como iniciada (usado pelo espelho da sala online, quando o servidor confirma o início). */
+    void marcarIniciada() { iniciada = true; }
+
     /** Início da partida: só se pode. */
     Erro iniciar(String quem) {
         Erro e = erroParaIniciar(quem);

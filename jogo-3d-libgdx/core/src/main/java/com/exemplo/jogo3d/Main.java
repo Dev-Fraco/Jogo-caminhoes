@@ -1180,6 +1180,12 @@ public class Main extends ApplicationAdapter {
         lobby.draw(batch, shapes, font, world != null ? world.weapons : null, hudCamera.combined, W, H, dt);
         batch.setProjectionMatrix(hudCamera.combined);
         emotes.draw(batch, W, H);                 // roda de emotes por cima do lobby
+        if (salaUi.partidaRemotaPronta()) {       // o líder iniciou a partida no servidor: começa neste aparelho
+            Sala partida = salaUi.sala();
+            salaUi.fechar();
+            salaUi.partidaComecou();
+            startArena(partida);
+        }
         if (salaUi.aberta()) salaUi.draw(batch, shapes, font, hudCamera.combined, W, H);   // sala personalizada
         if (settingsOpen) drawSettings(W, H);
     }
@@ -1379,7 +1385,7 @@ public class Main extends ApplicationAdapter {
             economia.entrar(nome);
             arenaEquipes.put(nome, e);
         }
-        arenaUi = new ArenaUi(economia, rodadas, world.weapons, SalaUi.EU);
+        arenaUi = new ArenaUi(economia, rodadas, world.weapons, SalaUi.eu());
         if (world.weapons != null) world.weapons.municaoInfinita = true;   // reserva infinita, pente de 30
         world.paredesInfinitas = true;                                     // paredes sem limite para o jogador
         if (sons != null) sons.dispose();
@@ -1400,13 +1406,13 @@ public class Main extends ApplicationAdapter {
         if (world != null) world.limpaParedes();   // cada round começa sem as paredes do anterior
         survival.reset();
         if (grenades != null) grenades.clearAll();
-        int tipo = economia != null ? economia.armaEquipada(SalaUi.EU) : -1;
+        int tipo = economia != null ? economia.armaEquipada(SalaUi.eu()) : -1;
         if (world.weapons != null) {
             world.weapons.unequip(character);
             world.weapons.giveStart(tipo >= 0 ? tipo : 0, character);   // a comprada, senão o AKM
         }
         survival.armadura = economia != null
-                ? (economia.temColete(SalaUi.EU) ? 0.25f : 0f) + (economia.temCapacete(SalaUi.EU) ? 0.10f : 0f) : 0f;
+                ? (economia.temColete(SalaUi.eu()) ? 0.25f : 0f) + (economia.temCapacete(SalaUi.eu()) ? 0.10f : 0f) : 0f;
         adsOn = false;
         dyingShown = false;
         aiming = false;
@@ -1434,7 +1440,7 @@ public class Main extends ApplicationAdapter {
         if (enemies != null && arenaSala != null) {
             enemies.spawnArenaTimes(world, nomesAliados(), nomesInimigos(), 1f, pAzul, pVerm);
         }
-        if (damage != null) damage.atirador = SalaUi.EU;   // o que o jogador acertar é creditado a ele
+        if (damage != null) damage.atirador = SalaUi.eu();   // o que o jogador acertar é creditado a ele
         espectando = false;
         alvoEsp = 0;
     }
@@ -1531,7 +1537,7 @@ public class Main extends ApplicationAdapter {
                 }
             }
             for (Abates.Abate a : enemies.abates.drenar()) {
-                if (a.atacante.equals(SalaUi.EU)) economia.registraEliminacao(SalaUi.EU);
+                if (a.atacante.equals(SalaUi.eu())) economia.registraEliminacao(SalaUi.eu());
                 feed.add(0, a.atacante + "  ELIMINOU  " + a.vitima);
                 feedT.add(0, 4f);
                 abatesRound.merge(a.atacante, 1, Integer::sum);
@@ -1576,12 +1582,12 @@ public class Main extends ApplicationAdapter {
         int i = r[1];
         switch (a) {
             case COMPRAR: {
-                Economia.Erro e = economia.comprar(SalaUi.EU, i, rodadas);
+                Economia.Erro e = economia.comprar(SalaUi.eu(), i, rodadas);
                 Economia.Item it = Economia.CATALOGO[i];
                 if (e == Economia.Erro.NENHUM) {
                     arenaUi.mensagem = "Comprado: " + it.nome;
                     if (it.tipoArma >= 0) {
-                        economia.equipar(SalaUi.EU, it.tipoArma);
+                        economia.equipar(SalaUi.eu(), it.tipoArma);
                         if (world.weapons != null) world.weapons.comprar(it.tipoArma, world, character, player);   // na mão agora
                     }
                     if (it.nome.equals("MUNIÇÃO") && world.weapons != null) world.weapons.addReserve(world.weapons.heldType(), 30);
@@ -1591,7 +1597,7 @@ public class Main extends ApplicationAdapter {
                 return true;
             }
             case EQUIPAR: {
-                Economia.Erro e = economia.equipar(SalaUi.EU, Economia.CATALOGO[i].tipoArma);
+                Economia.Erro e = economia.equipar(SalaUi.eu(), Economia.CATALOGO[i].tipoArma);
                 if (e == Economia.Erro.NENHUM && world.weapons != null) world.weapons.comprar(Economia.CATALOGO[i].tipoArma, world, character, player);
                 arenaUi.mensagem = e == Economia.Erro.NENHUM ? "Equipada: " + Economia.CATALOGO[i].nome : "Compre a arma antes de equipar";
                 return true;
@@ -1724,7 +1730,7 @@ public class Main extends ApplicationAdapter {
     /** Nomes dos aliados (equipe azul da sala, sem o jogador). */
     private String[] nomesAliados() {
         java.util.List<String> lista = new java.util.ArrayList<>();
-        if (arenaSala != null) for (String nome : arenaSala.nomes[Sala.A]) if (nome != null && !nome.equals(SalaUi.EU)) lista.add(nome);
+        if (arenaSala != null) for (String nome : arenaSala.nomes[Sala.A]) if (nome != null && !nome.equals(SalaUi.eu())) lista.add(nome);
         return lista.toArray(new String[0]);
     }
 

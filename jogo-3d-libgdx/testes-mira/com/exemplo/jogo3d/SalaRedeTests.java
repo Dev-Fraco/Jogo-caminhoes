@@ -110,6 +110,43 @@ public class SalaRedeTests {
         SalaRede.sair(c4, "Max");
         check("sala vazia some: código deixa de existir", "CODIGO_INVALIDO".equals(motivo(() -> SalaRede.estado(c4))), "");
 
+        System.out.println("== Espelho da sala online (o que a tela desenha) ==");
+        String cm = SalaRede.criar(2, 2, "Mapa", "Nina");
+        SalaRede.entrar(cm, "Olga");
+        SalaOnline on = new SalaOnline(cm, "Nina", "Mapa");
+        check("antes do primeiro estado, o espelho ainda não existe", on.espelho() == null, "");
+        on.receber(SalaRede.estado(cm));
+        on.aplicar();
+        Sala esp = on.espelho();
+        check("o espelho mostra Nina na equipe A e Olga na B",
+                "Nina".equals(esp.nomes[Sala.A][0]) && "Olga".equals(esp.nomes[Sala.B][0]), "");
+        check("o espelho mostra o líder pronto e a Olga ainda não", esp.prontos[Sala.A][0] && !esp.prontos[Sala.B][0], "");
+        SalaRede.pronto(cm, "Olga", true);
+        on.receber(SalaRede.estado(cm));
+        on.aplicar();
+        check("quando a Olga fica pronta, o espelho atualiza", esp.prontos[Sala.B][0], "");
+        check("o espelho é o mesmo objeto nas atualizações", on.espelho() == esp, "");
+        check("antes de iniciar, o espelho não está iniciado", !on.iniciada() && !esp.iniciada(), "");
+        SalaRede.iniciar(cm, "Nina");
+        on.receber(SalaRede.estado(cm));
+        on.aplicar();
+        check("quando o servidor inicia, o espelho e iniciada() avisam", on.iniciada() && esp.iniciada(), "");
+        SalaRede.sair(cm, "Olga");
+        on.receber(SalaRede.estado(cm));
+        on.aplicar();
+        check("quando a Olga sai, a vaga dela aparece livre no espelho", esp.nomes[Sala.B][0] == null, "");
+        SalaRede.sair(cm, "Nina");
+        String depois = motivo(() -> SalaRede.estado(cm));
+        check("sala sem ninguém deixa de existir (o espelho recebe CODIGO_INVALIDO)", "CODIGO_INVALIDO".equals(depois), "");
+        SalaOnline fim = new SalaOnline(cm, "Nina", "Mapa");
+        fim.sinalizarFechada();
+        check("sinalizar fechada é visível para a tela", fim.fechada(), "");
+
+        System.out.println("== Mensagens de erro para o jogador ==");
+        check("SALA_CHEIA vira mensagem em português", SalaUi.mensagemFalha("SALA_CHEIA").contains("cheia"), "");
+        check("SEM_CONEXAO explica o que verificar", SalaUi.mensagemFalha("SEM_CONEXAO").contains("conexão"), "");
+        check("motivo desconhecido não quebra a tela", SalaUi.mensagemFalha("XYZ").contains("XYZ"), "");
+
         System.out.println("== Formato e conexão ==");
         check("formato inválido é recusado", "FORMATO_INVALIDO".equals(motivo(() -> SalaRede.criar(9, 9, "Mapa", "X"))), "");
         servidor.fechar();
