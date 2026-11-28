@@ -92,6 +92,56 @@ final class SalaRede {
         ok(pedir("INICIAR", codigo, quem));
     }
 
+    /** Um jogador como vem na sincronização: nome, posição, orientação, se está vivo e a vida. */
+    static final class Jogador {
+        final String nome;
+        final float x, z, yaw, vida;
+        final boolean vivo;
+
+        Jogador(String nome, float x, float z, float yaw, boolean vivo, float vida) {
+            this.nome = nome;
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+            this.vivo = vivo;
+            this.vida = vida;
+        }
+    }
+
+    /** Resposta da sincronização: os outros jogadores e os danos que chegaram para este jogador. */
+    static final class Sincronia {
+        final java.util.List<Jogador> outros = new java.util.ArrayList<>();
+        final java.util.List<String[]> danos = new java.util.ArrayList<>();   // {de, valor}
+    }
+
+    /** Envia o próprio estado e recebe o dos outros jogadores e os danos pendentes. */
+    static Sincronia sincronizar(String codigo, String nome, float x, float z, float yaw, boolean vivo, float vida) {
+        java.util.List<String> r = ok(pedir("SYNC", codigo, nome, String.valueOf(x), String.valueOf(z), String.valueOf(yaw),
+                vivo ? "1" : "0", String.valueOf(vida)));
+        Sincronia s = new Sincronia();
+        String outros = r.size() > 0 ? r.get(0) : "";
+        if (!outros.isEmpty()) {
+            for (String reg : outros.split("\\|")) {
+                String[] c = reg.split(";", -1);
+                s.outros.add(new Jogador(c[0], Float.parseFloat(c[1]), Float.parseFloat(c[2]), Float.parseFloat(c[3]),
+                        "1".equals(c[4]), Float.parseFloat(c[5])));
+            }
+        }
+        String ev = r.size() > 1 ? r.get(1) : "";
+        if (!ev.isEmpty()) {
+            for (String reg : ev.split("\\|")) {
+                String[] c = reg.split(";", -1);
+                if ("D".equals(c[0])) s.danos.add(new String[]{c[1], c[2]});
+            }
+        }
+        return s;
+    }
+
+    /** Avisa que {@code alvo} levou {@code valor} de dano de {@code atacante}. */
+    static void dano(String codigo, String atacante, String alvo, float valor) {
+        ok(pedir("DANO", codigo, atacante, alvo, String.valueOf(valor)));
+    }
+
     /** Slots "nome:1|-|Bob:0" → nomes e prontos da equipe. */
     private static void lerSlots(String texto, Estado e, int equipe) {
         String[] slots = texto.split("\\|", -1);

@@ -163,6 +163,9 @@ final class Enemy {
     private float hitT, hitDur = 0.18f, hitMag;   // reação ao dano (o corpo recua um pouco, o pano pisca)
     final Vector3 muzzle = new Vector3();
     boolean visibleToCam;   // dentro da distância de desenho (para não animar longe)
+    /** Jogador de outro aparelho (partida online): sem IA; posição e vida vêm da rede. */
+    boolean remoto;
+    /** Remoto: último nome de jogador visto (para casar com o estado da rede). */
     boolean dummy;          // boneco de treino: parado, não atira e não morre
     boolean capacete, colete;   // proteção: capacete reduz o dano na cabeça, colete no tronco (armas com armadura)
     float dummyDamage;      // dano total levado (mostrado no treino)
@@ -569,6 +572,27 @@ final class Enemy {
     }
 
     /** Leva dano; devolve true se morreu agora. */
+    /** Jogador remoto: aplica a posição, a orientação e a vida recebidas. Morre quando o dono avisa. */
+    void aplicarRemoto(float px, float pz, float pyaw, boolean vivoAgora, float vidaAgora) {
+        pos.x = px;
+        pos.z = pz;
+        facing = pyaw;
+        if (state == State.DEAD) return;
+        if (!vivoAgora) {
+            damage(Math.max(health, 1f), null);   // o dono morreu: a morte acontece aqui também
+            return;
+        }
+        health = vidaAgora;
+    }
+
+    /** Jogador remoto: pousa no chão e atualiza o corpo (a IA não roda). */
+    void visualRemoto(World w, float dt) {
+        pos.y = w.groundAt(pos.x, pos.z);
+        inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
+        anim.update(dt);
+        hitbox.update(0L);
+    }
+
     boolean damage(float amount, Vector3 from) {
         if (dummy) {   // boneco de treino: não cai nem reage, só soma o dano para o treino
             dummyDamage += amount;

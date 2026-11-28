@@ -114,6 +114,34 @@ final class Enemies {
         }
     }
 
+    /**
+     * Partida online: cada outro jogador da sala vira um inimigo remoto (sem IA), na posição do seu time.
+     * Os bots não existem nessa partida.
+     */
+    void spawnRemotos(World w, String[] aliados, String[] inimigos, float[][] pAzul, float[][] pVerm) {
+        protegeAliados = true;
+        Model gunModel = guns != null && guns.length > 0 ? guns[0] : null;
+        list.clear();
+        abates.limpa();
+        int total = aliados.length + inimigos.length;
+        for (int i = 0; i < total; i++) {
+            boolean azul = i < aliados.length;
+            float[][] pts = azul ? pAzul : pVerm;
+            int k = azul ? i : i - aliados.length;
+            boolean ponto = pts != null && k < pts.length;
+            float x = ponto ? pts[k][0] : 0f, z = ponto ? pts[k][1] : 0f;
+            Enemy e = new Enemy(body, gunModel, x, z, rnd.nextFloat());
+            e.nome = azul ? aliados[i] : inimigos[i - aliados.length];
+            e.equipe = azul ? 0 : 1;
+            e.remoto = true;
+            e.hitbox.raioMul = Enemy.BOT_LARGURA;
+            e.weapon = WeaponConfig.BY_TYPE[0];
+            e.pos.y = w.groundAt(x, z);
+            e.facing = ponto ? pts[k][2] : 0f;
+            list.add(e);
+        }
+    }
+
     /** Abates de bots e do jogador nesta arena (lidos pelo jogo a cada quadro). */
     final Abates abates = new Abates();
 
@@ -202,6 +230,10 @@ final class Enemies {
         float near = far * far;
         for (int i = 0; i < list.size; i++) {
             Enemy e = list.get(i);
+            if (e.remoto) {                       // jogador de outro aparelho: só a posição, sem IA
+                e.visualRemoto(w, dt);
+                continue;
+            }
             // inimigo que morreu deixa o loot no chão, uma vez só (pega com o botão de coletar)
             if (!e.alive() && !e.lootDone) {
                 e.lootDone = true;

@@ -667,6 +667,9 @@ final class SalaUi {
         return Acao.NENHUMA;
     }
 
+    /** Sessão online desta sala (null fora da sala online). Usada para começar a partida compartilhada. */
+    SalaOnline sessaoOnline() { return online; }
+
     /** Verdadeiro quando o servidor já iniciou a partida desta sala (o jogo começa neste aparelho). */
     boolean partidaRemotaPronta() {
         SalaOnline o = online;

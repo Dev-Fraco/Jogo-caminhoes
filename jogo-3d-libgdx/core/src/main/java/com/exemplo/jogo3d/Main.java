@@ -269,6 +269,10 @@ public class Main extends ApplicationAdapter {
             AimSettings.load();
             fx = new CombatFx();
             damage = new DamageSystem(fx);
+            // Tiro deste jogador que acerta um jogador remoto: o dono dele é avisado pelo servidor
+            damage.aoAcertarRemoto = (inimigo, dano) -> {
+                if (partidaRede != null) partidaRede.avisarDano(inimigo.nome, dano);
+            };
             loadWorld(false);   // battle royale: o avião, o mapa e o jogo começam aqui
         } catch (Throwable t) {
             errorText = "ERRO NOS MORADORES:\n" + describe(t);
@@ -579,6 +583,17 @@ public class Main extends ApplicationAdapter {
         // Inimigos
         if (enemies != null) {
             int stance = prone > 0 ? 2 : (crouchOn ? 1 : 0);
+            if (partidaRede != null && arena) {
+                // Partida online: envia a posição deste jogador, move os outros e aplica os danos recebidos
+                partidaRede.enviarEstado(player.pos.x, player.pos.z, yaw, !survival.dead, survival.health);
+                for (SalaRede.Jogador j : partidaRede.outros()) {
+                    for (int ei = 0; ei < enemies.list.size; ei++) {
+                        Enemy re = enemies.list.get(ei);
+                        if (re.remoto && j.nome.equals(re.nome)) re.aplicarRemoto(j.x, j.z, j.yaw, j.vivo, j.vida);
+                    }
+                }
+                for (String[] d : partidaRede.danosRecebidos()) survival.damage(Float.parseFloat(d[1]), true);
+            }
             enemies.update(dt, world, player.pos, survival, player.speed, stance, camera, Settings.drawDistance());
             for (int k = 0; k < enemies.shots.size; k++) {
                 Vector3[] sg = enemies.shots.get(k);
@@ -1181,9 +1196,12 @@ public class Main extends ApplicationAdapter {
         batch.setProjectionMatrix(hudCamera.combined);
         emotes.draw(batch, W, H);                 // roda de emotes por cima do lobby
         if (salaUi.partidaRemotaPronta()) {       // o líder iniciou a partida no servidor: começa neste aparelho
+            SalaOnline sessao = salaUi.sessaoOnline();
             Sala partida = salaUi.sala();
             salaUi.fechar();
             salaUi.partidaComecou();
+            partidaRede = sessao != null ? new PartidaOnline(sessao.codigo, sessao.nome) : null;
+            if (partidaRede != null) partidaRede.iniciar();   // a partida compartilhada começa a sincronizar
             startArena(partida);
         }
         if (salaUi.aberta()) salaUi.draw(batch, shapes, font, hudCamera.combined, W, H);   // sala personalizada
@@ -1192,7 +1210,9 @@ public class Main extends ApplicationAdapter {
 
     private PerspectiveCamera lobbyCam;
     private final Emotes emotes = new Emotes();   // roda de emotes (só no lobby)
-    private final SalaUi salaUi = new SalaUi(new java.util.Random());   // sala personalizada (4x4 com amigos)
+    private final SalaUi salaUi = new SalaUi(new java.util.Random());
+    /** Partida compartilhada com os outros jogadores da sala (null = partida local, sem rede). */
+    private PartidaOnline partidaRede;   // sala personalizada (4x4 com amigos)
     private final Player lobbyPlayer = new Player();
 
     /**
@@ -1438,7 +1458,8 @@ public class Main extends ApplicationAdapter {
             player.facing = 0f;
         }
         if (enemies != null && arenaSala != null) {
-            enemies.spawnArenaTimes(world, nomesAliados(), nomesInimigos(), 1f, pAzul, pVerm);
+            if (partidaRede != null) enemies.spawnRemotos(world, nomesAliados(), nomesInimigos(), pAzul, pVerm);   // online: os outros jogadores
+            else enemies.spawnArenaTimes(world, nomesAliados(), nomesInimigos(), 1f, pAzul, pVerm);             // local: bots
         }
         if (damage != null) damage.atirador = SalaUi.eu();   // o que o jogador acertar é creditado a ele
         espectando = false;
@@ -1803,6 +1824,7 @@ public class Main extends ApplicationAdapter {
     /** Morreu (ou quer sair): volta ao menu principal. */
     private void goMenu() {
         if (arena) {   // sai da arena: volta a carregar o battle royale
+            if (partidaRede != null) { partidaRede.parar(); partidaRede = null; }
             arena = false;
             rodadas = null;
             economia = null;

@@ -26,6 +26,9 @@ final class DamageSystem {
     int headshots;
     private final Listener listener;
 
+    /** Acerto em jogador remoto (partida online): o jogo avisa o dono do personagem. */
+    java.util.function.BiConsumer<Enemy, Float> aoAcertarRemoto;
+
     DamageSystem(Listener l) {
         listener = l;
         for (int i = 0; i < MAX; i++) where[i] = new Vector3();
@@ -63,6 +66,7 @@ final class DamageSystem {
         boolean head = r.region == WeaponConfig.Region.HEAD;
         r.enemy.ultimoAtacante = atirador;
         boolean killed = r.enemy.damage(dmg, shooter);
+        if (r.enemy.remoto && aoAcertarRemoto != null) aoAcertarRemoto.accept(r.enemy, dmg);
         if (head) headshots++;
         if (killed) kills++;
         if (listener != null) listener.onHit(r.enemy, r.point, dmg, head, killed, r.bone);
@@ -76,6 +80,7 @@ final class DamageSystem {
             float dmg = Math.round(sum[k]);
             e.ultimoAtacante = atirador;
             boolean killed = e.damage(dmg, shooter);
+            if (e.remoto && aoAcertarRemoto != null) aoAcertarRemoto.accept(e, dmg);
             if (head[k]) headshots++;
             if (killed) kills++;
             if (listener != null) listener.onHit(e, where[k], dmg, head[k], killed, bone[k]);

@@ -40,6 +40,10 @@ public final class ServidorSalas {
     static final int NOME_MAX = 16;
 
     private final SalaManager salas = new SalaManager(new Random());
+    /** Partida em andamento: último estado de cada jogador, por código de sala ("x;z;yaw;vivo;vida"). */
+    private final java.util.Map<String, java.util.Map<String, String>> estados = new java.util.HashMap<>();
+    /** Danos pendentes para cada jogador, por código e nome ("tipo;de;valor" — D = levou dano). */
+    private final java.util.Map<String, java.util.List<String>> eventos = new java.util.HashMap<>();
     private ServerSocket servidor;
     private HttpServer http;
 
@@ -140,6 +144,8 @@ public final class ServidorSalas {
                     case "REMOVER": return remover(p);
                     case "SAIR": return sair(p);
                     case "INICIAR": return iniciar(p);
+                    case "SYNC": return sync(p);
+                    case "DANO": return dano(p);
                     default: return "ERRO\tPEDIDO_DESCONHECIDO";
                 }
             }
@@ -153,7 +159,7 @@ public final class ServidorSalas {
         if (nome == null) return false;
         String n = nome.trim();
         return !n.isEmpty() && n.length() <= NOME_MAX && n.indexOf('\t') < 0 && n.indexOf('\n') < 0
-                && n.indexOf('\r') < 0 && n.indexOf('|') < 0 && n.indexOf(':') < 0;
+                && n.indexOf('\r') < 0 && n.indexOf('|') < 0 && n.indexOf(':') < 0 && n.indexOf(';') < 0;
     }
 
     private String criar(String[] p) {
@@ -213,8 +219,50 @@ public final class ServidorSalas {
         Sala s = salas.buscar(p[1]);
         if (s == null) return "ERRO\tCODIGO_INVALIDO";
         Sala.Erro e = s.sair(p[2]);
+        java.util.Map<String, String> sala = estados.get(p[1]);
+        if (sala != null) sala.remove(p[2]);
         if (e == Sala.Erro.NENHUM && s.ocupados() == 0) salas.fechar(s.codigo);   // sala vazia: fecha
         return resultado(e);
+    }
+
+    /**
+     * SYNC codigo nome x z yaw vivo vida: guarda o estado de quem envia e responde com os outros jogadores
+     * e com os danos pendentes para ele. Resposta: "OK\t<outros>\t<eventos>", com registros separados por "|"
+     * e campos por ";". Outros = "nome;x;z;yaw;vivo;vida"; eventos = "tipo;de;valor".
+     */
+    private String sync(String[] p) {
+        Sala s = salas.buscar(p[1]);
+        if (s == null) return "ERRO\tCODIGO_INVALIDO";
+        String nome = p[2];
+        if (!nomeValido(nome)) return "ERRO\tNOME_INVALIDO";
+        String codigo = p[1];
+        estados.computeIfAbsent(codigo, k -> new java.util.HashMap<>())
+                .put(nome, p[3] + ";" + p[4] + ";" + p[5] + ";" + p[6] + ";" + p[7]);
+        StringBuilder outros = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : estados.get(codigo).entrySet()) {
+            if (e.getKey().equals(nome)) continue;
+            if (outros.length() > 0) outros.append('|');
+            outros.append(e.getKey()).append(';').append(e.getValue());
+        }
+        StringBuilder ev = new StringBuilder();
+        java.util.List<String> fila = eventos.get(codigo + "|" + nome);
+        if (fila != null) {
+            for (String x : fila) {
+                if (ev.length() > 0) ev.append('|');
+                ev.append(x);
+            }
+            fila.clear();
+        }
+        return "OK\t" + outros + "\t" + ev;
+    }
+
+    /** DANO codigo atacante alvo valor: o alvo recebe o aviso na próxima sincronização. */
+    private String dano(String[] p) {
+        Sala s = salas.buscar(p[1]);
+        if (s == null) return "ERRO\tCODIGO_INVALIDO";
+        if (!nomeValido(p[2]) || !nomeValido(p[3])) return "ERRO\tNOME_INVALIDO";
+        eventos.computeIfAbsent(p[1] + "|" + p[3], k -> new java.util.ArrayList<>()).add("D;" + p[2] + ";" + p[4]);
+        return "OK";
     }
 
     private String iniciar(String[] p) {

@@ -160,6 +160,29 @@ public class SalaRedeTests {
         SalaRede.host = enderecoAntigo;
         SalaRede.porta = portaAntiga;
 
+        System.out.println("== Partida compartilhada: estado e dano entre dois jogadores ==");
+        String cp = SalaRede.criar(2, 2, "Mapa", "Luz");
+        SalaRede.entrar(cp, "Bento");
+        SalaRede.pronto(cp, "Bento", true);
+        SalaRede.iniciar(cp, "Luz");
+        SalaRede.Sincronia s1 = SalaRede.sincronizar(cp, "Luz", 10f, 20f, 1.5f, true, 100f);
+        check("sem outros jogadores ainda, a lista vem vazia", s1.outros.isEmpty() && s1.danos.isEmpty(), "");
+        SalaRede.Sincronia s2 = SalaRede.sincronizar(cp, "Bento", -4f, 7f, 0.25f, true, 100f);
+        check("Bento vê a Luz na posição enviada", s2.outros.size() == 1 && s2.outros.get(0).nome.equals("Luz")
+                && Math.abs(s2.outros.get(0).x - 10f) < 1e-3f && Math.abs(s2.outros.get(0).z - 20f) < 1e-3f,
+                s2.outros.isEmpty() ? "" : s2.outros.get(0).nome + " " + s2.outros.get(0).x);
+        s1 = SalaRede.sincronizar(cp, "Luz", 10f, 20f, 1.5f, true, 100f);
+        check("Luz vê o Bento na posição dele", s1.outros.size() == 1 && Math.abs(s1.outros.get(0).x + 4f) < 1e-3f, "");
+        SalaRede.dano(cp, "Luz", "Bento", 25f);
+        s2 = SalaRede.sincronizar(cp, "Bento", -4f, 7f, 0.25f, true, 75f);
+        check("Bento recebe o dano avisado pela Luz", s2.danos.size() == 1 && "Luz".equals(s2.danos.get(0)[0])
+                && "25.0".equals(s2.danos.get(0)[1]), s2.danos.isEmpty() ? "nenhum" : s2.danos.get(0)[1]);
+        s2 = SalaRede.sincronizar(cp, "Bento", -4f, 7f, 0.25f, true, 75f);
+        check("o dano é entregue uma vez só", s2.danos.isEmpty(), "");
+        s1 = SalaRede.sincronizar(cp, "Luz", 10f, 20f, 1.5f, true, 100f);
+        check("Luz vê a vida do Bento", s1.outros.size() == 1 && Math.abs(s1.outros.get(0).vida - 75f) < 1e-3f, "");
+        check("nome com ';' é recusado na partida", motivo(() -> SalaRede.sincronizar(cp, "A;B", 0f, 0f, 0f, true, 1f)) != null, "");
+
         System.out.println("== Mensagens de erro para o jogador ==");
         check("SALA_CHEIA vira mensagem em português", SalaUi.mensagemFalha("SALA_CHEIA").contains("cheia"), "");
         check("SEM_CONEXAO explica o que verificar", SalaUi.mensagemFalha("SEM_CONEXAO").contains("conexão"), "");
