@@ -31,7 +31,7 @@ final class AimSettings {
     static float fireY = 1f;
 
     /** Itens da tela: índice = posição em NAMES (ordem interna, usada também para salvar). */
-    static final String[] NAMES = {"Sensibilidade geral", "Mira 2x", "Mira 4x",
+    static final String[] NAMES = {"Sensibilidade de movimento", "Mira 2x", "Mira 4x",
             "Abertura AKM", "Abertura AUG", "Abertura GROZA", "Abertura M16A4", "Abertura M416", "Abertura SCAR-L", "Abertura AWM", "Abertura M1014", "Abertura MAGNUM 357",
             "Sensi X (ao atirar)", "Sensi Y (ao atirar)"};
 

@@ -40,7 +40,7 @@ final class AimController {
         pendY -= oy;
         if (Math.abs(pendX) < 0.01f) pendX = 0f;
         if (Math.abs(pendY) < 0.01f) pendY = 0f;
-        // Sensibilidade geral: só fora do tiro (andar, correr, girar a câmera). Ao atirar, quem vale são X e Y.
+        // Sensibilidade de movimento: só fora do tiro (andar, correr, girar a câmera). Ao atirar, quem vale são X e Y.
         float geral = firing ? 1f : AimSettings.general;
         float k = BASE / Math.max(1f, screenH) * geral * (ads ? AimSettings.adsMul() : 1f) * friction;
         if (cat != null) k *= AimSettings.category[cat.ordinal()];

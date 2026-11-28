@@ -30,7 +30,7 @@ final class AimSettingsUi {
     // Ordem das linhas em cada coluna (índices de AimSettings)
     static final int[] LEFT = {0, 1, 2, 12, 13};
     static final int[] RIGHT = {3, 5, 6, 7, 8, 9, 10, 11, 4};
-    static final String[] LEFT_LABEL = {"Sensibilidade geral", "Mira 2x", "Mira 4x",
+    static final String[] LEFT_LABEL = {"Sensibilidade de movimento", "Mira 2x", "Mira 4x",
             "Sensi X (ao atirar)", "Sensi Y (ao atirar)"};
     static final String[] RIGHT_LABEL = {"AKM", "GROZA", "M16A4", "M416", "SCAR-L", "AWM", "M1014", "MAGNUM 357", "AUG"};
 
