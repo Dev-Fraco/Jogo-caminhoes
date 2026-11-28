@@ -9,9 +9,9 @@ import com.badlogic.gdx.Preferences;
  */
 final class Personagens {
     /** Personagens do jogador. A base feminina é a principal; as outras opções antigas foram removidas. */
-    static final String[] NOMES = {"Funcionária"};
-    static final String[] MODELOS = {"models/female/female.g3dj"};
-    static final String[] MINIATURAS = {"personagem_funcionaria"};
+    static final String[] NOMES = {"Funcionária", "Masculino"};
+    static final String[] MODELOS = {"models/female/female.g3dj", "models/male/male.g3dj"};
+    static final String[] MINIATURAS = {"personagem_funcionaria", "personagem_funcionaria"};   // miniatura do masculino: pendente
     static final int PADRAO = 0;   // a funcionária é a principal
 
     private static final String PREFS = "configuracoes", CHAVE = "personagem";
