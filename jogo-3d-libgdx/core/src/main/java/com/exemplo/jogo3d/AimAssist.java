@@ -16,8 +16,9 @@ import java.util.List;
  * Em ACTIVE, cada quadro faz UMA correção combinando a entrada manual e a força magnética:
  *   - a atração puxa a mira na direção do abdômen (vertical e horizontal), com taxa proporcional à distância
  *     angular (exponencial amortecida, nunca ultrapassa o alvo);
- *   - quando o dedo sobe e a força puxa para baixo, a força é limitada a uma fração do movimento do dedo
- *     (limiteResistenciaVertical): a resistência cresce com a distância, mas o dedo sempre sobe;
+ *   - quando o dedo sobe e a força puxa para baixo, a força é limitada a uma fração (limiteResistenciaVertical)
+ *     da maior subida recente do dedo (memoriaResistenciaS). Se o dedo desacelera, a força continua com a
+ *     subida anterior e a mira desce;
  *   - sem movimento do dedo, a força age inteira: é o retorno, sem espera.
  * A atração vale acima da cabeça: não há zona de desligamento pela altura da mira.
  *
@@ -58,6 +59,8 @@ final class AimAssist {
     private Candidato alvo;
     private float ultimoYawT, ultimoElT;   // ângulos do abdômen no quadro anterior (para o avanço)
     private boolean temAlvoAnterior;
+    /** Maior subida recente do dedo (rad/quadro), que decai aos poucos: base da força que puxa para baixo. */
+    private float memoriaSubida;
     private final Vector3 belly = new Vector3(), pivot = new Vector3(), v = new Vector3(), dir = new Vector3();
 
     /** Esquece o alvo (troca de arma, morte do jogador, fim do combate). */
@@ -65,6 +68,7 @@ final class AimAssist {
         estado = Estado.IDLE;
         alvo = null;
         temAlvoAnterior = false;
+        memoriaSubida = 0f;
     }
 
     boolean ativa() { return estado == Estado.ACTIVE; }
@@ -139,13 +143,17 @@ final class AimAssist {
         float erroYaw = wrapRad(ang[0] - yaw);
         float erroEl = -ang[1] - (-pitch);   // elevação: positiva = abdômen acima da mira
         float manEl = -manPitch;             // positivo = o dedo sobe
+        // Memória da subida: o dedo que desacelera ainda enfrenta a força da subida mais rápida recente
+        memoriaSubida = Math.max(Math.max(manEl, 0f), memoriaSubida * (float) Math.exp(-dt / AimTuning.memoriaResistenciaS));
         float dtMax = AimTuning.velocidadeMaxGrauS * MathUtils.degreesToRadians * dt;
 
         float kp = AimTuning.atracaoVerticalBase + AimTuning.atracaoVerticalPorGrau * Math.abs(erroEl) * MathUtils.radiansToDegrees;
         float fracV = 1f - (float) Math.exp(-kp * dt);   // exponencial amortecida: nunca passa do abdômen
         float rEl = MathUtils.clamp(erroEl * fracV + ffEl, -dtMax, dtMax);
         if (manEl * rEl < 0f) {   // a força se opõe ao dedo: só desfaz uma fração dele
-            float teto = AimTuning.limiteResistenciaVertical * Math.abs(manEl);
+            // subindo: a oposição usa a maior subida recente (memória), não só a do quadro
+            float base = manEl > 0f ? Math.max(manEl, memoriaSubida) : Math.abs(manEl);
+            float teto = AimTuning.limiteResistenciaVertical * base;
             rEl = MathUtils.clamp(rEl, -teto, teto);
             saida.resistencia = Math.abs(manEl) > 1e-6f ? Math.abs(rEl) / Math.abs(manEl) : 0f;
         }

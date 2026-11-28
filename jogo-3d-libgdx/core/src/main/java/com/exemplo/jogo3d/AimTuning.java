@@ -25,8 +25,13 @@ final class AimTuning {
     static float desempateGrau = 0.3f;
 
     // ---- Atração magnética vertical (abdômen) ----
-    /** Taxa mínima de atração vertical (1/s): força da atração com a mira perto do abdômen. */
-    static float atracaoVerticalBase = 4f;
+    /** Taxa mínima de atração vertical (1/s): força da atração com a mira perto do abdômen. 3x a antiga (4). */
+    static float atracaoVerticalBase = 12f;
+    /**
+     * Memória da subida (s): a força que puxa a mira para baixo lembra a subida mais rápida recente do dedo e
+     * só desaparece aos poucos. Assim, se o dedo desacelera de 2 para 1,5, o ímã ainda puxa com a força de 2.
+     */
+    static float memoriaResistenciaS = 0.25f;
     /** Ganho progressivo da atração conforme a distância angular do abdômen (1/s por grau). Desligado: 0. */
     static float atracaoVerticalPorGrau = 0f;
     /** Taxa da atração horizontal de acompanhamento (1/s). */
@@ -34,9 +39,10 @@ final class AimTuning {
     /**
      * Força máxima absoluta da atração (°/s). Limita a correção magnética mesmo com a mira longe do abdômen:
      * sem isso, a resistência cresce sem teto e um arrasto intencional rápido também seria bloqueado. Com
-     * 90°/s, um dedo a 180°/s ainda sobe a 90°/s, e um dedo lento fica quase travado (resistência 0,99).
+     * 180°/s (dobro da antiga, 90), um dedo a 360°/s ainda sobe a 180°/s, e um dedo lento fica quase travado
+     * (resistência 0,99).
      */
-    static float velocidadeMaxGrauS = 90f;
+    static float velocidadeMaxGrauS = 180f;
 
     // ---- Entrada manual x força magnética ----
     /**

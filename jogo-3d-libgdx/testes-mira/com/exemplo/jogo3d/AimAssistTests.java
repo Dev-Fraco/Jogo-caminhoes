@@ -193,8 +193,10 @@ public class AimAssistTests {
             check("a resistência fica no valor configurado (o capa é possível)",
                     alcancou && fracoes[limiares.length - 1] <= AimTuning.limiteResistenciaVertical + 1e-3f,
                     String.format("%.3f de %.3f", fracoes[limiares.length - 1], AimTuning.limiteResistenciaVertical));
-            check("resistência é progressiva: no primeiro limiar é fraca, perto do teto é forte",
-                    alcancou && fracoes[0] < 0.35f && fracoes[limiares.length - 1] > 0.8f,
+            // Com a atração em 3x (e a memória da subida), a força chega ao teto mais cedo: o primeiro limiar já
+            // aparece com resistência alta. O critério acompanha essa calibração, não a antiga (0,35).
+            check("resistência é progressiva: no primeiro limiar já é alta, perto do teto é maior",
+                    alcancou && fracoes[0] < 0.6f && fracoes[limiares.length - 1] > 0.8f,
                     String.format("%.3f → %.3f", fracoes[0], fracoes[limiares.length - 1]));
         }
 
