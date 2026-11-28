@@ -49,11 +49,13 @@ public class AviaoTests extends ApplicationAdapter {
                 String.format("%.4f rad", a.heading()));
 
         float dt = 1f / 60f, tempo = 0f, maiorDesvio = 0f, xAnterior = a.pos.x;
+        float ejecaoEm = -1f;
         boolean andouParaFrente = true;
         while (a.ativo() && tempo < 300f) {
             a.update(dt, cam);
             tempo += dt;
             maiorDesvio = Math.max(maiorDesvio, Math.abs(a.pos.z - az));
+            if (ejecaoEm < 0f && a.metrosAteOFim() <= Airplane.EJECAO_M) ejecaoEm = a.metrosAteOFim();
             if (a.pos.x < xAnterior - 1e-4f) andouParaFrente = false;
             xAnterior = a.pos.x;
         }
@@ -63,6 +65,8 @@ public class AviaoTests extends ApplicationAdapter {
         float esperado = (bx - ax) / Airplane.SPEED;
         check("duração = distância / velocidade", Math.abs(tempo - esperado) < 1.0f,
                 String.format("%.1f s, esperado %.1f s", tempo, esperado));
+        check("ejeção quando faltam 30 m, antes de sumir", ejecaoEm >= 0f && ejecaoEm <= Airplane.EJECAO_M && ejecaoEm > 0f,
+                String.format("faltavam %.1f m", ejecaoEm));
         check("ao sumir, já passou de B", a.pos.x >= bx, String.format("x = %.1f", a.pos.x));
         float x = a.pos.x;
         a.update(dt, cam);

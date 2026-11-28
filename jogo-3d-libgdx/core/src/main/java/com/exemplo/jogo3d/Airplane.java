@@ -134,6 +134,12 @@ final class Airplane {
     /** Falso depois que o avião passou do ponto B: ele já saiu do mapa e não deve mais aparecer nem ter som. */
     boolean ativo() { return !chegou; }
 
+    /** Quem ainda está dentro salta quando faltarem isto (m) até o ponto B; o avião segue e some em B. */
+    static final float EJECAO_M = 30f;
+
+    /** Metros que faltam, ao longo da rota, até o ponto B. */
+    float metrosAteOFim() { return (destino.x - pos.x) * dirX + (destino.z - pos.z) * dirZ; }
+
     /** Ruído suave: soma de três ondas com fases sorteadas. */
     private float noise(int k, float t) {
         return 0.55f * MathUtils.sin(1.3f * t + phase[k * 3]) + 0.3f * MathUtils.sin(2.9f * t + phase[k * 3 + 1])

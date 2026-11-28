@@ -79,6 +79,7 @@ public class World {
     final Array<Box> boxes = new Array<>();
     Town town;
     Airplane airplane;
+    ZonaSegura zona;            // zona segura do battle royale (null no treino e na arena)
     Weapons weapons;
     Items items;
 
@@ -1131,6 +1132,7 @@ public class World {
         float ang = rnd.nextFloat() * MathUtils.PI2;
         float ex = MathUtils.sin(ang), ez = MathUtils.cos(ang), ext = HALF + 80f;
         airplane = new Airplane(-ex * ext, -ez * ext, ex * ext, ez * ext);
+        zona = new ZonaSegura(HALF, new Random(), this::heightAt);   // zona segura: começa cobrindo o mapa todo
         alwaysDraw(airplane.plane);
         for (ModelInstance f : airplane.fans) alwaysDraw(f);
         // Pedras grandes nas margens da estrada (trechos difíceis de passar)
@@ -1313,6 +1315,10 @@ public class World {
         if (airplane != null) {
             airplane.update(dt, cam);
             if (!airplane.ativo()) sumirAviao();
+        }
+        if (zona != null) {
+            zona.update(dt);
+            zona.atualizarVisual();
         }
     }
 
@@ -2043,6 +2049,7 @@ public class World {
         }
         disposeQuietly(town);
         disposeQuietly(airplane);
+        if (zona != null) zona.dispose();
         disposeQuietly(weapons);
         disposeQuietly(items);
         disposeQuietly(fences);

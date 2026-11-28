@@ -168,6 +168,7 @@ public class Main extends ApplicationAdapter {
     private final Array<ModelInstance> enemyDraw = new Array<>();
     // Battle royale: começa dentro do avião, salta, cai de barriga para baixo e pousa
     private boolean inPlane = false, skydiving = false, landing = false;
+    private int zonaVista = -1;   // última fase da zona segura mostrada no aviso (-1 = ainda não vista)
     private final Vector3 fallVel = new Vector3();
     private static final float TERMINAL = 22f;    // velocidade máxima de queda (m/s)
     /** Lista de alvos para o aperto do tiro: inimigos vivos, com o abdômen na posição atual do esqueleto. */
@@ -430,7 +431,7 @@ public class Main extends ApplicationAdapter {
             }
         }
         // Battle royale: dentro do avião, em queda livre ou pousando
-        if (inPlane && !world.airplane.ativo()) startSkydive();   // o avião chegou ao fim da rota: quem ainda está dentro salta
+        if (inPlane && world.airplane.metrosAteOFim() <= Airplane.EJECAO_M) startSkydive();   // perto do fim da rota: quem está dentro salta
         if (inPlane) {
             player.pos.set(world.airplane.pos).add(0f, -3f, 0f);
             player.speed = 0f;
@@ -476,6 +477,16 @@ public class Main extends ApplicationAdapter {
             int done = survival.update(dt, moved);
             if (done >= 0 && world.items != null) world.items.consume(done);
             player.speedMul = survival.speedMul();
+            // Zona segura: quem está no chão e fora do círculo perde vida; avisa quando uma fase fecha
+            if (world.zona != null) {
+                if (world.zona.fasesConcluidas() != zonaVista) {
+                    if (zonaVista >= 0) survival.say("A ZONA ESTÁ FECHANDO");
+                    zonaVista = world.zona.fasesConcluidas();
+                }
+                if (!inPlane && !skydiving && !parachuting && !survival.dead && !world.zona.dentro(player.pos.x, player.pos.z)) {
+                    survival.damage(world.zona.danoPorSegundo() * dt, false);
+                }
+            }
         }
         boolean kneelUse = survival != null && survival.usingStill();
         character.setCrouch(kneelUse ? 1f : 0f);
@@ -752,6 +763,7 @@ public class Main extends ApplicationAdapter {
             modelBatch.render(bandeiraMao.tecido, environment);
         }
         if (world.airplane != null && world.airplane.ativo()) modelBatch.render(world.airplane.effects(), environment);   // rastros de vento
+        if (world.zona != null) modelBatch.render(world.zona.instance(), environment);   // parede da zona segura
         if (enemies != null) {
             enemyDraw.clear();
             enemies.collect(enemyDraw);
@@ -1417,6 +1429,7 @@ public class Main extends ApplicationAdapter {
             errorText = "ERRO NO MUNDO:\n" + describe(t);
         }
         inPlane = !training && !arena && world.airplane != null;
+        zonaVista = -1;   // nova partida: a zona começa do zero
         if (world.weapons != null) world.weapons.infinite = training;   // treino: munição infinita
         grenades = world.items != null ? new Grenades(world.items) : null;
         mapUi = training || arena ? null : new MapUi(world);
