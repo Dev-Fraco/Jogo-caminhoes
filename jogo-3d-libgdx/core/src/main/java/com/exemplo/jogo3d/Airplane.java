@@ -31,19 +31,18 @@ import com.badlogic.gdx.utils.JsonReader;
 /**
  * Avião do battle royale (avião de passageiros de 4 turbinas, 32 m).
  *
- * Voo: dá voltas largas em torno do mapa (raio variando entre 150 e 180 m). Mira um ponto à frente na rota com velocidade de curva
- * limitada; a inclinação das asas vem da própria curva (curva coordenada: tan(inclinação) = v·giro/g),
- * com atraso. A altitude fica numa mola com amortecimento.
+ * Voo: vai em linha reta do ponto A ao ponto B (fora do mapa, em lados opostos, como no Free Fire). Ao chegar em B
+ * ele some: {@link #ativo()} vira falso e o mundo tira o modelo do desenho. A altitude fica numa mola com amortecimento.
  * Turbulência: ruído suave (soma de ondas) + bolsões de turbulência forte de tempos em tempos,
  * que sacodem a altura, o balanço das asas e o nariz.
  * Turbinas: ventilador com pás girando na entrada de cada uma.
  * Vento: rastros nas pontas das asas e atrás das turbinas, e linhas de vento passando pelo avião.
  */
 final class Airplane {
-    // Rota: volta larga em torno do mapa, com o raio variando (as curvas apertam e abrem)
-    private static final float PATH_R = 380f, PATH_AMP = 30f, ALT = 170f;   // alto: dá tempo de queda livre antes do paraquedas
+    // Rota: reta de A até B, na altura de voo (alto: dá tempo de queda livre antes do paraquedas)
+    private static final float ALT = 170f;
     static final float SPEED = 24f;
-    private static final float LOOKAHEAD = 55f, MAX_YAW_RATE = 0.18f, GRAVITY = 9.8f;
+    private static final float GRAVITY = 9.8f;
     // Medidas do modelo convertido (nariz em +z, origem no centro)
     private static final float[][] FANS = {{5.599f, -0.949f, 6.525f}, {10.142f, -0.949f, 3.676f},
             {-5.599f, -0.949f, 6.527f}, {-10.142f, -0.949f, 3.673f}};
@@ -57,7 +56,10 @@ final class Airplane {
 
     // Estado do voo
     final Vector3 pos = new Vector3();
-    private float heading, yawRate, roll, pitch, vy, pathT;
+    private final Vector3 destino = new Vector3();
+    private float dirX, dirZ;          // direção fixa do voo (de A para B)
+    private boolean chegou = false;    // passou de B: o avião saiu do mapa e some
+    private float heading, roll, pitch, vy;
     private float time, fanAngle;
     private float pocket = 0f, pocketTimer = 6f;       // bolsão de turbulência
     private final float[] phase = new float[9];
@@ -79,7 +81,8 @@ final class Airplane {
     private final float[] verts = new float[MAX_QUADS * 4 * 7];
     private int quads;
 
-    Airplane() {
+    /** Avião que voa em linha reta do ponto (ax, az) ao ponto (bx, bz), na altura de voo. */
+    Airplane(float ax, float az, float bx, float bz) {
         planeModel = ModelIO.load("models/aviao/aviao.g3dj");
         plane = new ModelInstance(planeModel);
         fanModel = buildFan();
@@ -113,33 +116,23 @@ final class Airplane {
         fxModel.nodes.add(node);
         fx = new ModelInstance(fxModel);
 
-        // Começa no ponto da rota, já apontando para a frente
-        pathT = 0f;
-        pathPoint(pathT, pos);
-        pos.y = ALT;
-        pathPoint(pathT + 0.01f, tmp);
-        heading = MathUtils.atan2(tmp.x - pos.x, tmp.z - pos.z);
+        // Começa em A, já apontando para B
+        pos.set(ax, ALT, az);
+        destino.set(bx, ALT, bz);
+        float dx = bx - ax, dz = bz - az, len = (float) Math.sqrt(dx * dx + dz * dz);
+        dirX = dx / len;
+        dirZ = dz / len;
+        heading = MathUtils.atan2(dirX, dirZ);
     }
 
     ModelInstance effects() { return fx; }
 
-    /** Ponto da rota no parâmetro t (ângulo da volta). */
-    private static Vector3 pathPoint(float t, Vector3 out) {
-        float r = PATH_R + PATH_AMP * MathUtils.sin(3f * t);
-        return out.set(r * MathUtils.sin(t), ALT, r * MathUtils.cos(t));
-    }
-
-    /** Metros de rota por unidade de t (para medir o ponto à frente em metros). */
-    private float pathSpeed(float t) {
-        pathPoint(t, tmp2);
-        float x0 = tmp2.x, z0 = tmp2.z;
-        pathPoint(t + 0.001f, tmp2);
-        return Math.max(1f, (float) Math.sqrt((tmp2.x - x0) * (tmp2.x - x0) + (tmp2.z - z0) * (tmp2.z - z0)) / 0.001f);
-    }
-
     /** Direção do voo (radianos) e velocidade, para o salto sair com o embalo do avião. */
     float heading() { return heading; }
     float verticalSpeed() { return vy; }
+
+    /** Falso depois que o avião passou do ponto B: ele já saiu do mapa e não deve mais aparecer nem ter som. */
+    boolean ativo() { return !chegou; }
 
     /** Ruído suave: soma de três ondas com fases sorteadas. */
     private float noise(int k, float t) {
@@ -149,6 +142,7 @@ final class Airplane {
 
     void update(float dt, PerspectiveCamera cam) {
         dt = MathUtils.clamp(dt, 1e-4f, 1f / 20f);
+        if (chegou) return;                // já saiu do mapa: não há mais o que atualizar
         time += dt;
 
         // --- Turbulência: contínua + bolsões fortes que vão sumindo
@@ -160,22 +154,13 @@ final class Airplane {
         pocket *= (float) Math.exp(-dt / 1.6f);
         float intensity = 1f + pocket;
 
-        // --- Rota: acha o ponto da rota mais perto do avião e mira um ponto à frente dele
-        float best = pathT, bestD = Float.MAX_VALUE;
-        for (int k = -10; k <= 30; k++) {
-            float tt = pathT + k * 0.003f;
-            pathPoint(tt, tmp);
-            float d = (tmp.x - pos.x) * (tmp.x - pos.x) + (tmp.z - pos.z) * (tmp.z - pos.z);
-            if (d < bestD) { bestD = d; best = tt; }
+        // --- Rota: reta de A até B, sem curvas; ao passar de B, o avião some
+        pos.x += dirX * SPEED * dt;
+        pos.z += dirZ * SPEED * dt;
+        if ((destino.x - pos.x) * dirX + (destino.z - pos.z) * dirZ <= 0f) {
+            chegou = true;
+            return;
         }
-        pathT = best;
-        pathPoint(pathT + LOOKAHEAD / pathSpeed(pathT), tmp);
-        float desired = MathUtils.atan2(tmp.x - pos.x, tmp.z - pos.z);
-        float wantRate = MathUtils.clamp(wrap(desired - heading) * 1.2f, -MAX_YAW_RATE, MAX_YAW_RATE);
-        yawRate += (wantRate - yawRate) * Math.min(1f, dt / 0.9f);          // o avião demora a entrar na curva
-        heading += (yawRate + 0.01f * noise(2, time) * intensity) * dt;
-        pos.x += MathUtils.sin(heading) * SPEED * dt;
-        pos.z += MathUtils.cos(heading) * SPEED * dt;
 
         // --- Altitude: mola com amortecimento + rajadas verticais
         float gust = 2.2f * noise(0, time) * intensity;
@@ -183,9 +168,8 @@ final class Airplane {
         vy += ay * dt;
         pos.y += vy * dt;
 
-        // --- Atitude: inclinação da curva coordenada (com atraso) + sacudidas
-        float bankTarget = -(float) Math.atan(SPEED * yawRate / GRAVITY);
-        roll += (bankTarget - roll) * Math.min(1f, dt / 0.7f);
+        // --- Atitude: voo reto, asas niveladas; sacudidas da turbulência
+        roll += (0f - roll) * Math.min(1f, dt / 0.7f);
         float rollShake = 2.5f * MathUtils.degreesToRadians * noise(1, time * 1.4f) * intensity;
         pitch = (float) Math.atan2(vy, SPEED) + 1.2f * MathUtils.degreesToRadians * noise(2, time * 1.7f) * intensity;
 
@@ -326,12 +310,6 @@ final class Airplane {
                     new VertexInfo().setPos(0f, 0f, tip).setNor(nrm));
         }
         return mb.end();
-    }
-
-    private static float wrap(float a) {
-        while (a > MathUtils.PI) a -= MathUtils.PI2;
-        while (a < -MathUtils.PI) a += MathUtils.PI2;
-        return a;
     }
 
     void dispose() {

@@ -430,6 +430,7 @@ public class Main extends ApplicationAdapter {
             }
         }
         // Battle royale: dentro do avião, em queda livre ou pousando
+        if (inPlane && !world.airplane.ativo()) startSkydive();   // o avião chegou ao fim da rota: quem ainda está dentro salta
         if (inPlane) {
             player.pos.set(world.airplane.pos).add(0f, -3f, 0f);
             player.speed = 0f;
@@ -643,6 +644,7 @@ public class Main extends ApplicationAdapter {
         if (planeSound != null && world.airplane != null) {
             float d = camera.position.dst(world.airplane.pos);
             float vol = inPlane ? 0.85f : MathUtils.clamp(1f - d / 260f, 0f, 1f) * 0.7f;
+            if (!world.airplane.ativo()) vol = 0f;   // o avião já saiu do mapa
             planeSound.setVolume(planeSoundId, vol);
         }
         // Vento: queda livre = forte (cresce com a velocidade da queda); paraquedas = mais suave; some ao pousar
@@ -749,7 +751,7 @@ public class Main extends ApplicationAdapter {
             modelBatch.render(bandeiraMao.mastro, environment);
             modelBatch.render(bandeiraMao.tecido, environment);
         }
-        if (world.airplane != null) modelBatch.render(world.airplane.effects(), environment);   // rastros de vento
+        if (world.airplane != null && world.airplane.ativo()) modelBatch.render(world.airplane.effects(), environment);   // rastros de vento
         if (enemies != null) {
             enemyDraw.clear();
             enemies.collect(enemyDraw);

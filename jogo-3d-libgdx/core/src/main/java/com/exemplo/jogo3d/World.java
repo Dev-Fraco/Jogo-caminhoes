@@ -1127,7 +1127,10 @@ public class World {
         town = new Town(this, casaModel, benchModel, treeModel, pocoModel);
         town.build();
         // Avião do battle royale: voa sobre o mapa com turbulência, turbinas girando e rastros de vento
-        airplane = new Airplane();
+        // Rota como no Free Fire: uma reta de um lado do mapa ao lado oposto, começando e terminando fora dele
+        float ang = rnd.nextFloat() * MathUtils.PI2;
+        float ex = MathUtils.sin(ang), ez = MathUtils.cos(ang), ext = HALF + 80f;
+        airplane = new Airplane(-ex * ext, -ez * ext, ex * ext, ez * ext);
         alwaysDraw(airplane.plane);
         for (ModelInstance f : airplane.fans) alwaysDraw(f);
         // Pedras grandes nas margens da estrada (trechos difíceis de passar)
@@ -1307,7 +1310,20 @@ public class World {
         fire.update(dt, cam);
         updateBirds(dt);
         if (town != null) town.update(dt);
-        if (airplane != null) airplane.update(dt, cam);
+        if (airplane != null) {
+            airplane.update(dt, cam);
+            if (!airplane.ativo()) sumirAviao();
+        }
+    }
+
+    /** O avião passou do ponto B e saiu do mapa: tira o modelo do desenho (a lógica do voo já terminou). */
+    private void sumirAviao() {
+        instances.removeValue(airplane.plane, true);
+        terrainParts.removeValue(airplane.plane, true);
+        for (ModelInstance f : airplane.fans) {
+            instances.removeValue(f, true);
+            terrainParts.removeValue(f, true);
+        }
     }
 
     /** Fogo e fumaça: desenhe com o ModelBatch (transparência). */
