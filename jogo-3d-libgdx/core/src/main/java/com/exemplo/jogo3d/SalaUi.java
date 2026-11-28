@@ -52,6 +52,8 @@ final class SalaUi {
     private boolean aberta = false;                       // a tela está aparecendo
 
     private Texture logo, preview, modo, pixel;
+    /** Arte da sala (hud2/sala): carregada na primeira vez que é usada. */
+    private final java.util.Map<String, Texture> imgs = new java.util.HashMap<>();
     private BitmapFont fonte;                             // fonte do lobby (definida em draw)
     private final GlyphLayout layout = new GlyphLayout();
     private float s, ox, oy;
@@ -77,6 +79,8 @@ final class SalaUi {
     }
 
     void dispose() {
+        for (Texture t : imgs.values()) t.dispose();
+        imgs.clear();
         if (pixel == null) return;
         logo.dispose();
         preview.dispose();
@@ -195,14 +199,13 @@ final class SalaUi {
         sh.setColor(0.04f, 0.04f, 0.04f, 0.98f);
         sh.rect(0, 0, W, H);
         preenche(sh, 0, 0, RW, 112, new float[]{0.09f, 0.08f, 0.06f, 1f});
-        if (tela == Tela.MENU) { preenche(sh, MENU_CRIAR[0], MENU_CRIAR[1], MENU_CRIAR[2], MENU_CRIAR[3], GOLD); preenche(sh, MENU_ENTRAR[0], MENU_ENTRAR[1], MENU_ENTRAR[2], MENU_ENTRAR[3], DARK); preenche(sh, SERVIDOR_BTN[0], SERVIDOR_BTN[1], SERVIDOR_BTN[2], SERVIDOR_BTN[3], DARK); }
+
         if (tela == Tela.CRIAR) desenhaCriarShapes(sh);
-        if (tela == Tela.ENTRAR) { preenche(sh, CAMPO[0], CAMPO[1], CAMPO[2], CAMPO[3], DARK); preenche(sh, ENTRAR_BTN[0], ENTRAR_BTN[1], ENTRAR_BTN[2], ENTRAR_BTN[3], GOLD); }
+        if (tela == Tela.ENTRAR) { preenche(sh, CAMPO[0], CAMPO[1], CAMPO[2], CAMPO[3], DARK); }
         if (tela == Tela.SALA && sala != null) desenhaSalaShapes(sh);
         if (amigosAbertos) preenche(sh, 430, 200, 800, 500, DARK);
         sh.end();
         sh.begin(ShapeRenderer.ShapeType.Line);
-        if (tela == Tela.MENU) { contorno(sh, MENU_ENTRAR[0], MENU_ENTRAR[1], MENU_ENTRAR[2], MENU_ENTRAR[3], GOLD); contorno(sh, SERVIDOR_BTN[0], SERVIDOR_BTN[1], SERVIDOR_BTN[2], SERVIDOR_BTN[3], GOLD); }
         if (tela == Tela.CRIAR) contornosCriar(sh);
         if (tela == Tela.ENTRAR) contorno(sh, CAMPO[0], CAMPO[1], CAMPO[2], CAMPO[3], GOLD);
         if (tela == Tela.SALA && sala != null) contornosSala(sh);
@@ -210,8 +213,7 @@ final class SalaUi {
         sh.end();
         b.setProjectionMatrix(proj);
         b.begin();
-        b.draw(logo, ox + 20 * s, oy + (RH - 110) * s, 100 * s, 100 * s);
-        texto(b, "SALA PERSONALIZADA", 140, 70, 2.4f, GOLD, false);
+        arte(b, "cabecalho", new float[]{0, 0, RW, 112});
         switch (tela) {
             case MENU: desenhaMenuTexto(b); desenhaServidorTexto(b); break;
             case CRIAR:
@@ -226,9 +228,53 @@ final class SalaUi {
         b.end();
     }
 
+    /** Textura da arte da sala (carregada uma vez). */
+    private Texture arte(String nome) {
+        Texture t = imgs.get(nome);
+        if (t == null) {
+            t = new Texture(Gdx.files.internal("hud2/sala/" + nome + ".png"));
+            t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            imgs.put(nome, t);
+        }
+        return t;
+    }
+
+    /** Desenha a arte dentro da caixa de referência, centralizada e sem distorcer. */
+    private void arte(SpriteBatch b, String nome, float[] r) { arte(b, nome, r, 1f); }
+
+    private void arte(SpriteBatch b, String nome, float[] r, float brilho) {
+        Texture t = arte(nome);
+        float k = Math.min(r[2] / t.getWidth(), r[3] / t.getHeight());
+        float w = t.getWidth() * k, h = t.getHeight() * k;
+        float x = r[0] + (r[2] - w) / 2f, y = r[1] + (r[3] - h) / 2f;   // referência: origem em cima
+        b.setColor(brilho, brilho, brilho, 1f);
+        b.draw(t, ox + x * s, oy + (RH - y - h) * s, w * s, h * s);
+        b.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** Arte do formato escolhido na criação (1x1 usa a versão dourada, que é a única que existe). */
+    private static String arteFormato(int i) {
+        switch (i) {
+            case 0: return "modo_1x1";
+            case 1: return "modo_2x1";
+            case 2: return "modo_3x1";
+            case 3: return "modo_4x1";
+            case 4: return "modo_2x2";
+            case 5: return "modo_3x3";
+            case 6: return "modo_4x4";
+            default: return "modo_personalizado";
+        }
+    }
+
+    /** Arte do modo da sala (quantos por equipe), para o quadro de modo. */
+    private static String arteModo(int a, int b) {
+        for (int i = 0; i < PARES.length - 1; i++) if (PARES[i][0] == a && PARES[i][1] == b) return arteFormato(i);
+        return arteFormato(PARES.length - 1);
+    }
+
     private void desenhaMenuTexto(SpriteBatch b) {
-        textoCentro(b, "CRIAR SALA", MENU_CRIAR[0], MENU_CRIAR[1] + 45, MENU_CRIAR[2], 2.6f, INK);
-        textoCentro(b, "ENTRAR NA SALA", MENU_ENTRAR[0], MENU_ENTRAR[1] + 45, MENU_ENTRAR[2], 2.6f, WHITE);
+        arte(b, "criar_sala", MENU_CRIAR);
+        arte(b, "entrar_na_sala", MENU_ENTRAR);
         textoCentro(b, "Monte uma partida 4x4 com amigos e jogue na arena.", 420, 700, 830, 1.5f, MUTED);
         desenhaVoltar(b);
     }
@@ -238,10 +284,6 @@ final class SalaUi {
     }
 
     private void desenhaCriarShapes(ShapeRenderer sh) {
-        for (int i = 0; i < FORMATOS.length; i++) {
-            float[] c = chip(i);
-            preenche(sh, c[0], c[1], c[2], c[3], i == formato ? GOLD : DARK);
-        }
         preenche(sh, PREV_AREA[0], PREV_AREA[1], PREV_AREA[2], PREV_AREA[3], DARK);
         if (PARES[formato][0] == 0) {   // personalizado: botões de mais e menos
             for (int linha = 0; linha < 2; linha++) {
@@ -251,12 +293,10 @@ final class SalaUi {
                 }
             }
         }
-        boolean valido = Sala.formatoValido(valorA(), valorB());
-        preenche(sh, CRIAR_BTN[0], CRIAR_BTN[1], CRIAR_BTN[2], CRIAR_BTN[3], valido ? GOLD : CINZA);
+
     }
 
     private void contornosCriar(ShapeRenderer sh) {
-        for (int i = 0; i < FORMATOS.length; i++) contorno(sh, chip(i)[0], chip(i)[1], chip(i)[2], chip(i)[3], GOLD);
         contorno(sh, PREV_AREA[0], PREV_AREA[1], PREV_AREA[2], PREV_AREA[3], GOLD);
         if (PARES[formato][0] == 0) for (int linha = 0; linha < 2; linha++) for (int tipo = 0; tipo < 3; tipo++) {
             float[] c = stepper(linha, tipo);
@@ -266,12 +306,7 @@ final class SalaUi {
 
     private void desenhaCriarTexto(SpriteBatch b) {
         texto(b, "MODO", 150, 245, 1.9f, WHITE, false);
-        for (int i = 0; i < FORMATOS.length; i++) {
-            float[] c = chip(i);
-            String t = FORMATOS[i];
-            float sc = i == FORMATOS.length - 1 ? 1.2f : 1.9f;
-            textoCentro(b, t, c[0], c[1] + 22, c[2], sc, i == formato ? INK : WHITE);
-        }
+        for (int i = 0; i < FORMATOS.length; i++) arte(b, arteFormato(i), chip(i), i == formato ? 1f : 0.8f);
         texto(b, "JOGADORES POR EQUIPE", 150, 380, 1.9f, WHITE, false);
         if (PARES[formato][0] == 0) {
             texto(b, "EQUIPE A", 150, 350, 1.6f, AZUL, false);
@@ -288,7 +323,7 @@ final class SalaUi {
         texto(b, "Total: " + (valorA() + valorB()) + " de 8   (mín. 1 por equipe)", 420, 752, 1.4f, MUTED, false);
         texto(b, "MAPA", 150, 560, 1.9f, WHITE, false);
         texto(b, MAPA, 420, 800, 1.9f, GOLD, false);
-        textoCentro(b, "CRIAR SALA", CRIAR_BTN[0], CRIAR_BTN[1] + 40, CRIAR_BTN[2], 2.4f, Sala.formatoValido(valorA(), valorB()) ? INK : MUTED);
+        arte(b, "criar_sala", CRIAR_BTN, Sala.formatoValido(valorA(), valorB()) ? 1f : 0.4f);
         if (!erroMensagem.isEmpty()) texto(b, erroMensagem, 420, 820, 1.6f, ERRO, false);
         desenhaVoltar(b);
     }
@@ -298,17 +333,13 @@ final class SalaUi {
         textoCentro(b, "CÓDIGO DA SALA", 0, 300, RW, 1.9f, WHITE);
         String t = codigoDigitado.isEmpty() ? "Toque para digitar o código..." : codigoDigitado;
         texto(b, t, CAMPO[0] + 24, CAMPO[1] + 68, 2.2f, codigoDigitado.isEmpty() ? CINZA : WHITE, false);
-        textoCentro(b, "ENTRAR", ENTRAR_BTN[0], ENTRAR_BTN[1] + 40, ENTRAR_BTN[2], 2.6f, INK);
+        arte(b, "entrar_na_sala", ENTRAR_BTN);
         if (!erroMensagem.isEmpty()) textoCentro(b, erroMensagem, 0, 680, RW, 1.8f, ERRO);
         desenhaVoltar(b);
     }
 
     private void desenhaSalaShapes(ShapeRenderer sh) {
-        preenche(sh, SIDE_SALA[0], SIDE_SALA[1], SIDE_SALA[2], SIDE_SALA[3], GOLD);
-        preenche(sh, SIDE_CONVIDAR[0], SIDE_CONVIDAR[1], SIDE_CONVIDAR[2], SIDE_CONVIDAR[3], DARK);
         preenche(sh, ID_BOX[0], ID_BOX[1], ID_BOX[2], ID_BOX[3], DARK);
-        preenche(sh, COPIAR[0], COPIAR[1], COPIAR[2], COPIAR[3], GOLD);
-        preenche(sh, MODO_BOX[0], MODO_BOX[1], MODO_BOX[2], MODO_BOX[3], DARK);
         preenche(sh, EQ_A[0], EQ_A[1], EQ_A[2], EQ_A[3], DARK);
         preenche(sh, EQ_B[0], EQ_B[1], EQ_B[2], EQ_B[3], DARK);
         preenche(sh, 420, 250, 580, 70, AZUL);
@@ -319,25 +350,21 @@ final class SalaUi {
             preenche(sh, c[0], c[1], c[2], c[3], cheio ? new float[]{0.12f, 0.1f, 0.08f, 1f} : new float[]{0.06f, 0.06f, 0.06f, 1f});
             if (cheio && sala.prontos[e][i]) preenche(sh, c[0] + c[2] - 44, c[1] + 22, 18, 18, VERDE);   // pronto
         }
-        preenche(sh, CANCELAR[0], CANCELAR[1], CANCELAR[2], CANCELAR[3], DARK);
         boolean pode = sala.erroParaIniciar(sala.lider()) == Sala.Erro.NENHUM && sala.lider().equals(eu());
-        preenche(sh, INICIAR[0], INICIAR[1], INICIAR[2], INICIAR[3], pode ? GOLD : CINZA);
+        if (pode) preenche(sh, INICIAR[0], INICIAR[1], INICIAR[2], INICIAR[3], GOLD);   // iniciar disponível: botão dourado
         if (online != null) {
-            preenche(sh, PRONTO_BTN[0], PRONTO_BTN[1], PRONTO_BTN[2], PRONTO_BTN[3], GOLD);
+            if (!meuPronto()) preenche(sh, PRONTO_BTN[0], PRONTO_BTN[1], PRONTO_BTN[2], PRONTO_BTN[3], GOLD);
         } else {
             preenche(sh, TESTE[0], TESTE[1], TESTE[2], TESTE[3], DARK);
         }
     }
 
     private void desenhaServidorTexto(SpriteBatch b) {
-        String h = RedeConfig.host();
-        textoCentro(b, "SERVIDOR: " + (h.isEmpty() ? "toque para configurar" : h), SERVIDOR_BTN[0], SERVIDOR_BTN[1] + 22,
-                SERVIDOR_BTN[2], 1.8f, WHITE);
+        arte(b, "servidor", SERVIDOR_BTN);
     }
 
     private void contornosSala(ShapeRenderer sh) {
-        contorno(sh, CANCELAR[0], CANCELAR[1], CANCELAR[2], CANCELAR[3], VERMELHO);
-        contorno(sh, TESTE[0], TESTE[1], TESTE[2], TESTE[3], GOLD);
+        if (online == null) contorno(sh, TESTE[0], TESTE[1], TESTE[2], TESTE[3], GOLD);
         for (int e = Sala.A; e <= Sala.B; e++) for (int i = 0; i < sala.tamanho[e]; i++) {
             float[] c = slot(e, i);
             contorno(sh, c[0], c[1], c[2], c[3], e == Sala.A ? AZUL : VERMELHO);
@@ -347,11 +374,11 @@ final class SalaUi {
     private void desenhaSalaTexto(SpriteBatch b) {
         texto(b, "ID DA SALA:", 500, 185, 1.7f, WHITE, false);
         texto(b, sala.codigo, 700, 185, 2.4f, GOLD, false);
-        texto(b, "COPIAR", COPIAR[0] + 10, COPIAR[1] + 40, 1.4f, INK, false);
-        texto(b, "MODO: " + (sala.tamanho[Sala.A] == sala.tamanho[Sala.B] ? sala.tamanho[Sala.A] + "x" + sala.tamanho[Sala.B] : sala.tamanho[Sala.A] + " x " + sala.tamanho[Sala.B]), 1130, 185, 1.9f, WHITE, false);
+        arte(b, "copiar_id", COPIAR);
+        arte(b, arteModo(sala.tamanho[Sala.A], sala.tamanho[Sala.B]), MODO_BOX);
         textoCentro(b, "EQUIPE A  (" + sala.ocupados(Sala.A) + "/" + sala.tamanho[Sala.A] + ")", 420, 270, 580, 2f, WHITE);
         textoCentro(b, "EQUIPE B  (" + sala.ocupados(Sala.B) + "/" + sala.tamanho[Sala.B] + ")", 1090, 270, 580, 2f, WHITE);
-        texto(b, "VS", 1010, 520, 2.4f, GOLD, true);
+        arte(b, "vs", new float[]{900, 466, 220, 110});
         for (int e = Sala.A; e <= Sala.B; e++) for (int i = 0; i < sala.tamanho[e]; i++) {
             float[] c = slot(e, i);
             String nome = sala.nomes[e][i];
@@ -363,14 +390,18 @@ final class SalaUi {
             if (nome.equals(sala.lider())) texto(b, "LÍDER", c[0] + c[2] - 120, c[1] + 18, 1.3f, GOLD, false);
 
         }
-        texto(b, "SALA", 60, 222, 1.9f, INK, false);
-        texto(b, "CONFIGURAÇÕES", 60, 340, 1.5f, WHITE, false);
-        texto(b, CONVIDAR_TXT, 40, 455, 1.5f, WHITE, false);
-        texto(b, "CANCELAR SALA", CANCELAR[0] + 40, CANCELAR[1] + 15, 1.9f, WHITE, false);
-        textoCentro(b, "INICIAR", INICIAR[0], INICIAR[1] + 15, INICIAR[2], 2.4f,
-                sala.erroParaIniciar(eu()) == Sala.Erro.NENHUM ? INK : MUTED);
+        arte(b, "menu_sala", SIDE_SALA);
+        arte(b, "menu_configuracoes", new float[]{20, 280, 280, 100});
+        arte(b, "menu_convidar", SIDE_CONVIDAR);
+        arte(b, "cancelar_sala", CANCELAR);
+        if (sala.erroParaIniciar(eu()) == Sala.Erro.NENHUM) {
+            textoCentro(b, "INICIAR", INICIAR[0], INICIAR[1] + 15, INICIAR[2], 2.4f, INK);
+        } else {
+            arte(b, "iniciar_desabilitado", INICIAR);
+        }
         if (online != null) {
-            textoCentro(b, meuPronto() ? "DESMARCAR PRONTO" : "ESTOU PRONTO", PRONTO_BTN[0], PRONTO_BTN[1] + 15, PRONTO_BTN[2], 2.0f, INK);
+            if (meuPronto()) arte(b, "desmarcar_pronto", PRONTO_BTN);
+            else textoCentro(b, "ESTOU PRONTO", PRONTO_BTN[0], PRONTO_BTN[1] + 15, PRONTO_BTN[2], 2.0f, INK);
         } else {
             texto(b, "+ TESTE", TESTE[0] + 40, TESTE[1] + 15, 1.9f, GOLD, false);
         }
