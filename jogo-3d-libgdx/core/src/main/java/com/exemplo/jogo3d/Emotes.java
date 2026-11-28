@@ -19,7 +19,12 @@ final class Emotes {
      * Espaço sem ícone mostra o rótulo: o nome do arquivo do emote, ou o nome da referência se ainda não há arquivo.
      */
     static final String[] ICONES = {"emote_danca", null, "emote_vitoria", "emote_desafio", null, null, "emote_saudacao", null};
-    static final String[] ROTULOS = {null, "Loucura", null, null, "Flexão", "Choro", null, "Aplaudir"};
+    static final String[] ROTULOS = {null, "Loucura", null, null, "Flexão", "Bandeirão", null, "Aplaudir"};
+    /**
+     * Espaço do BANDEIRÃO SEM LIMITES (o antigo "Choro", que nunca teve animação). Não usa clipe: é uma sequência
+     * própria ({@link BandeiraoEmote}) e só funciona na partida, onde a bandeira pode ser cravada.
+     */
+    static final int ESPACO_BANDEIRAO = 5;
 
     /**
      * Clipe de cada espaço (nome no modelo) ou null = ainda sem arquivo. Associação provisória pelos nomes dos
@@ -50,6 +55,11 @@ final class Emotes {
     private boolean aberta;
     private int restantes;                               // repetições que faltam do emote atual
     private boolean emoteAtivo;
+    /** A roda foi aberta na partida: o BANDEIRÃO fica disponível (no lobby, o espaço fica apagado). */
+    private boolean naPartida;
+
+    /** Marca se a roda está sendo usada na partida (libera o BANDEIRÃO) ou no lobby. */
+    void naPartida(boolean v) { naPartida = v; }
 
     /** Carrega a roda e a fonte (uma vez). */
     private void carregar() {
@@ -147,7 +157,8 @@ final class Emotes {
             double rad = Math.toRadians(i * ANG_SLOT);
             float rx = cx + (float) Math.sin(rad) * raio * 0.66f;
             float ry = cy + (float) Math.cos(rad) * raio * 0.66f;
-            float alfa = a * (CLIPES[i] != null ? 1f : 0.45f);
+            boolean disponivel = CLIPES[i] != null || (i == ESPACO_BANDEIRAO && naPartida);
+            float alfa = a * (disponivel ? 1f : 0.45f);
             if (icones[i] != null) {
                 // ícone: cabe numa caixa quadrada, sem distorcer
                 Texture t = icones[i];

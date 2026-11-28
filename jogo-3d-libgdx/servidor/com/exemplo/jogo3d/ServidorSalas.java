@@ -44,6 +44,13 @@ public final class ServidorSalas {
     private final java.util.Map<String, java.util.Map<String, String>> estados = new java.util.HashMap<>();
     /** Danos pendentes para cada jogador, por código e nome ("tipo;de;valor" — D = levou dano). */
     private final java.util.Map<String, java.util.List<String>> eventos = new java.util.HashMap<>();
+    /** Bandeirões por sala: dono → "id;x;z;yaw;momento". Um por jogador. */
+    private final java.util.Map<String, java.util.Map<String, String>> bandeiras = new java.util.HashMap<>();
+    private long bandeiraSeq = 0;
+    /** Tempo que o bandeirão fica no mapa (ms), pelo relógio do servidor. */
+    static long DURACAO_BANDEIRA_MS = 30_000L;
+    /** Limite do mapa para aceitar um bandeirão (m, a partir do centro). */
+    static final float LIMITE_MAPA = 2000f;
     private ServerSocket servidor;
     private HttpServer http;
 
@@ -146,6 +153,7 @@ public final class ServidorSalas {
                     case "INICIAR": return iniciar(p);
                     case "SYNC": return sync(p);
                     case "DANO": return dano(p);
+                    case "BANDEIRA": return bandeira(p);
                     default: return "ERRO\tPEDIDO_DESCONHECIDO";
                 }
             }
@@ -221,7 +229,12 @@ public final class ServidorSalas {
         Sala.Erro e = s.sair(p[2]);
         java.util.Map<String, String> sala = estados.get(p[1]);
         if (sala != null) sala.remove(p[2]);
-        if (e == Sala.Erro.NENHUM && s.ocupados() == 0) salas.fechar(s.codigo);   // sala vazia: fecha
+        java.util.Map<String, String> mapaBandeiras = bandeiras.get(p[1]);
+        if (mapaBandeiras != null) mapaBandeiras.remove(p[2]);   // quem sai leva o bandeirão dele
+        if (e == Sala.Erro.NENHUM && s.ocupados() == 0) {        // sala vazia: fecha
+            salas.fechar(s.codigo);
+            bandeiras.remove(s.codigo);
+        }
         return resultado(e);
     }
 
@@ -255,7 +268,50 @@ public final class ServidorSalas {
             }
             fila.clear();
         }
-        return "OK\t" + outros + "\t" + ev;
+        return "OK\t" + outros + "\t" + ev + "\t" + bandeirasVivas(codigo);
+    }
+
+    /** Bandeirões ainda no mapa: "id;dono;x;z;yaw;restanteMs". Os vencidos saem do registro aqui. */
+    private String bandeirasVivas(String codigo) {
+        java.util.Map<String, String> mapa = bandeiras.get(codigo);
+        StringBuilder fl = new StringBuilder();
+        if (mapa == null) return "";
+        long agora = System.currentTimeMillis();
+        java.util.Iterator<java.util.Map.Entry<String, String>> it = mapa.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<String, String> e = it.next();
+            String[] c = e.getValue().split(";", -1);   // id, x, z, yaw, momento em que foi cravado
+            long restante = DURACAO_BANDEIRA_MS - (agora - Long.parseLong(c[4]));
+            if (restante <= 0) {
+                it.remove();
+                continue;
+            }
+            if (fl.length() > 0) fl.append('|');
+            fl.append(c[0]).append(';').append(e.getKey()).append(';').append(c[1]).append(';').append(c[2])
+                    .append(';').append(c[3]).append(';').append(restante);
+        }
+        return fl.toString();
+    }
+
+    /**
+     * BANDEIRA codigo dono x z yaw: o jogador crava o bandeirão. Cada jogador tem um só: o novo substitui o anterior
+     * dele, e os outros jogadores não são afetados. A contagem de {@link #DURACAO_BANDEIRA_MS} começa aqui, pelo
+     * relógio do servidor. Resposta: "OK\tid".
+     */
+    private String bandeira(String[] p) {
+        Sala s = salas.buscar(p[1]);
+        if (s == null) return "ERRO\tCODIGO_INVALIDO";
+        String dono = p[2];
+        if (!nomeValido(dono)) return "ERRO\tNOME_INVALIDO";
+        java.util.Map<String, String> sala = estados.get(p[1]);
+        if (sala == null || !sala.containsKey(dono)) return "ERRO\tNAO_NA_PARTIDA";
+        float x = Float.parseFloat(p[3]), z = Float.parseFloat(p[4]), yaw = Float.parseFloat(p[5]);
+        if (!Float.isFinite(x) || !Float.isFinite(z) || !Float.isFinite(yaw)) return "ERRO\tDADOS_INVALIDOS";
+        if (Math.abs(x) > LIMITE_MAPA || Math.abs(z) > LIMITE_MAPA) return "ERRO\tFORA_DO_MAPA";
+        long id = ++bandeiraSeq;
+        bandeiras.computeIfAbsent(p[1], k -> new java.util.HashMap<>())
+                .put(dono, id + ";" + x + ";" + z + ";" + yaw + ";" + System.currentTimeMillis());
+        return "OK\t" + id;
     }
 
     /** Campo inteiro opcional do pedido; qualquer valor que não seja inteiro vira o padrão (protege o formato). */

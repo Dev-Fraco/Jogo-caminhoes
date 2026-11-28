@@ -167,6 +167,8 @@ final class Enemy {
     boolean remoto;
     /** Remoto: último contador de emote visto do dono (-1 = ainda não sincronizou). */
     private int emoteSeqVisto = -1;
+    /** Remoto: sequência do BANDEIRÃO em andamento (pose e bandeira na mão); criada só quando usada. */
+    private BandeiraoEmote emoteBandeirao;
     /** Remoto: emote em execução (tempo decorrido e duração total); -1 = nenhum. */
     private float emoteT = -1f, emoteFim;
     boolean dummy;          // boneco de treino: parado, não atira e não morre
@@ -588,11 +590,25 @@ final class Enemy {
         health = vidaAgora;
     }
 
+    /** Remoto: a bandeira que este personagem carrega agora (ou null). Desenhada junto com o personagem. */
+    BandeiraoModelo bandeiraNaMao() {
+        return emoteBandeirao != null ? emoteBandeirao.bandeiraVisivel() : null;
+    }
+
+    /** Remoto: libera a bandeira na mão ao sair da partida. */
+    void liberarBandeira() {
+        if (emoteBandeirao != null) emoteBandeirao.dispose();
+    }
+
     /** Jogador remoto: pousa no chão e atualiza o corpo (a IA não roda). */
     void visualRemoto(World w, float dt) {
         pos.y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
         anim.update(dt);
+        if (emoteBandeirao != null && emoteBandeirao.ativo()) {
+            if (state == State.DEAD) emoteBandeirao.cancelar();
+            else emoteBandeirao.atualizar(dt, inst, inst.transform, BandeiraoRegistro.VENTO);   // pose e bandeira na mão
+        }
         if (emoteT >= 0f) {   // emote do dono: repete o número de vezes certo e volta ao Idle
             emoteT += dt;
             if (state == State.DEAD) emoteT = -1f;
@@ -617,6 +633,11 @@ final class Enemy {
         if (seq == emoteSeqVisto) return;
         emoteSeqVisto = seq;
         if (state == State.DEAD || idx < 0 || idx >= Emotes.CLIPES.length) return;
+        if (idx == Emotes.ESPACO_BANDEIRAO) {   // BANDEIRÃO: sequência própria (pose e bandeira na mão)
+            if (emoteBandeirao == null) emoteBandeirao = new BandeiraoEmote();
+            emoteBandeirao.iniciar();
+            return;
+        }
         String c = Emotes.CLIPES[idx];
         if (c == null) return;
         com.badlogic.gdx.graphics.g3d.model.Animation a = inst.getAnimation(c);

@@ -21,6 +21,8 @@ final class PartidaOnline {
     /** Último emote deste jogador: o contador sobe a cada emote, para o outro aparelho saber que é novo. */
     private volatile int emoteSeq, emoteIdx = -1;
     private volatile List<SalaRede.Jogador> outros = new ArrayList<>();
+    private volatile List<SalaRede.Bandeira> bandeiras = new ArrayList<>();
+    private final List<float[]> pedidosBandeira = new ArrayList<>();   // {x, z, yaw} a cravar no servidor
     private final List<String[]> danosRecebidos = new ArrayList<>();   // fila lida pelo jogo
     private final List<String[]> danosParaEnviar = new ArrayList<>();  // {alvo, valor}
     private volatile String aviso = "";
@@ -56,6 +58,16 @@ final class PartidaOnline {
     /** Último estado recebido dos outros jogadores. */
     List<SalaRede.Jogador> outros() { return outros; }
 
+    /** Bandeirões que estão no mapa agora (última sincronização). */
+    List<SalaRede.Bandeira> bandeiras() { return bandeiras; }
+
+    /** Pede ao servidor para cravar o bandeirão deste jogador nesta posição (feito pela thread de rede). */
+    void pedirBandeira(float x, float z, float yaw) {
+        synchronized (pedidosBandeira) {
+            pedidosBandeira.add(new float[]{x, z, yaw});
+        }
+    }
+
     /** Danos recebidos desde a última leitura: {de, valor}. Lidos pelo jogo. */
     List<String[]> danosRecebidos() {
         synchronized (danosRecebidos) {
@@ -81,8 +93,21 @@ final class PartidaOnline {
                         danosParaEnviar.clear();
                     }
                     for (String[] d : enviar) SalaRede.dano(codigo, nome, d[0], Float.parseFloat(d[1]));
+                    List<float[]> cravar;
+                    synchronized (pedidosBandeira) {
+                        cravar = new ArrayList<>(pedidosBandeira);
+                        pedidosBandeira.clear();
+                    }
+                    for (float[] b : cravar) {   // uma recusa do servidor não pode derrubar a sincronização
+                        try {
+                            SalaRede.colocarBandeira(codigo, nome, b[0], b[1], b[2]);
+                        } catch (SalaRede.Falha recusado) {
+                            aviso = recusado.getMessage();
+                        }
+                    }
                     SalaRede.Sincronia s = SalaRede.sincronizar(codigo, nome, x, z, yaw, vivo, vida, emoteSeq, emoteIdx);
                     outros = s.outros;
+                    bandeiras = s.bandeiras;
                     if (!s.danos.isEmpty()) {
                         synchronized (danosRecebidos) {
                             for (String[] d : s.danos) danosRecebidos.add(d);

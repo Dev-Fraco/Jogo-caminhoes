@@ -193,6 +193,48 @@ public class SalaRedeTests {
         check("Luz vê o Bento sem emote (contador 0)", s1.outros.size() == 1 && s1.outros.get(0).emoteSeq == 0,
                 "");
 
+        System.out.println("== BANDEIRÃO: um por jogador, some sozinho e sai com o dono ==");
+        SalaRede.Sincronia bandAna = SalaRede.sincronizar(cp, "Luz", 0f, 0f, 0f, true, 100f);
+        check("sem bandeirões no início", bandAna.bandeiras.isEmpty(), "");
+        long b1 = SalaRede.colocarBandeira(cp, "Luz", 4f, 6f, 1.2f);
+        long b2 = SalaRede.colocarBandeira(cp, "Luz", 5f, 7f, 0.4f);
+        check("o segundo bandeirão da Luz tem id maior", b2 > b1, b1 + " < " + b2);
+        SalaRede.Sincronia vistoPeloBento = SalaRede.sincronizar(cp, "Bento", -4f, 7f, 0.25f, true, 75f);
+        check("só o último bandeirão da Luz fica no mapa (o primeiro foi substituído)",
+                vistoPeloBento.bandeiras.size() == 1 && vistoPeloBento.bandeiras.get(0).id == b2,
+                vistoPeloBento.bandeiras.size() + " bandeirões");
+        check("o bandeirão traz dono, posição e tempo restante do servidor",
+                "Luz".equals(vistoPeloBento.bandeiras.get(0).dono)
+                        && Math.abs(vistoPeloBento.bandeiras.get(0).x - 5f) < 1e-3f
+                        && vistoPeloBento.bandeiras.get(0).restanteMs > 29000L
+                        && vistoPeloBento.bandeiras.get(0).restanteMs <= 30000L,
+                String.valueOf(vistoPeloBento.bandeiras.isEmpty() ? -1 : vistoPeloBento.bandeiras.get(0).restanteMs));
+        long b3 = SalaRede.colocarBandeira(cp, "Bento", -4f, 7f, 0f);
+        SalaRede.Sincronia ambos = SalaRede.sincronizar(cp, "Luz", 0f, 0f, 0f, true, 100f);
+        check("cada jogador tem o seu: Luz e Bento juntos no mapa", ambos.bandeiras.size() == 2, ambos.bandeiras.size() + "");
+        check("bandeirão com número inválido é recusado",
+                "DADOS_INVALIDOS".equals(motivo(() -> SalaRede.colocarBandeira(cp, "Luz", Float.NaN, 0f, 0f))), "");
+        check("quem não está na partida não crava bandeirão",
+                "NAO_NA_PARTIDA".equals(motivo(() -> SalaRede.colocarBandeira(cp, "Fantasma", 0f, 0f, 0f))), "");
+        check("bandeirão fora do mapa é recusado",
+                "FORA_DO_MAPA".equals(motivo(() -> SalaRede.colocarBandeira(cp, "Luz", 1e6f, 0f, 0f))), "");
+        SalaRede.sair(cp, "Bento");
+        SalaRede.Sincronia depoisDeSair = SalaRede.sincronizar(cp, "Luz", 0f, 0f, 0f, true, 100f);
+        check("quem sai leva o bandeirão dele: só o da Luz continua",
+                depoisDeSair.bandeiras.size() == 1 && "Luz".equals(depoisDeSair.bandeiras.get(0).dono), "");
+        long velhoTempo = ServidorSalas.DURACAO_BANDEIRA_MS;
+        ServidorSalas.DURACAO_BANDEIRA_MS = 400L;
+        SalaRede.colocarBandeira(cp, "Luz", 2f, 2f, 0f);
+        try {
+            Thread.sleep(700);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+        SalaRede.Sincronia vencido = SalaRede.sincronizar(cp, "Luz", 0f, 0f, 0f, true, 100f);
+        ServidorSalas.DURACAO_BANDEIRA_MS = velhoTempo;
+        check("o bandeirão some sozinho quando o tempo do servidor acaba", vencido.bandeiras.isEmpty(),
+                vencido.bandeiras.size() + " ainda no mapa");
+
         System.out.println("== Mensagens de erro para o jogador ==");
         check("SALA_CHEIA vira mensagem em português", SalaUi.mensagemFalha("SALA_CHEIA").contains("cheia"), "");
         check("SEM_CONEXAO explica o que verificar", SalaUi.mensagemFalha("SEM_CONEXAO").contains("conexão"), "");

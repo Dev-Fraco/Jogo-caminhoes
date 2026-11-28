@@ -92,6 +92,32 @@ final class SalaRede {
         ok(pedir("INICIAR", codigo, quem));
     }
 
+    /** Um bandeirão cravado, como o servidor informa: id, dono, posição, orientação e tempo que ainda falta (ms). */
+    static final class Bandeira {
+        final long id;
+        final String dono;
+        final float x, z, yaw;
+        final long restanteMs;
+
+        Bandeira(long id, String dono, float x, float z, float yaw, long restanteMs) {
+            this.id = id;
+            this.dono = dono;
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+            this.restanteMs = restanteMs;
+        }
+    }
+
+    /**
+     * Crava o bandeirão deste jogador no servidor. Devolve o id; o servidor substitui o bandeirão anterior
+     * dele e conta os 30 segundos pelo próprio relógio.
+     */
+    static long colocarBandeira(String codigo, String nome, float x, float z, float yaw) {
+        return Long.parseLong(ok(pedir("BANDEIRA", codigo, nome, String.valueOf(x), String.valueOf(z),
+                String.valueOf(yaw))).get(0));
+    }
+
     /** Um jogador como vem na sincronização: nome, posição, orientação, se está vivo e a vida. */
     static final class Jogador {
         final String nome;
@@ -120,6 +146,8 @@ final class SalaRede {
     static final class Sincronia {
         final java.util.List<Jogador> outros = new java.util.ArrayList<>();
         final java.util.List<String[]> danos = new java.util.ArrayList<>();   // {de, valor}
+        /** Bandeirões ainda no mapa (todos da sala, inclusive os deste jogador). */
+        final java.util.List<Bandeira> bandeiras = new java.util.ArrayList<>();
     }
 
     /** Envia o próprio estado e recebe o dos outros jogadores e os danos pendentes. */
@@ -149,6 +177,14 @@ final class SalaRede {
             for (String reg : ev.split("\\|")) {
                 String[] c = reg.split(";", -1);
                 if ("D".equals(c[0])) s.danos.add(new String[]{c[1], c[2]});
+            }
+        }
+        String bands = r.size() > 2 ? r.get(2) : "";   // servidor antigo não manda este campo
+        if (!bands.isEmpty()) {
+            for (String reg : bands.split("\\|")) {
+                String[] c = reg.split(";", -1);
+                s.bandeiras.add(new Bandeira(Long.parseLong(c[0]), c[1], Float.parseFloat(c[2]), Float.parseFloat(c[3]),
+                        Float.parseFloat(c[4]), Long.parseLong(c[5])));
             }
         }
         return s;
