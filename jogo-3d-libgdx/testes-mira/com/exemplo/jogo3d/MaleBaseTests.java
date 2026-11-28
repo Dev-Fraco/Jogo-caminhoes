@@ -72,8 +72,9 @@ public class MaleBaseTests extends ApplicationAdapter {
         System.out.println("== Malha (altura e partes) ==");
         ModelData d = ModelIO.read(Gdx.files.internal("models/male/male.mdl"));
         float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        int vertices = 0, nonFinite = 0;
+        int vertices = 0, nonFinite = 0, triangulos = 0;
         for (ModelMesh mesh : d.meshes) {
+            for (ModelMeshPart part : mesh.parts) triangulos += part.indices.length / 3;
             int stride = 0, posOff = -1, off = 0;
             for (VertexAttribute a : mesh.attributes) {
                 if (a.usage == com.badlogic.gdx.graphics.VertexAttributes.Usage.Position) posOff = off;
@@ -90,7 +91,8 @@ public class MaleBaseTests extends ApplicationAdapter {
             }
         }
         float altura = maxY - minY;
-        check("a malha tem vértices válidos", vertices > 50000 && nonFinite == 0, vertices + " vértices, " + nonFinite + " inválidos");
+        check("a malha tem vértices válidos", vertices > 10000 && nonFinite == 0, vertices + " vértices, " + nonFinite + " inválidos");
+        check("triângulos dentro do orçamento para celular (até 40 mil)", triangulos <= 40000, triangulos + " triângulos");
         check("altura da malha 1,73 m (tolerância de 2 cm)", altura > 1.71f && altura < 1.75f, String.format("%.3f m", altura));
     }
 

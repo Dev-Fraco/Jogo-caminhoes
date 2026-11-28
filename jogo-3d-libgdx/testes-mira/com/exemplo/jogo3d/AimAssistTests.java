@@ -184,17 +184,18 @@ public class AimAssistTests {
             StringBuilder tab = new StringBuilder();
             boolean monotona = true;
             for (int k = 0; k < limiares.length; k++) {
-                tab.append(String.format("%.1f°→%.0f%%  ", limiares[k], fracoes[k] * 100f));
+                tab.append(String.format("%.1f°→%.3f  ", limiares[k], fracoes[k]));
                 if (k > 0 && fracoes[k] + 1e-3f < fracoes[k - 1]) monotona = false;
             }
             System.out.println("    resistência por distância acima do abdômen: " + tab);
             check("o arrasto alcança todas as distâncias de teste", alcancou, "chegou a " + prox + " de " + limiares.length);
             check("resistência cresce com a distância (sem queda)", monotona, "");
-            check("a resistência fica no teto de 95% (o capa é possível)", alcancou && fracoes[limiares.length - 1] <= 0.951f,
-                    String.format("%.1f%%", fracoes[limiares.length - 1] * 100f));
+            check("a resistência fica no valor configurado (o capa é possível)",
+                    alcancou && fracoes[limiares.length - 1] <= AimTuning.limiteResistenciaVertical + 1e-3f,
+                    String.format("%.3f de %.3f", fracoes[limiares.length - 1], AimTuning.limiteResistenciaVertical));
             check("resistência é progressiva: no primeiro limiar é fraca, perto do teto é forte",
                     alcancou && fracoes[0] < 0.35f && fracoes[limiares.length - 1] > 0.8f,
-                    String.format("%.0f%% → %.0f%%", fracoes[0] * 100f, fracoes[limiares.length - 1] * 100f));
+                    String.format("%.3f → %.3f", fracoes[0], fracoes[limiares.length - 1]));
         }
 
         System.out.println("== Grupo 2b: a força aponta para o abdômen em todas as posições ==");
@@ -291,8 +292,8 @@ public class AimAssistTests {
                     pitch = s.pitch;
                 }
                 float liquido = (float) Math.toDegrees(subido);
-                System.out.printf("    arrasto de %.0f°: subiu %.2f° líquidos (%.0f%% resistidos), maior variação entre quadros %.3f°%n",
-                        total, liquido, (1f - liquido / total) * 100f, Math.toDegrees(maxSalto));
+                System.out.printf("    arrasto de %.0f°: subiu %.2f° líquidos (resistência efetiva %.3f), maior variação entre quadros %.3f°%n",
+                        total, liquido, 1f - liquido / total, Math.toDegrees(maxSalto));
                 check(String.format("arrasto de %.0f°: sobe alguma coisa e a variação por quadro é suave", total),
                         liquido > 0f && Math.toDegrees(maxSalto) < 1.5f, "");
             }
