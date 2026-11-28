@@ -39,10 +39,10 @@ final class BandeiraoPose {
             {8, 0, 20, 25, 15, 25, 0, 0, 0, 0},
             // 2 retirada: braço direito alcança as costas, a mão esquerda ajuda
             {-6, 0, 75, 60, -20, -40, 0, 0, 0, 0},
-            // 3 erguer: braços sobem à frente segurando o mastro
-            {0, 0, -95, -30, -95, -30, 0, 0, 0, 0},
-            // 4 fincar: tronco e coxas para a frente, joelhos dobrados
-            {25, 10, -75, -25, -75, -25, 35, -60, 35, -60},
+            // 3 erguer: braços à frente, na altura do peito, segurando o mastro
+            {0, 0, -70, -60, -70, -60, 0, 0, 0, 0},
+            // 4 fincar: tronco e coxas para a frente, joelhos dobrados, mastro descendo até o chão
+            {25, 10, -55, -35, -55, -35, 35, -60, 35, -60},
             // 5 soltar: volta à postura normal
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
     };

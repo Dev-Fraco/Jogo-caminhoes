@@ -1172,6 +1172,12 @@ public class Main extends ApplicationAdapter {
 
         emotes.draw(batch, w, h);                 // roda de emotes por cima da partida (quando aberta)
         batch.begin();
+        if (avisoBandeiraoT > 0f) {   // aviso do bandeirão (ponto recusado)
+            font.setColor(1f, 0.85f, 0.3f, 1f);
+            layout.setText(font, avisoBandeirao);
+            font.draw(batch, avisoBandeirao, (w - layout.width) / 2f, h * 0.62f);
+            font.setColor(1f, 1f, 1f, 1f);
+        }
         if (UpdateChecker.available()) {
             font.setColor(0.6f, 0.1f, 0.05f, 1f);
             String msg = "Nova versão " + UpdateChecker.latestBuild() + " disponível: toque aqui para baixar";
@@ -1259,6 +1265,9 @@ public class Main extends ApplicationAdapter {
     /** Modo solo (sem rede): os bandeirões ficam numa lista local, com o mesmo tempo de 30 s. */
     private final java.util.List<SalaRede.Bandeira> bandeirasSolo = new java.util.ArrayList<>();
     private long bandeiraSoloSeq = 0;
+    /** Aviso curto na tela (ex.: ponto recusado para cravar), some sozinho. */
+    private String avisoBandeirao = "";
+    private float avisoBandeiraoT;
 
     /** Começa o BANDEIRÃO. Ignora pedido repetido enquanto o emote está em andamento. */
     private void iniciarBandeirao() {
@@ -1279,6 +1288,7 @@ public class Main extends ApplicationAdapter {
             if (cravou) cravarBandeira();
         }
         bandeiras.atualizar(dt);
+        if (avisoBandeiraoT > 0f) avisoBandeiraoT -= dt;
         if (partidaRede != null) {
             bandeiras.sincronizar(partidaRede.bandeiras(), world);   // o servidor manda a lista e o tempo
         } else {
@@ -1299,7 +1309,11 @@ public class Main extends ApplicationAdapter {
     private void cravarBandeira() {
         float f = player.facing;
         float x = player.pos.x + (float) Math.sin(f) * 0.8f, z = player.pos.z + (float) Math.cos(f) * 0.8f;
-        if (!BandeiraoColocacao.valido(world, x, z)) return;
+        if (!BandeiraoColocacao.valido(world, x, z)) {
+            avisoBandeirao = "Não dá para cravar o bandeirão aqui";
+            avisoBandeiraoT = 2.5f;
+            return;
+        }
         float yaw = f + MathUtils.PI;   // a frente da bandeira olha para o personagem
         if (partidaRede != null) {
             partidaRede.pedirBandeira(x, z, yaw);

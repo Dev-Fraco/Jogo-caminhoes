@@ -124,6 +124,8 @@ public class BandeiraoTests extends ApplicationAdapter {
         check("cancelar (morte, por exemplo) para o emote na hora", !e.ativo() && e.bandeiraVisivel() == null, "");
         e.dispose();
 
+        testesDeTerreno();
+
         System.out.println("== Registro dos bandeirões no mapa ==");
         BandeiraoRegistro reg = new BandeiraoRegistro();
         List<SalaRede.Bandeira> lista = new ArrayList<>();
@@ -140,6 +142,38 @@ public class BandeiraoTests extends ApplicationAdapter {
         reg.sincronizar(lista, null);
         reg.limpar();
         check("limpar remove tudo", reg.quantos() == 0, "");
+    }
+
+    static void testesDeTerreno() {
+        System.out.println("== Colocação no terreno (mapa real) ==");
+        World w = new World();
+        int bons = 0, recusados = 0;
+        for (float x = -60f; x <= 60f; x += 3f) {
+            for (float z = -60f; z <= 60f; z += 3f) {
+                if (BandeiraoColocacao.valido(w, x, z)) bons++;
+                else recusados++;
+            }
+        }
+        check("há chão válido para cravar no mapa", bons > 0, bons + " pontos válidos");
+        check("há pontos recusados (inclinação ou casa)", recusados > 0, recusados + " recusados");
+        // um ponto válido: o mastro fica com a base no chão (mesma altura usada no mapa)
+        float xb = Float.NaN, zb = Float.NaN;
+        outer:
+        for (float x = -60f; x <= 60f; x += 3f) {
+            for (float z = -60f; z <= 60f; z += 3f) {
+                if (BandeiraoColocacao.valido(w, x, z)) { xb = x; zb = z; break outer; }
+            }
+        }
+        if (!Float.isNaN(xb)) {
+            float alturaCentro = w.groundAt(xb, zb);
+            float maiorDesnivel = 0f;
+            for (float[] d : new float[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                maiorDesnivel = Math.max(maiorDesnivel,
+                        Math.abs(w.groundAt(xb + d[0] * BandeiraoColocacao.RAIO_BASE, zb + d[1] * BandeiraoColocacao.RAIO_BASE) - alturaCentro));
+            }
+            check("ponto aceito tem desnível da base dentro do limite", maiorDesnivel <= BandeiraoColocacao.DESNIVEL_MAX + 1e-4f,
+                    String.format("%.3f m", maiorDesnivel));
+        }
     }
 
     static float angulo(ModelInstance corpo, String osso) {

@@ -85,7 +85,7 @@ final class BandeiraoEmote {
                 posicionarNas(corpo, mundoCorpo, "Hips", COSTAS, vento, 0f);
             } else if (!plantou) {
                 float desdobrado = (t - DESDOBRAR) / DURACAO_DESDOBRAR;
-                posicionarNas(corpo, mundoCorpo, "RightHand", MAO_OFFSET, vento, desdobrado);
+                posicionarNaMao(corpo, mundoCorpo, vento, desdobrado);
             } else {
                 mostrarBandeira = false;   // cravada: quem mostra é o mapa (estado da partida)
             }
@@ -111,6 +111,41 @@ final class BandeiraoEmote {
         COSTAS.setToTranslation(0f, 0.12f, -0.2f).rotate(Vector3.X, -20f);
         MAO_OFFSET.setToTranslation(0f, -0.1f, 0f);
     }
+
+    /**
+     * Mastro na mão direita: a mão segura o mastro a 0,3 m da base, e o mastro fica vertical, de frente para
+     * a direção em que o personagem olha. Não herda a rotação do osso (que gira com o braço).
+     */
+    private void posicionarNaMao(ModelInstance corpo, Matrix4 mundoCorpo, float vento, float desdobrado) {
+        Node mao = corpo.getNode("RightHand");
+        if (mao == null) return;
+        Node peito = corpo.getNode("Spine2");
+        if (peito == null) return;
+        mundo.set(mundoCorpo).mul(mao.globalTransform);
+        mundo.getTranslation(v);                       // altura da mão (pega o mastro)
+        float alturaMao = v.y;
+        frente.set(0f, 0f, 1f);
+        mundoCorpo.getRotation(quat);
+        quat.transform(frente);                        // direção para onde o personagem olha
+        // mastro à frente do peito, no meio das duas mãos: as duas pegam nele
+        mundo.set(mundoCorpo).mul(peito.globalTransform);
+        mundo.getTranslation(v);
+        v.x += frente.x * DISTANCIA_PEITO;
+        v.z += frente.z * DISTANCIA_PEITO;
+        v.y = alturaMao - ALTURA_NA_MAO;               // base do mastro, 0,3 m abaixo da pegada
+        float yaw = MathUtils.atan2(frente.x, frente.z) * MathUtils.radiansToDegrees;
+        mundo.setToTranslation(v).rotate(Vector3.Y, yaw);
+        bandeira.posicionar(mundo);
+        bandeira.atualizar(t, vento, MathUtils.clamp(desdobrado, 0f, 1f));
+        mostrarBandeira = true;
+    }
+
+    /** Altura (m) da mão acima da base do mastro, na pegada. */
+    static final float ALTURA_NA_MAO = 0.3f;
+    /** Distância (m) do peito até o mastro, para as duas mãos segurarem nele. */
+    static final float DISTANCIA_PEITO = 0.38f;
+    private final Vector3 v = new Vector3(), frente = new Vector3();
+    private final com.badlogic.gdx.math.Quaternion quat = new com.badlogic.gdx.math.Quaternion();
 
     private void posicionarNas(ModelInstance corpo, Matrix4 mundoCorpo, String osso, Matrix4 deslocamento,
                                float vento, float desdobrado) {
