@@ -14,7 +14,7 @@ final class RedeConfig {
      * Endereço do servidor de salas que vem no APK (ex.: https://sem-limites-salas.onrender.com).
      * Vazio até o servidor existir. Quem tiver outro servidor pode trocar pelo botão SERVIDOR do menu.
      */
-    static final String ENDERECO_PADRAO = "";
+    static final String ENDERECO_PADRAO = "https://sem-limites-salas.onrender.com";
 
     private static boolean carregado;
     private static String host = "";
