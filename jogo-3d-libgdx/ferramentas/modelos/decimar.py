@@ -34,8 +34,17 @@ def reduzir_malha(mesh, manter, minimo):
         pos = P[:, :3]
         n_tri = len(T)
         if n_tri > 0 and alvo < total:
+            # Solda os vértices de mesma posição (costuras de UV e de normal) antes de simplificar. Sem isso, o
+            # simplificador trata cada costura como borda e abre buracos na malha.
+            _, rep, inv = np.unique(np.round(pos, 6), axis=0, return_index=True, return_inverse=True)
+            inv = inv.ravel()
+            pos_w = pos[rep]
+            T_w = inv[T]
+            # triângulos que ficaram com dois vértices iguais depois de soldar são descartados
+            ok = (T_w[:, 0] != T_w[:, 1]) & (T_w[:, 1] != T_w[:, 2]) & (T_w[:, 0] != T_w[:, 2])
+            T_w = T_w[ok]
             fracao = max(0.0, min(0.99, 1.0 - (alvo * n_tri / total) / n_tri))
-            pts, tris = fast_simplification.simplify(pos, T, target_reduction=fracao)
+            pts, tris = fast_simplification.simplify(pos_w, T_w, target_reduction=fracao)
         else:
             pts, tris = pos, T
         _, nn = cKDTree(pos).query(pts)
