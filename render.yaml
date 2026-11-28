@@ -1,0 +1,8 @@
+# Configuração para o Render (plano gratuito): um serviço web que roda o servidor de salas.
+services:
+  - type: web
+    name: sem-limites-salas
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /

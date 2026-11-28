@@ -10,6 +10,11 @@ import java.util.Random;
  */
 final class RedeConfig {
     static final String PREFS = "rede_v1";
+    /**
+     * Endereço do servidor de salas que vem no APK (ex.: https://sem-limites-salas.onrender.com).
+     * Vazio até o servidor existir. Quem tiver outro servidor pode trocar pelo botão SERVIDOR do menu.
+     */
+    static final String ENDERECO_PADRAO = "";
 
     private static boolean carregado;
     private static String host = "";
@@ -29,10 +34,10 @@ final class RedeConfig {
         }
     }
 
-    /** Endereço do servidor (vazio = não configurado). */
+    /** Endereço do servidor (o configurado no menu, ou o padrão do APK; vazio = não configurado). */
     static String host() {
         carregar();
-        return host;
+        return host == null || host.isEmpty() ? ENDERECO_PADRAO : host;
     }
 
     static void setHost(String novo) {

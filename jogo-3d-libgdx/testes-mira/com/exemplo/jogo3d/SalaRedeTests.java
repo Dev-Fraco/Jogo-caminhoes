@@ -142,6 +142,24 @@ public class SalaRedeTests {
         fim.sinalizarFechada();
         check("sinalizar fechada é visível para a tela", fim.fechada(), "");
 
+        System.out.println("== Mesmas regras por HTTP (hospedagem gratuita) ==");
+        ServidorSalas web = ServidorSalas.http(0);
+        web.iniciar();
+        String enderecoAntigo = SalaRede.host;
+        int portaAntiga = SalaRede.porta;
+        SalaRede.host = "http://127.0.0.1:" + web.porta();
+        String ch = SalaRede.criar(2, 2, "Mapa", "Web1");
+        check("por HTTP: criar devolve um código", ch.matches("\\d{6}"), ch);
+        int[] wb = SalaRede.entrar(ch, "Web2");
+        check("por HTTP: entrar coloca na equipe B", wb[0] == Sala.B, "");
+        SalaRede.pronto(ch, "Web2", true);
+        check("por HTTP: estado mostra os dois", "Web2".equals(SalaRede.estado(ch).nomes[Sala.B][0]), "");
+        String semSala = motivo(() -> SalaRede.estado("000000"));
+        check("por HTTP: erro de negócio chega igual", "CODIGO_INVALIDO".equals(semSala), "");
+        web.fechar();
+        SalaRede.host = enderecoAntigo;
+        SalaRede.porta = portaAntiga;
+
         System.out.println("== Mensagens de erro para o jogador ==");
         check("SALA_CHEIA vira mensagem em português", SalaUi.mensagemFalha("SALA_CHEIA").contains("cheia"), "");
         check("SEM_CONEXAO explica o que verificar", SalaUi.mensagemFalha("SEM_CONEXAO").contains("conexão"), "");

@@ -112,6 +112,30 @@ final class SalaRede {
         return campos;
     }
 
+    /** Pedido por HTTP (POST com a linha no corpo). O endereço é o que está em {@link #host}. */
+    private static String pedirHttp(String linha) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(host).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(tempoLimiteMs);
+            c.setReadTimeout(tempoLimiteMs * 3);   // a hospedagem gratuita pode demorar a acordar
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
+            try (Writer out = new OutputStreamWriter(c.getOutputStream(), StandardCharsets.UTF_8)) {
+                out.write(linha);
+            }
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String resposta = in.readLine();
+                if (resposta == null) throw new Falha("SEM_RESPOSTA");
+                return resposta;
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException e) {
+            throw new Falha("SEM_CONEXAO");
+        }
+    }
+
     /** Envia um pedido e lê a linha de resposta. */
     static String pedir(String... campos) {
         // Um campo com TAB ou quebra de linha partiria o pedido em outros campos: recusa antes de enviar
@@ -121,6 +145,7 @@ final class SalaRede {
             }
         }
         String linha = String.join("\t", campos);
+        if (host.startsWith("http")) return pedirHttp(linha);   // hospedagem (ex.: Render): endereço com http(s)://
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(host, porta), tempoLimiteMs);
             s.setSoTimeout(tempoLimiteMs);

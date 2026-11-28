@@ -5,6 +5,12 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -34,17 +40,60 @@ public final class ServidorSalas {
     static final int NOME_MAX = 16;
 
     private final SalaManager salas = new SalaManager(new Random());
-    private final ServerSocket servidor;
+    private ServerSocket servidor;
+    private HttpServer http;
 
-    /** Abre a porta (0 = qualquer porta livre, útil nos testes). */
+    /** Servidor TCP na porta (0 = qualquer porta livre, útil nos testes). */
     public ServidorSalas(int porta) throws IOException {
         servidor = new ServerSocket(porta);
     }
 
-    public int porta() { return servidor.getLocalPort(); }
+    public int porta() { return servidor != null ? servidor.getLocalPort() : http.getAddress().getPort(); }
 
-    /** Começa a aceitar conexões em segundo plano. */
+    /**
+     * Servidor HTTP (para hospedagem gratuita, como o Render). Cada pedido é um POST com a linha do pedido no
+     * corpo; a resposta é a linha de resposta. GET / responde um texto de verificação.
+     */
+    public static ServidorSalas http(int porta) throws IOException {
+        ServidorSalas s = new ServidorSalas();
+        s.http = HttpServer.create(new InetSocketAddress("0.0.0.0", porta), 0);
+        s.http.createContext("/", new HttpHandler() {
+            @Override public void handle(HttpExchange ex) throws IOException {
+                try (ex) {
+                    byte[] resposta;
+                    int codigo = 200;
+                    if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                        String linha = new String(lerTudo(ex.getRequestBody()), StandardCharsets.UTF_8).trim();
+                        resposta = (s.tratar(linha) + "\n").getBytes(StandardCharsets.UTF_8);
+                    } else {
+                        resposta = "Servidor de salas do SEM LIMITES ativo.\n".getBytes(StandardCharsets.UTF_8);
+                    }
+                    ex.getResponseHeaders().add("Content-Type", "text/plain; charset=utf-8");
+                    ex.sendResponseHeaders(codigo, resposta.length);
+                    ex.getResponseBody().write(resposta);
+                }
+            }
+        });
+        s.http.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        return s;
+    }
+
+    private ServidorSalas() {}
+
+    private static byte[] lerTudo(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] b = new byte[1024];
+        int n;
+        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        return out.toByteArray();
+    }
+
+    /** Começa a aceitar conexões em segundo plano (TCP, ou HTTP quando criado por {@link #http}). */
     public void iniciar() {
+        if (http != null) {
+            http.start();
+            return;
+        }
         Thread aceitar = new Thread(() -> {
             while (!servidor.isClosed()) {
                 try {
@@ -59,7 +108,10 @@ public final class ServidorSalas {
         aceitar.start();
     }
 
-    public void fechar() throws IOException { servidor.close(); }
+    public void fechar() throws IOException {
+        if (http != null) http.stop(0);
+        if (servidor != null) servidor.close();
+    }
 
     private void atender(Socket s) {
         try (s; BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
@@ -176,8 +228,15 @@ public final class ServidorSalas {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        int porta = args.length > 0 ? Integer.parseInt(args[0]) : PORTA_PADRAO;
-        ServidorSalas servidor = new ServidorSalas(porta);
+        // Hospedagem (Render) define a variável PORT e usa HTTP. No celular/PC, TCP na porta do argumento.
+        String portaAmbiente = System.getenv("PORT");
+        ServidorSalas servidor;
+        if (portaAmbiente != null && !portaAmbiente.isEmpty()) {
+            servidor = http(Integer.parseInt(portaAmbiente));
+        } else {
+            int porta = args.length > 0 ? Integer.parseInt(args[0]) : PORTA_PADRAO;
+            servidor = new ServidorSalas(porta);
+        }
         servidor.iniciar();
         System.out.println("Servidor de salas na porta " + servidor.porta() + ". Ctrl+C para parar.");
         Thread.currentThread().join();   // fica no ar até ser interrompido
