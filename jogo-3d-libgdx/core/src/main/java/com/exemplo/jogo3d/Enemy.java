@@ -169,6 +169,9 @@ final class Enemy {
     private int emoteSeqVisto = -1;
     /** Remoto: sequência do BANDEIRÃO em andamento (pose e bandeira na mão); criada só quando usada. */
     private BandeiraoEmote emoteBandeirao;
+    /** Remoto: posição-alvo recebida da rede e se já houve a primeira posição. */
+    private float alvoX, alvoZ, alvoYaw;
+    private boolean temAlvoRemoto;
     /** Remoto: emote em execução (tempo decorrido e duração total); -1 = nenhum. */
     private float emoteT = -1f, emoteFim;
     boolean dummy;          // boneco de treino: parado, não atira e não morre
@@ -579,9 +582,18 @@ final class Enemy {
     /** Leva dano; devolve true se morreu agora. */
     /** Jogador remoto: aplica a posição, a orientação e a vida recebidas. Morre quando o dono avisa. */
     void aplicarRemoto(float px, float pz, float pyaw, boolean vivoAgora, float vidaAgora) {
-        pos.x = px;
-        pos.z = pz;
-        facing = pyaw;
+        // a posição recebida é o alvo: visualRemoto a alcança suavemente (sem o pulo de cada sincronização).
+        // Na primeira vez, ou se o salto for grande (respawn), vai direto.
+        float dx = px - pos.x, dz = pz - pos.z;
+        if (!temAlvoRemoto || dx * dx + dz * dz > 25f) {
+            pos.x = px;
+            pos.z = pz;
+            facing = pyaw;
+            temAlvoRemoto = true;
+        }
+        alvoX = px;
+        alvoZ = pz;
+        alvoYaw = pyaw;
         if (state == State.DEAD) return;
         if (!vivoAgora) {
             damage(Math.max(health, 1f), null);   // o dono morreu: a morte acontece aqui também
@@ -602,6 +614,10 @@ final class Enemy {
 
     /** Jogador remoto: pousa no chão e atualiza o corpo (a IA não roda). */
     void visualRemoto(World w, float dt) {
+        float k = 1f - (float) Math.exp(-dt * 14f);
+        pos.x += (alvoX - pos.x) * k;
+        pos.z += (alvoZ - pos.z) * k;
+        facing += wrap(alvoYaw - facing) * k;
         pos.y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
         anim.update(dt);

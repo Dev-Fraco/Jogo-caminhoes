@@ -231,6 +231,8 @@ final class Enemies {
         for (int i = 0; i < list.size; i++) {
             Enemy e = list.get(i);
             if (e.remoto) {                       // jogador de outro aparelho: só a posição, sem IA
+                float rdx = e.pos.x - cam.position.x, rdz = e.pos.z - cam.position.z;
+                e.visibleToCam = rdx * rdx + rdz * rdz < near;   // sem isto ele nunca entra na lista de desenho
                 e.visualRemoto(w, dt);
                 continue;
             }

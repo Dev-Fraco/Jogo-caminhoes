@@ -235,12 +235,13 @@ final class SalaRede {
             try (Writer out = new OutputStreamWriter(c.getOutputStream(), StandardCharsets.UTF_8)) {
                 out.write(linha);
             }
+            // lê a resposta toda e NÃO desconecta: a conexão HTTPS fica aberta para o próximo pedido (sem novo
+            // handshake a cada sincronização, que era o que deixava o ping alto)
             try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
                 String resposta = in.readLine();
                 if (resposta == null) throw new Falha("SEM_RESPOSTA");
+                while (in.readLine() != null) { /* corpo de uma linha só: consome para liberar a conexão */ }
                 return resposta;
-            } finally {
-                c.disconnect();
             }
         } catch (IOException e) {
             throw new Falha("SEM_CONEXAO");
