@@ -22555,3 +22555,62 @@ e539df4 docs: registro da sessão (hook de fim de sessão)
 cb811e9 docs: registro da sessão (hook de fim de sessão)
 ---
 
+## Session End: 20261128_133216
+### Commits
+bd6304f docs: registro da sessão (hook de fim de sessão)
+e2d36c5 feat: endereço do servidor de salas no APK (Render)
+91f1dfa docs: registro da sessão (hook de fim de sessão)
+62c21a7 docs: registro da sessão (hook de fim de sessão)
+8be18ac docs: registro da sessão (hook de fim de sessão)
+1fc64af docs: registro da sessão (hook de fim de sessão)
+476b925 feat: servidor de salas também por HTTP, para hospedagem gratuita (Render)
+95bf435 docs: registro da sessão (hook de fim de sessão)
+5715e6a docs: registro da sessão (hook de fim de sessão)
+0114485 docs: registro da sessão (hook de fim de sessão)
+6b3ede4 feat: sala personalizada online pelo servidor (fase 1)
+b5b4342 docs: registro da sessão (hook de fim de sessão)
+3516000 feat: servidor de salas online (fase 1) e cliente de rede
+35ea58b docs: registro da sessão (hook de fim de sessão)
+93c4bc3 docs: registro da sessão (hook de fim de sessão)
+69e3053 docs: registro da sessão (hook de fim de sessão)
+335fd40 docs: registro da sessão (hook de fim de sessão)
+723f19b docs: registro da sessão (hook de fim de sessão)
+70ea1d3 docs: registro da sessão (hook de fim de sessão)
+e6725bd docs: registro da sessão (hook de fim de sessão)
+173f135 docs: registro da sessão (hook de fim de sessão)
+169df34 docs: registro da sessão (hook de fim de sessão)
+e539df4 docs: registro da sessão (hook de fim de sessão)
+cb811e9 docs: registro da sessão (hook de fim de sessão)
+---
+
+## Session End: 20261128_135207
+### Commits
+bd6304f docs: registro da sessão (hook de fim de sessão)
+e2d36c5 feat: endereço do servidor de salas no APK (Render)
+91f1dfa docs: registro da sessão (hook de fim de sessão)
+62c21a7 docs: registro da sessão (hook de fim de sessão)
+8be18ac docs: registro da sessão (hook de fim de sessão)
+1fc64af docs: registro da sessão (hook de fim de sessão)
+476b925 feat: servidor de salas também por HTTP, para hospedagem gratuita (Render)
+95bf435 docs: registro da sessão (hook de fim de sessão)
+5715e6a docs: registro da sessão (hook de fim de sessão)
+0114485 docs: registro da sessão (hook de fim de sessão)
+6b3ede4 feat: sala personalizada online pelo servidor (fase 1)
+b5b4342 docs: registro da sessão (hook de fim de sessão)
+3516000 feat: servidor de salas online (fase 1) e cliente de rede
+35ea58b docs: registro da sessão (hook de fim de sessão)
+93c4bc3 docs: registro da sessão (hook de fim de sessão)
+69e3053 docs: registro da sessão (hook de fim de sessão)
+335fd40 docs: registro da sessão (hook de fim de sessão)
+723f19b docs: registro da sessão (hook de fim de sessão)
+70ea1d3 docs: registro da sessão (hook de fim de sessão)
+e6725bd docs: registro da sessão (hook de fim de sessão)
+173f135 docs: registro da sessão (hook de fim de sessão)
+169df34 docs: registro da sessão (hook de fim de sessão)
+e539df4 docs: registro da sessão (hook de fim de sessão)
+cb811e9 docs: registro da sessão (hook de fim de sessão)
+### Uncommitted Changes
+production/session-logs/.session-end.hash
+production/session-logs/session-log.md
+---
+
