@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 
 import java.lang.reflect.Proxy;
@@ -95,6 +96,21 @@ public class BandeiraoTests extends ApplicationAdapter {
                 String.format("%.1f° de diferença", Math.abs(angulo(corpo, "RightUpperArm") - repouso)));
         check("todos os ossos do emote existem no modelo", ossosFaltando(corpo).isEmpty(), ossosFaltando(corpo).toString());
 
+        System.out.println("== Pose com animação tocando (o caso do jogo) ==");
+        ModelInstance animado = new ModelInstance(modelo);
+        com.badlogic.gdx.graphics.g3d.utils.AnimationController ac = new com.badlogic.gdx.graphics.g3d.utils.AnimationController(animado);
+        ac.animate("Idle", -1, 1f, null, 0f);
+        ac.update(0.3f);
+        animado.calculateTransforms();
+        Quaternion semPose = new Quaternion();
+        animado.getNode("RightUpperArm").localTransform.getRotation(semPose);
+        BandeiraoPose.aplicar(animado, 2.2f);
+        Quaternion comPose = new Quaternion();
+        animado.getNode("RightUpperArm").localTransform.getRotation(comPose);
+        float difAnimado = (float) Math.toDegrees(2 * Math.acos(Math.min(1f, Math.abs(semPose.dot(comPose)))));
+        check("com o clipe Idle tocando, a pose do emote ainda aparece no braço", difAnimado > 40f,
+                String.format("%.1f° de diferença", difAnimado));
+
         System.out.println("== Linha do tempo do emote ==");
         BandeiraoEmote e = new BandeiraoEmote();
         check("parado no início", !e.ativo() && e.bandeiraVisivel() == null, "");
@@ -178,7 +194,10 @@ public class BandeiraoTests extends ApplicationAdapter {
 
     static float angulo(ModelInstance corpo, String osso) {
         Node n = corpo.getNode(osso);
-        return n == null ? 0f : n.rotation.getAngleAround(Vector3.X);
+        if (n == null) return 0f;
+        Quaternion q = new Quaternion();
+        n.localTransform.getRotation(q);   // a pose vale na transformação local (ossos animados ignoram node.rotation)
+        return (float) Math.toDegrees(2 * Math.acos(Math.min(1f, Math.abs(q.w))));
     }
 
     static List<String> ossosFaltando(ModelInstance corpo) {

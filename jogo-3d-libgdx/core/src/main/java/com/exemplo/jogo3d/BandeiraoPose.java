@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Vector3;
 
 /**
  * Pose do emote BANDEIRÃO no esqueleto do jogo (o mesmo do Jake, usado por todos os personagens).
@@ -52,7 +53,8 @@ final class BandeiraoPose {
     /** Duração total do emote (s). */
     static final float DURACAO = 5.8f;
 
-    private static final Quaternion FLEXAO = new Quaternion();
+    private static final Quaternion FLEXAO = new Quaternion(), ROT = new Quaternion();
+    private static final Vector3 POS = new Vector3(), ESC = new Vector3();
 
     /** Aplica a pose do instante {@code t} (s, de 0 a DURACAO) ao modelo. */
     static void aplicar(ModelInstance corpo, float t) {
@@ -68,7 +70,14 @@ final class BandeiraoPose {
             // o ângulo vem depois da orientação de repouso do osso (que o modelo traz de fábrica)
             Node modelo = corpo.model.getNode(OSSOS[i]);
             Quaternion repouso = modelo != null ? modelo.rotation : new Quaternion();
-            n.rotation.set(repouso).mul(FLEXAO.setEulerAngles(0f, graus, 0f));   // X: flexão do osso
+            // Ossos animados (todo osso coberto por um clipe) ignoram node.rotation: a transformação local é que
+            // vale. Por isso a rotação final é escrita na localTransform, mantendo a translação e a escala que
+            // vêm da animação.
+            n.localTransform.getTranslation(POS);
+            n.localTransform.getScale(ESC);
+            ROT.set(repouso).mul(FLEXAO.setEulerAngles(0f, graus, 0f));   // X: flexão do osso
+            n.localTransform.set(POS, ROT, ESC);
+            n.isAnimated = true;   // senão calculateTransforms recalcula o osso a partir de node.rotation e apaga a pose
         }
         corpo.calculateTransforms();
     }
