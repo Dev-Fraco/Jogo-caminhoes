@@ -60,6 +60,9 @@ public class SurvivalTests extends ApplicationAdapter {
         for (int i = 0; i < w.items.ground.size; i++) if (w.items.ground.get(i).type == Items.LENHA) lenha++;
         check("lenha espalhada no mapa", lenha >= 30, "lenha " + lenha);
         System.out.println("== Currais e cercas ==");
+        if (World.mapaReal()) {
+            check("mapa virgem: sem currais (as fazendas ficam para depois)", w.corralCount == 0, "" + w.corralCount);
+        } else {
         check("um curral em cada fazenda", w.corralCount == Regions.FARM_X.length, "" + w.corralCount);
         check("25 trechos de cerca por curral", w.corralFenceCount == 25 * w.corralCount, "" + w.corralFenceCount);
         float cx = w.firstCorralX, cz = w.firstCorralZ;
@@ -72,6 +75,7 @@ public class SurvivalTests extends ApplicationAdapter {
         com.badlogic.gdx.math.Vector3 g2 = new com.badlogic.gdx.math.Vector3(gate);
         w.resolveCollisions(g2, 0.35f);
         check("a porteira deixa passar (lado sul)", g2.dst(gate) < 0.05f, String.format("empurrado %.2f m", g2.dst(gate)));
+        }
         check("os itens têm nome", Items.NAMES[Items.LENHA].equals("LENHA"), "");
     }
 

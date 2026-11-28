@@ -88,11 +88,19 @@ public class RelevoTests extends ApplicationAdapter {
             float hh = w.heightAt(dx, dz);
             range = Math.max(range, Math.abs(hh - w.heightAt(0f, 0f)));
         }
-        check("nascimento plano (8 m em volta, até 1 m de desnível)", range < 1f, String.format("%.2f m", range));
+        if (!World.mapaReal()) check("nascimento plano (8 m em volta, até 1 m de desnível)", range < 1f, String.format("%.2f m", range));
         float tr = 0f, t0h = w.heightAt(World.TOWN_X, World.TOWN_Z);
         for (float dx = -45f; dx <= 45f; dx += 3f) for (float dz = -45f; dz <= 45f; dz += 3f)
             if (dx * dx + dz * dz <= 45f * 45f) tr = Math.max(tr, Math.abs(w.heightAt(World.TOWN_X + dx, World.TOWN_Z + dz) - t0h));
-        check("vila plana (pegada de 45 m de raio, até 3 m)", tr < 3f, String.format("%.2f m", tr));
+        if (!World.mapaReal()) check("vila plana (pegada de 45 m de raio, até 3 m)", tr < 3f, String.format("%.2f m", tr));
+        else {
+            // mapa virgem: o chão é só o heightmap, sem patamar de vila nem de nascimento
+            MapaAltura mapa = MapaAltura.carregar("mapa/heightmap.bin");
+            float maxDif = 0f;
+            for (float x = -1500f; x <= 1500f; x += 37f) for (float z = -1500f; z <= 1500f; z += 37f)
+                maxDif = Math.max(maxDif, Math.abs(w.heightAt(x, z) - mapa.em(x, z)));
+            check("mapa virgem: o chão segue exatamente o heightmap", maxDif < 0.01f, String.format("%.4f m", maxDif));
+        }
 
         System.out.println("== Rio raso ==");
         int ok2 = 0, tot2 = 0;

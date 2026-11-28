@@ -412,6 +412,8 @@ public class World {
 
     /** Altura completa do terreno (relevo, estrada, vila, cemitério): usada para montar a grade. */
     private float computeHeight(float x, float z) {
+        // Mapa do battle royale virgem: a altura é só a do heightmap (sem estrada, vila, cemitério nem patamares)
+        if (mapaReal()) return baseHeight(x, z);
         float rz = roadZ(x);
         float road = roadBase(x);
         float t = MathUtils.clamp((Math.abs(z - rz) - ROAD_HALF) / ROAD_SHOULDER, 0f, 1f);
@@ -569,6 +571,7 @@ public class World {
 
     /** Escolhe o lugar do açude e da cacimba: longe do início e um do outro. */
     private void choosePlacesForLandmarks() {
+        if (mapaReal()) return;   // mapa virgem: sem açude, cacimba nem cemitério (ficam para depois)
         Random r = new Random(20261125L);
         for (int t = 0; t < 400 && (!hasDam || !hasWell); t++) {
             float x = (r.nextFloat() * 2f - 1f) * 150f, z = (r.nextFloat() * 2f - 1f) * 130f;
@@ -696,13 +699,16 @@ public class World {
         return vertexCamada(x, z, 1f, 0f);
     }
 
+    /** Cor do chão virgem (mapa do battle royale): terra clara, sem textura nem variação. */
+    static final Color VIRGEM = new Color(0.74f, 0.70f, 0.62f, 1f);
+
     /** Vértice do terreno. 'alfa' é a transparência da camada de mistura; 'subir' desloca um pouco para cima. */
     private VertexInfo vertexCamada(float x, float z, float alfa, float subir) {
         Vector3 n = normalAt(x, z);
-        Color c = tintAt(x, z, n);
+        Color c = mapaReal() ? new Color(VIRGEM) : tintAt(x, z, n);
         c.a = alfa;
         return new VertexInfo()
-                .setPos(x, heightAt(x, z) - (Math.abs(z - roadZ(x)) < ROAD_HALF ? 0.45f : 0f) + subir, z)
+                .setPos(x, heightAt(x, z) - (!mapaReal() && Math.abs(z - roadZ(x)) < ROAD_HALF ? 0.45f : 0f) + subir, z)
                 .setNor(n.x, n.y, n.z)
                 .setCol(c)
                 .setUV(x / TEXTURE_TILE, z / TEXTURE_TILE);
@@ -977,7 +983,7 @@ public class World {
                 Clima clima = Clima.quadrante(-HALF + (ci + 0.5f) * chunk, -HALF + (cj + 0.5f) * chunk);
                 MeshPartBuilder part = mb.part("terrain", GL20.GL_TRIANGLES,
                         Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
-                        new Material(TextureAttribute.createDiffuse(climaTexture(clima))));
+                        mapaReal() ? new Material() : new Material(TextureAttribute.createDiffuse(climaTexture(clima))));
                 for (int i = 0; i < GRID; i++) {
                     for (int j = 0; j < GRID; j++) {
                         float x0 = -HALF + ci * chunk + i * step, x1 = x0 + step;
@@ -1000,7 +1006,7 @@ public class World {
                 terrainBox.put(mi, caixa);
                 // Transição: a textura de cada clima vizinho entra por cima, com transparência nas bordas
                 for (Clima outro : Clima.values()) {
-                    if (outro == clima) continue;
+                    if (outro == clima || mapaReal()) continue;   // mapa virgem: sem camadas de textura
                     mb.begin();
                     MeshPartBuilder mix = mb.part("mistura", GL20.GL_TRIANGLES,
                             Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
@@ -1156,14 +1162,16 @@ public class World {
                 ModelIO.load("models/cactus2.g3dj")};
         cartModel = ModelIO.load("models/carroca.g3dj");
         // Casas ao lado da estrada (lugares protegidos no relevo, ver casasDaEstrada)
-        for (float[] c : casasDaEstrada()) addEnclosedHouse(rnd, c[0], c[1], c[2]);
+        if (!mapaReal()) for (float[] c : casasDaEstrada()) addEnclosedHouse(rnd, c[0], c[1], c[2]);
         // Cidade: casas de bairro e de taipa, pracinha com poço e capela, roçado (os moradores vêm depois)
-        if (pocoModel == null) {
-            pocoModel = ModelIO.load("models/poco/poco.g3dj");
-            loaded.add(pocoModel);
+        if (!mapaReal()) {
+            if (pocoModel == null) {
+                pocoModel = ModelIO.load("models/poco/poco.g3dj");
+                loaded.add(pocoModel);
+            }
+            town = new Town(this, casaModel, benchModel, treeModel, pocoModel);
+            town.build();
         }
-        town = new Town(this, casaModel, benchModel, treeModel, pocoModel);
-        town.build();
         // Avião do battle royale: voa sobre o mapa com turbulência, turbinas girando e rastros de vento
         // Rota como no Free Fire: uma reta de um lado do mapa ao lado oposto, começando e terminando fora dele
         float ang = rnd.nextFloat() * MathUtils.PI2;
@@ -1172,6 +1180,8 @@ public class World {
         zona = new ZonaSegura(HALF, new Random(), this::heightAt);   // zona segura: começa cobrindo o mapa todo
         alwaysDraw(airplane.plane);
         for (ModelInstance f : airplane.fans) alwaysDraw(f);
+        // Cenário (pedras, cactos, árvores, fazendas, plantas, rachaduras e pássaros): fora do mapa virgem
+        if (!mapaReal()) {
         // Pedras grandes nas margens da estrada (trechos difíceis de passar)
         for (int i = 0; i < 14; i++) {
             float x = (rnd.nextFloat() * 2f - 1f) * 150f;
@@ -1213,6 +1223,7 @@ public class World {
         }
         addPlacesAndPlants(rnd);
         addTrailsCracksBirds(rnd);
+        }
         // Armas espalhadas: dentro das casas, na frente das casas da cidade e soltas pelo mapa
         weapons = new Weapons();
         weapons.scatter(this, rnd);

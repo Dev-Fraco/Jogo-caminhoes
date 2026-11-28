@@ -106,6 +106,14 @@ public class TargetBotTests extends ApplicationAdapter {
 
         // mundo: cemitério, plantas e pontos do sertão
         // plantas, cemitério e acampamento existem no mundo
+        if (World.mapaReal()) {
+            // mapa virgem (battle royale): só o formato do terreno, sem decoração nem cemitério
+            check("mapa virgem: sem plantas, cemitério, acampamento, trilhas, rachaduras nem pássaros",
+                    w.mandacaruCount == 0 && w.xiqueCount == 0 && w.macambiraCount == 0 && !w.hasCem
+                            && w.tentCount == 0 && w.trailCount == 0 && w.crackCount == 0 && w.birdCount == 0,
+                    "plantas " + (w.mandacaruCount + w.xiqueCount + w.macambiraCount) + ", cemitério " + w.hasCem);
+            return;
+        }
         check("mandacarus, xique-xiques e macambiras espalhados", w.mandacaruCount == 70 && w.xiqueCount == 70 && w.macambiraCount == 90,
                 w.mandacaruCount + "/" + w.xiqueCount + "/" + w.macambiraCount);
         check("cemitério montado: 24 túmulos", w.hasCem && w.crossCount == 24, "" + w.crossCount);
