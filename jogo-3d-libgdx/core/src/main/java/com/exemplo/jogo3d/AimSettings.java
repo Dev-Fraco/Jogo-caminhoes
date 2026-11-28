@@ -25,7 +25,7 @@ final class AimSettings {
     static final float[] openPct = {1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f};
     /**
      * Sensibilidade X (horizontal) e Y (vertical) só com o botão de atirar pressionado. 100% = sem mudança.
-     * Fora do tiro, o arrasto segue a sensibilidade geral normal.
+     * Ao atirar, a sensibilidade geral não vale: só X e Y. Fora do tiro, a geral vale (andar, correr, girar).
      */
     static float fireX = 1f;
     static float fireY = 1f;

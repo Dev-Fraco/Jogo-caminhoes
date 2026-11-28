@@ -40,7 +40,9 @@ final class AimController {
         pendY -= oy;
         if (Math.abs(pendX) < 0.01f) pendX = 0f;
         if (Math.abs(pendY) < 0.01f) pendY = 0f;
-        float k = BASE / Math.max(1f, screenH) * AimSettings.general * (ads ? AimSettings.adsMul() : 1f) * friction;
+        // Sensibilidade geral: só fora do tiro (andar, correr, girar a câmera). Ao atirar, quem vale são X e Y.
+        float geral = firing ? 1f : AimSettings.general;
+        float k = BASE / Math.max(1f, screenH) * geral * (ads ? AimSettings.adsMul() : 1f) * friction;
         if (cat != null) k *= AimSettings.category[cat.ordinal()];
         float sx = firing ? AimSettings.fireX : 1f, sy = firing ? AimSettings.fireY : 1f;
         yawDelta = -ox * k * AimSettings.horizontal * sx;     // dedo para a direita: câmera gira para a direita
