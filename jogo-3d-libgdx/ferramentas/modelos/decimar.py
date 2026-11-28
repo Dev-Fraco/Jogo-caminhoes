@@ -17,6 +17,8 @@ def tamanho(attr):
         if attr.startswith(k): return v
     raise ValueError('atributo desconhecido ' + attr)
 
+AGG = 7   # agressividade do simplificador (7 = padrão; menor = mais cuidadoso, menos triângulos removidos por passo)
+
 def reduzir_malha(mesh, manter, minimo):
     attrs = mesh['attributes']
     sizes = [tamanho(a) for a in attrs]
@@ -44,7 +46,7 @@ def reduzir_malha(mesh, manter, minimo):
             ok = (T_w[:, 0] != T_w[:, 1]) & (T_w[:, 1] != T_w[:, 2]) & (T_w[:, 0] != T_w[:, 2])
             T_w = T_w[ok]
             fracao = max(0.0, min(0.99, 1.0 - (alvo * n_tri / total) / n_tri))
-            pts, tris = fast_simplification.simplify(pos_w, T_w, target_reduction=fracao)
+            pts, tris = fast_simplification.simplify(pos_w, T_w, target_reduction=fracao, agg=AGG)
         else:
             pts, tris = pos, T
         _, nn = cKDTree(pos).query(pts)
@@ -74,4 +76,6 @@ def main(entrada, saida, manter, minimo=1500):
     print(f'triângulos: {antes} -> {depois}')
 
 if __name__ == '__main__':
+    import os
+    AGG = int(os.environ.get('AGG', AGG))
     main(sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1500)
