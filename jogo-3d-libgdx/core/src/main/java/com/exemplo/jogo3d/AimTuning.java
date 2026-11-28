@@ -34,17 +34,17 @@ final class AimTuning {
     /**
      * Força máxima absoluta da atração (°/s). Limita a correção magnética mesmo com a mira longe do abdômen:
      * sem isso, a resistência cresce sem teto e um arrasto intencional rápido também seria bloqueado. Com
-     * 90°/s, um dedo a 180°/s ainda sobe a 90°/s, e um dedo lento fica quase travado (resistência 0,95).
+     * 90°/s, um dedo a 180°/s ainda sobe a 90°/s, e um dedo lento fica quase travado (resistência 0,99).
      */
     static float velocidadeMaxGrauS = 90f;
 
     // ---- Entrada manual x força magnética ----
     /**
      * Resistência vertical: fração do movimento do dedo para cima que a força magnética desfaz (0 a 1).
-     * Ex.: dedo sobe 1,0; resistência 0,95 → a mira sobe 0,05. Valor 0 = sem resistência. Sem limites: o
+     * Ex.: dedo sobe 1,0; resistência 0,99 → a mira sobe 0,01. Valor 0 = sem resistência. Sem limites: o
      * valor é usado como está. Com 1,0 a mira não sobe com o dedo.
      */
-    static float limiteResistenciaVertical = 0.95f;
+    static float limiteResistenciaVertical = 0.99f;
     /** Resistência horizontal: mesma regra para o giro lateral (mais leve, para o jogador conseguir girar). */
     static float limiteResistenciaHorizontal = 0.5f;
 }
