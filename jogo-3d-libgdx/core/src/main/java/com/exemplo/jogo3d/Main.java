@@ -222,7 +222,7 @@ public class Main extends ApplicationAdapter {
 
         camera = new PerspectiveCamera(67f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         camera.near = 0.1f;
-        camera.far = 400f;
+        camera.far = 5200f;   // mapa de 3,6 km: a diagonal (~5,1 km) cabe inteira no alcance da câmera
 
         hudCamera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         intro = new Intro();

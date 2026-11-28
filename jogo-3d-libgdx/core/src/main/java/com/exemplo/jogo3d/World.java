@@ -36,7 +36,7 @@ import java.util.Random;
  */
 public class World {
 
-    static final float SIZE = 1140f;         // lado do mapa (m): área ≈ 10× a de antes (360 m)
+    static final float SIZE = 3600f;         // lado do mapa (m): o mesmo do heightmap do battle royale (assets/mapa)
     static final float HALF = SIZE / 2f;
     static final int CHUNKS = 6;             // o terreno é feito em 6 x 6 pedaços (cada um dentro do limite de vértices)
     static final int GRID = 48;              // células por lado de cada pedaço (4 vértices por célula: menos memória)
@@ -326,7 +326,7 @@ public class World {
     }
 
     // Grade de alturas (a cada ALT_PASSO m): o relevo é calculado uma vez e depois só se interpola
-    static final float ALT_PASSO = 3f;
+    static final float ALT_PASSO = 6f;   // mesmo passo do heightmap (6 m por pixel)
     static final int ALT_N = (int) (SIZE / ALT_PASSO) + 1;
     private float[] alturas;        // ALT_N x ALT_N (linha = z)
     private float[] perfilEstrada;  // altura suave da estrada em cada coluna da grade
@@ -477,19 +477,40 @@ public class World {
         return -70f + 15f * MathUtils.sin(z * 0.025f);
     }
 
+    /** Heightmap do battle royale (carregado uma vez; null se o arquivo não existir: usa o relevo procedural). */
+    private static MapaAltura mapaCache;
+    private static boolean mapaTentado;
+
+    private static MapaAltura mapa() {
+        if (!mapaTentado && Gdx.files != null) {
+            mapaTentado = true;
+            mapaCache = MapaAltura.carregar("mapa/heightmap.bin");
+        }
+        return mapaCache;
+    }
+
+    /** Verdadeiro quando o mapa é o do battle royale (heightmap carregado). */
+    static boolean mapaReal() { return mapa() != null; }
+
+    /** Há lâmina de água do rio procedural? (no mapa novo o rio é seco e o mar já vem no heightmap) */
+    boolean temLaminaDoRio() { return !mapaReal(); }
+
     /** Relevo natural com as zonas protegidas, o açude e o rio seco. */
     private float baseHeight(float x, float z) {
-        float y = Relevo.base(x, z);
+        MapaAltura m = mapa();
+        float y = m != null ? m.em(x, z) : Relevo.base(x, z);   // o mapa do battle royale já traz o rio e o mar
         if (hasDam) {
             // Açude: fundo rebaixado 35 cm, com as bordas subindo suavemente
             float d = (float) Math.sqrt((x - damX) * (x - damX) + (z - damZ) * (z - damZ));
             float w = d <= 2.6f ? 1f : d >= 3.8f ? 0f : (3.8f - d) / 1.2f;
             y -= 0.35f * w * w * (3f - 2f * w);
         }
-        // Rio seco: leito de 4,5 m de meia largura, 2,2 m abaixo, com margens suaves
-        float dr = Math.abs(x - riverX(z));
-        float rise = MathUtils.clamp((dr - 4.5f) / 5f, 0f, 1f);
-        y -= 2.2f * (1f - rise * rise * (3f - 2f * rise));
+        if (m == null) {
+            // Rio seco do relevo procedural: leito de 4,5 m de meia largura, 2,2 m abaixo, com margens suaves
+            float dr = Math.abs(x - riverX(z));
+            float rise = MathUtils.clamp((dr - 4.5f) / 5f, 0f, 1f);
+            y -= 2.2f * (1f - rise * rise * (3f - 2f * rise));
+        }
         return y;
     }
 
@@ -564,23 +585,31 @@ public class World {
         chooseCemetery();
     }
 
+    /** Altura do terreno antes dos lugares planos: o heightmap do battle royale, ou o relevo procedural. */
+    private float terrenoBruto(float x, float z) {
+        return mapaReal() ? baseHeight(x, z) : Relevo.bruto(x, z);
+    }
+
     /** Lugar do cemitério: sertão longe da estrada, da vila e dos outros locais, no trecho mais plano. */
     private void chooseCemetery() {
         // Lugar plano: o que menos varia de altura num raio de 30 m (o aterro de 24 m fica suave)
         Random r = new Random(19150402L);
         float best = 1e9f;
-        for (int t = 0; t < 500; t++) {
+        int tentativas = mapaReal() ? 8000 : 500;   // no mapa grande, o trecho plano é raro: procura mais
+        for (int t = 0; t < tentativas; t++) {
             float x = (r.nextFloat() * 2f - 1f) * (HALF - 80f), z = (r.nextFloat() * 2f - 1f) * (HALF - 80f);
-            if (Regions.at(x, z) != Regions.Region.SERTAO) continue;
+            // as regiões (sertão, serra, fonte) foram desenhadas para o mapa antigo: no mapa grande não filtram
+            if (!mapaReal() && Regions.at(x, z) != Regions.Region.SERTAO) continue;
             if (Math.abs(z - roadZ(x)) < 90f || Math.abs(x - riverX(z)) < 30f) continue;
             if (Math.hypot(x - TOWN_X, z - TOWN_Z) < 150f || Math.hypot(x, z) < 60f) continue;
             if (nearWellOrDam(x, z, 50f) || Regions.farmDist(x, z) < 60f) continue;
             float mn = 1e9f, mx = -1e9f;
             for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
-                float h = Relevo.bruto(x + i * 3.75f, z + j * 3.75f);
+                float h = terrenoBruto(x + i * 3.75f, z + j * 3.75f);
                 mn = Math.min(mn, h);
                 mx = Math.max(mx, h);
             }
+            if (mapaReal() && mn < 4f) continue;   // no mapa grande, o trecho mais plano pode ser o mar: cemitério só em terra
             if (mx - mn < best) {
                 best = mx - mn;
                 cemX = x;
@@ -593,7 +622,7 @@ public class World {
             float sum = 0f;
             int n = 0;
             for (float lx = -10f; lx <= 10.01f; lx += 2f) for (float lz = -10f; lz <= 10.01f; lz += 2f) {
-                sum += Relevo.bruto(cemX + lx, cemZ + lz);
+                sum += terrenoBruto(cemX + lx, cemZ + lz);
                 n++;
             }
             cemH = sum / n;
@@ -604,7 +633,8 @@ public class World {
 
     /** Altura de um lugar plano: 'ph' dentro do retângulo (hw x hd, mais 2 m), aterro suave em CEM_BLEND. */
     private static float padBlend(float x, float z, float y, float px, float pz, float hw, float hd, float ph) {
-        float cdx = Math.max(Math.abs(x - px) - hw - 2f, 0f), cdz = Math.max(Math.abs(z - pz) - hd - 2f, 0f);
+        // patamar plano com margem de 8 m: os nós da grade (6 m) junto da cerca também ficam planos
+        float cdx = Math.max(Math.abs(x - px) - hw - 8f, 0f), cdz = Math.max(Math.abs(z - pz) - hd - 8f, 0f);
         float cd = (float) Math.sqrt(cdx * cdx + cdz * cdz);
         if (cd >= CEM_BLEND) return y;
         float ct = cd / CEM_BLEND, cs = ct * ct * (3f - 2f * ct);
@@ -1002,6 +1032,8 @@ public class World {
         }
 
         // Rio raso: lâmina de água de 35 cm sobre o leito do rio (só visual: dá para atravessar a pé, como num vau)
+        // (no mapa do battle royale o rio e o mar vêm do heightmap, então este rio procedural não é desenhado)
+        if (!mapaReal()) {
         mb.begin();
         MeshPartBuilder agua = mb.part("agua", GL20.GL_TRIANGLES, Usage.Position | Usage.Normal,
                 new Material(ColorAttribute.createDiffuse(0.22f, 0.42f, 0.55f, 1f),
@@ -1016,8 +1048,10 @@ public class World {
         Model aguaModel = mb.end();
         loaded.add(aguaModel);
         instances.add(new ModelInstance(aguaModel));
+        }
 
         // Estrada de barro: faixa plana no eixo x, sobre o terreno (segmentos de 2 m)
+        if (!mapaReal()) {
         mb.begin();
         MeshPartBuilder road = mb.part("road", GL20.GL_TRIANGLES, Usage.Position | Usage.Normal | Usage.ColorPacked,
                 new Material(ColorAttribute.createDiffuse(1f, 1f, 1f, 1f)));
@@ -1038,8 +1072,10 @@ public class World {
         ModelInstance roadInst = new ModelInstance(roadModel);
         instances.add(roadInst);
         terrainParts.add(roadInst);
+        }
 
         // Leito do rio seco: faixa de areia clara cruzando a estrada
+        if (!mapaReal()) {
         mb.begin();
         MeshPartBuilder bed = mb.part("riverbed", GL20.GL_TRIANGLES, Usage.Position | Usage.Normal,
                 new Material(com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(0.74f, 0.66f, 0.50f, 1f)));
@@ -1056,6 +1092,7 @@ public class World {
         ModelInstance bedInst = new ModelInstance(bedModel);
         instances.add(bedInst);
         terrainParts.add(bedInst);
+        }
 
         // Açude seco com rachaduras e cacimba funda com água no fundo
         if (hasDam) {

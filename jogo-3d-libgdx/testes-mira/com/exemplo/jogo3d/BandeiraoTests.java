@@ -164,8 +164,9 @@ public class BandeiraoTests extends ApplicationAdapter {
         System.out.println("== Colocação no terreno (mapa real) ==");
         World w = new World();
         int bons = 0, recusados = 0;
-        for (float x = -60f; x <= 60f; x += 3f) {
-            for (float z = -60f; z <= 60f; z += 3f) {
+        // área grande: o centro do mapa novo é um patamar plano, e as encostas é que recusam pontos
+        for (float x = -300f; x <= 300f; x += 6f) {
+            for (float z = -300f; z <= 300f; z += 6f) {
                 if (BandeiraoColocacao.valido(w, x, z)) bons++;
                 else recusados++;
             }
@@ -175,8 +176,8 @@ public class BandeiraoTests extends ApplicationAdapter {
         // um ponto válido: o mastro fica com a base no chão (mesma altura usada no mapa)
         float xb = Float.NaN, zb = Float.NaN;
         outer:
-        for (float x = -60f; x <= 60f; x += 3f) {
-            for (float z = -60f; z <= 60f; z += 3f) {
+        for (float x = -300f; x <= 300f; x += 6f) {
+            for (float z = -300f; z <= 300f; z += 6f) {
                 if (BandeiraoColocacao.valido(w, x, z)) { xb = x; zb = z; break outer; }
             }
         }

@@ -27262,3 +27262,65 @@ production/session-logs/.session-end.hash
 production/session-logs/session-log.md
 ---
 
+## Session End: 20261128_232831
+### Commits
+4a1c8a8 docs: registro da sessão (hook de fim de sessão)
+f688bd8 feat: zona segura do battle royale e ejeção 30 m antes do fim da rota
+18cbc98 feat: avião voa em reta de A até B e some ao chegar em B
+f29dbe0 docs: registro da sessão (hook de fim de sessão)
+8cd8774 docs: registro da sessão (hook de fim de sessão)
+dccd98e feat: rio traçado até o mar e mar no canto inferior esquerdo
+f47f6c5 docs: registro da sessão (hook de fim de sessão)
+4e9ca3b feat: rio raso e irregular em volta da ilha (raio varia com o ângulo)
+641af76 docs: registro da sessão (hook de fim de sessão)
+70c7778 feat: monte central com topo plano e canal que isola uma ilha
+b9722e2 docs: registro da sessão (hook de fim de sessão)
+210e774 wip: vale de rio no gerador de terreno (ainda com quebras de continuidade)
+e80104e docs: registro da sessão (hook de fim de sessão)
+dd7f227 feat: gerador de terreno com geometry nodes do Blender (versão 1)
+3fe3c4d docs: registro da sessão (hook de fim de sessão)
+d99213b docs: registro da sessão (hook de fim de sessão)
+88b4bcc docs: registro da sessão (hook de fim de sessão)
+5f207c1 docs: registro da sessão (hook de fim de sessão)
+c24e1ef docs: registro da sessão (hook de fim de sessão)
+fdb0bc2 docs: registro da sessão (hook de fim de sessão)
+13a285f fix: tiras esticadas grudadas no corpo (feminina e Jake)
+08991b5 docs: registro da sessão (hook de fim de sessão)
+1252c2a docs: registro da sessão (hook de fim de sessão)
+7f9434d docs: registro da sessão (hook de fim de sessão)
+15459dd fix: agachar parado e andar agachado com postura correta
+7f44f49 docs: registro da sessão (hook de fim de sessão)
+bc4022e feat: animações de correr, pular e andar agachado
+41dabcb docs: registro da sessão (hook de fim de sessão)
+b43cf04 docs: registro da sessão (hook de fim de sessão)
+6a14c2e fix: pose do bandeirão aparece nos personagens animados
+a224007 docs: registro da sessão (hook de fim de sessão)
+e0215e4 docs: registro da sessão (hook de fim de sessão)
+7f20e55 fix: jogador do outro aparelho aparece e se move sem pulos
+59899c9 docs: registro da sessão (hook de fim de sessão)
+02c33b9 docs: registro da sessão (hook de fim de sessão)
+f1d1480 fix: bandeirão segurado pelas duas mãos, aviso de ponto recusado e testes de terreno
+c2dfd09 docs: registro da sessão (hook de fim de sessão)
+d41815f feat: emote BANDEIRÃO SEM LIMITES na partida, com bandeirão 3D sincronizado
+3d81001 docs: registro da sessão (hook de fim de sessão)
+757e419 feat: emotes na partida, sincronizados com os outros jogadores
+d759606 docs: registro da sessão (hook de fim de sessão)
+22244c1 feat: ímã puxa para o abdômen com memória da subida
+27068e0 chore: renomeia sensibilidade geral para sensibilidade de movimento
+5334a96 docs: registro da sessão (hook de fim de sessão)
+88f6be1 docs: registro da sessão (hook de fim de sessão)
+98b5587 feat: sensibilidade geral só fora do tiro
+cc467df docs: registro da sessão (hook de fim de sessão)
+34a77c8 fix: malhas sem buracos (solda vértices antes de reduzir)
+d34701e docs: registro da sessão (hook de fim de sessão)
+ff8ad01 docs: registro da sessão (hook de fim de sessão)
+f2ee7d3 docs: registro da sessão (hook de fim de sessão)
+54a263f feat: resistência vertical da mira em 0,99
+ad3e8fb docs: registro da sessão (hook de fim de sessão)
+23787a8 docs: registro da sessão (hook de fim de sessão)
+3eba778 fix: atração vertical sem ganho por grau
+1ecfd39 docs: registro da sessão (hook de fim de sessão)
+3b93a79 feat: mira com resistência em números e modelos reduzidos
+412120f docs: registro da sessão (hook de fim de sessão)
+---
+

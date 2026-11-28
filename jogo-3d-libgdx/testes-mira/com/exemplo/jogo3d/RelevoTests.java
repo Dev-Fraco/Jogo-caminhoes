@@ -104,7 +104,12 @@ public class RelevoTests extends ApplicationAdapter {
             float agua = w.alturaAgua(xr, z);
             if (Math.abs(agua - w.heightAt(xr, z) - 0.35f) < 1e-3f && agua >= borda - 0.5f) ok2++;
         }
-        check("a água do rio fica 35 cm acima do leito e não flutua nas bordas", ok2 == tot2, ok2 + "/" + tot2);
+        if (World.mapaReal()) {
+            // o rio do mapa novo é seco e raso: não há lâmina de água, só o leito do heightmap
+            check("rio do mapa novo é seco: sem lâmina de água", !w.temLaminaDoRio(), "");
+        } else {
+            check("a água do rio fica 35 cm acima do leito e não flutua nas bordas", ok2 == tot2, ok2 + "/" + tot2);
+        }
 
         System.out.println("== Alcance do jogador ==");
         int step = 6;
