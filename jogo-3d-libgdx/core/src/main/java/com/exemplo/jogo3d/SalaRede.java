@@ -97,14 +97,22 @@ final class SalaRede {
         final String nome;
         final float x, z, yaw, vida;
         final boolean vivo;
+        /** Emote: contador que sobe a cada emote (quem vê compara com o último visto) e o espaço (-1 = nenhum). */
+        final int emoteSeq, emoteIdx;
 
         Jogador(String nome, float x, float z, float yaw, boolean vivo, float vida) {
+            this(nome, x, z, yaw, vivo, vida, 0, -1);
+        }
+
+        Jogador(String nome, float x, float z, float yaw, boolean vivo, float vida, int emoteSeq, int emoteIdx) {
             this.nome = nome;
             this.x = x;
             this.z = z;
             this.yaw = yaw;
             this.vivo = vivo;
             this.vida = vida;
+            this.emoteSeq = emoteSeq;
+            this.emoteIdx = emoteIdx;
         }
     }
 
@@ -116,15 +124,24 @@ final class SalaRede {
 
     /** Envia o próprio estado e recebe o dos outros jogadores e os danos pendentes. */
     static Sincronia sincronizar(String codigo, String nome, float x, float z, float yaw, boolean vivo, float vida) {
+        return sincronizar(codigo, nome, x, z, yaw, vivo, vida, 0, -1);
+    }
+
+    /** Como {@link #sincronizar(String, String, float, float, float, boolean, float)}, mais o último emote deste jogador. */
+    static Sincronia sincronizar(String codigo, String nome, float x, float z, float yaw, boolean vivo, float vida,
+                                 int emoteSeq, int emoteIdx) {
         java.util.List<String> r = ok(pedir("SYNC", codigo, nome, String.valueOf(x), String.valueOf(z), String.valueOf(yaw),
-                vivo ? "1" : "0", String.valueOf(vida)));
+                vivo ? "1" : "0", String.valueOf(vida), String.valueOf(emoteSeq), String.valueOf(emoteIdx)));
         Sincronia s = new Sincronia();
         String outros = r.size() > 0 ? r.get(0) : "";
         if (!outros.isEmpty()) {
             for (String reg : outros.split("\\|")) {
                 String[] c = reg.split(";", -1);
+                // emotes são opcionais: servidor antigo manda só os 6 primeiros campos
+                int seq = c.length > 6 ? inteiro(c[6], 0) : 0;
+                int idx = c.length > 7 ? inteiro(c[7], -1) : -1;
                 s.outros.add(new Jogador(c[0], Float.parseFloat(c[1]), Float.parseFloat(c[2]), Float.parseFloat(c[3]),
-                        "1".equals(c[4]), Float.parseFloat(c[5])));
+                        "1".equals(c[4]), Float.parseFloat(c[5]), seq, idx));
             }
         }
         String ev = r.size() > 1 ? r.get(1) : "";
@@ -135,6 +152,14 @@ final class SalaRede {
             }
         }
         return s;
+    }
+
+    private static int inteiro(String texto, int padrao) {
+        try {
+            return Integer.parseInt(texto);
+        } catch (NumberFormatException e) {
+            return padrao;
+        }
     }
 
     /** Avisa que {@code alvo} levou {@code valor} de dano de {@code atacante}. */

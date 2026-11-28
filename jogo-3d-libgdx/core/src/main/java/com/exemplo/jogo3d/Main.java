@@ -580,6 +580,7 @@ public class Main extends ApplicationAdapter {
         if (arena) arenaQuadro(dt);
         portalPerto = training && !mira && world != null
                 && Math.hypot(player.pos.x - World.PORTAL_X, player.pos.z - World.PORTAL_Z) < 3.5;
+        emotes.update(character, dt);            // emote do próprio personagem na partida (e fecha a roda)
         // Inimigos
         if (enemies != null) {
             int stance = prone > 0 ? 2 : (crouchOn ? 1 : 0);
@@ -589,7 +590,10 @@ public class Main extends ApplicationAdapter {
                 for (SalaRede.Jogador j : partidaRede.outros()) {
                     for (int ei = 0; ei < enemies.list.size; ei++) {
                         Enemy re = enemies.list.get(ei);
-                        if (re.remoto && j.nome.equals(re.nome)) re.aplicarRemoto(j.x, j.z, j.yaw, j.vivo, j.vida);
+                        if (re.remoto && j.nome.equals(re.nome)) {
+                            re.aplicarRemoto(j.x, j.z, j.yaw, j.vivo, j.vida);
+                            re.aplicarEmote(j.emoteSeq, j.emoteIdx);
+                        }
                     }
                 }
                 for (String[] d : partidaRede.danosRecebidos()) survival.damage(Float.parseFloat(d[1]), true);
@@ -941,6 +945,12 @@ public class Main extends ApplicationAdapter {
             }
             return;
         }
+        if (emotes.aberta()) {   // roda de emotes na partida: espaço executa; fora ou centro fecha
+            int espaco = emotes.espacoEm(x, yb, W, H);
+            emotes.fechar();
+            if (espaco >= 0) executarEmotePartida(espaco);
+            return;
+        }
         Hud.El e = hud.hitTest(x, yb);
         // Tocar na caixa de equipamentos (no treino, perto dela): abre a lista de armas
         if (e == null && training && trainBoxNear && !trainPanel) {
@@ -1026,6 +1036,9 @@ public class Main extends ApplicationAdapter {
                 return;
             case "mochila":
                 itemUi.panelOpen = true;
+                return;
+            case "emote":            // roda de emotes (o botão só aparece na partida)
+                emotes.abrir();
                 return;
             case "slot_cura":
                 useSlot(0);
@@ -1116,6 +1129,7 @@ public class Main extends ApplicationAdapter {
         hud.adsOn = adsOn;
         hud.fireDown = firePointer >= 0 || fire2Pointer >= 0;
         hud.show("atirar2", combat);
+        hud.show("emote", combat && !dead);
         hud.show("pegar_arma", !dead && weaponTarget != null);
         hud.show("usar_kit", !dead && world.items != null && survival != null && survival.health < 0.75f * Survival.VIDA_MAX && survival.using < 0
                 && (world.items.bag[Survival.MEDKIT] > 0 || world.items.bag[Survival.BANDAGEM] > 0));
@@ -1142,6 +1156,7 @@ public class Main extends ApplicationAdapter {
         if (world.items != null && survival != null && !hud.editing)
             itemUi.draw(batch, shapes, font, hud, world.items, survival, aiming, Math.min(1f, survival.stun));
 
+        emotes.draw(batch, w, h);                 // roda de emotes por cima da partida (quando aberta)
         batch.begin();
         if (UpdateChecker.available()) {
             font.setColor(0.6f, 0.1f, 0.05f, 1f);
@@ -1209,7 +1224,16 @@ public class Main extends ApplicationAdapter {
     }
 
     private PerspectiveCamera lobbyCam;
-    private final Emotes emotes = new Emotes();   // roda de emotes (só no lobby)
+    private final Emotes emotes = new Emotes();   // roda de emotes (lobby e partida)
+    /** Contador dos emotes deste jogador na partida online: sobe a cada emote, para os outros verem o novo. */
+    private int emoteSeq;
+
+    /** Emote na partida: toca no próprio personagem e avisa os outros jogadores pela rede. */
+    private void executarEmotePartida(int espaco) {
+        if (!emotes.executar(espaco, character)) return;
+        emoteSeq++;
+        if (partidaRede != null) partidaRede.enviarEmote(emoteSeq, espaco);
+    }
     private final SalaUi salaUi = new SalaUi(new java.util.Random());
     /** Partida compartilhada com os outros jogadores da sala (null = partida local, sem rede). */
     private PartidaOnline partidaRede;   // sala personalizada (4x4 com amigos)

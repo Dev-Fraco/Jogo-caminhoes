@@ -226,9 +226,10 @@ public final class ServidorSalas {
     }
 
     /**
-     * SYNC codigo nome x z yaw vivo vida: guarda o estado de quem envia e responde com os outros jogadores
-     * e com os danos pendentes para ele. Resposta: "OK\t<outros>\t<eventos>", com registros separados por "|"
-     * e campos por ";". Outros = "nome;x;z;yaw;vivo;vida"; eventos = "tipo;de;valor".
+     * SYNC codigo nome x z yaw vivo vida [emoteSeq emoteIdx]: guarda o estado de quem envia e responde com os
+     * outros jogadores e com os danos pendentes para ele. Resposta: "OK\t<outros>\t<eventos>", com registros
+     * separados por "|" e campos por ";". Outros = "nome;x;z;yaw;vivo;vida;emoteSeq;emoteIdx"; eventos =
+     * "tipo;de;valor". Os dois últimos campos são opcionais (clientes antigos mandam só até vida).
      */
     private String sync(String[] p) {
         Sala s = salas.buscar(p[1]);
@@ -236,8 +237,9 @@ public final class ServidorSalas {
         String nome = p[2];
         if (!nomeValido(nome)) return "ERRO\tNOME_INVALIDO";
         String codigo = p[1];
+        String emote = inteiroOu(p, 8, 0) + ";" + inteiroOu(p, 9, -1);
         estados.computeIfAbsent(codigo, k -> new java.util.HashMap<>())
-                .put(nome, p[3] + ";" + p[4] + ";" + p[5] + ";" + p[6] + ";" + p[7]);
+                .put(nome, p[3] + ";" + p[4] + ";" + p[5] + ";" + p[6] + ";" + p[7] + ";" + emote);
         StringBuilder outros = new StringBuilder();
         for (java.util.Map.Entry<String, String> e : estados.get(codigo).entrySet()) {
             if (e.getKey().equals(nome)) continue;
@@ -254,6 +256,16 @@ public final class ServidorSalas {
             fila.clear();
         }
         return "OK\t" + outros + "\t" + ev;
+    }
+
+    /** Campo inteiro opcional do pedido; qualquer valor que não seja inteiro vira o padrão (protege o formato). */
+    private static String inteiroOu(String[] p, int i, int padrao) {
+        if (p.length <= i) return String.valueOf(padrao);
+        try {
+            return String.valueOf(Integer.parseInt(p[i]));
+        } catch (NumberFormatException e) {
+            return String.valueOf(padrao);
+        }
     }
 
     /** DANO codigo atacante alvo valor: o alvo recebe o aviso na próxima sincronização. */

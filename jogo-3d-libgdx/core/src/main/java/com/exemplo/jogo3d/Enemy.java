@@ -165,7 +165,10 @@ final class Enemy {
     boolean visibleToCam;   // dentro da distância de desenho (para não animar longe)
     /** Jogador de outro aparelho (partida online): sem IA; posição e vida vêm da rede. */
     boolean remoto;
-    /** Remoto: último nome de jogador visto (para casar com o estado da rede). */
+    /** Remoto: último contador de emote visto do dono (-1 = ainda não sincronizou). */
+    private int emoteSeqVisto = -1;
+    /** Remoto: emote em execução (tempo decorrido e duração total); -1 = nenhum. */
+    private float emoteT = -1f, emoteFim;
     boolean dummy;          // boneco de treino: parado, não atira e não morre
     boolean capacete, colete;   // proteção: capacete reduz o dano na cabeça, colete no tronco (armas com armadura)
     float dummyDamage;      // dano total levado (mostrado no treino)
@@ -590,7 +593,38 @@ final class Enemy {
         pos.y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
         anim.update(dt);
+        if (emoteT >= 0f) {   // emote do dono: repete o número de vezes certo e volta ao Idle
+            emoteT += dt;
+            if (state == State.DEAD) emoteT = -1f;
+            else if (emoteT >= emoteFim) {
+                emoteT = -1f;
+                forceClip("Idle");
+            }
+        }
         hitbox.update(0L);
+    }
+
+    /**
+     * Remoto: recebe o contador de emote do dono. O primeiro valor visto só marca a referência (não repete um
+     * emote antigo ao entrar na partida). Um contador novo toca o emote {@code idx} (espaço da roda) uma vez por
+     * repetição e volta ao Idle.
+     */
+    void aplicarEmote(int seq, int idx) {
+        if (emoteSeqVisto < 0) {
+            emoteSeqVisto = seq;
+            return;
+        }
+        if (seq == emoteSeqVisto) return;
+        emoteSeqVisto = seq;
+        if (state == State.DEAD || idx < 0 || idx >= Emotes.CLIPES.length) return;
+        String c = Emotes.CLIPES[idx];
+        if (c == null) return;
+        com.badlogic.gdx.graphics.g3d.model.Animation a = inst.getAnimation(c);
+        if (a == null) return;   // este modelo não tem o clipe
+        clip = c;
+        anim.animate(c, Emotes.REPETICOES, 1f, null, 0.2f);
+        emoteFim = (a.duration > 0f ? a.duration : 1.2f) * Emotes.REPETICOES;
+        emoteT = 0f;
     }
 
     boolean damage(float amount, Vector3 from) {

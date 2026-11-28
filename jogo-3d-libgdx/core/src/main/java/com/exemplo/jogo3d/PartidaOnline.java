@@ -18,6 +18,8 @@ final class PartidaOnline {
 
     private volatile float x, z, yaw, vida = 100f;
     private volatile boolean vivo = true;
+    /** Último emote deste jogador: o contador sobe a cada emote, para o outro aparelho saber que é novo. */
+    private volatile int emoteSeq, emoteIdx = -1;
     private volatile List<SalaRede.Jogador> outros = new ArrayList<>();
     private final List<String[]> danosRecebidos = new ArrayList<>();   // fila lida pelo jogo
     private final List<String[]> danosParaEnviar = new ArrayList<>();  // {alvo, valor}
@@ -36,6 +38,12 @@ final class PartidaOnline {
         this.yaw = yaw;
         this.vivo = vivo;
         this.vida = vida;
+    }
+
+    /** Este jogador fez um emote (espaço {@code idx}); {@code seq} é o contador desse emote. */
+    void enviarEmote(int seq, int idx) {
+        this.emoteSeq = seq;
+        this.emoteIdx = idx;
     }
 
     /** O tiro deste aparelho acertou o jogador {@code alvo} causando {@code valor} de dano. */
@@ -73,7 +81,7 @@ final class PartidaOnline {
                         danosParaEnviar.clear();
                     }
                     for (String[] d : enviar) SalaRede.dano(codigo, nome, d[0], Float.parseFloat(d[1]));
-                    SalaRede.Sincronia s = SalaRede.sincronizar(codigo, nome, x, z, yaw, vivo, vida);
+                    SalaRede.Sincronia s = SalaRede.sincronizar(codigo, nome, x, z, yaw, vivo, vida, emoteSeq, emoteIdx);
                     outros = s.outros;
                     if (!s.danos.isEmpty()) {
                         synchronized (danosRecebidos) {

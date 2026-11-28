@@ -183,6 +183,16 @@ public class SalaRedeTests {
         check("Luz vê a vida do Bento", s1.outros.size() == 1 && Math.abs(s1.outros.get(0).vida - 75f) < 1e-3f, "");
         check("nome com ';' é recusado na partida", motivo(() -> SalaRede.sincronizar(cp, "A;B", 0f, 0f, 0f, true, 1f)) != null, "");
 
+        System.out.println("== Emotes na partida: o emote de um jogador chega aos outros ==");
+        SalaRede.sincronizar(cp, "Luz", 10f, 20f, 1.5f, true, 100f, 3, 2);   // Luz faz o emote 2 (espaço 2), seq 3
+        s2 = SalaRede.sincronizar(cp, "Bento", -4f, 7f, 0.25f, true, 75f, 0, -1);
+        check("Bento vê o emote da Luz (contador e espaço)", s2.outros.size() == 1
+                && s2.outros.get(0).emoteSeq == 3 && s2.outros.get(0).emoteIdx == 2,
+                s2.outros.isEmpty() ? "" : s2.outros.get(0).emoteSeq + "/" + s2.outros.get(0).emoteIdx);
+        s1 = SalaRede.sincronizar(cp, "Luz", 10f, 20f, 1.5f, true, 100f, 3, 2);
+        check("Luz vê o Bento sem emote (contador 0)", s1.outros.size() == 1 && s1.outros.get(0).emoteSeq == 0,
+                "");
+
         System.out.println("== Mensagens de erro para o jogador ==");
         check("SALA_CHEIA vira mensagem em português", SalaUi.mensagemFalha("SALA_CHEIA").contains("cheia"), "");
         check("SEM_CONEXAO explica o que verificar", SalaUi.mensagemFalha("SEM_CONEXAO").contains("conexão"), "");

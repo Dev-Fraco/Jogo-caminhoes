@@ -93,15 +93,19 @@ final class Emotes {
 
     private String clipeAtual;
 
-    /** Executa o emote do espaço (interrompe o anterior). Sem arquivo ou sem o clipe no personagem, não faz nada. */
-    void executar(int espaco, Character personagem) {
-        if (personagem == null || espaco < 0 || espaco >= CLIPES.length) return;
+    /**
+     * Executa o emote do espaço (interrompe o anterior). Sem arquivo ou sem o clipe no personagem, não faz nada.
+     * @return true se o emote começou
+     */
+    boolean executar(int espaco, Character personagem) {
+        if (personagem == null || espaco < 0 || espaco >= CLIPES.length) return false;
         String clipe = CLIPES[espaco];
-        if (clipe == null || !personagem.temClipe(clipe)) return;
+        if (clipe == null || !personagem.temClipe(clipe)) return false;
         clipeAtual = clipe;
         restantes = REPETICOES - 1;
         emoteAtivo = true;
         personagem.playOnce(clipe);
+        return true;
     }
 
     boolean emoteAtivo() { return emoteAtivo; }
