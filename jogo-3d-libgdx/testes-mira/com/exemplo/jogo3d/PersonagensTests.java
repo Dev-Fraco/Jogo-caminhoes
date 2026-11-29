@@ -49,7 +49,7 @@ public class PersonagensTests extends ApplicationAdapter {
             // os personagens não têm mais clipes de animação (a pose vem do código): confere só os ossos e a ausência de clipes
             check(Personagens.NOMES[i] + " tem os ossos e não tem animações", nos && c.model().animations.size == 0,
                     "animações: " + c.model().animations.size);
-            check(Personagens.NOMES[i] + ": uma instância na cena após a troca", c.instances.size == 1, "" + c.instances.size);
+            check(Personagens.NOMES[i] + ": fora da cena (personagem removido, sem modelo visível)", c.instances.size == 0, "" + c.instances.size);
         }
         Personagens.escolher(Personagens.PADRAO);
         check("a personagem padrão é a funcionária", Personagens.atual() == Personagens.PADRAO, Personagens.NOMES[Personagens.atual()]);

@@ -174,6 +174,7 @@ public class Main extends ApplicationAdapter {
     /** Lista de alvos para o aperto do tiro: inimigos vivos, com o abdômen na posição atual do esqueleto. */
     private void montarCandidatos() {
         candidatosMira.clear();
+        if (enemies == null) return;   // sem bots (personagens removidos)
         for (int i = 0; i < enemies.list.size; i++) {
             final Enemy e = enemies.list.get(i);
             candidatosMira.add(new AimAssist.Candidato() {
@@ -1439,8 +1440,7 @@ public class Main extends ApplicationAdapter {
         grenades = world.items != null ? new Grenades(world.items) : null;
         mapUi = training || arena ? null : new MapUi(world);
         places = training || arena ? null : new Places(world);
-        enemies = character.model() != null
-                ? new Enemies(world, Character.modelo("models/jake/jake.g3dj"), world.weapons != null ? world.weapons.models() : null, mannequin()) : null;
+        enemies = null;   // sem bots: os personagens foram removidos (o treino e o battle royale não têm inimigos)
         if (grenades != null) grenades.enemies = enemies;
         if (world.weapons != null) {
             if (shooting != null) shooting.dispose();   // sons do sistema de tiro anterior
@@ -1616,9 +1616,7 @@ public class Main extends ApplicationAdapter {
         world = m;
         mira = true;
         training = false;
-        enemies = new Enemies(world, Character.modelo("models/jake/jake.g3dj"), world.weapons.models(), mannequin());
-        enemies.progresso = false;                 // não conta nas estatísticas oficiais
-        enemies.spawnMira(world);
+        enemies = null;                            // alvos de mira: removidos com os personagens
         grenades = null;
         shooting = new ShootingSystem(world, world.weapons, enemies, damage, fx, environment);
         fx.setAudio(shooting.audio);

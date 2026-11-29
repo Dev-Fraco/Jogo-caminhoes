@@ -115,7 +115,7 @@ public class Character {
         model = novo;
         modelPath = caminho;
         instance = new ModelInstance(model);
-        instances.add(instance);
+        // sem personagem visível: o modelo não entra na cena (o combate continua usando o corpo invisível)
         nodes.clear();
         for (String n : NOS) {
             Node node = instance.getNode(n);
