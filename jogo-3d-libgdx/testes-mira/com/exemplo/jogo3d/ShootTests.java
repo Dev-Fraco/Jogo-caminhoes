@@ -202,13 +202,14 @@ public class ShootTests extends ApplicationAdapter {
         e1 = spawnEnemy(ax, az + 15f, MathUtils.PI, "Idle");
         aimAt(e1.hitbox.chest);
         for (int i = 0; i < 6; i++) step(1f / 30f, false, false);
-        Vector3 idle = new Vector3(wp.muzzle);
+        // O corpo tem o clipe Idle (a mão respira); o recuo da arma é medido com o cano em relação à mão
+        Vector3 idle = new Vector3(wp.muzzle).sub(ch.handWorld(false, new Vector3()));
         shootOnce(e1.hitbox.chest);
         float kick = wp.kickOffset();   // no instante do tiro
         step(1f / 30f, false, false);
-        Vector3 shotMuzzle = new Vector3(wp.muzzle);
+        Vector3 shotMuzzle = new Vector3(wp.muzzle).sub(ch.handWorld(false, new Vector3()));
         for (int i = 0; i < 12; i++) step(1f / 30f, false, false);
-        float back = new Vector3(wp.muzzle).dst(idle);
+        float back = new Vector3(wp.muzzle).sub(ch.handWorld(false, new Vector3())).dst(idle);
         check("animação visual da arma no tiro (não move a mira)", kick >= 0.05f && shotMuzzle.dst(idle) > 0.02f, String.format("recuo %.3f m, cano deslocou %.3f m", kick, shotMuzzle.dst(idle)));
         check("e volta ao lugar depois", back < 0.03f, String.format("falta %.3f m", back));
 

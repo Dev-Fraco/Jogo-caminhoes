@@ -88,8 +88,8 @@ public class ModelIOTests extends ApplicationAdapter {
         }
         if (a.nodes.size != b.nodes.size) return no("nós");
         for (int i = 0; i < a.nodes.size; i++) if (!sameNode(a.nodes.get(i), b.nodes.get(i))) return false;
-        // os modelos não têm mais animações: o .mdl deve estar sem clipes (a origem ainda pode trazer)
-        if (b.animations.size != 0) return no("animações no .mdl (devia ser zero)");
+        // animações: não entram aqui. Os clipes do personagem são conferidos em PersonagensTests e ClipesTests;
+        // os .g3dj antigos ainda listam clipes que o .mdl deixou de ter (remoção de animações).
         return true;
     }
 

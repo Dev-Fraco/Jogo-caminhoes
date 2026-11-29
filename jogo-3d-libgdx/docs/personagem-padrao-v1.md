@@ -143,7 +143,20 @@ esquerda). Os nomes `Thigh` e `Calf` do documento equivalem a `UpperLeg` e `Lowe
 - A roupa tem o mesmo esqueleto do corpo. Cada quadro, o jogo copia as juntas do corpo para a roupa (`Character.sincronizaCamada`).
 - Os pesos dos dois vêm dos GLB pelo `ferramentas/modelos/conversor_pesos_glb.py`. Para excluir as peças de corpo da roupa, use o quarto argumento: `pele,olho`.
 - Teste: `testes-mira/com/exemplo/jogo3d/PersonagensTests.java` confere que a roupa segue as juntas do corpo ao mirar.
-- Animações: nenhuma. A pose vem só do código (mirar, recarregar, inclinar, agachar).
+- Animações de movimento: **Idle** (parado, 2,50 s), **Walk** (andar, 1,33 s), **Run** (correr, 0,92 s) e
+  **Crouch** (agachado, 2,92 s). Retargetadas da Quaternius Universal Animation Library (CC0): Idle_Loop,
+  Walk_Loop, Jog_Fwd_Loop e Crouch_Idle_Loop. Geradas por `ferramentas/modelos/retarget_quaternius.py` no
+  `modelos_fonte/g3dj/models/manequim_base/manequim_base.g3dj` (depois, ModelPack gera o `.mdl`).
+- O deslocamento horizontal do quadril é zerado: o personagem anda no lugar e o jogo move a posição. O ritmo
+  do andar e do correr acompanha a velocidade do jogador (referência: 3,6 m/s e 8 m/s).
+- Pulo e queda: sem clipe próprio; no ar o personagem fica na pose de parado.
+- Poses por código por cima dos clipes: mirar e recarregar (braço direito), coice (antebraço) e inclinar ao
+  levar tiro. Guardar o braço não tem pose própria: o braço já cai ao lado do corpo no clipe Idle.
+- Evidência: `production/qa/evidence/clipes-manequim-2026-11-29.png` (poses do jogo) e
+  `clipes-fonte-quaternius-2026-11-29.png` (mesmos quadros na biblioteca original).
+- Conhecido: no Crouch, o pé direito do clipe original fica uns 7 cm acima do chão em parte do ciclo; o Run
+  tem a perna de trás bem levantada (é o estilo do clipe da biblioteca).
 - Emotes e bandeirão: removidos. Serão feitos de novo com o novo sistema de emotes.
 
-**Ainda não conferido no aparelho:** a aparência em movimento no celular.
+**Ainda não conferido no aparelho:** a aparência em movimento no celular (os testes e a evidência são do
+esqueleto, não da pele no celular).

@@ -4,7 +4,10 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader;
+import com.badlogic.gdx.graphics.g3d.model.Animation;
 import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.model.NodeAnimation;
+import com.badlogic.gdx.graphics.g3d.model.NodeKeyframe;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
@@ -13,9 +16,11 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
 
 /**
- * Personagem cangaceiro (.g3dj) com as animações "Idle", "Walk", "Run" e "Jump".
+ * Personagem (manequim humano + roupa por cima) com as animações "Idle", "Walk", "Run" e "Crouch",
+ * retargetadas da Quaternius Universal Animation Library (CC0) por ferramentas/modelos/retarget_quaternius.py.
+ * O clipe é tocado por este código (sem AnimationController): a pose vai direto nos nós a cada quadro.
  *
- * Poses por código, em cima da animação normal (e desfeitas a cada quadro, para não acumular):
+ * Poses por código, em cima da animação (e desfeitas a cada quadro, para não acumular):
  * - braço esticado (abrir a porteira);
  * - agachado (preparar o pulo para montar);
  */
@@ -24,8 +29,8 @@ public class Character {
     // Modelo em metros. Frente do modelo = +z (igual ao Player.facing).
     static final float MODEL_SCALE = 1.12f;   // personagem um pouco maior, para o corpo e a cabeça aparecerem melhor
     static final float STATE_HOLD = 0.12f;       // tempo mínimo para trocar de animação (s)
-    static final float WALK_CLIP_SPEED = 1.8f;   // quadril anda ~1,8 m/s no clipe
-    static final float RUN_CLIP_SPEED = 5.8f;    // quadril anda ~5,8 m/s no clipe
+    static final float WALK_REF_SPEED = 3.6f;    // velocidade de andar do jogo: o ciclo de Walk roda nesse ritmo
+    static final float RUN_REF_SPEED = 8f;       // velocidade de correr do jogo: o ciclo de Run roda nesse ritmo
     static final float LIMB_SPEED_SCALE = 1.0f;
 
     private enum State { IDLE, WALK, RUN, JUMP }
@@ -64,6 +69,13 @@ public class Character {
     }   // animação única que repete (ex.: queda livre)
 
     private final Quaternion tmpQ = new Quaternion();
+    private final Quaternion tmpQ2 = new Quaternion();
+    private final Vector3 tmpV = new Vector3();
+    // Clipe de movimento (repouso, andar, correr, agachar): nome e tempo dentro do clipe
+    private String clipeLoop = null;
+    private float loopT = 0f;
+    // Todos os nós do corpo por nome (os clipes escrevem neles)
+    private final java.util.Map<String, Node> alvos = new java.util.HashMap<>();
     private final java.util.Map<String, Node> nodes = new java.util.HashMap<>();
     private final java.util.Map<String, Quaternion> saved = new java.util.HashMap<>();   // rotação da animação
     private final java.util.Map<String, Quaternion> extra = new java.util.HashMap<>();   // ajuste do quadro
@@ -135,6 +147,18 @@ public class Character {
             Node node = instance.getNode(n);
             if (node != null) nodes.put(n, node);
         }
+        alvos.clear();
+        indexa(instance.nodes);
+        clipeLoop = null;
+        loopT = 0f;
+    }
+
+    /** Indexa todos os nós do corpo (recursivo) pelo nome. */
+    private void indexa(Iterable<Node> lista) {
+        for (Node n : lista) {
+            alvos.put(n.id, n);
+            indexa(n.getChildren());
+        }
     }
 
     /** Copia as juntas do corpo para a roupa: as duas camadas usam os mesmos ossos, então se movem juntas. */
@@ -201,13 +225,13 @@ public class Character {
 
     /** Toca uma animação uma vez (ex.: "LieDown", "GetUp"). Ao terminar, fica na última pose. */
     public void playOnce(String clip) {
-        com.badlogic.gdx.graphics.g3d.model.Animation a = model.getAnimation(clip);
-        if (a == null) return;   // este modelo não tem o clipe: não toca (em vez de derrubar o jogo)
+        if (model.getAnimation(clip) == null) return;   // este modelo não tem o clipe: não toca (em vez de derrubar o jogo)
         onceClip = clip;
         onceT = 0f;
         onceDone = false;
         onceLoop = false;
-        onceDur = a.duration > 0f ? a.duration : 1.2f;
+        float dur = duracaoClipe(clip);
+        onceDur = dur > 0f ? dur : 1.2f;
     }
 
     /** Toca uma animação repetindo, fora do andar/parado, até endOnce() (ex.: "Falling" na queda livre). */
@@ -287,8 +311,8 @@ public class Character {
                 candidateTime = 0f;
             }
 
-            // agachar ou levantar enquanto anda troca o clipe na hora (sem esperar a mudança de estado)
-            if (onceClip == null && andandoAgachado() != andandoAgachadoAplicado) applyClip();
+            // o clipe do estado vale a cada quadro: agachar ou levantar troca na hora (sem esperar o estado)
+            applyClip();
 
             updateVariants(dt, p);
 
@@ -301,12 +325,17 @@ public class Character {
         }
         saved.clear();
         if (onceClip != null) {
-            if (!onceLoop && !onceDone) {
+            if (onceLoop) {
+                onceT += dt;
+            } else if (!onceDone) {
                 onceT += dt;
                 if (onceT >= onceDur) onceDone = true;   // segura a última pose
             }
+            amostra(onceClip, onceT, onceLoop);
         } else {
             footsteps(p, dt);
+            loopT += dt * taxaClipe(p);
+            amostra(clipeLoop, loopT, true);
         }
         applyPoses();
         instance.calculateTransforms();
@@ -354,9 +383,10 @@ public class Character {
         if (armAim > 0.001f) localRot("RightUpperArm", ARM_AIM_AXIS, armAim * ARM_AIM_DEG);
         if (armKick > 0.001f) localRot("RightForeArm", ARM_KICK_AXIS, armKick * ARM_KICK_DEG);
         if (armReload > 0.001f) localRot("RightUpperArm", ARM_RELOAD_AXIS, armReload * ARM_RELOAD_DEG);
-        if (armLower > 0.001f) localRot("RightUpperArm", ARM_LOWER_AXIS, armLower * ARM_LOWER_DEG);
+        // armLower (braço baixo): sem efeito por código. Com o clipe Idle o braço já cai ao lado do corpo;
+        // qualquer giro do ombro o levanta, então guardar/sacar fica na pose do clipe.
         if (lean > 0.001f) addX("Spine1", -lean * 16f);   // corpo inclina para trás ao levar tiro (eixo do pai, como a agachada)
-        if (crouch > 0.001f && !andandoAgachadoAplicado) {   // agachado: o quadril desce e as pernas dobram (sem clipe)
+        if (crouch > 0.001f && !"Crouch".equals(clipeLoop)) {   // agachado sem o clipe Crouch: o quadril desce e as pernas dobram por código
             float c = crouch;
             Node quadril = nodes.get("Hips");
             if (quadril != null) {
@@ -380,8 +410,8 @@ public class Character {
 
     // Eixos e ângulos da pose do braço (medidos no modelo: ver testes-mira/AnimTests)
     static final Vector3 ARM_AIM_AXIS = new Vector3(1f, 0f, 0f), ARM_KICK_AXIS = new Vector3(1f, 0f, 0f),
-            ARM_RELOAD_AXIS = new Vector3(0f, 0f, 1f), ARM_LOWER_AXIS = new Vector3(0f, 0f, 1f);
-    static final float ARM_AIM_DEG = 75f, ARM_KICK_DEG = 12f, ARM_RELOAD_DEG = 45f, ARM_LOWER_DEG = 80f;
+            ARM_RELOAD_AXIS = new Vector3(0f, 0f, 1f);
+    static final float ARM_AIM_DEG = 75f, ARM_KICK_DEG = 12f, ARM_RELOAD_DEG = 30f;   // recarga: 30° leva a mão ao peito sem atravessar o corpo (com o Idle)
 
     private final java.util.HashMap<String, Vector3> savedT = new java.util.HashMap<>();   // translações de repouso (agachar)
     /** Gira o osso em torno do eixo LOCAL dele, sobre a rotação de repouso (desfeito no quadro seguinte). */
@@ -519,23 +549,94 @@ public class Character {
         }
     }
 
-    /** Andando agachado: o clipe do modelo já traz a postura (sem somar o agachar por código por cima). */
-    private boolean andandoAgachado() {
-        return crouch > 0.5f && (current == State.WALK || current == State.RUN) && model.getAnimation("AndarAgachado") != null;
-    }
-
+    /**
+     * Clipe de movimento do estado atual. Parado e agachado: "Crouch". Sem clipe de pulo, o pulo fica na
+     * pose de repouso. Ao trocar de clipe, o ciclo recomeça do zero.
+     */
     private void applyClip() {
+        boolean agachado = crouch > 0.5f && current == State.IDLE;
         String clip;
         switch (current) {
-            case JUMP: clip = jumpStanding ? "JumpParado" : "Jump"; break;
-            case RUN: clip = andandoAgachado() ? "AndarAgachado" : "Run"; break;
-            case WALK: clip = andandoAgachado() ? "AndarAgachado" : "Walk"; break;
-            default: clip = armed ? "Mirar" : "Idle"; break;
+            case WALK: clip = "Walk"; break;
+            case RUN: clip = "Run"; break;
+            case JUMP: clip = "Idle"; break;
+            default: clip = agachado ? "Crouch" : "Idle"; break;
         }
-        andandoAgachadoAplicado = andandoAgachado();
+        if (!clip.equals(clipeLoop)) {
+            clipeLoop = clip;
+            loopT = 0f;
+        }
     }
 
-    private boolean andandoAgachadoAplicado;
+    /** Ritmo do ciclo: acompanha a velocidade do jogador (1 = velocidade de referência do clipe). */
+    private float taxaClipe(Player p) {
+        if (current == State.WALK) return MathUtils.clamp(p.speed / WALK_REF_SPEED, 0.5f, 1.6f);
+        if (current == State.RUN) return MathUtils.clamp(p.speed / RUN_REF_SPEED, 0.5f, 1.6f);
+        return 1f;
+    }
+
+    /**
+     * Grava no corpo a pose do clipe no tempo t: translação, rotação e escala de cada osso do clipe.
+     * Repete (loop) ou segura a última pose (uma vez só).
+     */
+    private void amostra(String clip, float t, boolean repete) {
+        if (clip == null || model == null) return;
+        Animation a = model.getAnimation(clip);
+        float dur = duracaoClipe(clip);
+        if (a == null || dur <= 0f) return;
+        float tt = repete ? t % dur : Math.min(t, dur);
+        for (NodeAnimation na : a.nodeAnimations) {
+            Node alvo = alvos.get(na.node.id);
+            if (alvo == null) continue;
+            if (na.translation != null && na.translation.size > 0) valorVec(na.translation, tt, alvo.translation);
+            if (na.rotation != null && na.rotation.size > 0) valorQuat(na.rotation, tt, alvo.rotation);
+            if (na.scaling != null && na.scaling.size > 0) valorVec(na.scaling, tt, alvo.scale);
+        }
+    }
+
+    /**
+     * Duração do clipe em segundos (o maior tempo-chave). O modelo lido do .mdl não traz a duração pronta,
+     * então ela é calculada a partir dos quadros-chave. 0 se o clipe não existe.
+     */
+    public float duracaoClipe(String nome) {
+        Animation a = model == null ? null : model.getAnimation(nome);
+        if (a == null) return 0f;
+        float fim = a.duration;
+        for (NodeAnimation na : a.nodeAnimations) {
+            fim = Math.max(fim, ultimoQuadro(na.translation));
+            fim = Math.max(fim, ultimoQuadro(na.rotation));
+            fim = Math.max(fim, ultimoQuadro(na.scaling));
+        }
+        return fim;
+    }
+
+    private static float ultimoQuadro(Array<? extends NodeKeyframe<?>> ks) {
+        return ks == null || ks.size == 0 ? 0f : ks.get(ks.size - 1).keytime;
+    }
+
+    /** Interpola entre os quadros-chave de translação (ou escala), no tempo t, gravando em out. */
+    private static void valorVec(Array<NodeKeyframe<Vector3>> ks, float t, Vector3 out) {
+        int n = ks.size;
+        if (t <= ks.get(0).keytime) { out.set(ks.get(0).value); return; }
+        if (t >= ks.get(n - 1).keytime) { out.set(ks.get(n - 1).value); return; }
+        int i = 0;
+        while (i < n - 2 && ks.get(i + 1).keytime <= t) i++;
+        NodeKeyframe<Vector3> a = ks.get(i), b = ks.get(i + 1);
+        float k = (t - a.keytime) / (b.keytime - a.keytime);
+        out.set(a.value).lerp(b.value, k);
+    }
+
+    /** Interpola entre os quadros-chave de rotação (slerp), no tempo t, gravando em out. */
+    private static void valorQuat(Array<NodeKeyframe<Quaternion>> ks, float t, Quaternion out) {
+        int n = ks.size;
+        if (t <= ks.get(0).keytime) { out.set(ks.get(0).value); return; }
+        if (t >= ks.get(n - 1).keytime) { out.set(ks.get(n - 1).value); return; }
+        int i = 0;
+        while (i < n - 2 && ks.get(i + 1).keytime <= t) i++;
+        NodeKeyframe<Quaternion> a = ks.get(i), b = ks.get(i + 1);
+        float k = (t - a.keytime) / (b.keytime - a.keytime);
+        out.set(a.value).slerp(b.value, k);
+    }
 
     public void dispose() {
         for (Model m : MODELOS.values()) m.dispose();

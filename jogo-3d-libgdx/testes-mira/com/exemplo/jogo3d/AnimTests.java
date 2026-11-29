@@ -78,7 +78,8 @@ public class AnimTests extends ApplicationAdapter {
         frames(60, 1f / 30f);
         measure();
         float hy1 = hand.y - spine.y;
-        check("guardando: a mão desce em relação ao tronco", hy0 - hy1 > 0.08f, String.format("%.2f m → %.2f m", hy0, hy1));
+        // o braço já cai ao lado do corpo pelo clipe Idle: guardar não pode levantar a mão
+        check("guardando: o braço fica ao lado do corpo (a mão não sobe)", hy1 - hy0 < 0.03f, String.format("%.2f m → %.2f m", hy0, hy1));
         ch.setArmPose(0f, 0f, 0f, 0f, 0f);
         frames(60, 1f / 30f);
 
@@ -93,16 +94,18 @@ public class AnimTests extends ApplicationAdapter {
 
         System.out.println("== Coice: o antebraço se mexe no tiro e volta ==");
         measure();
-        Vector3 before = new Vector3(hand);
+        // a mão é medida em relação à coluna: o clipe Idle faz o corpo respirar e isso não é o coice
+        Vector3 before = new Vector3(hand).sub(spine);
         ch.setArmPose(0f, 1f, 0f, 0f, 0f);
         frames(4, 1f / 30f);
         measure();
-        float kickMove = hand.dst(before);
+        float kickMove = new Vector3(hand).sub(spine).dst(before);
         check("no tiro a mão se mexe (animação visual de coice)", kickMove > 0.005f, String.format("%.3f m", kickMove));
         ch.setArmPose(0f, 0f, 0f, 0f, 0f);
-        frames(60, 1f / 30f);
+        frames(71, 1f / 30f);   // 4 + 71 quadros = um ciclo do clipe Idle (2,5 s): volta à mesma fase da respiração
         measure();
-        check("depois do coice a mão volta à posição", hand.dst(before) < 0.02f, String.format("%.3f m", hand.dst(before)));
+        float volta = new Vector3(hand).sub(spine).dst(before);
+        check("depois do coice a mão volta à posição", volta < 0.02f, String.format("%.3f m", volta));
 
         System.out.println("== Levar tiro: corpo inclina ==");
         Vector3 headBefore = new Vector3(), hipBefore = new Vector3();

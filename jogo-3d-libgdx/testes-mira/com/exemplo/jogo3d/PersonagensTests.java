@@ -46,8 +46,10 @@ public class PersonagensTests extends ApplicationAdapter {
             Personagens.escolher(i);
             c.trocarModelo();
             boolean nos = c.instance().getNode("Hips") != null && c.instance().getNode("RightUpperArm") != null;
-            // os personagens não têm mais clipes de animação (a pose vem do código): confere só os ossos e a ausência de clipes
-            check(Personagens.NOMES[i] + " tem os ossos e não tem animações", nos && c.model().animations.size == 0,
+            // o corpo tem os clipes de movimento (Idle, Walk, Run, Crouch) retargetados da biblioteca CC0
+            boolean clipes = c.model().getAnimation("Idle") != null && c.model().getAnimation("Walk") != null
+                    && c.model().getAnimation("Run") != null && c.model().getAnimation("Crouch") != null;
+            check(Personagens.NOMES[i] + " tem os ossos e os clipes Idle, Walk, Run e Crouch", nos && clipes,
                     "animações: " + c.model().animations.size);
             check(Personagens.NOMES[i] + ": na cena com corpo e roupa (2 camadas)", c.instances.size == 2, "" + c.instances.size);
             // a roupa acompanha o corpo: depois de mirar, as juntas da roupa são as mesmas do corpo
