@@ -57,6 +57,31 @@ def accessor(g, binario, idx):
         arr = arr / float(np.iinfo(tipo).max)
     return arr
 
+def trs_matriz(no):
+    t = np.array(no.get('translation', [0, 0, 0]), float)
+    q = np.array(no.get('rotation', [0, 0, 0, 1]), float)
+    sc = np.array(no.get('scale', [1, 1, 1]), float)
+    x, y, z, w = q
+    R = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+    M = np.eye(4); M[:3, :3] = R * sc[None, :]; M[:3, 3] = t
+    return M
+
+def posicoes_das_juntas(g):
+    """Posição de repouso (no espaço do modelo) de cada nó, pela hierarquia de transformações."""
+    nos = g['nodes']
+    pai = {}
+    for i, no in enumerate(nos):
+        for c in no.get('children', []):
+            pai[c] = i
+    cache = {}
+    def mundo(i):
+        if i in cache: return cache[i]
+        M = trs_matriz(nos[i])
+        if i in pai: M = mundo(pai[i]) @ M
+        cache[i] = M
+        return M
+    return {nos[i].get('name'): mundo(i)[:3, 3].copy() for i in range(len(nos)) if nos[i].get('name')}
+
 def textura_do_material(g, binario, mat_idx, pasta):
     m = g['materials'][mat_idx]
     pbr = m.get('pbrMetallicRoughness', {})
@@ -104,6 +129,8 @@ def main(entrada, saida, pasta_tex=None):
             if 'JOINTS_0' in at and 'WEIGHTS_0' in at and nomes_joint:
                 J = accessor(g, binario, at['JOINTS_0']).astype(int)
                 W = accessor(g, binario, at['WEIGHTS_0'])
+                juntas_pos = posicoes_das_juntas(g)
+                ossos_reais = [n for n in nomes_joint if n in juntas_pos and n not in ('neutral_bone',)]
                 for i in range(len(P)):
                     lista = []
                     for k in range(4):
@@ -111,7 +138,13 @@ def main(entrada, saida, pasta_tex=None):
                             nome = MAPA_OSSOS.get(nomes_joint[J[i, k]], nomes_joint[J[i, k]])
                             lista.append((nome, float(W[i, k])))
                     tot = sum(w for _, w in lista) or 1.0
-                    pesos_v.append([(b, w / tot) for b, w in lista])
+                    lista = [(MAPA_OSSOS.get(b, b), w / tot) for b, w in lista]
+                    lista = [(b, w) for b, w in lista if b != 'neutral_bone']
+                    if not lista and ossos_reais:
+                        # vértice só com o osso neutro do Blender: vai para o osso real mais próximo
+                        mais = min(ossos_reais, key=lambda n: np.linalg.norm(juntas_pos[n] - P[i]))
+                        lista = [(MAPA_OSSOS.get(mais, mais), 1.0)]
+                    pesos_v.append(lista)
             else:
                 pesos_v = [[] for _ in range(len(P))]
             mat_idx = prim.get('material')
