@@ -28462,3 +28462,118 @@ production/session-logs/.session-end.hash
 production/session-logs/session-log.md
 ---
 
+## Session End: 20261129_005302
+### Commits
+8ff7e33 docs: registro da sessão (hook de fim de sessão)
+0b29c61 docs: registro da sessão (hook de fim de sessão)
+3bd4fab docs: registro da sessão (hook de fim de sessão)
+463e98a docs: registro da sessão (hook de fim de sessão)
+899c656 feat: velocidade de andar 3,6 m/s e de correr 8 m/s
+4bc43a6 feat: mapa de 1,4 km e analógico só anda (correr só com o botão)
+b677ddd docs: registro da sessão (hook de fim de sessão)
+8888d46 feat: mapa de 2 km com mais relevo, avião mais rápido e terreno montado aos poucos
+cb98efe docs: registro da sessão (hook de fim de sessão)
+0139c23 feat: mapa do battle royale virgem: só o formato do terreno
+c4a87d0 docs: registro da sessão (hook de fim de sessão)
+c603a3d docs: registro da sessão (hook de fim de sessão)
+71fb2c4 feat: mapa do battle royale (heightmap 3,6 km) no jogo e mapa inteiro visível
+4a1c8a8 docs: registro da sessão (hook de fim de sessão)
+f688bd8 feat: zona segura do battle royale e ejeção 30 m antes do fim da rota
+18cbc98 feat: avião voa em reta de A até B e some ao chegar em B
+f29dbe0 docs: registro da sessão (hook de fim de sessão)
+8cd8774 docs: registro da sessão (hook de fim de sessão)
+dccd98e feat: rio traçado até o mar e mar no canto inferior esquerdo
+f47f6c5 docs: registro da sessão (hook de fim de sessão)
+4e9ca3b feat: rio raso e irregular em volta da ilha (raio varia com o ângulo)
+641af76 docs: registro da sessão (hook de fim de sessão)
+70c7778 feat: monte central com topo plano e canal que isola uma ilha
+b9722e2 docs: registro da sessão (hook de fim de sessão)
+210e774 wip: vale de rio no gerador de terreno (ainda com quebras de continuidade)
+e80104e docs: registro da sessão (hook de fim de sessão)
+dd7f227 feat: gerador de terreno com geometry nodes do Blender (versão 1)
+3fe3c4d docs: registro da sessão (hook de fim de sessão)
+d99213b docs: registro da sessão (hook de fim de sessão)
+88b4bcc docs: registro da sessão (hook de fim de sessão)
+5f207c1 docs: registro da sessão (hook de fim de sessão)
+c24e1ef docs: registro da sessão (hook de fim de sessão)
+fdb0bc2 docs: registro da sessão (hook de fim de sessão)
+13a285f fix: tiras esticadas grudadas no corpo (feminina e Jake)
+08991b5 docs: registro da sessão (hook de fim de sessão)
+1252c2a docs: registro da sessão (hook de fim de sessão)
+7f9434d docs: registro da sessão (hook de fim de sessão)
+15459dd fix: agachar parado e andar agachado com postura correta
+7f44f49 docs: registro da sessão (hook de fim de sessão)
+bc4022e feat: animações de correr, pular e andar agachado
+41dabcb docs: registro da sessão (hook de fim de sessão)
+b43cf04 docs: registro da sessão (hook de fim de sessão)
+6a14c2e fix: pose do bandeirão aparece nos personagens animados
+a224007 docs: registro da sessão (hook de fim de sessão)
+e0215e4 docs: registro da sessão (hook de fim de sessão)
+7f20e55 fix: jogador do outro aparelho aparece e se move sem pulos
+59899c9 docs: registro da sessão (hook de fim de sessão)
+02c33b9 docs: registro da sessão (hook de fim de sessão)
+f1d1480 fix: bandeirão segurado pelas duas mãos, aviso de ponto recusado e testes de terreno
+c2dfd09 docs: registro da sessão (hook de fim de sessão)
+d41815f feat: emote BANDEIRÃO SEM LIMITES na partida, com bandeirão 3D sincronizado
+3d81001 docs: registro da sessão (hook de fim de sessão)
+757e419 feat: emotes na partida, sincronizados com os outros jogadores
+---
+
+## Session End: 20261129_005810
+### Commits
+8ff7e33 docs: registro da sessão (hook de fim de sessão)
+0b29c61 docs: registro da sessão (hook de fim de sessão)
+3bd4fab docs: registro da sessão (hook de fim de sessão)
+463e98a docs: registro da sessão (hook de fim de sessão)
+899c656 feat: velocidade de andar 3,6 m/s e de correr 8 m/s
+4bc43a6 feat: mapa de 1,4 km e analógico só anda (correr só com o botão)
+b677ddd docs: registro da sessão (hook de fim de sessão)
+8888d46 feat: mapa de 2 km com mais relevo, avião mais rápido e terreno montado aos poucos
+cb98efe docs: registro da sessão (hook de fim de sessão)
+0139c23 feat: mapa do battle royale virgem: só o formato do terreno
+c4a87d0 docs: registro da sessão (hook de fim de sessão)
+c603a3d docs: registro da sessão (hook de fim de sessão)
+71fb2c4 feat: mapa do battle royale (heightmap 3,6 km) no jogo e mapa inteiro visível
+4a1c8a8 docs: registro da sessão (hook de fim de sessão)
+f688bd8 feat: zona segura do battle royale e ejeção 30 m antes do fim da rota
+18cbc98 feat: avião voa em reta de A até B e some ao chegar em B
+f29dbe0 docs: registro da sessão (hook de fim de sessão)
+8cd8774 docs: registro da sessão (hook de fim de sessão)
+dccd98e feat: rio traçado até o mar e mar no canto inferior esquerdo
+f47f6c5 docs: registro da sessão (hook de fim de sessão)
+4e9ca3b feat: rio raso e irregular em volta da ilha (raio varia com o ângulo)
+641af76 docs: registro da sessão (hook de fim de sessão)
+70c7778 feat: monte central com topo plano e canal que isola uma ilha
+b9722e2 docs: registro da sessão (hook de fim de sessão)
+210e774 wip: vale de rio no gerador de terreno (ainda com quebras de continuidade)
+e80104e docs: registro da sessão (hook de fim de sessão)
+dd7f227 feat: gerador de terreno com geometry nodes do Blender (versão 1)
+3fe3c4d docs: registro da sessão (hook de fim de sessão)
+d99213b docs: registro da sessão (hook de fim de sessão)
+88b4bcc docs: registro da sessão (hook de fim de sessão)
+5f207c1 docs: registro da sessão (hook de fim de sessão)
+c24e1ef docs: registro da sessão (hook de fim de sessão)
+fdb0bc2 docs: registro da sessão (hook de fim de sessão)
+13a285f fix: tiras esticadas grudadas no corpo (feminina e Jake)
+08991b5 docs: registro da sessão (hook de fim de sessão)
+1252c2a docs: registro da sessão (hook de fim de sessão)
+7f9434d docs: registro da sessão (hook de fim de sessão)
+15459dd fix: agachar parado e andar agachado com postura correta
+7f44f49 docs: registro da sessão (hook de fim de sessão)
+bc4022e feat: animações de correr, pular e andar agachado
+41dabcb docs: registro da sessão (hook de fim de sessão)
+b43cf04 docs: registro da sessão (hook de fim de sessão)
+6a14c2e fix: pose do bandeirão aparece nos personagens animados
+a224007 docs: registro da sessão (hook de fim de sessão)
+e0215e4 docs: registro da sessão (hook de fim de sessão)
+7f20e55 fix: jogador do outro aparelho aparece e se move sem pulos
+59899c9 docs: registro da sessão (hook de fim de sessão)
+02c33b9 docs: registro da sessão (hook de fim de sessão)
+f1d1480 fix: bandeirão segurado pelas duas mãos, aviso de ponto recusado e testes de terreno
+c2dfd09 docs: registro da sessão (hook de fim de sessão)
+d41815f feat: emote BANDEIRÃO SEM LIMITES na partida, com bandeirão 3D sincronizado
+### Uncommitted Changes
+production/session-logs/.session-end.hash
+production/session-logs/session-log.md
+---
+
