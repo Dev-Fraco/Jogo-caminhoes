@@ -12,7 +12,7 @@
 # Limite: os nós da malha precisam estar com transformação identidade (o que o Blender exporta para
 # um personagem rigged). O script avisa se não estiver.
 #
-# Uso: python3 conversor_pesos_glb.py entrada.glb saida.g3dj [pasta_de_texturas]
+# Uso: python3 conversor_pesos_glb.py entrada.glb saida.g3dj [pasta_de_texturas] [materiais_a_excluir,separados,por,virgula]
 import os, sys, json, struct, base64
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -97,7 +97,7 @@ def textura_do_material(g, binario, mat_idx, pasta):
     open(os.path.join(pasta, nome), 'wb').write(dados)
     return nome
 
-def main(entrada, saida, pasta_tex=None):
+def main(entrada, saida, pasta_tex=None, excluir=()):
     g, binario = ler_glb(entrada)
     if pasta_tex is None:
         pasta_tex = os.path.join(os.path.dirname(os.path.abspath(saida)), 'texturas_' + os.path.splitext(os.path.basename(saida))[0])
@@ -154,6 +154,8 @@ def main(entrada, saida, pasta_tex=None):
             else:
                 mat = g['materials'][mat_idx]
                 nome_mat = mat.get('name', f'mat{mat_idx}').replace(' ', '_')
+                if nome_mat in excluir:
+                    continue   # peça que o corpo base já tem (pele, olhos): não entra na camada de roupa
                 cor = mat.get('pbrMetallicRoughness', {}).get('baseColorFactor', [0.7, 0.7, 0.7, 1])[:3]
                 if nome_mat not in texturas:
                     t = textura_do_material(g, binario, mat_idx, pasta_tex)
@@ -193,4 +195,5 @@ def main(entrada, saida, pasta_tex=None):
     print('OK', saida, '(pesos do GLB preservados)')
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    excl = tuple(sys.argv[4].split(',')) if len(sys.argv) > 4 else ()
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None, excl)

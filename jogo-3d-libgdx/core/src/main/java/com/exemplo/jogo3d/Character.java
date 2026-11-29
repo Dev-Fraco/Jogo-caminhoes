@@ -33,6 +33,8 @@ public class Character {
     final Array<ModelInstance> instances = new Array<>();
     private Model model;
     private ModelInstance instance;
+    // camada de roupa (skin): mesmo esqueleto do corpo, desenhada por cima; copia as juntas do corpo a cada quadro
+    private ModelInstance camada;
 
     // Poses por código (graus): sinal negativo em X = para a frente
     private float reach = 0f;     // 0..1: braço direito esticado
@@ -112,15 +114,48 @@ public class Character {
             MODELOS.put(caminho, novo);
         }
         if (instance != null) instances.removeValue(instance, true);
+        if (camada != null) instances.removeValue(camada, true);
         model = novo;
         modelPath = caminho;
         instance = new ModelInstance(model);
-        // sem personagem visível: o modelo não entra na cena (o combate continua usando o corpo invisível)
+        instances.add(instance);
+        camada = null;
+        String caminhoCamada = Personagens.camada();
+        if (caminhoCamada != null) {
+            Model roupa = MODELOS.get(caminhoCamada);
+            if (roupa == null) {
+                roupa = ModelIO.load(caminhoCamada);
+                MODELOS.put(caminhoCamada, roupa);
+            }
+            camada = new ModelInstance(roupa);
+            instances.add(camada);
+        }
         nodes.clear();
         for (String n : NOS) {
             Node node = instance.getNode(n);
             if (node != null) nodes.put(n, node);
         }
+    }
+
+    /** Copia as juntas do corpo para a roupa: as duas camadas usam os mesmos ossos, então se movem juntas. */
+    private void sincronizaCamada() {
+        if (camada == null) return;
+        camada.transform.set(instance.transform);
+        for (Node raiz : camada.nodes) {
+            copiaJuntas(raiz);
+        }
+        camada.calculateTransforms();
+    }
+
+    /** Copia a pose de cada nó (e dos filhos) do corpo para o mesmo nó da roupa. */
+    private void copiaJuntas(Node n) {
+        Node origem = instance.getNode(n.id);
+        if (origem != null) {
+            n.translation.set(origem.translation);
+            n.rotation.set(origem.rotation);
+            n.scale.set(origem.scale);
+        }
+        for (Node filho : n.getChildren()) copiaJuntas(filho);
     }
 
     private static void loadSounds() {
@@ -275,6 +310,7 @@ public class Character {
         }
         applyPoses();
         instance.calculateTransforms();
+        sincronizaCamada();
     }
 
     /** Parado por IDLE_WAIT segundos: toca uma animação de espera; ao acabar, sorteia outra (sem repetir a anterior). */

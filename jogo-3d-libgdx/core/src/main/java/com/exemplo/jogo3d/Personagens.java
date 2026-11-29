@@ -9,10 +9,11 @@ import com.badlogic.gdx.Preferences;
  */
 final class Personagens {
     /** Personagens do jogador. A base feminina é a principal; as outras opções antigas foram removidas. */
-    static final String[] NOMES = {"Funcionária", "Masculino"};
-    static final String[] MODELOS = {"models/female/female.g3dj", "models/male/male.g3dj"};
-    static final String[] MINIATURAS = {"personagem_funcionaria", "personagem_funcionaria"};   // miniatura do masculino: pendente
-    static final int PADRAO = 0;   // a funcionária é a principal
+    static final String[] NOMES = {"Padrão SEM LIMITES"};
+    static final String[] MODELOS = {"models/manequim_base/manequim_base.g3dj"};   // corpo base (manequim humano)
+    static final String[] CAMADAS = {"models/skin_roupa/skin_roupa.g3dj"};        // roupa (skin tática) por cima do corpo
+    static final String[] MINIATURAS = {"personagem_funcionaria"};   // miniatura nova: pendente
+    static final int PADRAO = 0;
 
     private static final String PREFS = "configuracoes", CHAVE = "personagem";
     private static int atual = -1;
@@ -36,6 +37,9 @@ final class Personagens {
 
     /** Caminho do modelo da personagem principal. */
     static String caminho() { return MODELOS[atual()]; }
+
+    /** Caminho da camada de roupa da personagem principal (null se não tiver). */
+    static String camada() { return CAMADAS[atual()]; }
 
     /** Torna principal a personagem de índice i (vale na próxima partida). */
     static void escolher(int i) {

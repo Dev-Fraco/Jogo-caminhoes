@@ -49,7 +49,25 @@ public class PersonagensTests extends ApplicationAdapter {
             // os personagens não têm mais clipes de animação (a pose vem do código): confere só os ossos e a ausência de clipes
             check(Personagens.NOMES[i] + " tem os ossos e não tem animações", nos && c.model().animations.size == 0,
                     "animações: " + c.model().animations.size);
-            check(Personagens.NOMES[i] + ": fora da cena (personagem removido, sem modelo visível)", c.instances.size == 0, "" + c.instances.size);
+            check(Personagens.NOMES[i] + ": na cena com corpo e roupa (2 camadas)", c.instances.size == 2, "" + c.instances.size);
+            // a roupa acompanha o corpo: depois de mirar, as juntas da roupa são as mesmas do corpo
+            com.exemplo.jogo3d.Player pl = new com.exemplo.jogo3d.Player();
+            pl.spawn(0f, 0f, 0f);
+            c.setArmPose(1f, 0f, 0f, 0f, 0f);
+            for (int f = 0; f < 30; f++) c.update(pl, 1f / 30f);
+            boolean igual = true; int comparados = 0;
+            com.badlogic.gdx.graphics.g3d.ModelInstance corpo = c.instance(), roupa = c.instances.get(1);
+            java.util.ArrayDeque<com.badlogic.gdx.graphics.g3d.model.Node> pilha = new java.util.ArrayDeque<>();
+            for (com.badlogic.gdx.graphics.g3d.model.Node r : roupa.nodes) pilha.push(r);
+            while (!pilha.isEmpty()) {
+                com.badlogic.gdx.graphics.g3d.model.Node n = pilha.pop();
+                for (com.badlogic.gdx.graphics.g3d.model.Node f : n.getChildren()) pilha.push(f);
+                com.badlogic.gdx.graphics.g3d.model.Node o = corpo.getNode(n.id);
+                if (o == null) continue;
+                comparados++;
+                if (n.translation.dst(o.translation) > 1e-5f || Math.abs(n.rotation.dot(o.rotation)) < 0.99999f) igual = false;
+            }
+            check(Personagens.NOMES[i] + ": a roupa segue as juntas do corpo ao mirar", igual && comparados > 15, comparados + " juntas comparadas");
         }
         Personagens.escolher(Personagens.PADRAO);
         check("a personagem padrão é a funcionária", Personagens.atual() == Personagens.PADRAO, Personagens.NOMES[Personagens.atual()]);

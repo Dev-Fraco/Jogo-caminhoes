@@ -30315,3 +30315,14 @@ production/session-logs/.session-end.hash
 production/session-logs/session-log.md
 ---
 
+## Session End: 20261129_173719
+### Commits
+cfba1d3 docs: registro da sessão (hook de fim de sessão)
+20eb9f7 docs: registro da sessão (hook de fim de sessão)
+4dc2bb1 docs: registro da sessão (hook de fim de sessão)
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+---
+

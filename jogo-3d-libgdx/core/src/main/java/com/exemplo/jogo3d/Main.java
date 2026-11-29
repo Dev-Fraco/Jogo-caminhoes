@@ -1369,7 +1369,7 @@ public class Main extends ApplicationAdapter {
         lobbyPlayer.speed = 0f;
         character.update(lobbyPlayer, dt);        // parado: toca a animação de espera
         modelBatch.begin(lobbyCam);
-        modelBatch.render(character.instance(), environment);
+        modelBatch.render(character.instances, environment);
         modelBatch.end();
     }
 
