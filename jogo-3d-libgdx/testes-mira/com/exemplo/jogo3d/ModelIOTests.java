@@ -142,6 +142,8 @@ public class ModelIOTests extends ApplicationAdapter {
         // 1. Todo .g3dj que o jogo usa tem o .mdl, com os mesmos dados
         List<String> files = new ArrayList<>();
         collect(Gdx.files.local(SRC + "/models"), files);
+        // Esqueleto de referência das ferramentas (builder.py lê o Jake): não é modelo do jogo, não vai para o APK
+        files.removeIf(f -> f.startsWith("models/jake/"));
         int missing = 0, bad = 0;
         String firstBad = "";
         for (String f : files) {

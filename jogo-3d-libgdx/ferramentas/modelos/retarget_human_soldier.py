@@ -39,8 +39,10 @@ IN_PLACE = True   # zera o deslocamento horizontal do quadril (o andar do jogo m
 # osso do jogo -> filho do jogo cuja direção define o osso (swing). Ossos fora daqui usam o delta.
 FILHO = {
     'Hips': 'Spine', 'Spine': 'Spine1',
-    'LeftShoulder': 'LeftArm', 'LeftArm': 'LeftForeArm', 'LeftForeArm': 'LeftHand',
-    'RightShoulder': 'RightUpperArm', 'RightUpperArm': 'RightForeArm', 'RightForeArm': 'RightHand',
+    # Ombros FORA do swing: a clavicula da biblioteca e horizontal; forcar a direcao do ombro para ela levanta
+    # o braco para o lado. O ombro usa so o delta da animacao, sobre o repouso.
+    'LeftArm': 'LeftForeArm', 'LeftForeArm': 'LeftHand',
+    'RightUpperArm': 'RightForeArm', 'RightForeArm': 'RightHand',
     'LeftUpperLeg': 'LeftLowerLeg', 'LeftLowerLeg': 'LeftFoot', 'LeftFoot': 'LeftToeBase',
     'RightUpperLeg': 'RightLowerLeg', 'RightLowerLeg': 'RightFoot', 'RightFoot': 'RightToeBase',
 }
