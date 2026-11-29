@@ -162,15 +162,9 @@ final class Enemy {
     boolean visibleToCam;   // dentro da distância de desenho (para não animar longe)
     /** Jogador de outro aparelho (partida online): sem IA; posição e vida vêm da rede. */
     boolean remoto;
-    /** Remoto: último contador de emote visto do dono (-1 = ainda não sincronizou). */
-    private int emoteSeqVisto = -1;
-    /** Remoto: sequência do BANDEIRÃO em andamento (pose e bandeira na mão); criada só quando usada. */
-    private BandeiraoEmote emoteBandeirao;
     /** Remoto: posição-alvo recebida da rede e se já houve a primeira posição. */
     private float alvoX, alvoZ, alvoYaw;
     private boolean temAlvoRemoto;
-    /** Remoto: emote em execução (tempo decorrido e duração total); -1 = nenhum. */
-    private float emoteT = -1f, emoteFim;
     boolean dummy;          // boneco de treino: parado, não atira e não morre
     boolean capacete, colete;   // proteção: capacete reduz o dano na cabeça, colete no tronco (armas com armadura)
     float dummyDamage;      // dano total levado (mostrado no treino)
@@ -592,16 +586,6 @@ final class Enemy {
         health = vidaAgora;
     }
 
-    /** Remoto: a bandeira que este personagem carrega agora (ou null). Desenhada junto com o personagem. */
-    BandeiraoModelo bandeiraNaMao() {
-        return emoteBandeirao != null ? emoteBandeirao.bandeiraVisivel() : null;
-    }
-
-    /** Remoto: libera a bandeira na mão ao sair da partida. */
-    void liberarBandeira() {
-        if (emoteBandeirao != null) emoteBandeirao.dispose();
-    }
-
     /** Jogador remoto: pousa no chão e atualiza o corpo (a IA não roda). */
     void visualRemoto(World w, float dt) {
         float k = 1f - (float) Math.exp(-dt * 14f);
@@ -610,46 +594,7 @@ final class Enemy {
         facing += wrap(alvoYaw - facing) * k;
         pos.y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
-        if (emoteBandeirao != null && emoteBandeirao.ativo()) {
-            if (state == State.DEAD) emoteBandeirao.cancelar();
-            else emoteBandeirao.atualizar(dt, inst, inst.transform, BandeiraoRegistro.VENTO);   // pose e bandeira na mão
-        }
-        if (emoteT >= 0f) {   // emote do dono: repete o número de vezes certo e volta ao Idle
-            emoteT += dt;
-            if (state == State.DEAD) emoteT = -1f;
-            else if (emoteT >= emoteFim) {
-                emoteT = -1f;
-                forceClip("Idle");
-            }
-        }
         hitbox.update(0L);
-    }
-
-    /**
-     * Remoto: recebe o contador de emote do dono. O primeiro valor visto só marca a referência (não repete um
-     * emote antigo ao entrar na partida). Um contador novo toca o emote {@code idx} (espaço da roda) uma vez por
-     * repetição e volta ao Idle.
-     */
-    void aplicarEmote(int seq, int idx) {
-        if (emoteSeqVisto < 0) {
-            emoteSeqVisto = seq;
-            return;
-        }
-        if (seq == emoteSeqVisto) return;
-        emoteSeqVisto = seq;
-        if (state == State.DEAD || idx < 0 || idx >= Emotes.CLIPES.length) return;
-        if (idx == Emotes.ESPACO_BANDEIRAO) {   // BANDEIRÃO: sequência própria (pose e bandeira na mão)
-            if (emoteBandeirao == null) emoteBandeirao = new BandeiraoEmote();
-            emoteBandeirao.iniciar();
-            return;
-        }
-        String c = Emotes.CLIPES[idx];
-        if (c == null) return;
-        com.badlogic.gdx.graphics.g3d.model.Animation a = inst.getAnimation(c);
-        if (a == null) return;   // este modelo não tem o clipe
-        clip = c;
-        emoteFim = (a.duration > 0f ? a.duration : 1.2f) * Emotes.REPETICOES;
-        emoteT = 0f;
     }
 
     boolean damage(float amount, Vector3 from) {

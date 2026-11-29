@@ -130,3 +130,20 @@ esquerda). Os nomes `Thigh` e `Calf` do documento equivalem a `UpperLeg` e `Lowe
 | Texturas | PBR |
 | Formato de saída | GLB/FBX |
 | Motor | Java + libGDX |
+
+## Estado atual (personagem principal)
+
+**Personagem padrão do jogo:** corpo humano (manequim) com a skin tática SEM LIMITES 01 por cima.
+
+| Camada | Arquivo do jogo | Origem |
+|---|---|---|
+| Corpo base | `assets/models/manequim_base/manequim_base.mdl` | `modelos_fonte/blender/manequim_com_esqueleto.glb` (MPFB2, CC0) |
+| Roupa (skin tática) | `assets/models/skin_roupa/skin_roupa.mdl` | `SEM_LIMITES_Roupa_Rigged.glb`, sem as peças de pele e olhos |
+
+- A roupa tem o mesmo esqueleto do corpo. Cada quadro, o jogo copia as juntas do corpo para a roupa (`Character.sincronizaCamada`).
+- Os pesos dos dois vêm dos GLB pelo `ferramentas/modelos/conversor_pesos_glb.py`. Para excluir as peças de corpo da roupa, use o quarto argumento: `pele,olho`.
+- Teste: `testes-mira/com/exemplo/jogo3d/PersonagensTests.java` confere que a roupa segue as juntas do corpo ao mirar.
+- Animações: nenhuma. A pose vem só do código (mirar, recarregar, inclinar, agachar).
+- Emotes e bandeirão: removidos. Serão feitos de novo com o novo sistema de emotes.
+
+**Ainda não conferido no aparelho:** a aparência em movimento no celular.

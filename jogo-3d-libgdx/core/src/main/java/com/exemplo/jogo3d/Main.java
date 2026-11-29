@@ -496,7 +496,6 @@ public class Main extends ApplicationAdapter {
         character.setAgachado(crouchOn && player.speed < 0.25f && !kneelUse);   // agachar: clipe do modelo
         character.setReach(world.fences.reach());
         if (!inPlane) character.update(player, dt);
-        atualizarBandeirao(dt);
         // ---------- Combate ----------
         boolean dead = survival != null && survival.dead;
         combat = world.weapons != null && world.weapons.armed() && !inPlane && !skydiving && !parachuting && !landing
@@ -596,7 +595,6 @@ public class Main extends ApplicationAdapter {
         if (arena) arenaQuadro(dt);
         portalPerto = training && !mira && world != null
                 && Math.hypot(player.pos.x - World.PORTAL_X, player.pos.z - World.PORTAL_Z) < 3.5;
-        emotes.update(character, dt);            // emote do próprio personagem na partida (e fecha a roda)
         // Inimigos
         if (enemies != null) {
             int stance = prone > 0 ? 2 : (crouchOn ? 1 : 0);
@@ -608,7 +606,6 @@ public class Main extends ApplicationAdapter {
                         Enemy re = enemies.list.get(ei);
                         if (re.remoto && j.nome.equals(re.nome)) {
                             re.aplicarRemoto(j.x, j.z, j.yaw, j.vivo, j.vida);
-                            re.aplicarEmote(j.emoteSeq, j.emoteIdx);
                         }
                     }
                 }
@@ -759,24 +756,12 @@ public class Main extends ApplicationAdapter {
         world.fences.render(modelBatch, environment);
         modelBatch.render(world.fireInstance(), environment);
         if (chute != null && chute.active()) modelBatch.render(chute.inst, environment);   // paraquedas
-        bandeiras.desenhar(modelBatch, environment);                                       // bandeirões cravados
-        BandeiraoModelo bandeiraMao = bandeiraoEmote.bandeiraVisivel();                    // a sua, nas costas ou na mão
-        if (bandeiraMao != null) {
-            modelBatch.render(bandeiraMao.mastro, environment);
-            modelBatch.render(bandeiraMao.tecido, environment);
-        }
         if (world.airplane != null && world.airplane.ativo()) modelBatch.render(world.airplane.effects(), environment);   // rastros de vento
         if (world.zona != null) modelBatch.render(world.zona.instance(), environment);   // parede da zona segura
         if (enemies != null) {
             enemyDraw.clear();
             enemies.collect(enemyDraw);
             modelBatch.render(enemyDraw, environment);                                           // cangaceiros
-            for (int ei = 0; ei < enemies.list.size; ei++) {                                      // bandeira na mão dos outros
-                BandeiraoModelo bm = enemies.list.get(ei).bandeiraNaMao();
-                if (bm == null) continue;
-                modelBatch.render(bm.mastro, environment);
-                modelBatch.render(bm.tecido, environment);
-            }
         }
         if (grenades != null) modelBatch.render(grenades.instances(), environment);           // granadas e explosões
         if (fx != null) modelBatch.render(fx.instances(), environment);                       // rastros da bala
@@ -975,12 +960,6 @@ public class Main extends ApplicationAdapter {
             }
             return;
         }
-        if (emotes.aberta()) {   // roda de emotes na partida: espaço executa; fora ou centro fecha
-            int espaco = emotes.espacoEm(x, yb, W, H);
-            emotes.fechar();
-            if (espaco >= 0) executarEmotePartida(espaco);
-            return;
-        }
         Hud.El e = hud.hitTest(x, yb);
         // Tocar na caixa de equipamentos (no treino, perto dela): abre a lista de armas
         if (e == null && training && trainBoxNear && !trainPanel) {
@@ -1066,10 +1045,6 @@ public class Main extends ApplicationAdapter {
                 return;
             case "mochila":
                 itemUi.panelOpen = true;
-                return;
-            case "emote":            // roda de emotes (o botão só aparece na partida)
-                emotes.naPartida(true);
-                emotes.abrir();
                 return;
             case "slot_cura":
                 useSlot(0);
@@ -1160,7 +1135,6 @@ public class Main extends ApplicationAdapter {
         hud.adsOn = adsOn;
         hud.fireDown = firePointer >= 0 || fire2Pointer >= 0;
         hud.show("atirar2", combat);
-        hud.show("emote", combat && !dead);
         hud.show("pegar_arma", !dead && weaponTarget != null);
         hud.show("usar_kit", !dead && world.items != null && survival != null && survival.health < 0.75f * Survival.VIDA_MAX && survival.using < 0
                 && (world.items.bag[Survival.MEDKIT] > 0 || world.items.bag[Survival.BANDAGEM] > 0));
@@ -1187,14 +1161,7 @@ public class Main extends ApplicationAdapter {
         if (world.items != null && survival != null && !hud.editing)
             itemUi.draw(batch, shapes, font, hud, world.items, survival, aiming, Math.min(1f, survival.stun));
 
-        emotes.draw(batch, w, h);                 // roda de emotes por cima da partida (quando aberta)
         batch.begin();
-        if (avisoBandeiraoT > 0f) {   // aviso do bandeirão (ponto recusado)
-            font.setColor(1f, 0.85f, 0.3f, 1f);
-            layout.setText(font, avisoBandeirao);
-            font.draw(batch, avisoBandeirao, (w - layout.width) / 2f, h * 0.62f);
-            font.setColor(1f, 1f, 1f, 1f);
-        }
         if (UpdateChecker.available()) {
             font.setColor(0.6f, 0.1f, 0.05f, 1f);
             String msg = "Nova versão " + UpdateChecker.latestBuild() + " disponível: toque aqui para baixar";
@@ -1246,7 +1213,6 @@ public class Main extends ApplicationAdapter {
         batch.setProjectionMatrix(hudCamera.combined);
         lobby.draw(batch, shapes, font, world != null ? world.weapons : null, hudCamera.combined, W, H, dt);
         batch.setProjectionMatrix(hudCamera.combined);
-        emotes.draw(batch, W, H);                 // roda de emotes por cima do lobby
         if (salaUi.partidaRemotaPronta()) {       // o líder iniciou a partida no servidor: começa neste aparelho
             SalaOnline sessao = salaUi.sessaoOnline();
             Sala partida = salaUi.sala();
@@ -1261,84 +1227,6 @@ public class Main extends ApplicationAdapter {
     }
 
     private PerspectiveCamera lobbyCam;
-    private final Emotes emotes = new Emotes();   // roda de emotes (lobby e partida)
-    /** Contador dos emotes deste jogador na partida online: sobe a cada emote, para os outros verem o novo. */
-    private int emoteSeq;
-
-    /** Emote na partida: toca no próprio personagem e avisa os outros jogadores pela rede. */
-    private void executarEmotePartida(int espaco) {
-        if (espaco == Emotes.ESPACO_BANDEIRAO) {
-            iniciarBandeirao();
-            return;
-        }
-        if (!emotes.executar(espaco, character)) return;
-        emoteSeq++;
-        if (partidaRede != null) partidaRede.enviarEmote(emoteSeq, espaco);
-    }
-
-    /** BANDEIRÃO SEM LIMITES: o emote do próprio personagem, a bandeira na mão e os bandeirões do mapa. */
-    private final BandeiraoEmote bandeiraoEmote = new BandeiraoEmote();
-    private final BandeiraoRegistro bandeiras = new BandeiraoRegistro();
-    /** Modo solo (sem rede): os bandeirões ficam numa lista local, com o mesmo tempo de 30 s. */
-    private final java.util.List<SalaRede.Bandeira> bandeirasSolo = new java.util.ArrayList<>();
-    private long bandeiraSoloSeq = 0;
-    /** Aviso curto na tela (ex.: ponto recusado para cravar), some sozinho. */
-    private String avisoBandeirao = "";
-    private float avisoBandeiraoT;
-
-    /** Começa o BANDEIRÃO. Ignora pedido repetido enquanto o emote está em andamento. */
-    private void iniciarBandeirao() {
-        if (survival != null && survival.dead) return;
-        if (inPlane || skydiving || parachuting || landing) return;   // o estado atual do personagem manda
-        if (bandeiraoEmote.ativo()) return;
-        bandeiraoEmote.iniciar();
-        emoteSeq++;
-        if (partidaRede != null) partidaRede.enviarEmote(emoteSeq, Emotes.ESPACO_BANDEIRAO);
-    }
-
-    /** Quadro do BANDEIRÃO: anima o próprio personagem, crava ao fim da fase própria e mantém a lista do mapa. */
-    private void atualizarBandeirao(float dt) {
-        if (bandeiraoEmote.ativo() && survival != null && survival.dead) bandeiraoEmote.cancelar();
-        if (bandeiraoEmote.ativo()) {
-            boolean cravou = bandeiraoEmote.atualizar(dt, character.instance(), character.instance().transform,
-                    BandeiraoRegistro.VENTO);
-            if (cravou) cravarBandeira();
-        }
-        bandeiras.atualizar(dt);
-        if (avisoBandeiraoT > 0f) avisoBandeiraoT -= dt;
-        if (partidaRede != null) {
-            bandeiras.sincronizar(partidaRede.bandeiras(), world);   // o servidor manda a lista e o tempo
-        } else {
-            for (int i = bandeirasSolo.size() - 1; i >= 0; i--) {    // solo: o tempo corre neste aparelho
-                SalaRede.Bandeira b = bandeirasSolo.get(i);
-                long restante = b.restanteMs - (long) (dt * 1000f);
-                if (restante <= 0) bandeirasSolo.remove(i);
-                else bandeirasSolo.set(i, new SalaRede.Bandeira(b.id, b.dono, b.x, b.z, b.yaw, restante));
-            }
-            bandeiras.sincronizar(bandeirasSolo, world);
-        }
-    }
-
-    /**
-     * A bandeira foi cravada: escolhe o ponto na frente do personagem. Se o ponto não serve (inclinado, parede,
-     * dentro de casa), não cria nada. Caso contrário, pede ao servidor (ou registra localmente, no solo).
-     */
-    private void cravarBandeira() {
-        float f = player.facing;
-        float x = player.pos.x + (float) Math.sin(f) * 0.8f, z = player.pos.z + (float) Math.cos(f) * 0.8f;
-        if (!BandeiraoColocacao.valido(world, x, z)) {
-            avisoBandeirao = "Não dá para cravar o bandeirão aqui";
-            avisoBandeiraoT = 2.5f;
-            return;
-        }
-        float yaw = f + MathUtils.PI;   // a frente da bandeira olha para o personagem
-        if (partidaRede != null) {
-            partidaRede.pedirBandeira(x, z, yaw);
-        } else {
-            bandeirasSolo.removeIf(b -> b.dono.equals("local"));   // um por jogador: o novo substitui o anterior
-            bandeirasSolo.add(new SalaRede.Bandeira(++bandeiraSoloSeq, "local", x, z, yaw, BandeiraoRegistro.DURACAO_MS));
-        }
-    }
     private final SalaUi salaUi = new SalaUi(new java.util.Random());
     /** Partida compartilhada com os outros jogadores da sala (null = partida local, sem rede). */
     private PartidaOnline partidaRede;   // sala personalizada (4x4 com amigos)
@@ -1364,7 +1252,6 @@ public class Main extends ApplicationAdapter {
         character.trocarModelo();                 // o personagem escolhido no lobby
         character.setCrouch(0f);                  // em pé (sem o agachar de uma partida anterior)
         character.setAgachado(false);
-        emotes.update(character, dt);             // emote em execução (2 vezes) ou volta ao Idle
         lobbyPlayer.facing = 0f;                  // de frente para a câmera (o modelo olha para +z)
         lobbyPlayer.speed = 0f;
         character.update(lobbyPlayer, dt);        // parado: toca a animação de espera
@@ -1384,17 +1271,6 @@ public class Main extends ApplicationAdapter {
                 salaUi.partidaComecou();
                 startArena(sala);
             }
-            return;
-        }
-        if (emotes.aberta()) {                    // roda aberta: espaço executa o emote; fora ou centro fecha
-            int espaco = emotes.espacoEm(x, yb, W, H);
-            emotes.fechar();
-            if (espaco >= 0) emotes.executar(espaco, character);
-            return;
-        }
-        if (!lobby.arsenalOpen() && tocouPersonagem(x, yb, W, H)) {
-            emotes.naPartida(false);
-            emotes.abrir();                       // toque no personagem abre a roda
             return;
         }
         Lobby.Act act = lobby.press(x, yb, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -1956,10 +1832,7 @@ public class Main extends ApplicationAdapter {
     private void goMenu() {
         if (arena) {   // sai da arena: volta a carregar o battle royale
             if (partidaRede != null) { partidaRede.parar(); partidaRede = null; }
-            bandeiras.limpar();                 // sai da partida: nenhum bandeirão fica para trás
-            bandeirasSolo.clear();
-            bandeiraoEmote.dispose();
-            arena = false;
+                arena = false;
             rodadas = null;
             economia = null;
             arenaUi = null;
@@ -2235,7 +2108,6 @@ public class Main extends ApplicationAdapter {
     @Override
     public void dispose() {
         if (intro != null) intro.dispose();
-        emotes.dispose();
         salaUi.dispose();
         if (arenaUi != null) arenaUi.dispose();
         Musica.descartar();
