@@ -9,9 +9,9 @@ import com.badlogic.gdx.Preferences;
  */
 final class Personagens {
     /** Personagens do jogador. A base feminina é a principal; as outras opções antigas foram removidas. */
-    static final String[] NOMES = {"SEM LIMITES (Skin Tática 01, padrão)"};   // corpo: manequim humano; roupa: skin tática
-    static final String[] MODELOS = {"models/manequim_base/manequim_base.g3dj"};   // corpo base (manequim humano)
-    static final String[] CAMADAS = {"models/skin_roupa/skin_roupa.g3dj"};        // roupa (skin tática) por cima do corpo
+    static final String[] NOMES = {"SEM LIMITES (padrão)"};   // personagem único: corpo e roupa num só modelo
+    static final String[] MODELOS = {"models/sem_limites/sem_limites.g3dj"};
+    static final String[] CAMADAS = {null};                   // sem camada extra: a roupa já está no modelo
     static final String[] MINIATURAS = {"personagem_funcionaria"};   // miniatura do novo personagem: pendente
     static final int PADRAO = 0;
 

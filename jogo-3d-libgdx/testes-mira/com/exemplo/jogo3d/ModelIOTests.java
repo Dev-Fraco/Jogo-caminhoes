@@ -164,13 +164,14 @@ public class ModelIOTests extends ApplicationAdapter {
                 firstBad.isEmpty() ? files.size() + " modelos" : firstBad);
 
         // 2. O personagem pelo binário: mesmas animações e duração
-        FileHandle jsrc = Gdx.files.local(SRC + "/models/jake/jake.g3dj");
+        FileHandle jsrc = Gdx.files.local(SRC + "/models/sem_limites/sem_limites.g3dj");
         ModelData jd = new G3dModelLoader(new JsonReader()).loadModelData(jsrc);
         for (ModelMaterial m : jd.materials)   // texturas: as de assets (a pasta de fontes só tem o .g3dj)
-            if (m.textures != null) for (ModelTexture t : m.textures) t.fileName = "models/jake/" + rel(t.fileName, jsrc.parent().path());
+            if (m.textures != null) for (ModelTexture t : m.textures) t.fileName = "models/sem_limites/" + rel(t.fileName, jsrc.parent().path());
         Model mj = new Model(jd, new com.badlogic.gdx.graphics.g3d.utils.TextureProvider.FileTextureProvider());
-        Model mb = ModelIO.load("models/jake/jake.g3dj");
-        check("personagem: sem animações (clipes removidos)", mb.animations.size == 0, mb.animations.size + " animações");
+        Model mb = ModelIO.load("models/sem_limites/sem_limites.g3dj");
+        check("personagem: tem os clipes Idle, Walk, Run e Crouch", mb.getAnimation("Idle") != null && mb.getAnimation("Walk") != null
+                && mb.getAnimation("Run") != null && mb.getAnimation("Crouch") != null, mb.animations.size + " animações");
         check("personagem: mesmos nós e malhas", mj.nodes.size == mb.nodes.size && mj.meshes.size == mb.meshes.size
                 && mj.materials.size == mb.materials.size, mb.meshes.size + " malhas, " + mb.materials.size + " materiais");
         mj.dispose();
@@ -181,7 +182,7 @@ public class ModelIOTests extends ApplicationAdapter {
         Runtime r = Runtime.getRuntime();
         long before = r.totalMemory() - r.freeMemory();
         long t0 = System.nanoTime();
-        ModelData d = ModelIO.read(Gdx.files.internal("models/jake/jake.mdl"));
+        ModelData d = ModelIO.read(Gdx.files.internal("models/sem_limites/sem_limites.mdl"));
         long ms = (System.nanoTime() - t0) / 1000000;
         long after = r.totalMemory() - r.freeMemory();
         check("personagem: ler o binário usa pouca memória", (after - before) >> 20 < 60,

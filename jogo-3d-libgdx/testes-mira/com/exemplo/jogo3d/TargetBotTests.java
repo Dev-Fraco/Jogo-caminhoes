@@ -47,7 +47,7 @@ public class TargetBotTests extends ApplicationAdapter {
         MathUtils.random.setSeed(77);
         World w = new World();
         w.create();
-        Model jake = ModelIO.load("models/jake/jake.g3dj");
+        Model jake = ModelIO.load("models/sem_limites/sem_limites.g3dj");
         World wt = new World(true);   // mundo de treino (galpão, caixa e bonecos)
         wt.create();
         Enemies en = new Enemies(wt, jake, null);

@@ -69,7 +69,14 @@ public class AnimTests extends ApplicationAdapter {
         measure();
         float hz1 = hand.z - spine.z;
         check("mirando: a mão vai para a frente do corpo", hz1 - hz0 > 0.15f, String.format("%.2f m → %.2f m", hz0, hz1));
-        check("mirando: a mão fica à frente do tronco (não atravessa)", hz1 > 0.15f, String.format("%.2f m", hz1));
+        // o clipe Idle faz a mão oscilar: a checagem vale para o pior quadro dos próximos 2 s, não para um só
+        float pior = Float.MAX_VALUE;
+        for (int i = 0; i < 60; i++) {
+            frames(1, 1f / 30f);
+            measure();
+            pior = Math.min(pior, hand.z - spine.z);
+        }
+        check("mirando: a mão fica à frente do tronco (não atravessa)", pior > 0.15f, String.format("pior quadro %.2f m", pior));
         ch.setArmPose(0f, 0f, 0f, 0f, 0f);
         frames(60, 1f / 30f);
 

@@ -30906,3 +30906,84 @@ b7e1644 docs: registro da sessão (hook de fim de sessão)
 6e6c681 docs: registro da sessão (hook de fim de sessão)
 ---
 
+## Session End: 20261129_200517
+### Commits
+23bb6ac feat: conversor de personagem refaz pesos, troca lados e corrige dedos do pé
+738b6c2 feat: conversor de personagem GLB com esqueleto próprio para g3dj
+bfd964b docs: registro da sessão (hook de fim de sessão)
+8489f6a feat: troca Idle/Walk/Run para o pacote Human Soldier Animations
+b8d6e34 docs: registro da sessão (hook de fim de sessão)
+952f955 docs: registro da sessão (hook de fim de sessão)
+f9c9dbd docs: registro da sessão (hook de fim de sessão)
+212a13e docs: registro da sessão (hook de fim de sessão)
+9b51f23 docs: registro da sessão (hook de fim de sessão)
+c2d59eb fix: sombra da parede não pinta as paredes já colocadas
+30eaa7a docs: registro da sessão (hook de fim de sessão)
+14ba7b3 docs: registro da sessão (hook de fim de sessão)
+7944d47 feat: parede selecionada com sombra; atirar põe a parede (1 a 14 m)
+870b9d7 feat: parede de proteção com sombra antes de sair (segue a mira)
+cb75c31 docs: registro da sessão (hook de fim de sessão)
+b3fbcee fix: pulo mantém o caminho quando a câmera gira; câmera um pouco à direita
+ff33c73 docs: registro da sessão (hook de fim de sessão)
+6422143 feat: animações de idle, andar, correr e agachar no personagem
+f967e41 docs: registro da sessão (hook de fim de sessão)
+56d5dcd docs: registro da sessão (hook de fim de sessão)
+3885ef2 docs: registro da sessão (hook de fim de sessão)
+6ba592d refactor: remove emotes e bandeirão; personagem SEM LIMITES como principal
+9ffe925 feat: personagem de volta à cena: corpo base com a roupa tática por cima
+cfba1d3 docs: registro da sessão (hook de fim de sessão)
+20eb9f7 docs: registro da sessão (hook de fim de sessão)
+4dc2bb1 docs: registro da sessão (hook de fim de sessão)
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+---
+
+## Session End: 20261129_200928
+### Commits
+23bb6ac feat: conversor de personagem refaz pesos, troca lados e corrige dedos do pé
+738b6c2 feat: conversor de personagem GLB com esqueleto próprio para g3dj
+bfd964b docs: registro da sessão (hook de fim de sessão)
+8489f6a feat: troca Idle/Walk/Run para o pacote Human Soldier Animations
+b8d6e34 docs: registro da sessão (hook de fim de sessão)
+952f955 docs: registro da sessão (hook de fim de sessão)
+f9c9dbd docs: registro da sessão (hook de fim de sessão)
+212a13e docs: registro da sessão (hook de fim de sessão)
+9b51f23 docs: registro da sessão (hook de fim de sessão)
+c2d59eb fix: sombra da parede não pinta as paredes já colocadas
+30eaa7a docs: registro da sessão (hook de fim de sessão)
+14ba7b3 docs: registro da sessão (hook de fim de sessão)
+7944d47 feat: parede selecionada com sombra; atirar põe a parede (1 a 14 m)
+870b9d7 feat: parede de proteção com sombra antes de sair (segue a mira)
+cb75c31 docs: registro da sessão (hook de fim de sessão)
+b3fbcee fix: pulo mantém o caminho quando a câmera gira; câmera um pouco à direita
+ff33c73 docs: registro da sessão (hook de fim de sessão)
+6422143 feat: animações de idle, andar, correr e agachar no personagem
+f967e41 docs: registro da sessão (hook de fim de sessão)
+56d5dcd docs: registro da sessão (hook de fim de sessão)
+3885ef2 docs: registro da sessão (hook de fim de sessão)
+6ba592d refactor: remove emotes e bandeirão; personagem SEM LIMITES como principal
+9ffe925 feat: personagem de volta à cena: corpo base com a roupa tática por cima
+cfba1d3 docs: registro da sessão (hook de fim de sessão)
+20eb9f7 docs: registro da sessão (hook de fim de sessão)
+4dc2bb1 docs: registro da sessão (hook de fim de sessão)
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+### Uncommitted Changes
+jogo-3d-libgdx/assets/models/sem_limites/sem_limites.mdl
+jogo-3d-libgdx/core/src/main/java/com/exemplo/jogo3d/Character.java
+jogo-3d-libgdx/core/src/main/java/com/exemplo/jogo3d/Hitbox.java
+jogo-3d-libgdx/core/src/main/java/com/exemplo/jogo3d/Personagens.java
+jogo-3d-libgdx/modelos_fonte/g3dj/models/sem_limites/sem_limites.g3dj
+jogo-3d-libgdx/testes-mira/com/exemplo/jogo3d/AnimTests.java
+jogo-3d-libgdx/testes-mira/com/exemplo/jogo3d/ModelIOTests.java
+jogo-3d-libgdx/testes-mira/com/exemplo/jogo3d/PersonagensTests.java
+jogo-3d-libgdx/testes-mira/com/exemplo/jogo3d/TargetBotTests.java
+jogo-3d-libgdx/testes-mira/rodar.sh
+production/session-logs/.session-end.hash
+production/session-logs/session-log.md
+---
+

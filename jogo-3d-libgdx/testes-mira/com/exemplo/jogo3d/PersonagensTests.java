@@ -51,28 +51,12 @@ public class PersonagensTests extends ApplicationAdapter {
                     && c.model().getAnimation("Run") != null && c.model().getAnimation("Crouch") != null;
             check(Personagens.NOMES[i] + " tem os ossos e os clipes Idle, Walk, Run e Crouch", nos && clipes,
                     "animações: " + c.model().animations.size);
-            check(Personagens.NOMES[i] + ": na cena com corpo e roupa (2 camadas)", c.instances.size == 2, "" + c.instances.size);
-            // a roupa acompanha o corpo: depois de mirar, as juntas da roupa são as mesmas do corpo
-            com.exemplo.jogo3d.Player pl = new com.exemplo.jogo3d.Player();
-            pl.spawn(0f, 0f, 0f);
-            c.setArmPose(1f, 0f, 0f, 0f, 0f);
-            for (int f = 0; f < 30; f++) c.update(pl, 1f / 30f);
-            boolean igual = true; int comparados = 0;
-            com.badlogic.gdx.graphics.g3d.ModelInstance corpo = c.instance(), roupa = c.instances.get(1);
-            java.util.ArrayDeque<com.badlogic.gdx.graphics.g3d.model.Node> pilha = new java.util.ArrayDeque<>();
-            for (com.badlogic.gdx.graphics.g3d.model.Node r : roupa.nodes) pilha.push(r);
-            while (!pilha.isEmpty()) {
-                com.badlogic.gdx.graphics.g3d.model.Node n = pilha.pop();
-                for (com.badlogic.gdx.graphics.g3d.model.Node f : n.getChildren()) pilha.push(f);
-                com.badlogic.gdx.graphics.g3d.model.Node o = corpo.getNode(n.id);
-                if (o == null) continue;
-                comparados++;
-                if (n.translation.dst(o.translation) > 1e-5f || Math.abs(n.rotation.dot(o.rotation)) < 0.99999f) igual = false;
-            }
-            check(Personagens.NOMES[i] + ": a roupa segue as juntas do corpo ao mirar", igual && comparados > 15, comparados + " juntas comparadas");
+            // o personagem é um modelo só (corpo e roupa juntos): uma instância, sem camada extra
+            check(Personagens.NOMES[i] + ": na cena como um modelo só, sem camada extra", c.instances.size == 1 && Personagens.camada() == null,
+                    "instâncias: " + c.instances.size);
         }
         Personagens.escolher(Personagens.PADRAO);
-        check("a personagem padrão é a funcionária", Personagens.atual() == Personagens.PADRAO, Personagens.NOMES[Personagens.atual()]);
+        check("o personagem padrão é o sem_limites", Personagens.atual() == Personagens.PADRAO, Personagens.NOMES[Personagens.atual()]);
         System.out.println("\n" + (falhas == 0 ? "Todos os testes de personagens passaram." : "Há falhas."));
     }
 

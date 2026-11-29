@@ -19,7 +19,7 @@ final class Hitbox {
             {"Neck1", "+HEAD"},                       // 0 cabeça
             {"Hips", "Spine1"},                      // 1 quadril
             {"Spine1", "Neck"},                      // 2 peito
-            {"Neck", "Neck1"},                       // 3 pescoço (conta como tronco)
+            {"Neck", "Neck1"},                       // 3 pescoço (conta como tronco); sem Neck1, vai até a cabeça
             {"LeftArm", "LeftForeArm"}, {"LeftForeArm", "LeftHand"},
             {"RightUpperArm", "RightForeArm"}, {"RightForeArm", "RightHand"},
             {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
@@ -51,12 +51,16 @@ final class Hitbox {
     Hitbox(ModelInstance inst) {
         this.inst = inst;
         head = inst.getNode("Head", true);
-        neck1 = inst.getNode("Neck1", true);
+        // Neck1 existe no personagem antigo (Jake); o personagem novo só tem Neck. Sem Neck1, o pescoço vira
+        // o próprio Neck: a cápsula da cabeça continua apontando do pescoço para o crânio.
+        Node pescoco1 = inst.getNode("Neck1", true);
+        neck1 = pescoco1 != null ? pescoco1 : inst.getNode("Neck", true);
         for (int i = 0; i < N; i++) {
             a[i] = new Vector3();
             b[i] = new Vector3();
             na[i] = inst.getNode(BONES[i][0], true);
             nb[i] = BONES[i][1].startsWith("+") ? null : inst.getNode(BONES[i][1], true);
+            if (nb[i] == null && BONES[i][1].equals("Neck1")) nb[i] = neck1;   // personagem novo: Neck1 = Neck
         }
     }
 

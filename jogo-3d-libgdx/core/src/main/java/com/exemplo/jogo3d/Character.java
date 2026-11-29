@@ -411,7 +411,9 @@ public class Character {
     // Eixos e ângulos da pose do braço (medidos no modelo: ver testes-mira/AnimTests)
     static final Vector3 ARM_AIM_AXIS = new Vector3(1f, 0f, 0f), ARM_KICK_AXIS = new Vector3(1f, 0f, 0f),
             ARM_RELOAD_AXIS = new Vector3(0f, 0f, 1f);
-    static final float ARM_AIM_DEG = 75f, ARM_KICK_DEG = 12f, ARM_RELOAD_DEG = 30f;   // recarga: 30° leva a mão ao peito sem atravessar o corpo (com o Idle)
+    // Mirar: -75° em X leva a mão para a frente no personagem atual (sem o sinal invertido, o braço vai para trás).
+    // Medido no sem_limites.g3dj: +X a +75° dá delta -0,22 m em Z (para trás); +X a -75° dá +0,22 m (para frente).
+    static final float ARM_AIM_DEG = -75f, ARM_KICK_DEG = 12f, ARM_RELOAD_DEG = 30f;   // recarga: 30° leva a mão ao peito sem atravessar o corpo (com o Idle)
 
     private final java.util.HashMap<String, Vector3> savedT = new java.util.HashMap<>();   // translações de repouso (agachar)
     /** Gira o osso em torno do eixo LOCAL dele, sobre a rotação de repouso (desfeito no quadro seguinte). */
