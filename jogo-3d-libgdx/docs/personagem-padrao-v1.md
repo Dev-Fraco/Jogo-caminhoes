@@ -143,19 +143,32 @@ esquerda). Os nomes `Thigh` e `Calf` do documento equivalem a `UpperLeg` e `Lowe
 - A roupa tem o mesmo esqueleto do corpo. Cada quadro, o jogo copia as juntas do corpo para a roupa (`Character.sincronizaCamada`).
 - Os pesos dos dois vêm dos GLB pelo `ferramentas/modelos/conversor_pesos_glb.py`. Para excluir as peças de corpo da roupa, use o quarto argumento: `pele,olho`.
 - Teste: `testes-mira/com/exemplo/jogo3d/PersonagensTests.java` confere que a roupa segue as juntas do corpo ao mirar.
-- Animações de movimento: **Idle** (parado, 2,50 s), **Walk** (andar, 1,33 s), **Run** (correr, 0,92 s) e
-  **Crouch** (agachado, 2,92 s). Retargetadas da Quaternius Universal Animation Library (CC0): Idle_Loop,
-  Walk_Loop, Jog_Fwd_Loop e Crouch_Idle_Loop. Geradas por `ferramentas/modelos/retarget_quaternius.py` no
-  `modelos_fonte/g3dj/models/manequim_base/manequim_base.g3dj` (depois, ModelPack gera o `.mdl`).
+- Animações de movimento: **Idle** (parado, 2,72 s), **Walk** (andar, 0,84 s) e **Run** (correr, 0,64 s),
+  retargetadas do pacote **Human Soldier Animations 2.0 FREE** (Kevin Iglesias; Unity Asset Store EULA —
+  uso comercial livre, revenda dos arquivos originais proibida, por isso só o resultado do retarget entra
+  no repositório): `HumanM@Idle01`, `HumanM@Walk01_Forward`, `HumanM@Run01_Forward`. **Crouch** (agachado,
+  2,92 s) continua da Quaternius Universal Animation Library (CC0): `Crouch_Idle_Loop` — o pacote novo não
+  tem clipe de agachar.
+  - `ferramentas/modelos/export_human_soldier.py` (Blender) junta os FBX do pacote (rig HumanM, ossos
+    `B-*`) num só glTF; `ferramentas/modelos/retarget_human_soldier.py` faz o retarget para o
+    `modelos_fonte/g3dj/models/manequim_base/manequim_base.g3dj`, **sem mexer no Crouch** (já tinha vindo da
+    Quaternius). Depois, ModelPack gera o `.mdl`.
+  - O rig do pacote só tem 2 segmentos de coluna (Spine/Chest); o `Spine2` do jogo fica sem clipe nesses três
+    (segue o `Spine1` animado, sem dobra própria).
+  - O retarget corrige sozinho quadros isolados em que a virada de um osso passa perto do oposto da pose de
+    repouso do jogo (ponto sem uma direção contínua definida): substitui o quadro ruim pela interpolação dos
+    vizinhos. Aconteceu na perna direita do Walk e do Run (ver `suaviza_picos` no script).
 - O deslocamento horizontal do quadril é zerado: o personagem anda no lugar e o jogo move a posição. O ritmo
   do andar e do correr acompanha a velocidade do jogador (referência: 3,6 m/s e 8 m/s).
 - Pulo e queda: sem clipe próprio; no ar o personagem fica na pose de parado.
 - Poses por código por cima dos clipes: mirar e recarregar (braço direito), coice (antebraço) e inclinar ao
   levar tiro. Guardar o braço não tem pose própria: o braço já cai ao lado do corpo no clipe Idle.
-- Evidência: `production/qa/evidence/clipes-manequim-2026-11-29.png` (poses do jogo) e
-  `clipes-fonte-quaternius-2026-11-29.png` (mesmos quadros na biblioteca original).
-- Conhecido: no Crouch, o pé direito do clipe original fica uns 7 cm acima do chão em parte do ciclo; o Run
-  tem a perna de trás bem levantada (é o estilo do clipe da biblioteca).
+- Evidência: `production/qa/evidence/clipes-human-soldier-2026-11-29.png` (Idle/Walk/Run/Crouch do jogo,
+  já com o pacote novo) e `clipes-fonte-quaternius-2026-11-29.png` (Crouch, que continua da Quaternius).
+- Conhecido: no Crouch, o pé direito do clipe original fica uns 7 cm acima do chão em parte do ciclo.
+- Faltam no pacote novo (pedido do jogador, ainda sem clipe): correr e andar com arma (teria que misturar o
+  tronco/braços da pose `WeaponHold_*` com as pernas do Walk/Run), pular com e sem arma (sem clipe de pulo
+  no pacote; os da Quaternius continuam disponíveis) e trocar de arma (sem clipe de sacar/guardar).
 - Emotes e bandeirão: removidos. Serão feitos de novo com o novo sistema de emotes.
 
 **Ainda não conferido no aparelho:** a aparência em movimento no celular (os testes e a evidência são do
