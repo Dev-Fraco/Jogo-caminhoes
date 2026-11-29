@@ -52,7 +52,7 @@ public class TargetBotTests extends ApplicationAdapter {
         wt.create();
         Enemies en = new Enemies(wt, jake, null);
         en.spawnDummies(wt);
-        check("dois bonecos no treino", en.list.size == 2 && Enemies.COUNT == 2, "" + en.list.size);
+        check("um bot no treino", en.list.size == 1 && Enemies.COUNT == 1, "" + en.list.size);
         String muroTreino = wt.placeWall(-4f, -2f, 0f);   // o muro de proteção no treino
         check("treino: dá para pôr o muro de proteção", muroTreino == null && wt.walls.size == 1, muroTreino == null ? "" : muroTreino);
         // Correr dentro do galpão: não atravessa a parede (nem num quadro longo) e fica dentro
@@ -74,7 +74,7 @@ public class TargetBotTests extends ApplicationAdapter {
         check("câmera encostada na parede fica perto, sem entrar", close >= 0.15f && close < 0.3f, String.format("%.2f m", close));
         Enemy t = en.list.get(0);
         check("bonecos dentro do galpão", wt.training && Math.abs(t.pos.x) < World.SHED_HW
-                && Math.abs(t.pos.z - World.TRAIN_DUMMY_Z) < 0.01f && t.dummy && en.list.get(1).dummy, "");
+                && Math.abs(t.pos.z - World.TRAIN_DUMMY_Z) < 0.01f && t.dummy, "");
 
         // parado: não anda nem atira, mesmo com o jogador perto
         PerspectiveCamera cam = new PerspectiveCamera(67, 1920, 1080);

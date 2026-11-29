@@ -972,6 +972,10 @@ public class Main extends ApplicationAdapter {
             }
         }
         String id = e == null ? "" : e.id;
+        // Botões de arma: a parede selecionada sai (a arma que foi tocada passa a valer)
+        if (wallGhostOn && (id.equals("arma") || id.equals("trocar") || id.equals("troca_rapida") || id.equals("pegar_arma"))) {
+            wallGhostOn = false;
+        }
         switch (id) {
             case "config":
                 settingsOpen = true;
@@ -1014,6 +1018,10 @@ public class Main extends ApplicationAdapter {
                 }
                 return;
             case "atirar2":   // só atira: o dedo aqui não gira a câmera nem a mira
+                if (wallGhostOn) {   // parede selecionada: também põe a parede
+                    colocaParede();
+                    return;
+                }
                 if (fire2Pointer < 0) {
                     fire2Pointer = i;
                     runToggle = false;
@@ -1130,7 +1138,7 @@ public class Main extends ApplicationAdapter {
         hud.swapText = world.weapons != null ? world.weapons.swapLabel() : "TROCAR";
         hud.show("arma", true);   // painel de armas sempre visível
         hud.show("mira", combat);
-        hud.show("atirar", combat);
+        hud.show("atirar", !dead);   // sempre na tela: fora de combate não dispara (o tiro só age em combate), mas põe a parede
         hud.adsOn = adsOn;
         hud.fireDown = firePointer >= 0 || fire2Pointer >= 0;
         hud.show("atirar2", combat);
@@ -1315,7 +1323,9 @@ public class Main extends ApplicationAdapter {
         grenades = world.items != null ? new Grenades(world.items) : null;
         mapUi = training || arena ? null : new MapUi(world);
         places = training || arena ? null : new Places(world);
-        enemies = null;   // sem bots: os personagens foram removidos (o treino e o battle royale não têm inimigos)
+        // Treino: um bot parado (boneco de treino) para atirar. Fora do treino não há inimigos.
+        enemies = training && world.weapons != null ? new Enemies(world, mannequin(), world.weapons.models(), mannequin()) : null;
+        if (enemies != null) enemies.spawnDummies(world);
         if (grenades != null) grenades.enemies = enemies;
         if (world.weapons != null) {
             if (shooting != null) shooting.dispose();   // sons do sistema de tiro anterior

@@ -15,7 +15,7 @@ import java.util.Random;
  * Quando o bando todo cai, outro chega depois de um tempo.
  */
 final class Enemies {
-    static final int COUNT = 2;    // treinamento: dois bonecos
+    static final int COUNT = 1;    // treinamento: um bot
 
     final Array<Enemy> list = new Array<>();
     private final Model dummyModel;   // boneco de treino (Mannequin); null = usa o modelo do personagem
@@ -37,10 +37,10 @@ final class Enemies {
         this.dummyModel = dummyModel;
     }
 
-    /** Modo treinamento: dois bonecos parados no fundo do galpão, de frente para a porta. */
+    /** Modo treinamento: um boneco parado no fundo do galpão, de frente para a porta. */
     void spawnDummies(World w) {
         list.clear();
-        for (float x : new float[]{-3.5f, 3.5f}) {
+        for (float x : new float[]{0f}) {
             Enemy e = new Enemy(dummyModel != null ? dummyModel : body, null, x, World.TRAIN_DUMMY_Z, 0.3f);
             e.dummy = true;
             e.capacete = rnd.nextFloat() < 0.35f;   // proteção sorteada (mesmo gerador fixo do jogo)
