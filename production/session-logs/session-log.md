@@ -30263,3 +30263,11 @@ b7e1644 docs: registro da sessão (hook de fim de sessão)
 6e6c681 docs: registro da sessão (hook de fim de sessão)
 ---
 
+## Session End: 20261129_173411
+### Commits
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+---
+
