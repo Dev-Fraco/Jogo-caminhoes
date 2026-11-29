@@ -18,7 +18,7 @@
 #   - vértices da malha em metros, no nó "character" sem transformação;
 #   - "bones" de cada parte: a transformação de repouso (bind) de cada osso no mundo.
 #
-# Uso: python3 -I personagem_glb_para_g3dj.py entrada.glb saida.g3dj [pasta_texturas] [--sem-girar]
+# Uso: python3 -I personagem_glb_para_g3dj.py entrada.glb saida.g3dj [pasta_texturas] [--sem-girar] [--refazer-pesos] [--trocar-lados]
 import base64
 import json
 import os
@@ -101,8 +101,18 @@ RENOMEAR = {
 }
 
 
-def nome_do_osso(nome):
+def nome_do_osso(nome, trocar_lados=False):
+    """
+    Nome do osso do GLB no padrão do jogo. Com trocar_lados, Left vira Right e vice-versa: o jogo chama
+    de "Left" o osso que fica no X POSITIVO (o manequim antigo já era assim), enquanto um rig anatômico
+    põe o "Left" no X negativo. Sem a troca, as animações sairiam espelhadas e a arma trocaria de mão.
+    """
     base = nome.split(':')[-1]          # "mixamorig:LeftArm" -> "LeftArm"
+    if trocar_lados:
+        if base.startswith('Left'):
+            base = 'Right' + base[4:]
+        elif base.startswith('Right'):
+            base = 'Left' + base[5:]
     return RENOMEAR.get(base, base)
 
 
@@ -142,6 +152,71 @@ def triangulos_de(I, modo):
     raise SystemExit('modo de primitive não suportado: %s' % modo)
 
 
+SIGMA = 0.09   # metros: largura da queda do peso com a distância ao osso (o gerar_g3dj.py usa 0,08)
+# ossos que não recebem peso: o Root fica dentro do quadril e puxaria o corpo todo; os "*End"/"*_End"
+# são só marcadores da ponta do osso.
+SEM_PESO = ('Root',)
+
+
+def segmentos_dos_ossos(nomes, pos, pai_osso, filhos):
+    """Para cada osso que pode receber peso, os segmentos osso->filho (um por filho; ponta curta se não tiver)."""
+    usar = [n for n in nomes if n not in SEM_PESO and not n.endswith('End')]
+    segs = {}
+    for b in usar:
+        fs = [c for c in filhos.get(b, []) if c in nomes]
+        if fs:
+            segs[b] = [(pos[b], pos[c]) for c in fs]
+        else:
+            p = pai_osso.get(b)
+            d = pos[b] - pos[p] if p else np.array([0.0, 0.08, 0.0])
+            n = np.linalg.norm(d)
+            segs[b] = [(pos[b], pos[b] + (d / n if n > 1e-6 else np.array([0.0, 1.0, 0.0])) * 0.08)]
+    return segs
+
+
+def dist_segmento(P, a, b):
+    ab = b - a
+    t = np.clip(((P - a) @ ab) / (float(ab @ ab) or 1.0), 0.0, 1.0)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+
+def refaz_pesos(objetos, nomes, pos, pai_osso, filhos, idx_osso):
+    """
+    Recalcula os pesos pela distância de cada vértice ao osso mais próximo (queda gaussiana), do jeito
+    que o gerar_g3dj.py já faz para outros modelos. Usado quando os pesos que vieram no arquivo estão
+    amarrados nos ossos errados — caso em que a malha parada fica certa mas se desmonta ao animar.
+    """
+    segs = segmentos_dos_ossos(nomes, pos, pai_osso, filhos)
+    ossos = sorted(segs)
+    print('refazendo os pesos por proximidade: %d ossos, sigma %.2f m' % (len(ossos), SIGMA))
+    for o in objetos:
+        P = o['P']
+        D = np.stack([np.min([dist_segmento(P, a, b) for a, b in segs[nome]], axis=0) for nome in ossos], axis=1)
+        W = np.exp(-(D / SIGMA) ** 2)
+        melhor = D.argmin(1)
+        W[np.arange(len(P)), melhor] = np.maximum(W[np.arange(len(P)), melhor], 1e-6)  # nunca fica sem osso
+        ordem = np.argsort(-W, axis=1)[:, :4]
+        Wtop = np.take_along_axis(W, ordem, 1)
+        Wtop /= Wtop.sum(1, keepdims=True)
+        o['J'] = np.array([[idx_osso[ossos[j]] for j in linha] for linha in ordem])
+        o['W'] = Wtop
+
+
+def corrige_dedos(pos, pai_osso):
+    """
+    Põe os ossos do dedo do pé na FRENTE do tornozelo. Neste rig eles saem pelo calcanhar (atrás), o que
+    espalharia o peso do dedo no calcanhar e, no retarget, torceria o pé ao alinhar a direção pé->dedo
+    com a do clipe. A frente do personagem aqui é +Z, então basta espelhar o deslocamento em Z.
+    """
+    for nome, p in list(pai_osso.items()):
+        if 'Toe' not in nome:
+            continue
+        d = pos[nome] - pos[p]
+        if d[2] < 0:
+            pos[nome] = pos[p] + np.array([d[0], d[1], -d[2]])
+            print('  dedo do pé corrigido (apontava para trás):', nome)
+
+
 def hierarquia(g):
     pai = {}
     for i, n in enumerate(g['nodes']):
@@ -157,7 +232,7 @@ def hierarquia(g):
     return pai, mundo
 
 
-def main(entrada, saida, pasta_tex=None, girar=True):
+def main(entrada, saida, pasta_tex=None, girar=True, refazer_pesos=False, trocar_lados=False):
     g, binario = ler_glb(entrada)
     bufs = buffers_de(g, binario)
     nos = g['nodes']
@@ -170,7 +245,7 @@ def main(entrada, saida, pasta_tex=None, girar=True):
     IBM = acessor(g, bufs, skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
     bind = np.array([mundo(juntas[k]) @ IBM[k] for k in range(len(juntas))])   # malha: pose de repouso
     osso_mundo = np.array([mundo(j) for j in juntas])                          # osso: posição no mundo
-    nomes = [nome_do_osso(nos[j]['name']) for j in juntas]
+    nomes = [nome_do_osso(nos[j]['name'], trocar_lados) for j in juntas]
     print('ossos:', len(nomes))
 
     # ---------- malha na pose de repouso (bind), com os pesos ----------
@@ -242,6 +317,7 @@ def main(entrada, saida, pasta_tex=None, girar=True):
         if p is not None and p in juntas:
             pai_osso[nomes[k]] = nomes[juntas.index(p)]
 
+    corrige_dedos(pos, pai_osso)
     raizes = [n for n in nomes if n not in pai_osso]
     filhos = {}
     for b, p in pai_osso.items():
@@ -263,6 +339,9 @@ def main(entrada, saida, pasta_tex=None, girar=True):
     ossos_bind = [{'node': nome, 'translation': [float(v) for v in pos[nome]],
                    'rotation': [0, 0, 0, 1], 'scale': [0.01, 0.01, 0.01]} for nome in nomes]
     idx_osso = {nome: i for i, nome in enumerate(nomes)}
+
+    if refazer_pesos:
+        refaz_pesos(objetos, nomes, pos, pai_osso, filhos, idx_osso)
 
     # ---------- vértices e partes ----------
     attrs = ['POSITION', 'NORMAL', 'TEXCOORD0', 'BLENDWEIGHT0', 'BLENDWEIGHT1', 'BLENDWEIGHT2', 'BLENDWEIGHT3']
@@ -314,4 +393,5 @@ def main(entrada, saida, pasta_tex=None, girar=True):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    main(args[0], args[1], args[2] if len(args) > 2 else None, '--sem-girar' not in sys.argv)
+    main(args[0], args[1], args[2] if len(args) > 2 else None,
+         '--sem-girar' not in sys.argv, '--refazer-pesos' in sys.argv, '--trocar-lados' in sys.argv)
