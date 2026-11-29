@@ -180,6 +180,55 @@ def dist_segmento(P, a, b):
     return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
 
 
+ANGULO_BRACO = 20.0   # graus para fora da vertical, no repouso (braço relaxado, como o personagem antigo)
+
+
+def _rot_entre(a, b):
+    """Matriz 3x3 que leva a direção a para a direção b (menor giro)."""
+    a = a / np.linalg.norm(a); b = b / np.linalg.norm(b)
+    v = np.cross(a, b); c = float(a @ b)
+    if np.linalg.norm(v) < 1e-9:
+        return np.eye(3) if c > 0 else -np.eye(3) + 2 * np.outer(np.array([1.0, 0, 0]), np.array([1.0, 0, 0]))
+    k = v / np.linalg.norm(v)
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    ang = np.arccos(np.clip(c, -1, 1))
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * (K @ K)
+
+
+def corrige_bracos(objetos, nomes, pos, idx_osso):
+    """
+    Põe os braços no repouso relaxado, no espaço final (metros, já na escala do jogo). O rig de origem tem o
+    braço ~45° para baixo e para fora; aqui o braço (ombro -> braço) passa a ficar ANGULO_BRACO graus da
+    vertical e a cadeia do braço (braço, antebraço, mão) gira junto em torno do ombro. Os vértices seguem a
+    mesma rotação, ponderados pelo peso que já têm nos ossos do braço (pesos por proximidade, já recalculados),
+    então a malha acompanha o osso e não é recortada.
+    """
+    for lado, sinal in (('Left', +1.0), ('Right', -1.0)):
+        if lado + 'Shoulder' not in pos:
+            continue
+        braco = lado + 'Arm' if lado + 'Arm' in pos else lado + 'UpperArm'
+        cadeia = [n for n in nomes if n.startswith(lado) and any(k in n for k in ('Arm', 'ForeArm', 'Hand'))]
+        if braco not in pos or not cadeia:
+            continue
+        s0 = pos[lado + 'Shoulder'].copy()
+        atual = pos[braco] - s0
+        alvo = np.array([sinal * np.sin(np.radians(ANGULO_BRACO)), -np.cos(np.radians(ANGULO_BRACO)), 0.0])
+        R = _rot_entre(atual, alvo)
+        idx_cadeia = [idx_osso[n] for n in cadeia]
+        for n in cadeia:
+            pos[n] = s0 + R @ (pos[n] - s0)
+        for o in objetos:
+            wb = np.zeros(len(o['P']))
+            for c in range(o['J'].shape[1]):
+                wb += o['W'][:, c] * np.isin(o['J'][:, c], idx_cadeia)
+            P = o['P']
+            o['P'] = P + wb[:, None] * ((s0 + (R @ (P - s0).T).T) - P)
+            N = o['N']
+            o['N'] = N + wb[:, None] * ((R @ N.T).T - N)
+            o['N'] /= np.maximum(np.linalg.norm(o['N'], axis=1, keepdims=True), 1e-9)
+        print('braço %s: ombro -> braço a %d° da vertical (%d ossos)' % (lado, ANGULO_BRACO, len(cadeia)))
+
+
 def refaz_pesos(objetos, nomes, pos, pai_osso, filhos, idx_osso):
     """
     Recalcula os pesos pela distância de cada vértice ao osso mais próximo (queda gaussiana), do jeito
@@ -322,6 +371,12 @@ def main(entrada, saida, pasta_tex=None, girar=True, refazer_pesos=False, trocar
     filhos = {}
     for b, p in pai_osso.items():
         filhos.setdefault(p, []).append(b)
+    idx_osso = {nome: i for i, nome in enumerate(nomes)}
+
+    # pesos por proximidade PRIMEIRO (os do GLB estão errados), depois o braço gira com esses pesos
+    if refazer_pesos:
+        refaz_pesos(objetos, nomes, pos, pai_osso, filhos, idx_osso)
+    corrige_bracos(objetos, nomes, pos, idx_osso)
 
     def no_osso(nome):
         p = pai_osso.get(nome)
@@ -338,10 +393,6 @@ def main(entrada, saida, pasta_tex=None, girar=True, refazer_pesos=False, trocar
     # transformação de bind de cada osso no mundo (com a escala 0,01, como o modelo antigo)
     ossos_bind = [{'node': nome, 'translation': [float(v) for v in pos[nome]],
                    'rotation': [0, 0, 0, 1], 'scale': [0.01, 0.01, 0.01]} for nome in nomes]
-    idx_osso = {nome: i for i, nome in enumerate(nomes)}
-
-    if refazer_pesos:
-        refaz_pesos(objetos, nomes, pos, pai_osso, filhos, idx_osso)
 
     # ---------- vértices e partes ----------
     attrs = ['POSITION', 'NORMAL', 'TEXCOORD0', 'BLENDWEIGHT0', 'BLENDWEIGHT1', 'BLENDWEIGHT2', 'BLENDWEIGHT3']
