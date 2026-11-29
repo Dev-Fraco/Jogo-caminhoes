@@ -251,6 +251,53 @@ for nome in ('joint-l-shoulder', 'joint-r-shoulder', 'joint-head', 'joint-neck',
     juntas[nome] = [round(float(c[0]), 3), round(float(c[1]), 3), round(float(c[2]), 3)]
 print('JUNTAS (m, Y para cima)', json.dumps(juntas))
 
+# ---------- 5b) juntas e pesos para o esqueleto (ver criar_esqueleto.py) ----------
+# Ossos do jogo (nomes que o código usa) -> ossos do rig padrão do MPFB. Um osso do jogo pode juntar mais de um.
+MAPA_OSSOS = {
+    'Hips': ['spine05', 'pelvis.L', 'pelvis.R'],
+    'Spine': ['spine04'], 'Spine1': ['spine03'], 'Spine2': ['spine02', 'spine01'],
+    'Neck': ['neck01', 'neck02', 'neck03'], 'Head': ['head'],
+    'LeftShoulder': ['clavicle.L', 'shoulder01.L'], 'LeftArm': ['upperarm01.L', 'upperarm02.L'],
+    'LeftForeArm': ['lowerarm01.L', 'lowerarm02.L'], 'LeftHand': ['wrist.L', 'metacarpal1.L', 'metacarpal2.L', 'metacarpal3.L', 'metacarpal4.L'],
+    'RightShoulder': ['clavicle.R', 'shoulder01.R'], 'RightArm': ['upperarm01.R', 'upperarm02.R'],
+    'RightForeArm': ['lowerarm01.R', 'lowerarm02.R'], 'RightHand': ['wrist.R', 'metacarpal1.R', 'metacarpal2.R', 'metacarpal3.R', 'metacarpal4.R'],
+    'LeftUpperLeg': ['upperleg01.L', 'upperleg02.L'], 'LeftLowerLeg': ['lowerleg01.L', 'lowerleg02.L'], 'LeftFoot': ['foot.L'],
+    'RightUpperLeg': ['upperleg01.R', 'upperleg02.R'], 'RightLowerLeg': ['lowerleg01.R', 'lowerleg02.R'], 'RightFoot': ['foot.R'],
+}
+# Cabeça de cada osso = centro do grupo de juntas (cube_name) do rig; a ponta vai até a cabeça do filho.
+PAI_OSSO = {'Spine': 'Hips', 'Spine1': 'Spine', 'Spine2': 'Spine1', 'Neck': 'Spine2', 'Head': 'Neck',
+            'LeftShoulder': 'Spine2', 'LeftArm': 'LeftShoulder', 'LeftForeArm': 'LeftArm', 'LeftHand': 'LeftForeArm',
+            'RightShoulder': 'Spine2', 'RightArm': 'RightShoulder', 'RightForeArm': 'RightArm', 'RightHand': 'RightForeArm',
+            'LeftUpperLeg': 'Hips', 'LeftLowerLeg': 'LeftUpperLeg', 'LeftFoot': 'LeftLowerLeg',
+            'RightUpperLeg': 'Hips', 'RightLowerLeg': 'RightUpperLeg', 'RightFoot': 'RightLowerLeg'}
+RIG = json.load(open(os.path.join(DATA, 'rigs', 'standard', 'rig.default.json')))
+JUNTA_OSSO = {
+    'Hips': 'joint-pelvis', 'Spine': 'joint-spine-4', 'Spine1': 'joint-spine-3', 'Spine2': 'joint-spine-1',
+    'Neck': 'joint-neck', 'Head': 'joint-head',
+    'LeftShoulder': 'joint-l-clavicle', 'LeftArm': 'joint-l-shoulder', 'LeftForeArm': 'joint-l-elbow', 'LeftHand': 'joint-l-hand',
+    'RightShoulder': 'joint-r-clavicle', 'RightArm': 'joint-r-shoulder', 'RightForeArm': 'joint-r-elbow', 'RightHand': 'joint-r-hand',
+    'LeftUpperLeg': 'joint-l-upper-leg', 'LeftLowerLeg': 'joint-l-knee', 'LeftFoot': 'joint-l-ankle',
+    'RightUpperLeg': 'joint-r-upper-leg', 'RightLowerLeg': 'joint-r-knee', 'RightFoot': 'joint-r-ankle',
+}
+pesos_rig = json.load(open(os.path.join(DATA, 'rigs', 'standard', 'weights.default.json')))['weights']
+def para_blender(p):
+    return [float(p[0]), float(-p[2]), float(p[1])]
+ids_corpo = {v: i for i, v in enumerate(usados_v)}
+juntas = {}
+for osso, grupo in JUNTA_OSSO.items():
+    juntas[osso] = para_blender(V[verts_do_grupo(grupo)].mean(0))
+pesos_ossos = {}
+for osso, lista_rig in MAPA_OSSOS.items():
+    acc = {}
+    for ob_rig in lista_rig:
+        for vid, w in pesos_rig.get(ob_rig, []):
+            if vid in ids_corpo and w > 0:
+                acc[ids_corpo[vid]] = acc.get(ids_corpo[vid], 0.0) + w
+    pesos_ossos[osso] = [[i, round(w, 5)] for i, w in acc.items()]
+with open(os.path.join(SAIDA, 'esqueleto.json'), 'w') as f:
+    json.dump({'juntas': juntas, 'pai': PAI_OSSO, 'pesos': pesos_ossos}, f)
+print('ossos', len(juntas), 'com pesos', sum(1 for v in pesos_ossos.values() if v))
+
 # ---------- 6) salva e renderiza ----------
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SAIDA, 'manequim_humano.blend'))
 bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)

@@ -29570,3 +29570,62 @@ production/session-logs/.session-end.hash
 production/session-logs/session-log.md
 ---
 
+## Session End: 20261129_024545
+### Commits
+8908ee0 docs: registro da sessão (hook de fim de sessão)
+9d73c9a feat: manequim humano realista (1,80 m, pele morena, pose em T)
+2490275 feat: manequim morena com as medidas da tabela (1,80 m)
+da61483 docs: registro da sessão (hook de fim de sessão)
+5503071 feat: modelagem do personagem SEM LIMITES no Blender (rascunho 2)
+5e264d5 docs: registro da sessão (hook de fim de sessão)
+dcda567 docs: registro da sessão (hook de fim de sessão)
+13a0018 feat: modelo do personagem SEM LIMITES com as medidas da tabela (rascunho)
+b7f0fdb refactor: personagens removidos da cena, sem bots nem alvos de mira
+e9ad639 docs: registro da sessão (hook de fim de sessão)
+c74bf71 refactor: remove todas as animações (clipes dos modelos e reprodução no jogo)
+0e33f03 refactor: sem reprodução de animações no personagem, bots e NPCs
+1e8d06d docs: registro da sessão (hook de fim de sessão)
+8f1a0d9 docs: padrão humanoide V1 (proporções base do novo sistema de personagens)
+702a3f1 docs: registro da sessão (hook de fim de sessão)
+8ff7e33 docs: registro da sessão (hook de fim de sessão)
+0b29c61 docs: registro da sessão (hook de fim de sessão)
+3bd4fab docs: registro da sessão (hook de fim de sessão)
+463e98a docs: registro da sessão (hook de fim de sessão)
+899c656 feat: velocidade de andar 3,6 m/s e de correr 8 m/s
+4bc43a6 feat: mapa de 1,4 km e analógico só anda (correr só com o botão)
+b677ddd docs: registro da sessão (hook de fim de sessão)
+8888d46 feat: mapa de 2 km com mais relevo, avião mais rápido e terreno montado aos poucos
+cb98efe docs: registro da sessão (hook de fim de sessão)
+0139c23 feat: mapa do battle royale virgem: só o formato do terreno
+c4a87d0 docs: registro da sessão (hook de fim de sessão)
+c603a3d docs: registro da sessão (hook de fim de sessão)
+71fb2c4 feat: mapa do battle royale (heightmap 3,6 km) no jogo e mapa inteiro visível
+4a1c8a8 docs: registro da sessão (hook de fim de sessão)
+f688bd8 feat: zona segura do battle royale e ejeção 30 m antes do fim da rota
+18cbc98 feat: avião voa em reta de A até B e some ao chegar em B
+f29dbe0 docs: registro da sessão (hook de fim de sessão)
+8cd8774 docs: registro da sessão (hook de fim de sessão)
+dccd98e feat: rio traçado até o mar e mar no canto inferior esquerdo
+f47f6c5 docs: registro da sessão (hook de fim de sessão)
+4e9ca3b feat: rio raso e irregular em volta da ilha (raio varia com o ângulo)
+641af76 docs: registro da sessão (hook de fim de sessão)
+70c7778 feat: monte central com topo plano e canal que isola uma ilha
+b9722e2 docs: registro da sessão (hook de fim de sessão)
+210e774 wip: vale de rio no gerador de terreno (ainda com quebras de continuidade)
+e80104e docs: registro da sessão (hook de fim de sessão)
+dd7f227 feat: gerador de terreno com geometry nodes do Blender (versão 1)
+3fe3c4d docs: registro da sessão (hook de fim de sessão)
+d99213b docs: registro da sessão (hook de fim de sessão)
+88b4bcc docs: registro da sessão (hook de fim de sessão)
+5f207c1 docs: registro da sessão (hook de fim de sessão)
+c24e1ef docs: registro da sessão (hook de fim de sessão)
+fdb0bc2 docs: registro da sessão (hook de fim de sessão)
+13a285f fix: tiras esticadas grudadas no corpo (feminina e Jake)
+08991b5 docs: registro da sessão (hook de fim de sessão)
+1252c2a docs: registro da sessão (hook de fim de sessão)
+7f9434d docs: registro da sessão (hook de fim de sessão)
+15459dd fix: agachar parado e andar agachado com postura correta
+7f44f49 docs: registro da sessão (hook de fim de sessão)
+bc4022e feat: animações de correr, pular e andar agachado
+---
+
