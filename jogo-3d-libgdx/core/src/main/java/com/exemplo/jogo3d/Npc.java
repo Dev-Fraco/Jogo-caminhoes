@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
-import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 
@@ -40,7 +39,6 @@ final class Npc {
     private static final float WALK_CLIP_SPEED = 1.8f;   // o clipe Walk anda ~1,8 m/s
 
     final ModelInstance inst;
-    private final AnimationController anim;
     final Vector3 pos = new Vector3();
     float facing;
     float speed = 1.2f;
@@ -51,7 +49,6 @@ final class Npc {
 
     Npc(Model model, float x, float z, Color shirt, Color pants, Color hair) {
         inst = new ModelInstance(model);
-        anim = new AnimationController(inst);
         pos.set(x, 0f, z);
         // Materiais do Jake: camisa (mat21), calça (mat17), cintura (mat18) e cabelo (mat19, mat20)
         tint("mat21", shirt);
@@ -105,7 +102,6 @@ final class Npc {
         }
         float y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos.x, y, pos.z).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
-        anim.update(dt);
     }
 
     private void next() {
@@ -113,12 +109,9 @@ final class Npc {
         timer = 0f;
     }
 
+    /** Sem clipes de animação: só guarda o nome do estado (a pose vem do código). */
     private void setClip(String c, float sp) {
-        if (!c.equals(clipNow)) {
-            clipNow = c;
-            anim.animate(c, -1, 1f, null, 0.25f);
-        }
-        anim.current.speed = sp;
+        clipNow = c;
     }
 
     private static float wrap(float a) {

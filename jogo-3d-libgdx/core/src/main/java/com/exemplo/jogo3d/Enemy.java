@@ -6,7 +6,6 @@ import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.model.Node;
-import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 
@@ -134,7 +133,6 @@ final class Enemy {
     }
 
     WeaponConfig weapon;                     // arma que o bot pegou no chão (null = sem arma)
-    private final AnimationController anim;
     final Hitbox hitbox;
     private final Node hand;
     final Vector3 pos = new Vector3(), home = new Vector3(), vel = new Vector3();
@@ -146,7 +144,6 @@ final class Enemy {
     private final Vector3 goal = new Vector3(), tmp = new Vector3(), eye = new Vector3();
     private float waitT, phaseT, lookT, lostT, fireT;
     private boolean shooting;
-    private float animAcc;
     private int side = 1;
     boolean canSee;
     // Alvo: outro bot ou o jogador. Sem alvo à vista, vai ao último lugar conhecido (não sabe onde o jogador está).
@@ -180,7 +177,6 @@ final class Enemy {
 
     Enemy(Model body, Model gunModel, float x, float z, float seed) {
         inst = new ModelInstance(body);
-        anim = new AnimationController(inst);
         hitbox = new Hitbox(inst);
         hand = inst.getNode("RightHand", true);
         gun = gunModel != null ? new ModelInstance(gunModel) : null;
@@ -264,7 +260,6 @@ final class Enemy {
         if (bot != null) return botStep(dt, w, all);
         if (state == State.DEAD) {
             deadT += dt;
-            if (visibleToCam) anim.update(dt);
             placeGun();
             return false;
         }
@@ -482,11 +477,6 @@ final class Enemy {
             if (hitT <= 0f) glow(false);
         }
         // longe da câmera: anima em passos maiores (economia); a pose continua válida para as hitboxes
-        animAcc += dt;
-        if (closeToCam || animAcc > 0.2f) {
-            anim.update(animAcc);
-            animAcc = 0f;
-        }
         placeGun();
         return fired;
     }
@@ -620,7 +610,6 @@ final class Enemy {
         facing += wrap(alvoYaw - facing) * k;
         pos.y = w.groundAt(pos.x, pos.z);
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
-        anim.update(dt);
         if (emoteBandeirao != null && emoteBandeirao.ativo()) {
             if (state == State.DEAD) emoteBandeirao.cancelar();
             else emoteBandeirao.atualizar(dt, inst, inst.transform, BandeiraoRegistro.VENTO);   // pose e bandeira na mão
@@ -659,7 +648,6 @@ final class Enemy {
         com.badlogic.gdx.graphics.g3d.model.Animation a = inst.getAnimation(c);
         if (a == null) return;   // este modelo não tem o clipe
         clip = c;
-        anim.animate(c, Emotes.REPETICOES, 1f, null, 0.2f);
         emoteFim = (a.duration > 0f ? a.duration : 1.2f) * Emotes.REPETICOES;
         emoteT = 0f;
     }
@@ -688,30 +676,24 @@ final class Enemy {
             hitT = 0f;     // a reação de dano para: vale só a animação de morte
             glow(false);
             clip = "Dying";
-            anim.animate("Dying", 1, 1f, null, 0.12f);
             return true;
         }
         return false;
     }
 
+    /** Sem clipes de animação: só guarda o nome do estado (a pose vem do código). */
     private void setClip(String c, float sp) {
-        if (!c.equals(clip)) {
-            clip = c;
-            anim.animate(c, -1, 1f, null, 0.2f);
-        }
-        if (anim.current != null) anim.current.speed = sp;
+        clip = c;
     }
 
     /** Força uma animação (usado nos testes de hitbox: pular, agachar, deitar). */
     void forceClip(String c) {
         clip = c;
-        anim.animate(c, -1, 1f, null, 0f);
     }
 
     /** Toca uma animação uma vez e para na última pose (testes: deitar, morrer). */
     void forceOnce(String c) {
         clip = c;
-        anim.animate(c, 1, 1f, null, 0f);
     }
 
     /** Bots da sala personalizada aparecem maiores e mais fortes; os demais mantêm o tamanho do modelo. */
@@ -726,7 +708,6 @@ final class Enemy {
     void pose(float dt) {
         inst.transform.setToTranslation(pos).rotate(Vector3.Y, facing * MathUtils.radiansToDegrees);
         aplicaEscala();
-        anim.update(dt);
     }
 
     private static float wrap(float a) {

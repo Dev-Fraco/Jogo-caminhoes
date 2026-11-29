@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader;
 import com.badlogic.gdx.graphics.g3d.model.Node;
-import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
@@ -34,7 +33,6 @@ public class Character {
     final Array<ModelInstance> instances = new Array<>();
     private Model model;
     private ModelInstance instance;
-    private AnimationController anim;
 
     // Poses por código (graus): sinal negativo em X = para a frente
     private float reach = 0f;     // 0..1: braço direito esticado
@@ -74,8 +72,6 @@ public class Character {
 
     // Passos: um som por pisada, disparado na fase do clipe Walk/Run (um ciclo tem duas pisadas)
     private static com.badlogic.gdx.audio.Sound[] walkSounds, runSounds;
-    private com.badlogic.gdx.graphics.g3d.model.Animation lastStepAnim;
-    private int lastStepHalf = -1;
 
     // Parado por um tempo: sorteia uma animação de espera e fica alternando até o jogador andar
     private static final float IDLE_WAIT = 3f;
@@ -119,15 +115,12 @@ public class Character {
         model = novo;
         modelPath = caminho;
         instance = new ModelInstance(model);
-        anim = new AnimationController(instance);
         instances.add(instance);
         nodes.clear();
         for (String n : NOS) {
             Node node = instance.getNode(n);
             if (node != null) nodes.put(n, node);
         }
-        anim.animate("Idle", -1, 1f, null, 0.15f);
-        anim.current.speed = 0f;
     }
 
     private static void loadSounds() {
@@ -152,33 +145,24 @@ public class Character {
      * Toca um som a cada pisada. O clipe tem dois passos por ciclo (uma vez em cada metade),
      * então o som sai exatamente no momento em que a animação põe o pé no chão.
      */
-    private void footsteps(Player p) {
-        com.badlogic.gdx.graphics.g3d.utils.AnimationController.AnimationDesc cur = anim.current;
-        boolean stepping = onceClip == null && p.grounded
-                && (current == State.WALK || current == State.RUN) && cur != null && cur.animation != null
-                && cur.animation.duration > 0f;
+    private void footsteps(Player p, float dt) {
+        boolean stepping = onceClip == null && p.grounded && (current == State.WALK || current == State.RUN);
         if (!stepping) {
-            lastStepHalf = -1;
-            lastStepAnim = null;
+            passoDistancia = 0f;
             return;
         }
-        if (cur.animation != lastStepAnim) {        // clipe trocou: começa a contar de novo
-            lastStepAnim = cur.animation;
-            lastStepHalf = -1;
+        // um passo a cada 1,1 m andados (sem clipe, o som acompanha a distância)
+        passoDistancia += p.speed * dt;
+        if (passoDistancia < 1.1f) return;
+        passoDistancia -= 1.1f;
+        com.badlogic.gdx.audio.Sound[] set = current == State.RUN ? runSounds : walkSounds;
+        if (set != null && set.length > 0) {
+            float vol = 0.5f + 0.4f * MathUtils.clamp(p.speed / 5f, 0f, 1f);
+            set[MathUtils.random(set.length - 1)].play(vol, MathUtils.random(0.95f, 1.05f), 0f);
         }
-        float dur = cur.animation.duration;
-        float tt = cur.time % dur;
-        if (tt < 0f) tt += dur;
-        int half = (int) (tt / (dur * 0.5f)) & 1;
-        if (lastStepHalf >= 0 && half != lastStepHalf) {
-            com.badlogic.gdx.audio.Sound[] set = current == State.RUN ? runSounds : walkSounds;
-            if (set != null && set.length > 0) {
-                float vol = 0.5f + 0.4f * MathUtils.clamp(p.speed / 5f, 0f, 1f);
-                set[MathUtils.random(set.length - 1)].play(vol, MathUtils.random(0.95f, 1.05f), 0f);
-            }
-        }
-        lastStepHalf = half;
     }
+
+    private float passoDistancia = 0f;
 
     /** Toca uma animação uma vez (ex.: "LieDown", "GetUp"). Ao terminar, fica na última pose. */
     public void playOnce(String clip) {
@@ -189,7 +173,6 @@ public class Character {
         onceDone = false;
         onceLoop = false;
         onceDur = a.duration > 0f ? a.duration : 1.2f;
-        anim.animate(clip, 1, 1f, null, 0.2f);
     }
 
     /** Toca uma animação repetindo, fora do andar/parado, até endOnce() (ex.: "Falling" na queda livre). */
@@ -199,7 +182,6 @@ public class Character {
         onceT = 0f;
         onceDone = false;
         onceLoop = true;
-        anim.animate(clip, -1, 1f, null, 0.25f);
     }
 
     public boolean onceFinished() {
@@ -269,34 +251,23 @@ public class Character {
             // agachar ou levantar enquanto anda troca o clipe na hora (sem esperar a mudança de estado)
             if (onceClip == null && andandoAgachado() != andandoAgachadoAplicado) applyClip();
 
-            switch (current) {
-                case IDLE: anim.current.speed = 1f; break;
-                case WALK: anim.current.speed = MathUtils.clamp(p.speed / WALK_CLIP_SPEED, 0.6f, 2.2f); break;
-                case RUN: anim.current.speed = MathUtils.clamp(p.speed / RUN_CLIP_SPEED, 0.7f, 1.6f); break;
-                case JUMP: anim.current.speed = 1f; break;
-            }
-            anim.current.speed *= LIMB_SPEED_SCALE;
             updateVariants(dt, p);
 
         }
         // 1) desfaz o ajuste do quadro anterior; 2) toca a animação; 3) aplica as poses por código
+        for (java.util.Map.Entry<String, Vector3> e : savedT.entrySet()) nodes.get(e.getKey()).translation.set(e.getValue());
+        savedT.clear();
         for (java.util.Map.Entry<String, Quaternion> e : saved.entrySet()) {
             nodes.get(e.getKey()).rotation.set(e.getValue());
         }
         saved.clear();
-        for (java.util.Map.Entry<Node, Matrix4> e : savedLocal.entrySet()) e.getKey().localTransform.set(e.getValue());
-        savedLocal.clear();
         if (onceClip != null) {
-            if (onceLoop) {
-                anim.update(dt);
-            } else if (!onceDone) {
+            if (!onceLoop && !onceDone) {
                 onceT += dt;
-                anim.update(dt);
                 if (onceT >= onceDur) onceDone = true;   // segura a última pose
             }
         } else {
-            anim.update(dt);
-            footsteps(p);
+            footsteps(p, dt);
         }
         applyPoses();
         instance.calculateTransforms();
@@ -333,8 +304,6 @@ public class Character {
         variantT = 0f;
         com.badlogic.gdx.graphics.g3d.model.Animation a = model.getAnimation(variant);
         variantDur = a != null && a.duration > 0f ? a.duration : 2f;
-        anim.animate(variant, -1, 1f, null, 0.3f);
-        anim.current.speed = 1f;
     }
 
     private void applyPoses() {
@@ -346,9 +315,14 @@ public class Character {
         if (armKick > 0.001f) localRot("RightForeArm", ARM_KICK_AXIS, armKick * ARM_KICK_DEG);
         if (armReload > 0.001f) localRot("RightUpperArm", ARM_RELOAD_AXIS, armReload * ARM_RELOAD_DEG);
         if (armLower > 0.001f) localRot("RightUpperArm", ARM_LOWER_AXIS, armLower * ARM_LOWER_DEG);
-        if (lean > 0.001f) localRot("Spine1", Vector3.X, lean * 16f);   // corpo inclina para trás ao levar tiro
-        if (crouch > 0.001f && !andandoAgachadoAplicado) {   // andando agachado, a postura vem do clipe
+        if (lean > 0.001f) addX("Spine1", -lean * 16f);   // corpo inclina para trás ao levar tiro (eixo do pai, como a agachada)
+        if (crouch > 0.001f && !andandoAgachadoAplicado) {   // agachado: o quadril desce e as pernas dobram (sem clipe)
             float c = crouch;
+            Node quadril = nodes.get("Hips");
+            if (quadril != null) {
+                if (!savedT.containsKey("Hips")) savedT.put("Hips", new Vector3(quadril.translation));
+                quadril.translation.z -= 34f * c;   // modelo em centímetros: 34 cm, a altura do quadril está no eixo Z local
+            }
             addX("Hips", -25f * c);
             addX("Spine", 10f * c);
             addX("LeftUpperLeg", -62f * c);
@@ -359,7 +333,7 @@ public class Character {
         for (java.util.Map.Entry<String, Quaternion> e : extra.entrySet()) {
             Node node = nodes.get(e.getKey());
             if (node == null) continue;
-            saved.put(e.getKey(), new Quaternion(node.rotation));
+            if (!saved.containsKey(e.getKey())) saved.put(e.getKey(), new Quaternion(node.rotation));
             node.rotation.mulLeft(e.getValue());
         }
     }
@@ -368,16 +342,15 @@ public class Character {
     static final Vector3 ARM_AIM_AXIS = new Vector3(1f, 0f, 0f), ARM_KICK_AXIS = new Vector3(1f, 0f, 0f),
             ARM_RELOAD_AXIS = new Vector3(0f, 0f, 1f), ARM_LOWER_AXIS = new Vector3(0f, 0f, 1f);
     static final float ARM_AIM_DEG = 75f, ARM_KICK_DEG = 12f, ARM_RELOAD_DEG = 45f, ARM_LOWER_DEG = 80f;
-    private final java.util.HashMap<Node, Matrix4> savedLocal = new java.util.HashMap<>();
-    private final Matrix4 ovM = new Matrix4();
 
-    /** Gira o osso em torno do eixo LOCAL dele, sobre a transformação que a animação escreveu (desfeito no quadro seguinte). */
+    private final java.util.HashMap<String, Vector3> savedT = new java.util.HashMap<>();   // translações de repouso (agachar)
+    /** Gira o osso em torno do eixo LOCAL dele, sobre a rotação de repouso (desfeito no quadro seguinte). */
     private void localRot(String name, Vector3 axis, float deg) {
         Node node = nodes.get(name);
         if (node == null) return;
-        if (!savedLocal.containsKey(node)) savedLocal.put(node, new Matrix4(node.localTransform));
-        ovM.idt().rotate(axis, deg);
-        node.localTransform.mul(ovM);
+        if (!saved.containsKey(name)) saved.put(name, new Quaternion(node.rotation));
+        tmpQ.setFromAxisRad(axis.x, axis.y, axis.z, deg * MathUtils.degreesToRadians);
+        node.rotation.mul(tmpQ);
     }
 
     private void addX(String node, float deg) {
@@ -435,7 +408,11 @@ public class Character {
     /** 0 = em pé, 1 = agachado (para o pulo de montaria). */
     public void setCrouch(float c) {
         crouch = MathUtils.clamp(c, 0f, 1f);
+        agachadoPeloBotao = false;
     }
+
+    /** O agachar veio do botão (setAgachado) e não de setCrouch: só ele é desfeito por setAgachado(false). */
+    private boolean agachadoPeloBotao = false;
 
     /**
      * Agachar pelo botão: usa o clipe "Agachar" do modelo (desce e segura; sobe com "LevantarAgachado").
@@ -443,7 +420,13 @@ public class Character {
      */
     public void setAgachado(boolean want) {
         agachadoWant = want;
-        if (!temClipeAgachar() && want) crouch = 1f;
+        if (want) {
+            crouch = 1f;   // agachar é pose do código (sem clipe)
+            agachadoPeloBotao = true;
+        } else if (agachadoPeloBotao) {
+            crouch = 0f;
+            agachadoPeloBotao = false;
+        }
     }
 
     /** O modelo deste personagem tem o clipe (ex.: um emote)? */
@@ -452,7 +435,7 @@ public class Character {
     }
 
     private boolean temClipeAgachar() {
-        return model != null && model.getAnimation("Agachar") != null && model.getAnimation("LevantarAgachado") != null;
+        return false;   // os clipes de agachar foram removidos: o agachar é só a pose do código
     }
 
     private static boolean ehClipeAgachar(String clip) {
@@ -509,7 +492,6 @@ public class Character {
             case WALK: clip = andandoAgachado() ? "AndarAgachado" : "Walk"; break;
             default: clip = armed ? "Mirar" : "Idle"; break;
         }
-        anim.animate(clip, -1, 1f, null, 0.15f);
         andandoAgachadoAplicado = andandoAgachado();
     }
 

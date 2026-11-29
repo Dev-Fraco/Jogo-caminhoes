@@ -70,12 +70,10 @@ public class AgachTests extends ApplicationAdapter {
         passar(2f);
         check("agachado segura a pose (não volta sozinho)", Math.abs(quadril() - agachado) < 0.02f, String.format("%.3f", quadril()));
 
-        System.out.println("== Levantar parado: sobe pelo clipe, não de repente ==");
+        System.out.println("== Levantar parado: sem clipe, a pose desfaz no quadro seguinte ==");
         ch.setAgachado(false);
         passar(0.3f);
-        check("ao levantar, ainda está baixo no primeiro instante", quadril() < agachado + 0.2f, String.format("%.3f", quadril()));
-        passar(3f);
-        check("depois de levantar, volta à altura em pé", Math.abs(quadril() - em_pe) < 0.05f, String.format("%.3f (em pé %.3f)", quadril(), em_pe));
+        check("ao levantar (sem clipe), já está em pé logo depois", Math.abs(quadril() - em_pe) < 0.05f, String.format("%.3f (em pé %.3f)", quadril(), em_pe));
 
         System.out.println("== Andando agachado: levanta na hora, sem o clipe de levantar ==");
         ch.setAgachado(true);
