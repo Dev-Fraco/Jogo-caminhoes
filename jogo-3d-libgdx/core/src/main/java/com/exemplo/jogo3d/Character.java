@@ -245,7 +245,7 @@ public class Character {
             State wanted;
             if (!p.grounded) wanted = State.JUMP;
             else if (p.speed < 0.25f) wanted = State.IDLE;
-            else if (p.speed < 3.6f) wanted = State.WALK;
+            else if (p.speed < 5.8f) wanted = State.WALK;   // entre andar (3,6) e correr (8): o meio é o limite
             else wanted = State.RUN;
 
             // Histerese: só troca depois de ficar estável por STATE_HOLD segundos
@@ -271,8 +271,8 @@ public class Character {
 
             switch (current) {
                 case IDLE: anim.current.speed = 1f; break;
-                case WALK: anim.current.speed = MathUtils.clamp(p.speed / WALK_CLIP_SPEED, 0.6f, 1.3f); break;
-                case RUN: anim.current.speed = MathUtils.clamp(p.speed / RUN_CLIP_SPEED, 0.7f, 1.3f); break;
+                case WALK: anim.current.speed = MathUtils.clamp(p.speed / WALK_CLIP_SPEED, 0.6f, 2.2f); break;
+                case RUN: anim.current.speed = MathUtils.clamp(p.speed / RUN_CLIP_SPEED, 0.7f, 1.6f); break;
                 case JUMP: anim.current.speed = 1f; break;
             }
             anim.current.speed *= LIMB_SPEED_SCALE;

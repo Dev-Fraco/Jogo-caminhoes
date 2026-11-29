@@ -16,8 +16,8 @@ import com.badlogic.gdx.math.Vector3;
 public class Player {
 
     // ---------- Ajustes (metros e segundos) ----------
-    public static final float WALK_SPEED = 2.2f;     // velocidade de caminhada (joystick leve)
-    public static final float RUN_SPEED = 5.5f;      // velocidade de corrida (joystick no máximo)
+    public static final float WALK_SPEED = 3.6f;     // velocidade de caminhada (m/s): analógico, até o máximo
+    public static final float RUN_SPEED = 8f;        // velocidade de corrida (m/s): só com o botão de correr
     public static final float ACCEL = 12f;           // aceleração (m/s²): começa e para suave
     public static final float TURN_SPEED = 10f;      // quão rápido o personagem vira
     static final float RUN_TURN = 12f;                 // correndo: o corpo acompanha a câmera (suave)
