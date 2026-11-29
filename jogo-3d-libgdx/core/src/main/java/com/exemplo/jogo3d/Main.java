@@ -144,7 +144,6 @@ public class Main extends ApplicationAdapter {
     private int firePointer = -1;
     // Muro (botão PAREDE): toque põe na frente; segurar mostra a sombra, e soltar põe onde ela está
     static final float WALL_DIST_MIN = World.WALL_DIST_MIN, WALL_DIST_MAX = World.WALL_DIST_MAX;   // alcance da sombra do muro (m)
-    private int wallPointer = -1;
     private float wallDist = 3f;   // distância da sombra do muro (m), onde a mira toca o chão
     private boolean wallGhostOn = false;
     private com.badlogic.gdx.graphics.g3d.ModelInstance wallGhost;
@@ -814,7 +813,6 @@ public class Main extends ApplicationAdapter {
                 if (i == firePointer) firePointer = -1;
                 if (i == arsenalPointer) { arsenal.release(); lobby.release(); arsenalPointer = -1; }
                 if (i == fire2Pointer) fire2Pointer = -1;
-                if (i == wallPointer) releaseWall();
                 if (i == grenPointer) {
                     grenPointer = -1;
                     if (aiming) throwGrenade();
@@ -856,9 +854,17 @@ public class Main extends ApplicationAdapter {
         }
     }
 
-    /** Soltou o botão PAREDE: a parede sai onde a sombra está (a sombra aparece ao apertar, não sai na hora). */
-    private void releaseWall() {
-        wallPointer = -1;
+    /**
+     * Botão PAREDE: seleciona (ou desseleciona) a parede. Selecionada, a sombra aparece e o botão de atirar
+     * põe a parede onde ela está, em vez de atirar.
+     */
+    private void toggleWall() {
+        wallGhostOn = !wallGhostOn;
+        if (wallGhostOn) wallDist = world.distanciaMuro(camera.position, camera.direction, player.pos.x, player.pos.z, yaw);
+    }
+
+    /** Atirar com a parede selecionada: a parede nasce onde a sombra está; o modo de parede se desfaz. */
+    private void colocaParede() {
         wallGhostOn = false;
         if (survival == null || survival.dead) return;
         String aviso = world.wallSpot(player.pos.x, player.pos.z, yaw, wallDist, wallSpotNow);
@@ -868,7 +874,8 @@ public class Main extends ApplicationAdapter {
 
     /** Posiciona a sombra do muro na distância escolhida; verde se cabe, vermelho se não. */
     private void updateWallGhost() {
-        if (!wallGhostOn || survival == null || survival.dead) return;
+        if (!wallGhostOn) return;
+        if (survival == null || survival.dead) { wallGhostOn = false; return; }
         if (wallGhost == null) wallGhost = world.wallGhost();
         if (wallGhost == null) return;
         // a sombra segue a mira: olhar mais para o chão a põe perto, olhar mais para frente a põe longe
@@ -992,13 +999,13 @@ public class Main extends ApplicationAdapter {
                 if (mapUi != null && places != null) fullMapOpen = true;
                 return;
             case "parede":
-                if (wallPointer < 0) {
-                    wallPointer = i;
-                    wallGhostOn = true;   // a sombra aparece já; soltar põe a parede
-                    wallDist = world.distanciaMuro(camera.position, camera.direction, player.pos.x, player.pos.z, yaw);
-                }
+                toggleWall();
                 return;
             case "atirar":
+                if (wallGhostOn) {   // parede selecionada: o botão de atirar põe a parede
+                    colocaParede();
+                    return;
+                }
                 if (firePointer < 0) {
                     // o dedo aqui também gira a câmera: não desliga a corrida (o corpo segue a câmera correndo)
                     firePointer = i;

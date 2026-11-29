@@ -57,7 +57,7 @@ public class SombraMuroTests extends ApplicationAdapter {
         float perto = w.distanciaMuro(cam, dirDe(0.9f), 0f, 0f, 0f);     // mira bem para o chão
         float longe = w.distanciaMuro(cam, dirDe(0.25f), 0f, 0f, 0f);    // mira quase para frente
         check("mirando mais para o chão, a sombra fica mais perto", perto < longe, String.format("%.2f m < %.2f m", perto, longe));
-        check("a sombra fica dentro do alcance (1,5 a 10 m)", perto >= World.WALL_DIST_MIN - 1e-4f && longe <= World.WALL_DIST_MAX + 1e-4f,
+        check("a sombra fica dentro do alcance (1 a 14 m)", perto >= World.WALL_DIST_MIN - 1e-4f && longe <= World.WALL_DIST_MAX + 1e-4f,
                 String.format("%.2f e %.2f", perto, longe));
 
         System.out.println("== Céu: vai para o máximo ==");

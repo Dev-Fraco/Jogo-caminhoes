@@ -1282,12 +1282,12 @@ public class World {
      * Sem restrição: pode ser posto em qualquer lugar, inclusive dentro de outros muros, e sempre cabe.
      * Devolve null (o aviso não existe mais).
      */
-    /** Alcance da sombra do muro (m, à frente do jogador). */
-    static final float WALL_DIST_MIN = 1.5f, WALL_DIST_MAX = 10f;
+    /** Alcance da sombra do muro (m, à frente do jogador): de 1 m a 14 m. */
+    static final float WALL_DIST_MIN = 1f, WALL_DIST_MAX = 14f;
 
     /**
      * Distância (m, à frente do jogador) onde a sombra do muro cai: o ponto que a mira toca no chão ou
-     * numa construção. Olhando para o céu, vai para o máximo. Limitada entre WALL_DIST_MIN e WALL_DIST_MAX.
+     * numa construção. Olhando para o céu, vai para o máximo. Limitada entre WALL_DIST_MIN (1 m) e WALL_DIST_MAX (14 m).
      */
     float distanciaMuro(Vector3 origem, Vector3 dir, float px, float pz, float yawRad) {
         if (dir.y > -0.02f) return WALL_DIST_MAX;
