@@ -74,8 +74,9 @@ public class Player {
             if (inMag <= 0.02f) { dx = fx; dz = fz; }
             targetSpeed = RUN_SPEED;
         } else {
+            // analógico só anda: vai de 45% a 100% da velocidade de caminhada; correr é só com o botão de correr
             targetSpeed = inMag <= 0.02f ? 0f
-                : MathUtils.lerp(WALK_SPEED, RUN_SPEED, MathUtils.clamp((inMag - 0.3f) / 0.7f, 0f, 1f));
+                : MathUtils.lerp(WALK_SPEED * 0.45f, WALK_SPEED, MathUtils.clamp(inMag, 0f, 1f));
         }
         targetSpeed *= speedMul;
         speed = approach(speed, targetSpeed, ACCEL * dt);

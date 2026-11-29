@@ -36,7 +36,7 @@ import java.util.Random;
  */
 public class World {
 
-    static final float SIZE = 2000f;         // lado do mapa (m): o mesmo do heightmap do battle royale (assets/mapa)
+    static final float SIZE = 1400f;         // lado do mapa (m): o mesmo do heightmap do battle royale (assets/mapa)
     static final float HALF = SIZE / 2f;
     static final int CHUNKS = 6;             // o terreno é feito em 6 x 6 pedaços (cada um dentro do limite de vértices)
     static final int GRID = 48;              // células por lado de cada pedaço (4 vértices por célula: menos memória)
