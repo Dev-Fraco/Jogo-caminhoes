@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.VertexAttributes.Usage;
 import com.badlogic.gdx.graphics.g3d.Material;
+import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
@@ -1356,14 +1357,38 @@ public class World {
 
     /** Sombra do muro (ao segurar o botão): o mesmo modelo, meio transparente. */
     ModelInstance wallGhost() {
-        if (wallModel == null) return null;
-        ModelInstance g = new ModelInstance(wallModel);
-        for (int i = 0; i < g.materials.size; i++)
-            g.materials.get(i).set(new com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute(0.45f));
+        return sombraDe(wallModel);
+    }
+
+    /**
+     * Sombra de um modelo com materiais PRÓPRIOS (meio transparentes). O ModelInstance comum reaproveita os
+     * materiais do modelo: pintar a sombra mudaria também as paredes já colocadas (que usam o mesmo modelo).
+     */
+    static ModelInstance sombraDe(Model m) {
+        if (m == null) return null;
+        ModelInstance g = new ModelInstance(m);
+        java.util.Map<Material, Material> copias = new java.util.HashMap<>();
+        for (int i = 0; i < g.materials.size; i++) {
+            Material original = g.materials.get(i);
+            Material copia = new Material(original);
+            copia.set(new com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute(0.45f));
+            g.materials.set(i, copia);
+            copias.put(original, copia);
+        }
+        for (Node n : g.nodes) trocaMateriais(n, copias);
         return g;
     }
 
-    /** Verde se cabe aqui, vermelho se não. */
+    /** Põe nas partes do nó (e dos filhos) os materiais copiados: as partes guardam a referência, não a lista. */
+    private static void trocaMateriais(Node n, java.util.Map<Material, Material> copias) {
+        for (com.badlogic.gdx.graphics.g3d.model.NodePart p : n.parts) {
+            Material c = copias.get(p.material);
+            if (c != null) p.material = c;
+        }
+        for (Node filho : n.getChildren()) trocaMateriais(filho, copias);
+    }
+
+    /** Verde se cabe aqui, vermelho se não. Só mexe nos materiais da sombra (ver sombraDe). */
     void tintWallGhost(ModelInstance g, boolean ok) {
         for (int i = 0; i < g.materials.size; i++)
             g.materials.get(i).set(com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(
