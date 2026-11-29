@@ -143,9 +143,9 @@ public class Main extends ApplicationAdapter {
     private final ColetaUi coletaUi = new ColetaUi();   // "TROCAR QUAL ARMA?" ao pegar fuzil com os dois slots cheios
     private int firePointer = -1;
     // Muro (botão PAREDE): toque põe na frente; segurar mostra a sombra, e soltar põe onde ela está
-    private static final float WALL_HOLD = 0.25f;   // segundos segurando para virar sombra
+    static final float WALL_DIST_MIN = World.WALL_DIST_MIN, WALL_DIST_MAX = World.WALL_DIST_MAX;   // alcance da sombra do muro (m)
     private int wallPointer = -1;
-    private float wallHoldT = 0f, wallDist = 3f, wallLastY;
+    private float wallDist = 3f;   // distância da sombra do muro (m), onde a mira toca o chão
     private boolean wallGhostOn = false;
     private com.badlogic.gdx.graphics.g3d.ModelInstance wallGhost;
     private final World.WallSpot wallSpotNow = new World.WallSpot();
@@ -828,13 +828,6 @@ public class Main extends ApplicationAdapter {
             float yb = H - rawY;   // origem embaixo, como o HUD
 
             if (pressed) onPress(i, x, rawY, yb, W, H);
-            if (i == wallPointer) {
-                if (!wallGhostOn && (wallHoldT += Gdx.graphics.getDeltaTime()) > WALL_HOLD) wallGhostOn = true;
-                // arrastar para cima aumenta a distância da sombra (para baixo, diminui)
-                if (wallGhostOn) wallDist = MathUtils.clamp(wallDist - (rawY - wallLastY) * 0.02f, 0.5f, 10f);
-                wallLastY = rawY;
-            }
-
             if (hud.editing) {
                 hud.editDrag(i, x, yb);
                 continue;
@@ -863,19 +856,13 @@ public class Main extends ApplicationAdapter {
         }
     }
 
-    /** Soltou o botão PAREDE: toque põe na frente do jogador; sombra põe onde ela está. */
+    /** Soltou o botão PAREDE: a parede sai onde a sombra está (a sombra aparece ao apertar, não sai na hora). */
     private void releaseWall() {
-        boolean ghost = wallGhostOn;
         wallPointer = -1;
         wallGhostOn = false;
         if (survival == null || survival.dead) return;
-        String aviso;
-        if (ghost) {
-            aviso = world.wallSpot(player.pos.x, player.pos.z, yaw, wallDist, wallSpotNow);
-            if (aviso == null) world.placeWallSpot(wallSpotNow);
-        } else {
-            aviso = world.placeWall(player.pos.x, player.pos.z, yaw);
-        }
+        String aviso = world.wallSpot(player.pos.x, player.pos.z, yaw, wallDist, wallSpotNow);
+        if (aviso == null) world.placeWallSpot(wallSpotNow);
         survival.say(aviso != null ? aviso : "MURO LEVANTADO");
     }
 
@@ -884,6 +871,8 @@ public class Main extends ApplicationAdapter {
         if (!wallGhostOn || survival == null || survival.dead) return;
         if (wallGhost == null) wallGhost = world.wallGhost();
         if (wallGhost == null) return;
+        // a sombra segue a mira: olhar mais para o chão a põe perto, olhar mais para frente a põe longe
+        wallDist = world.distanciaMuro(camera.position, camera.direction, player.pos.x, player.pos.z, yaw);
         String aviso = world.wallSpot(player.pos.x, player.pos.z, yaw, wallDist, wallSpotNow);
         StoneWall.transform(wallSpotNow.x, wallSpotNow.groundY, wallSpotNow.z, wallSpotNow.yawDeg, wallGhost.transform);
         world.tintWallGhost(wallGhost, aviso == null);
@@ -1005,10 +994,8 @@ public class Main extends ApplicationAdapter {
             case "parede":
                 if (wallPointer < 0) {
                     wallPointer = i;
-                    wallHoldT = 0f;
-                    wallGhostOn = false;
-                    wallDist = 3f;
-                    wallLastY = rawY;
+                    wallGhostOn = true;   // a sombra aparece já; soltar põe a parede
+                    wallDist = world.distanciaMuro(camera.position, camera.direction, player.pos.x, player.pos.z, yaw);
                 }
                 return;
             case "atirar":

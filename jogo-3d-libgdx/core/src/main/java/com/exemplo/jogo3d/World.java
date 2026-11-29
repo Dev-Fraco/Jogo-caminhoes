@@ -1282,6 +1282,20 @@ public class World {
      * Sem restrição: pode ser posto em qualquer lugar, inclusive dentro de outros muros, e sempre cabe.
      * Devolve null (o aviso não existe mais).
      */
+    /** Alcance da sombra do muro (m, à frente do jogador). */
+    static final float WALL_DIST_MIN = 1.5f, WALL_DIST_MAX = 10f;
+
+    /**
+     * Distância (m, à frente do jogador) onde a sombra do muro cai: o ponto que a mira toca no chão ou
+     * numa construção. Olhando para o céu, vai para o máximo. Limitada entre WALL_DIST_MIN e WALL_DIST_MAX.
+     */
+    float distanciaMuro(Vector3 origem, Vector3 dir, float px, float pz, float yawRad) {
+        if (dir.y > -0.02f) return WALL_DIST_MAX;
+        float t = raycast(origem, dir, WALL_DIST_MAX * 4f);
+        float d = (origem.x + dir.x * t - px) * MathUtils.sin(yawRad) + (origem.z + dir.z * t - pz) * MathUtils.cos(yawRad);
+        return MathUtils.clamp(d, WALL_DIST_MIN, WALL_DIST_MAX);
+    }
+
     String wallSpot(float px, float pz, float yawRad, float dist, WallSpot out) {
         if (wallCircles == null) return "MURO NÃO CARREGOU";
         float fx = MathUtils.sin(yawRad), fz = MathUtils.cos(yawRad);
