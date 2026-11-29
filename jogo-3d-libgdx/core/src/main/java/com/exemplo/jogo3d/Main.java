@@ -33,6 +33,7 @@ public class Main extends ApplicationAdapter {
 
     // ---------- Ajustes ----------
     static final float CAMERA_DISTANCE = 3.4f;   // câmera mais perto do personagem (antes 4,5)
+    static final float CAMERA_OMBRO_DIREITO = 0.4f;   // fora do combate, a câmera fica este tanto à direita do personagem
     static final float CAMERA_DISTANCE_INSIDE = 1.7f;   // dentro da casa a câmera chega perto do personagem
     static final float LOOK_SENSITIVITY = 0.006f;
 
@@ -695,6 +696,10 @@ public class Main extends ApplicationAdapter {
             float sh = adsOn ? 0.45f : 0.62f;
             float hy = prone > 0 ? 0.55f : crouchOn ? 1.15f : 1.55f;
             pivot.set(player.pos.x - MathUtils.cos(yaw) * sh, player.pos.y + hy, player.pos.z + MathUtils.sin(yaw) * sh);
+        } else if (!inPlane && !parachuting) {
+            // Fora do combate, a câmera também fica um pouco à direita: o personagem sai do meio da tela
+            pivot.x -= MathUtils.cos(yaw) * CAMERA_OMBRO_DIREITO;
+            pivot.z += MathUtils.sin(yaw) * CAMERA_OMBRO_DIREITO;
         }
         // Luneta: a câmera principal fica normal (o zoom é só dentro da lente); a transição é suave
         boolean scoped = combat && (adsOn || awmAim) && cfg != null && cfg.scope;

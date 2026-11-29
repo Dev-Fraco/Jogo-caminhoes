@@ -22,6 +22,7 @@ java -cp "$OUT:$CP" com.exemplo.jogo3d.ControlTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.ClimaTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.PersonagensTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.ClipesTests
+java -cp "$OUT:$CP" com.exemplo.jogo3d.PuloTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.RelevoTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.WallTests
 java -cp "$OUT:$CP" com.exemplo.jogo3d.SurvivalTests

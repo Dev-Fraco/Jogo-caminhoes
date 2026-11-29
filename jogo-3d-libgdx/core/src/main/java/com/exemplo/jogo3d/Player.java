@@ -36,6 +36,8 @@ public class Player {
     public float facing = 0f;         // direção para onde o personagem olha (radianos)
     public float speed = 0f;          // velocidade horizontal atual (m/s)
     private float jumpBuffer = 0f;
+    // caminho do pulo: direção (no mundo) e velocidade horizontal de quando saiu do chão
+    private float airDx = 0f, airDz = 0f, airSpeed = 0f;
     public float speedMul = 1f;       // energia alta: corre um pouco mais
 
     public void spawn(float x, float z, float groundY) {
@@ -78,7 +80,20 @@ public class Player {
             targetSpeed = inMag <= 0.02f ? 0f
                 : MathUtils.lerp(WALK_SPEED * 0.45f, WALK_SPEED, MathUtils.clamp(inMag, 0f, 1f));
         }
-        targetSpeed *= speedMul;
+        // No ar, o caminho do pulo vale: girar a câmera não muda a direção. Sem analógico, segue o caminho
+        // de quando saiu do chão, com a mesma velocidade. Com analógico, o caminho é curvado (e passa a ser o novo).
+        if (!grounded && inMag <= 0.02f) {
+            dx = airDx;
+            dz = airDz;
+            targetSpeed = airSpeed;
+        } else {
+            targetSpeed *= speedMul;
+            if (!grounded) {
+                airDx = dx;
+                airDz = dz;
+                airSpeed = targetSpeed;
+            }
+        }
         speed = approach(speed, targetSpeed, ACCEL * dt);
 
         // 3) Anda e desvia de obstáculos
@@ -122,6 +137,10 @@ public class Player {
             verticalVel = JUMP_VELOCITY;
             grounded = false;
             jumpBuffer = 0f;
+            // o caminho do pulo: a direção e a velocidade deste quadro
+            airDx = dx;
+            airDz = dz;
+            airSpeed = speed;
         }
 
         // 5) Vertical: no chão acompanha o relevo; no ar aplica gravidade
