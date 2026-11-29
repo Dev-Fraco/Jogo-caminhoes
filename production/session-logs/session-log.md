@@ -30338,3 +30338,32 @@ b7e1644 docs: registro da sessão (hook de fim de sessão)
 6e6c681 docs: registro da sessão (hook de fim de sessão)
 ---
 
+## Session End: 20261129_174836
+### Commits
+6ba592d refactor: remove emotes e bandeirão; personagem SEM LIMITES como principal
+9ffe925 feat: personagem de volta à cena: corpo base com a roupa tática por cima
+cfba1d3 docs: registro da sessão (hook de fim de sessão)
+20eb9f7 docs: registro da sessão (hook de fim de sessão)
+4dc2bb1 docs: registro da sessão (hook de fim de sessão)
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+---
+
+## Session End: 20261129_175124
+### Commits
+6ba592d refactor: remove emotes e bandeirão; personagem SEM LIMITES como principal
+9ffe925 feat: personagem de volta à cena: corpo base com a roupa tática por cima
+cfba1d3 docs: registro da sessão (hook de fim de sessão)
+20eb9f7 docs: registro da sessão (hook de fim de sessão)
+4dc2bb1 docs: registro da sessão (hook de fim de sessão)
+b41853c feat: corpo base (manequim) e camada de roupa como modelos separados
+b7e1644 docs: registro da sessão (hook de fim de sessão)
+0eea6b1 docs: registro da sessão (hook de fim de sessão)
+6e6c681 docs: registro da sessão (hook de fim de sessão)
+### Uncommitted Changes
+production/session-logs/.session-end.hash
+production/session-logs/session-log.md
+---
+
