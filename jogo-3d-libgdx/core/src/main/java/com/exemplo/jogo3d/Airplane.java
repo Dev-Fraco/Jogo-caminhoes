@@ -41,7 +41,8 @@ import com.badlogic.gdx.utils.JsonReader;
 final class Airplane {
     // Rota: reta de A até B, na altura de voo (alto: dá tempo de queda livre antes do paraquedas)
     private static final float ALT = 170f;
-    static final float SPEED = 24f;
+    static final float SPEED = 70f;                 // velocidade do avião (m/s): cruza o mapa em cerca de 30 s
+    static final float VELOCIDADE_SALTO = 24f;      // embalo que o jogador leva ao saltar (m/s)
     private static final float GRAVITY = 9.8f;
     // Medidas do modelo convertido (nariz em +z, origem no centro)
     private static final float[][] FANS = {{5.599f, -0.949f, 6.525f}, {10.142f, -0.949f, 3.676f},

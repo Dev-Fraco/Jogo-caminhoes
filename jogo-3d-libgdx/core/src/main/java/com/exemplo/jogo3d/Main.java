@@ -222,7 +222,7 @@ public class Main extends ApplicationAdapter {
 
         camera = new PerspectiveCamera(67f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         camera.near = 0.1f;
-        camera.far = 5200f;   // mapa de 3,6 km: a diagonal (~5,1 km) cabe inteira no alcance da câmera
+        camera.far = 3000f;   // mapa de 2 km: a diagonal (~2,8 km) cabe inteira no alcance da câmera
 
         hudCamera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         intro = new Intro();
@@ -331,6 +331,8 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void render() {
+        // terreno do mapa grande ainda sendo montado: dois pedaços por quadro (o resto do jogo já funciona)
+        if (world != null && !world.terrenoPronto()) world.construirTerreno(2);
         if (errorText != null) {
             showError();
             return;
@@ -1423,6 +1425,9 @@ public class Main extends ApplicationAdapter {
         if (mapUi != null) mapUi.dispose();
         if (character != null) character.trocarModelo();   // a personagem principal escolhida no lobby
         world = new World(training, arena);
+        // Battle royale: o terreno do mapa grande é montado aos poucos (um pedaço de terreno por poucos quadros),
+        // para a primeira tela não ficar presa tempo demais e o Android não mostrar "não está respondendo"
+        world.terrenoAdiado = !training && !arena;
         try {
             world.create();
         } catch (Throwable t) {
@@ -2062,7 +2067,7 @@ public class Main extends ApplicationAdapter {
         inPlane = false;
         skydiving = true;
         player.pos.set(ap.pos).add(0f, -4f, 0f);
-        fallVel.set(MathUtils.sin(ap.heading()) * Airplane.SPEED, ap.verticalSpeed(), MathUtils.cos(ap.heading()) * Airplane.SPEED);
+        fallVel.set(MathUtils.sin(ap.heading()) * Airplane.VELOCIDADE_SALTO, ap.verticalSpeed(), MathUtils.cos(ap.heading()) * Airplane.VELOCIDADE_SALTO);
         player.facing = ap.heading();
         yaw = ap.heading();
         character.playLoop("Falling");

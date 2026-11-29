@@ -36,7 +36,7 @@ import java.util.Random;
  */
 public class World {
 
-    static final float SIZE = 3600f;         // lado do mapa (m): o mesmo do heightmap do battle royale (assets/mapa)
+    static final float SIZE = 2000f;         // lado do mapa (m): o mesmo do heightmap do battle royale (assets/mapa)
     static final float HALF = SIZE / 2f;
     static final int CHUNKS = 6;             // o terreno é feito em 6 x 6 pedaços (cada um dentro do limite de vértices)
     static final int GRID = 48;              // células por lado de cada pedaço (4 vértices por célula: menos memória)
@@ -326,7 +326,7 @@ public class World {
     }
 
     // Grade de alturas (a cada ALT_PASSO m): o relevo é calculado uma vez e depois só se interpola
-    static final float ALT_PASSO = 6f;   // mesmo passo do heightmap (6 m por pixel)
+    static final float ALT_PASSO = 5f;   // mesmo passo do heightmap (5 m por pixel)
     static final int ALT_N = (int) (SIZE / ALT_PASSO) + 1;
     private float[] alturas;        // ALT_N x ALT_N (linha = z)
     private float[] perfilEstrada;  // altura suave da estrada em cada coluna da grade
@@ -972,70 +972,12 @@ public class World {
         montaRelevo();
 
         ModelBuilder mb = new ModelBuilder();
-
-        // Terreno em pedaços (2 x 2): textura de terra + cor por altura/inclinação
-        float chunk = SIZE / CHUNKS;
-        float step = chunk / GRID;
-        for (int ci = 0; ci < CHUNKS; ci++) {
-            for (int cj = 0; cj < CHUNKS; cj++) {
-                mb.begin();
-                // Cada pedaço usa a textura do clima do centro dele; as bordas recebem as camadas de mistura abaixo
-                Clima clima = Clima.quadrante(-HALF + (ci + 0.5f) * chunk, -HALF + (cj + 0.5f) * chunk);
-                MeshPartBuilder part = mb.part("terrain", GL20.GL_TRIANGLES,
-                        Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
-                        mapaReal() ? new Material() : new Material(TextureAttribute.createDiffuse(climaTexture(clima))));
-                for (int i = 0; i < GRID; i++) {
-                    for (int j = 0; j < GRID; j++) {
-                        float x0 = -HALF + ci * chunk + i * step, x1 = x0 + step;
-                        float z0 = -HALF + cj * chunk + j * step, z1 = z0 + step;
-                        // Boca da cacimba: sai do terreno toda célula que toca o círculo do poço (a plataforma cobre a borda)
-                        if (hasWell && cellTouchesCircle(x0, z0, x1, z1, wellX, wellZ, Landmarks.WELL_R)) continue;
-                        // quad da célula (o culling de faces está desligado, então a ordem não importa)
-                        part.rect(vertex(x0, z0), vertex(x1, z0), vertex(x1, z1), vertex(x0, z1));
-                    }
-                }
-                Model m = mb.end();
-                terrainModels.add(m);
-                ModelInstance mi = new ModelInstance(m);
-                instances.add(mi);
-                terrainParts.add(mi);
-                // caixa do pedaço (centro e meias-dimensões): só desenha se estiver na frente da câmera
-                float[] mm = minMaxAlturas(-HALF + ci * chunk, -HALF + cj * chunk, -HALF + (ci + 1) * chunk, -HALF + (cj + 1) * chunk);
-                float[] caixa = {-HALF + ci * chunk + chunk / 2f, (mm[0] + mm[1]) / 2f, -HALF + cj * chunk + chunk / 2f,
-                        chunk / 2f + 1f, (mm[1] - mm[0]) / 2f + 4f, chunk / 2f + 1f};
-                terrainBox.put(mi, caixa);
-                // Transição: a textura de cada clima vizinho entra por cima, com transparência nas bordas
-                for (Clima outro : Clima.values()) {
-                    if (outro == clima || mapaReal()) continue;   // mapa virgem: sem camadas de textura
-                    mb.begin();
-                    MeshPartBuilder mix = mb.part("mistura", GL20.GL_TRIANGLES,
-                            Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
-                            new Material(TextureAttribute.createDiffuse(climaTexture(outro)),
-                                    new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)));
-                    boolean algum = false;
-                    for (int i = 0; i < GRID; i++) {
-                        for (int j = 0; j < GRID; j++) {
-                            float x0 = -HALF + ci * chunk + i * step, x1 = x0 + step;
-                            float z0 = -HALF + cj * chunk + j * step, z1 = z0 + step;
-                            if (hasWell && cellTouchesCircle(x0, z0, x1, z1, wellX, wellZ, Landmarks.WELL_R)) continue;
-                            float a0 = pesoClima(x0, z0, outro), a1 = pesoClima(x1, z0, outro);
-                            float a2 = pesoClima(x1, z1, outro), a3 = pesoClima(x0, z1, outro);
-                            if (Math.max(Math.max(a0, a1), Math.max(a2, a3)) < 0.004f) continue;
-                            mix.rect(vertexCamada(x0, z0, a0, 0.02f), vertexCamada(x1, z0, a1, 0.02f),
-                                    vertexCamada(x1, z1, a2, 0.02f), vertexCamada(x0, z1, a3, 0.02f));
-                            algum = true;
-                        }
-                    }
-                    Model mm2 = mb.end();
-                    if (!algum) { mm2.dispose(); continue; }
-                    terrainModels.add(mm2);
-                    ModelInstance mi2 = new ModelInstance(mm2);
-                    instances.add(mi2);
-                    terrainParts.add(mi2);
-                    terrainBox.put(mi2, caixa);
-                }
-            }
-        }
+        // Terreno em pedaços (6 x 6): textura de terra + cor por altura/inclinação. Pode ser montado aos poucos (ver construirTerreno)
+        terrenoMb = mb;
+        terrenoChunk = SIZE / CHUNKS;
+        terrenoStep = terrenoChunk / GRID;
+        terrenoProximo = 0;
+        if (!terrenoAdiado) construirTerreno(CHUNKS * CHUNKS);   // sem adiamento: monta tudo de uma vez
 
         // Rio raso: lâmina de água de 35 cm sobre o leito do rio (só visual: dá para atravessar a pé, como num vau)
         // (no mapa do battle royale o rio e o mar vêm do heightmap, então este rio procedural não é desenhado)
@@ -1232,6 +1174,87 @@ public class World {
         items.scatter(this, rnd);
         items.scatterSurvival(this, rnd);
     }
+
+    // ---------- Terreno montado aos poucos ----------
+    /** Montagem do terreno em andamento (o mapa grande é feito em vários quadros, para o jogo não travar). */
+    ModelBuilder terrenoMb;
+    float terrenoChunk, terrenoStep;
+    int terrenoProximo;
+    /** Verdadeiro para montar o terreno em vários quadros (o jogo chama construirTerreno a cada quadro). */
+    boolean terrenoAdiado = false;
+
+    /** Monta até 'quantos' pedaços do terreno (cada um de 600 m). Devolve true quando o terreno está pronto. */
+    boolean construirTerreno(int quantos) {
+        if (terrenoMb == null) return true;
+        ModelBuilder mb = terrenoMb;
+        float chunk = terrenoChunk, step = terrenoStep;
+        for (int n = 0; n < quantos && terrenoProximo < CHUNKS * CHUNKS; n++) {
+            int ci = terrenoProximo / CHUNKS, cj = terrenoProximo % CHUNKS;
+            terrenoProximo++;
+            {
+                mb.begin();
+                // Cada pedaço usa a textura do clima do centro dele; as bordas recebem as camadas de mistura abaixo
+                Clima clima = Clima.quadrante(-HALF + (ci + 0.5f) * chunk, -HALF + (cj + 0.5f) * chunk);
+                MeshPartBuilder part = mb.part("terrain", GL20.GL_TRIANGLES,
+                        Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
+                        mapaReal() ? new Material() : new Material(TextureAttribute.createDiffuse(climaTexture(clima))));
+                for (int i = 0; i < GRID; i++) {
+                    for (int j = 0; j < GRID; j++) {
+                        float x0 = -HALF + ci * chunk + i * step, x1 = x0 + step;
+                        float z0 = -HALF + cj * chunk + j * step, z1 = z0 + step;
+                        // Boca da cacimba: sai do terreno toda célula que toca o círculo do poço (a plataforma cobre a borda)
+                        if (hasWell && cellTouchesCircle(x0, z0, x1, z1, wellX, wellZ, Landmarks.WELL_R)) continue;
+                        // quad da célula (o culling de faces está desligado, então a ordem não importa)
+                        part.rect(vertex(x0, z0), vertex(x1, z0), vertex(x1, z1), vertex(x0, z1));
+                    }
+                }
+                Model m = mb.end();
+                terrainModels.add(m);
+                ModelInstance mi = new ModelInstance(m);
+                instances.add(mi);
+                terrainParts.add(mi);
+                // caixa do pedaço (centro e meias-dimensões): só desenha se estiver na frente da câmera
+                float[] mm = minMaxAlturas(-HALF + ci * chunk, -HALF + cj * chunk, -HALF + (ci + 1) * chunk, -HALF + (cj + 1) * chunk);
+                float[] caixa = {-HALF + ci * chunk + chunk / 2f, (mm[0] + mm[1]) / 2f, -HALF + cj * chunk + chunk / 2f,
+                        chunk / 2f + 1f, (mm[1] - mm[0]) / 2f + 4f, chunk / 2f + 1f};
+                terrainBox.put(mi, caixa);
+                // Transição: a textura de cada clima vizinho entra por cima, com transparência nas bordas
+                for (Clima outro : Clima.values()) {
+                    if (outro == clima || mapaReal()) continue;   // mapa virgem: sem camadas de textura
+                    mb.begin();
+                    MeshPartBuilder mix = mb.part("mistura", GL20.GL_TRIANGLES,
+                            Usage.Position | Usage.Normal | Usage.ColorPacked | Usage.TextureCoordinates,
+                            new Material(TextureAttribute.createDiffuse(climaTexture(outro)),
+                                    new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)));
+                    boolean algum = false;
+                    for (int i = 0; i < GRID; i++) {
+                        for (int j = 0; j < GRID; j++) {
+                            float x0 = -HALF + ci * chunk + i * step, x1 = x0 + step;
+                            float z0 = -HALF + cj * chunk + j * step, z1 = z0 + step;
+                            if (hasWell && cellTouchesCircle(x0, z0, x1, z1, wellX, wellZ, Landmarks.WELL_R)) continue;
+                            float a0 = pesoClima(x0, z0, outro), a1 = pesoClima(x1, z0, outro);
+                            float a2 = pesoClima(x1, z1, outro), a3 = pesoClima(x0, z1, outro);
+                            if (Math.max(Math.max(a0, a1), Math.max(a2, a3)) < 0.004f) continue;
+                            mix.rect(vertexCamada(x0, z0, a0, 0.02f), vertexCamada(x1, z0, a1, 0.02f),
+                                    vertexCamada(x1, z1, a2, 0.02f), vertexCamada(x0, z1, a3, 0.02f));
+                            algum = true;
+                        }
+                    }
+                    Model mm2 = mb.end();
+                    if (!algum) { mm2.dispose(); continue; }
+                    terrainModels.add(mm2);
+                    ModelInstance mi2 = new ModelInstance(mm2);
+                    instances.add(mi2);
+                    terrainParts.add(mi2);
+                    terrainBox.put(mi2, caixa);
+                }
+            }
+        }
+        return terrenoProximo >= CHUNKS * CHUNKS;
+    }
+
+    /** Terreno pronto (todos os pedaços montados)? */
+    boolean terrenoPronto() { return terrenoMb == null || terrenoProximo >= CHUNKS * CHUNKS; }
 
     // ---------- Muro de pedra e taipa (botão PAREDE) ----------
     private static final float WALL_BACK = 0.55f; // o jogador fica este tanto dentro do U, da boca para o fundo

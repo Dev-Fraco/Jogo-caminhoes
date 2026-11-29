@@ -71,6 +71,20 @@ public class AviaoTests extends ApplicationAdapter {
         float x = a.pos.x;
         a.update(dt, cam);
         check("depois de sumir, o voo não avança mais", a.pos.x == x, "");
+
+        System.out.println("== Terreno montado aos poucos (mapa grande) ==");
+        World inteiro = new World(false, false);
+        inteiro.create();
+        int pedacos = inteiro.instances.size;
+        World aos = new World(false, false);
+        aos.terrenoAdiado = true;
+        aos.create();
+        int quadros = 0;
+        check("com montagem adiada, o terreno começa incompleto", !aos.terrenoPronto(), "");
+        while (!aos.terrenoPronto() && quadros < 1000) { aos.construirTerreno(2); quadros++; }
+        check("a montagem em partes termina", aos.terrenoPronto(), quadros + " quadros");
+        check("mesmo número de peças de terreno que a montagem de uma vez", aos.instances.size == pedacos,
+                aos.instances.size + " x " + pedacos);
     }
 
     public static void main(String[] args) {

@@ -94,7 +94,7 @@ detalhe = ruido(-600, -700, 1 / 60.0, 3.0, 0.5)         # detalhe fino
 # colinas: (fac - 0.5) * 2 * 36 m
 c1 = mat('SUBTRACT', -350, 400, b=0.5)
 lig.new(colinas.outputs['Fac'], c1.inputs[0])
-c2 = mat('MULTIPLY', -200, 400, b=55.0)
+c2 = mat('MULTIPLY', -200, 400, b=95.0)
 lig.new(c1.outputs['Value'], c2.inputs[0])
 
 # cristas: 1 - |2f - 1| elevado, só onde a máscara é alta
@@ -106,7 +106,7 @@ r3 = mat('ABSOLUTE', -50, 0)
 lig.new(r2.outputs['Value'], r3.inputs[0])
 r4 = mat('SUBTRACT', 100, 0, a=1.0)
 lig.new(r3.outputs['Value'], r4.inputs[1])
-mont_alt = mat('MULTIPLY', 250, 0, b=110.0)
+mont_alt = mat('MULTIPLY', 250, 0, b=170.0)
 lig.new(r4.outputs['Value'], mont_alt.inputs[0])
 mm = mapa(-350, -350, 0.45, 0.7, 0.0, 1.0)
 lig.new(mascara.outputs['Fac'], mm.inputs['Value'])

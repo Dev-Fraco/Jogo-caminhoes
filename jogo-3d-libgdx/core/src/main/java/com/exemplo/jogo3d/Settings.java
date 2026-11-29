@@ -12,7 +12,7 @@ final class Settings {
 
     static final int[] FPS_OPTIONS = {30, 60, 90, 120};
     static final String[] QUALITY_NAMES = {"Baixo", "Médio", "Ultra"};
-    static final float[] DRAW_DISTANCE = {1500f, 5200f, 5200f};   // objetos até esta distância (médio e ultra mostram o mapa inteiro)
+    static final float[] DRAW_DISTANCE = {1200f, 3000f, 3000f};   // objetos até esta distância (médio e ultra mostram o mapa inteiro)
     static final float[] FENCE_DISTANCE = {30f, 50f, 80f};   // cerca até esta distância
 
     static int fps = 60;
