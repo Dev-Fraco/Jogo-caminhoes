@@ -88,16 +88,8 @@ public class ModelIOTests extends ApplicationAdapter {
         }
         if (a.nodes.size != b.nodes.size) return no("nós");
         for (int i = 0; i < a.nodes.size; i++) if (!sameNode(a.nodes.get(i), b.nodes.get(i))) return false;
-        if (a.animations.size != b.animations.size) return no("animações");
-        for (int i = 0; i < a.animations.size; i++) {
-            ModelAnimation x = a.animations.get(i), y = b.animations.get(i);
-            if (!Objects.equals(x.id, y.id) || x.nodeAnimations.size != y.nodeAnimations.size) return no("animação " + x.id);
-            for (int k = 0; k < x.nodeAnimations.size; k++) {
-                ModelNodeAnimation p = x.nodeAnimations.get(k), q = y.nodeAnimations.get(k);
-                if (!Objects.equals(p.nodeId, q.nodeId) || !sameKeys(p.translation, q.translation) || !sameKeys(p.rotation, q.rotation)
-                        || !sameKeys(p.scaling, q.scaling)) return no("chaves " + x.id + "/" + p.nodeId);
-            }
-        }
+        // os modelos não têm mais animações: o .mdl deve estar sem clipes (a origem ainda pode trazer)
+        if (b.animations.size != 0) return no("animações no .mdl (devia ser zero)");
         return true;
     }
 
@@ -168,7 +160,7 @@ public class ModelIOTests extends ApplicationAdapter {
         collectAny(Gdx.files.internal("models"), inAssets);
         for (String f : inAssets) if (f.endsWith(".g3dj")) stray++;
         check("nenhum .g3dj dentro de assets (não vai no APK)", stray == 0, stray + " arquivos");
-        check("o .mdl tem os mesmos dados do .g3dj (malhas, materiais, ossos, animações)", bad == 0 && missing == 0,
+        check("o .mdl tem os mesmos dados do .g3dj (malhas, materiais, ossos) e nenhuma animação", bad == 0 && missing == 0,
                 firstBad.isEmpty() ? files.size() + " modelos" : firstBad);
 
         // 2. O personagem pelo binário: mesmas animações e duração
@@ -178,10 +170,7 @@ public class ModelIOTests extends ApplicationAdapter {
             if (m.textures != null) for (ModelTexture t : m.textures) t.fileName = "models/jake/" + rel(t.fileName, jsrc.parent().path());
         Model mj = new Model(jd, new com.badlogic.gdx.graphics.g3d.utils.TextureProvider.FileTextureProvider());
         Model mb = ModelIO.load("models/jake/jake.g3dj");
-        boolean anims = mj.animations.size == mb.animations.size;
-        for (int i = 0; anims && i < mj.animations.size; i++)
-            anims = mj.animations.get(i).id.equals(mb.animations.get(i).id) && mj.animations.get(i).duration == mb.animations.get(i).duration;
-        check("personagem: animações iguais (nomes e duração)", anims, mb.animations.size + " animações");
+        check("personagem: sem animações (clipes removidos)", mb.animations.size == 0, mb.animations.size + " animações");
         check("personagem: mesmos nós e malhas", mj.nodes.size == mb.nodes.size && mj.meshes.size == mb.meshes.size
                 && mj.materials.size == mb.materials.size, mb.meshes.size + " malhas, " + mb.materials.size + " materiais");
         mj.dispose();

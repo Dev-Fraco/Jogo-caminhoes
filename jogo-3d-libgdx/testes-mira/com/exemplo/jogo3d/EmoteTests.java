@@ -58,40 +58,16 @@ public class EmoteTests extends ApplicationAdapter {
         em = new Emotes();
         passar(0.5f);
 
-        System.out.println("== Os emotes existem no personagem ==");
-        check("Saudação (ByeBye) está no modelo", ch.temClipe("Emote_ByeBye"), "");
-        check("Dança (MichaelJackson) está no modelo", ch.temClipe("Emote_MichaelJackson"), "");
-
-        System.out.println("== Espaço sem arquivo não faz nada ==");
-        em.executar(4, ch);   // Flexão: sem arquivo
-        check("Flexão (sem arquivo) não inicia emote", !em.emoteAtivo(), "");
-
-        System.out.println("== Emote toca duas vezes e volta ao Idle ==");
-        em.executar(6, ch);   // Saudação: ByeBye (4,75 s)
-        check("Saudação inicia", em.emoteAtivo(), "");
-        passar(5.0f);         // passou de uma vez
-        check("depois da 1ª vez ainda está em execução (2ª vez)", em.emoteAtivo(), "");
-        passar(5.0f);         // passou da 2ª vez
-        check("depois da 2ª vez termina", !em.emoteAtivo(), "");
-        check("volta ao Idle (sem clipe único ativo)", ch.onceFinished(), "");
-
-        System.out.println("== Outro emote interrompe o atual ==");
+        System.out.println("== Sem animações: os emotes não existem mais no personagem ==");
+        check("Saudação (ByeBye) não está no modelo (sem clipes)", !ch.temClipe("Emote_ByeBye"), "");
+        check("Dança (MichaelJackson) não está no modelo (sem clipes)", !ch.temClipe("Emote_MichaelJackson"), "");
         em.executar(6, ch);
-        passar(1f);
-        em.executar(0, ch);   // Dança: interrompe a saudação
-        check("a dança começa e está ativa", em.emoteAtivo(), "");
-        passar(19.5f);        // dura 2 × 18,9 s: ainda não acabou
-        check("a dança (2 vezes) ainda está tocando depois de 19,5 s", em.emoteAtivo(), "");
-        passar(19.5f);
-        check("a dança termina depois das duas vezes", !em.emoteAtivo(), "");
-
-        System.out.println("== Modelo sem o clipe: não derruba o jogo e o emote termina ==");
+        check("sem clipe, a Saudação não inicia", !em.emoteAtivo(), "");
+        em.executar(0, ch);
+        check("sem clipe, a Dança não inicia", !em.emoteAtivo(), "");
         boolean semErro = true;
         try { ch.playOnce("Emote_QueNaoExiste"); } catch (Throwable t) { semErro = false; }
         check("tocar um clipe que o modelo não tem não lança erro", semErro, "");
-        em.executar(0, ch);
-        passar(20f); passar(20f);
-        check("emote com repetições sempre termina", !em.emoteAtivo(), "");
 
         System.out.println("== Roda: o toque cai no espaço certo (topo = Dança, horário) ==");
         int W = 1280, H = 720;

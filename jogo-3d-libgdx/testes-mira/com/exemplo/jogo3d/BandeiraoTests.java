@@ -96,20 +96,16 @@ public class BandeiraoTests extends ApplicationAdapter {
                 String.format("%.1f° de diferença", Math.abs(angulo(corpo, "RightUpperArm") - repouso)));
         check("todos os ossos do emote existem no modelo", ossosFaltando(corpo).isEmpty(), ossosFaltando(corpo).toString());
 
-        System.out.println("== Pose com animação tocando (o caso do jogo) ==");
-        ModelInstance animado = new ModelInstance(modelo);
-        com.badlogic.gdx.graphics.g3d.utils.AnimationController ac = new com.badlogic.gdx.graphics.g3d.utils.AnimationController(animado);
-        ac.animate("Idle", -1, 1f, null, 0f);
-        ac.update(0.3f);
-        animado.calculateTransforms();
+        System.out.println("== Pose no modelo sem animações (o caso do jogo agora) ==");
+        ModelInstance parado = new ModelInstance(modelo);
         Quaternion semPose = new Quaternion();
-        animado.getNode("RightUpperArm").localTransform.getRotation(semPose);
-        BandeiraoPose.aplicar(animado, 2.2f);
+        parado.getNode("RightUpperArm").localTransform.getRotation(semPose);
+        BandeiraoPose.aplicar(parado, 2.2f);
         Quaternion comPose = new Quaternion();
-        animado.getNode("RightUpperArm").localTransform.getRotation(comPose);
-        float difAnimado = (float) Math.toDegrees(2 * Math.acos(Math.min(1f, Math.abs(semPose.dot(comPose)))));
-        check("com o clipe Idle tocando, a pose do emote ainda aparece no braço", difAnimado > 40f,
-                String.format("%.1f° de diferença", difAnimado));
+        parado.getNode("RightUpperArm").localTransform.getRotation(comPose);
+        float difParado = (float) Math.toDegrees(2 * Math.acos(Math.min(1f, Math.abs(semPose.dot(comPose)))));
+        check("sem clipes, a pose do emote aparece no braço", difParado > 40f,
+                String.format("%.1f° de diferença", difParado));
 
         System.out.println("== Linha do tempo do emote ==");
         BandeiraoEmote e = new BandeiraoEmote();

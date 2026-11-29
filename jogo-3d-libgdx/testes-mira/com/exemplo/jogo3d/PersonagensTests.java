@@ -45,10 +45,10 @@ public class PersonagensTests extends ApplicationAdapter {
         for (int i = 0; i < Personagens.NOMES.length; i++) {
             Personagens.escolher(i);
             c.trocarModelo();
-            StringBuilder falta = new StringBuilder();
-            for (String a : anims) if (c.model().getAnimation(a) == null) falta.append(a).append(' ');
             boolean nos = c.instance().getNode("Hips") != null && c.instance().getNode("RightUpperArm") != null;
-            check(Personagens.NOMES[i] + " tem as animações e os ossos", falta.length() == 0 && nos, "falta: [" + falta.toString().trim() + "]");
+            // os personagens não têm mais clipes de animação (a pose vem do código): confere só os ossos e a ausência de clipes
+            check(Personagens.NOMES[i] + " tem os ossos e não tem animações", nos && c.model().animations.size == 0,
+                    "animações: " + c.model().animations.size);
             check(Personagens.NOMES[i] + ": uma instância na cena após a troca", c.instances.size == 1, "" + c.instances.size);
         }
         Personagens.escolher(Personagens.PADRAO);

@@ -60,14 +60,8 @@ public class FemaleBaseTests extends ApplicationAdapter {
         for (String o : ossos) if (m.getNode(o) == null) { faltando++; falta.append(o).append(' '); }
         check("todos os ossos do Jake existem no modelo", faltando == 0, "faltando: " + falta);
 
-        System.out.println("== Animações do Jake ==");
-        String[] anims = {"Idle", "Walk", "Run", "Jump", "Mirar", "Agachar", "Falling", "Dying"};
-        int sem = 0;
-        for (String a : anims) {
-            Animation an = m.getAnimation(a);
-            if (an == null) sem++;
-        }
-        check("as animações de movimento e combate existem", sem == 0, "faltando " + sem);
+        System.out.println("== Sem animações (clipes removidos: a pose vem do código) ==");
+        check("o modelo não tem clipes de animação", m.animations.size == 0, m.animations.size + " animações");
 
         System.out.println("== Malha (altura e partes) ==");
         ModelData d = ModelIO.read(Gdx.files.internal("models/female/female.mdl"));

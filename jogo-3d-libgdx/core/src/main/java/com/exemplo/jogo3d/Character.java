@@ -213,6 +213,10 @@ public class Character {
      */
     public void update(Player p, float dt) {
         smoothArm(dt);
+        if (p.speed >= 0.25f && agachadoPeloBotao) {   // andar levanta na hora (sem clipe de levantar)
+            crouch = 0f;
+            agachadoPeloBotao = false;
+        }
         instance.transform.setToTranslation(p.pos.x, p.pos.y, p.pos.z)
                 .rotate(Vector3.Y, p.facing * MathUtils.radiansToDegrees);
         if (tiltPitch != 0f || tiltRoll != 0f) {
