@@ -1,88 +1,72 @@
 # SEM LIMITES – BATTLE ROYALE
 
-Projeto novo, em libGDX (Java), independente do restante do repositório.
-Status honesto em 30/11/2026: **fundação e sistema de mira integrados e testados no JVM.
-O jogo ainda não está jogável**: não há personagem, animações, lobby, sala de treinamento,
-bot, controles de toque nem APK (ver "O que falta").
+Jogo Android em libGDX (Java). Este diretório é o projeto inteiro e foi pensado para virar um repositório próprio.
 
-## Estrutura
+## Estado atual (honesto)
 
-```
-sem-limites/
-  settings.gradle, build.gradle, gradle.properties, gradlew   Gradle (wrapper 8.14.3)
-  core/                                  módulo Java puro (libGDX 1.13.1)
-    src/main/java/com/semlimites/mira/
-      AimAssist.java      sistema de mira fornecido pelo usuário (única fonte da mira assistida)
-      AimTuning.java      parâmetros desse mesmo sistema (AimAssist depende deles)
-    src/test/java/com/semlimites/mira/
-      AimAssistTests.java       suíte fornecida, adaptada (ver "Alterações")
-      AimAssistSuiteTest.java   executa a suíte sob JUnit 5
-```
+Jogável no computador (desktop/Xvfb) com: lobby (botão TREINAMENTO funciona), sala de treinamento 3D com
+analógico, câmera em terceira pessoa, botão FOGO, recarga, bot que nunca morre e contagem de acertos.
+**Ainda não há personagem humanoide, animações, sistema de mira integrado nem APK verificado.**
 
-## Como compilar e testar
-
-Requisitos: JDK 17+ (testado com JDK 21) e acesso ao Maven Central.
-
-```
-./gradlew :core:test        # compila e roda a suíte da mira
-```
-
-Último resultado: `AimAssistTests` — **38 checagens OK, 0 falhas** (relatório JUnit: 1 teste, 0 falhas).
-
-## Sistema de mira (integração)
-
-- `AimAssist.java` e `AimTuning.java` são idênticos aos arquivos enviados, exceto a linha `package`
-  (`com.exemplo.jogo3d` → `com.semlimites.mira`), para seguir o identificador do novo projeto.
-- A integração com o jogo é feita pelos três contratos que `AimAssist` já define:
-  `Candidato` (alvos, com abdômen e vida), `Visao` (linha de visão, paredes) e `Pivo` (pivô da câmera por yaw).
-  `AimAssist.update(...)` deve ser chamado uma vez por quadro, depois da entrada manual e antes do cálculo da direção do tiro.
-- **Ainda não ligado** a câmera, personagem, arma ou alvos: esses sistemas ainda não existem no projeto.
-
-## Alterações em relação aos arquivos enviados (documentadas)
-
-1. Linha `package` trocada nos três arquivos (nome do projeto novo). Nenhuma outra linha de
-   `AimAssist.java` e `AimTuning.java` foi alterada.
-2. `AimAssistTests.java`:
-   - **Grupo 10 removido.** Ele testava `AimController`, um arquivo do projeto antigo, que não pode ser usado.
-     Com isso, a cobertura do arrasto (`AimController`) deixa de existir aqui.
-   - `main` virou `runAll()`, que devolve o número de falhas (para o JUnit). `main` continua existindo e
-     sai com código 1 se houver falha.
-3. `AimTuning.java` foi incluído porque `AimAssist` não compila sem ele. Se você preferir outro arranjo, avise.
-
-Nenhum arquivo do projeto antigo enviado (`AimController`, `AimSettings`, `AimSettingsUi`, `BotMira`,
-`HitDetection`, `Scope`, `ShootingSystem`, `ShootTests`, `Weapon*`, testes correspondentes) foi copiado ou usado.
-
-## Status por fase
-
-| Fase | Situação |
+| Área | Situação |
 |---|---|
-| 1. Projeto libGDX limpo | Parcial: Gradle multi-módulo, core com libGDX. **Sem módulo Android** (ver abaixo). |
-| 2. Pesquisa e aquisição de recursos 3D | **Não feita.** O sandbox não tem Blender, não tem Android SDK e não tem acesso a Mixamo/Sketchfab (exigem conta e licença). |
-| 3. Personagem humanoide, rig, skinning | Não iniciada (depende da fase 2). |
-| 4. Animações | Não iniciada. |
-| 5. Armas e câmera | Não iniciada. |
-| 6. Lobby 3D | Não iniciada. |
-| 7. Sala de treinamento | Não iniciada. |
-| 8. Bot invencível | Não iniciada. |
-| 9. Integração da mira fornecida | Módulo integrado e testado isoladamente (38/38). Ligação ao jogo pendente. |
-| 10. Controles mobile | Não iniciada. |
-| 11. Testes, otimização, APK | **Não feito.** Não há Android SDK nesta máquina e `dl.google.com` está bloqueado; um APK não pode ser gerado nem instalado aqui. |
+| Projeto Gradle (core, desktop, android) | Pronto. Core e desktop compilam e rodam. Android configurado, **não compilado** (ver abaixo). |
+| Personagem 3D (decisão 1) | **Bloqueado.** Os três recursos do itch.io (akuyzer, theunseenvulga x2) não são acessíveis: `ENOTFOUND` no ambiente. Nenhum modelo foi baixado, avaliado ou usado. Precisa liberar esses domínios ou enviar os arquivos/licenças. |
+| Blender (decisão 2) | Não instalado. Não é necessário no momento: nenhum modelo foi preparado. |
+| Android e APK (decisão 3) | Módulo `android` criado (AndroidLauncher, manifesto, ícone, natives). Workflow em `.github/workflows/android-apk.yml` instala o SDK e gera o APK como artefato. **Não executado**: o workflow só roda quando o projeto estiver num repositório com a pasta na raiz. Sem SDK local e sem acesso a `dl.google.com`, o APK não pode ser gerado aqui. |
+| Sistema de mira (decisão 4) | `AimAssist` e `AimTuning` integrados sem alteração de lógica. **Não ligado** ao jogo: aguarda a ligação com câmera/alvos. Nenhuma outra mira foi criada. |
+| Lobby 3D (decisão 5) | Tela 2D com botões; sem personagem no pedestal. Só TREINAMENTO funciona; os demais aparecem como "em breve". Nome/nível/moedas não existem ainda. |
+| Sala de treinamento | Cenário temporário (piso, paredes, coberturas, marcadores). Bot é uma cápsula **temporária**. Tiro por raio do centro da câmera. |
+| Bot invencível | Implementado e testado: nunca morre, sem animação de morte, acertos e dano registrados. |
+| Câmera | Órbita em terceira pessoa com limites de pitch/distância. **Sem prevenção de clipping em paredes** ainda. |
+| Entrada mobile | Analógico virtual (com zona morta), arrasto na metade direita para girar, botões FOGO e RECARREGAR. Testado com mouse no desktop; toque no Android não testado. |
+| Armas | Estrutura (`WeaponSpec`, `WeaponState`) com pente, reserva, cadência e recarga. Só uma arma de teste; sem modelo 3D. |
+| Máquina de estados de animação | Lógica de decisão testada. **Não conectada a clipes**, porque não há personagem. |
 
-## Ambiente de build do Android (pendente)
+## Como rodar
 
-O módulo `android` não foi criado nesta etapa: não há como compilá-lo nem testá-lo aqui.
-O `settings.gradle` já inclui esse módulo automaticamente quando houver `ANDROID_HOME` ou `local.properties`.
+```
+./gradlew :core:test                       # testes (mira, bot, arma, câmera, joystick, animação)
+./gradlew :desktop:run                     # abre o jogo no computador
+```
+
+Teste de fumaça (sem interação, fecha sozinho e grava captura):
+
+```
+JAVA_OPTS="-Dsmoke.seconds=5 -Dsmoke.shot=/caminho/lobby.png -Dsmoke.screen=lobby" \
+  ./gradlew :desktop:installDist && desktop/build/install/desktop/bin/desktop
+JAVA_OPTS="-Dsmoke.seconds=5 -Dsmoke.screen=training" desktop/build/install/desktop/bin/desktop
+```
+
+No modo `training`, o jogo dá 4 tiros automáticos e imprime o placar (`SMOKE tiro N: acertos=...`).
+
+## Verificações feitas
+
+- `:core:test`: 22 testes unitários novos + suíte de 38 checagens da mira. Todos passam.
+- Desktop sob Xvfb: lobby e sala de treinamento abrem, desenham e fecham com código 0.
+- Tiro automático na sala: 4 de 4 acertos registrados, bot continua vivo.
+- Clique real (AWT Robot no Xvfb): lobby → TREINAMENTO → sala → VOLTAR → lobby; as capturas bateram byte a byte com as do lobby e da sala.
+
+Achado: o ponto de mira central cai a 1,5 m de altura, e a cápsula temporária conta isso como **cabeça** (×2).
+Com o personagem real, as regiões de dano serão recalculadas pelo esqueleto.
+
+## Decisões de projeto
+
+- O código do jogo antigo não foi usado. Exceção: `AimAssist.java` e `AimTuning.java`, idênticos aos enviados, exceto pela linha `package`.
+- `AimAssistTests.java` foi adaptado: o Grupo 10 (que dependia de `AimController`, do jogo antigo) foi removido, e `main` virou `runAll()` para o JUnit.
+- Fonte padrão do libGDX: só ASCII. Por isso os rótulos estão sem acentos (ex.: INVENTARIO, CONFIGURACOES). Trocar por FreeType quando houver fonte aprovada.
 
 ## Dependências
 
 | Dependência | Versão | Uso | Licença |
 |---|---|---|---|
-| com.badlogicgames.gdx:gdx | 1.13.1 | Matemática (Vector3, MathUtils) e base do jogo | Apache 2.0 |
-| org.junit.jupiter:junit-jupiter | 5.10.2 | Somente testes | EPL 2.0 |
+| gdx, gdx-backend-lwjgl3, gdx-backend-android | 1.13.1 | Engine | Apache 2.0 |
+| junit-jupiter | 5.10.2 | Testes | EPL 2.0 |
+| Android Gradle Plugin | 8.5.2 | Build Android | Apache 2.0 |
 
 ## O que falta (ordem sugerida)
 
-1. Decidir a origem do personagem (modelo original feito no Blender ou recurso licenciado com procedência
-   comprovada). Esse passo depende de você: a escolha de licença afeta o que pode ir para o APK.
-2. Módulo Android e launcher, com a primeira execução real em aparelho ou emulador.
-3. Lobby e sala de treinamento ligados à mira, com um bot que nunca morre.
+1. Liberar `*.itch.io` no ambiente, ou me enviar os arquivos e a página de licença. Eu avalio os três candidatos e registro procedência e licença em `docs/licencas.md`.
+2. Ligar o personagem: esqueleto, clipes e máquina de estados, com hitboxes por osso.
+3. Ligar a mira fornecida (`AimAssist`) à câmera e aos alvos.
+4. Rodar o workflow de APK no GitHub e instalar o APK num aparelho ou emulador.

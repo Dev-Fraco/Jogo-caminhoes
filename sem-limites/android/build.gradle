@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+
+configurations {
+    natives
+}
+
+repositories {
+    google()
+    maven { url 'https://repo1.maven.org/maven2' }
+}
+
+android {
+    namespace 'com.semlimites'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.semlimites'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64"
+}
+
+// Extrai as bibliotecas nativas do libGDX para android/libs/<abi>, para o empacotamento do APK.
+task copyAndroidNatives {
+    doFirst {
+        ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'].each { abi -> file("libs/$abi").mkdirs() }
+        configurations.natives.copy().files.each { jar ->
+            def abi = null
+            if (jar.name.endsWith('natives-armeabi-v7a.jar')) abi = 'armeabi-v7a'
+            if (jar.name.endsWith('natives-arm64-v8a.jar')) abi = 'arm64-v8a'
+            if (jar.name.endsWith('natives-x86.jar')) abi = 'x86'
+            if (jar.name.endsWith('natives-x86_64.jar')) abi = 'x86_64'
+            if (abi != null) {
+                copy {
+                    from zipTree(jar)
+                    into "libs/$abi"
+                    include '*.so'
+                }
+            }
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('JniLibFolders') }.configureEach {
+    dependsOn copyAndroidNatives
+}

@@ -1,0 +1,46 @@
+name: APK Android
+
+# Compila o APK de teste no runner do GitHub, onde o Android SDK pode ser instalado.
+# O ambiente de desenvolvimento deste projeto não tem acesso ao SDK, então este workflow é a fonte do APK.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar plataforma e build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Permissão do wrapper
+        run: chmod +x gradlew
+
+      - name: Testes do núcleo
+        run: ./gradlew :core:test --no-daemon --stacktrace
+
+      - name: Compilar APK de teste
+        run: ./gradlew :android:assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sem-limites-debug-apk
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
