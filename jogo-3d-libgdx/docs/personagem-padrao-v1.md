@@ -133,42 +133,47 @@ esquerda). Os nomes `Thigh` e `Calf` do documento equivalem a `UpperLeg` e `Lowe
 
 ## Estado atual (personagem principal)
 
-**Personagem padrão do jogo:** corpo humano (manequim) com a skin tática SEM LIMITES 01 por cima.
+**Personagem padrão do jogo:** SEM LIMITES — um modelo só (corpo e roupa juntos, não duas camadas), convertido
+do arquivo enviado pelo jogador (`Sem_Limites_Character_Rigged.glb`; o jogador informou que foi feito com IA —
+ver observação de origem abaixo).
 
-| Camada | Arquivo do jogo | Origem |
-|---|---|---|
-| Corpo base | `assets/models/manequim_base/manequim_base.mdl` | `modelos_fonte/blender/manequim_com_esqueleto.glb` (MPFB2, CC0) |
-| Roupa (skin tática) | `assets/models/skin_roupa/skin_roupa.mdl` | `SEM_LIMITES_Roupa_Rigged.glb`, sem as peças de pele e olhos |
+| Arquivo do jogo | Origem |
+|---|---|
+| `assets/models/sem_limites/sem_limites.mdl` | `Sem_Limites_Character_Rigged.glb`, convertido por `ferramentas/modelos/personagem_glb_para_g3dj.py` |
 
-- A roupa tem o mesmo esqueleto do corpo. Cada quadro, o jogo copia as juntas do corpo para a roupa (`Character.sincronizaCamada`).
-- Os pesos dos dois vêm dos GLB pelo `ferramentas/modelos/conversor_pesos_glb.py`. Para excluir as peças de corpo da roupa, use o quarto argumento: `pele,olho`.
-- Teste: `testes-mira/com/exemplo/jogo3d/PersonagensTests.java` confere que a roupa segue as juntas do corpo ao mirar.
-- Animações de movimento: **Idle** (parado, 2,72 s), **Walk** (andar, 0,84 s) e **Run** (correr, 0,64 s),
-  retargetadas do pacote **Human Soldier Animations 2.0 FREE** (Kevin Iglesias; Unity Asset Store EULA —
-  uso comercial livre, revenda dos arquivos originais proibida, por isso só o resultado do retarget entra
-  no repositório): `HumanM@Idle01`, `HumanM@Walk01_Forward`, `HumanM@Run01_Forward`. **Crouch** (agachado,
-  2,92 s) continua da Quaternius Universal Animation Library (CC0): `Crouch_Idle_Loop` — o pacote novo não
-  tem clipe de agachar.
-  - `ferramentas/modelos/export_human_soldier.py` (Blender) junta os FBX do pacote (rig HumanM, ossos
-    `B-*`) num só glTF; `ferramentas/modelos/retarget_human_soldier.py` faz o retarget para o
-    `modelos_fonte/g3dj/models/manequim_base/manequim_base.g3dj`, **sem mexer no Crouch** (já tinha vindo da
-    Quaternius). Depois, ModelPack gera o `.mdl`.
-  - O rig do pacote só tem 2 segmentos de coluna (Spine/Chest); o `Spine2` do jogo fica sem clipe nesses três
-    (segue o `Spine1` animado, sem dobra própria).
-  - O retarget corrige sozinho quadros isolados em que a virada de um osso passa perto do oposto da pose de
-    repouso do jogo (ponto sem uma direção contínua definida): substitui o quadro ruim pela interpolação dos
-    vizinhos. Aconteceu na perna direita do Walk e do Run (ver `suaviza_picos` no script).
-- O deslocamento horizontal do quadril é zerado: o personagem anda no lugar e o jogo move a posição. O ritmo
-  do andar e do correr acompanha a velocidade do jogador (referência: 3,6 m/s e 8 m/s).
-- Pulo e queda: sem clipe próprio; no ar o personagem fica na pose de parado.
-- Poses por código por cima dos clipes: mirar e recarregar (braço direito), coice (antebraço) e inclinar ao
-  levar tiro. Guardar o braço não tem pose própria: o braço já cai ao lado do corpo no clipe Idle.
-- Evidência: `production/qa/evidence/clipes-human-soldier-2026-11-29.png` (Idle/Walk/Run/Crouch do jogo,
-  já com o pacote novo) e `clipes-fonte-quaternius-2026-11-29.png` (Crouch, que continua da Quaternius).
-- Conhecido: no Crouch, o pé direito do clipe original fica uns 7 cm acima do chão em parte do ciclo.
-- Faltam no pacote novo (pedido do jogador, ainda sem clipe): correr e andar com arma (teria que misturar o
-  tronco/braços da pose `WeaponHold_*` com as pernas do Walk/Run), pular com e sem arma (sem clipe de pulo
-  no pacote; os da Quaternius continuam disponíveis) e trocar de arma (sem clipe de sacar/guardar).
+- **Esqueleto:** completo, padrão Mixamo — os 25 ossos do corpo (Hips…RightToe_End) mais os 40 ossos de
+  dedo (polegar a mindinho, 4 segmentos cada). Reconstruído do zero em 2026-11-30 (pedido do jogador):
+  - `ferramentas/modelos/personagem_glb_para_g3dj.py --refazer-pesos --trocar-lados`: converte o GLB para
+    g3dj, recalcula os pesos por proximidade (os do arquivo original estavam errados — ossos sem peso
+    nenhum, sapato pesado na mão — a malha se desmontava ao animar) e gira a cadeia do braço para o
+    repouso relaxado (20° da vertical; o rig original tinha o braço ~45° para fora).
+  - `ferramentas/modelos/calcular_esqueleto_mixamo.py`: calcula a posição dos 40 ossos de dedo a partir da
+    proporção de um esqueleto Mixamo de referência (`mixamo_template.json`, 65 ossos, extraído de um FBX
+    Mixamo real), escalada para o tamanho da mão do personagem.
+  - `ferramentas/modelos/reconstruir_esqueleto.py`: troca a árvore de ossos do g3dj pelos 65 ossos e
+    recalcula o peso de cada vértice pela distância ao osso mais próximo. Tentei primeiro o peso automático
+    do Blender (heat diffusion): falhou — a malha vem em ~268 pedaços desconectados (jaqueta, calça, mão,
+    sapato são peças separadas), e a difusão de calor não atravessa entre peças soltas.
+  - Os ossos de dedo só competem pelo peso dos vértices da própria mão (achados pela peça desconectada que
+    contém o osso da mão, não por distância crua): a primeira tentativa usou raio de distância e vazou peso
+    de dedo para a calça perto do quadril (a mão fica pertinho do quadril em repouso) — corrigido usando a
+    malha já vir em pedaços soltos como fronteira exata.
+  - Nenhum clipe atual anima os dedos (ficam na pose de repouso); existem para a malha deformar certo e
+    para animações futuras que precisem deles.
+- **Animações** (todas pelo nome do clipe, ver `Character.applyClip`): **Idle** (parado), **Crouch**
+  (agachado) — Quaternius Universal Animation Library, CC0. **Walk/Run** (andar/correr sem arma),
+  **WalkArmed/RunRifle/RunPistol** (com arma), **CrouchWalk/CrouchWalkArmed** (andar agachado),
+  **AimRifle/AimPistol** (mirar em pé — pernas travadas na pose do Idle; o arquivo de origem tinha passo),
+  **Draw** (puxar a arma), **JumpArmed** (pulo armado) — pacote Mixamo enviado pelo jogador, retargetado por
+  `ferramentas/modelos/retarget_mixamo.py`. **JumpSemArma** — `Jump_Loop` da Quaternius.
+- O deslocamento horizontal do quadril é zerado: o personagem anda no lugar e o jogo move a posição.
+- Poses por código por cima dos clipes: coice (antebraço) e inclinar ao levar tiro. Mirar não tem mais pose
+  por código: o clipe AimRifle/AimPistol já põe o braço na frente (ver `Character.clipeDeMira`).
+- Evidência: `production/qa/evidence/esqueleto-completo-mixamo-2026-11-30-*.png` (parado, andando, mirando).
+- **Origem da arte:** o jogador informou que o personagem foi feito com IA. O arquivo trazido (`.glb` e o
+  FBX original dentro do zip) tem marcas de captura de jogo (malhas nomeadas `Mesh_000X.rip`, texturas com
+  nome em hash MD5, skin de estilo battle royale comercial) — o `.rip` é o formato do NinjaRipper, uma
+  ferramenta de extração de modelo de jogo em execução. O jogador confirmou ciência e autorizou incluir.
 - Emotes e bandeirão: removidos. Serão feitos de novo com o novo sistema de emotes.
 
 **Ainda não conferido no aparelho:** a aparência em movimento no celular (os testes e a evidência são do
