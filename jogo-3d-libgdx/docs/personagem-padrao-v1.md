@@ -133,7 +133,14 @@ esquerda). Os nomes `Thigh` e `Calf` do documento equivalem a `UpperLeg` e `Lowe
 
 ## Estado atual (personagem principal)
 
-**Personagem padrão do jogo:** SEM LIMITES — um modelo só (corpo e roupa juntos, não duas camadas), convertido
+**Personagem padrão do jogo (2026-11-30, versão low poly):** SEM LIMITES feito em código, faces planas, sem
+primitivas de caixa. Gerado por `ferramentas/modelos/gerar_personagem_lowpoly.py` sobre o esqueleto completo
+Mixamo (65 ossos). Técnica aprendida em `github.com/HUNGPHAM789/claude-blender-lowpoly-humanoid` (MIT,
+`lpm.py`): tronco em anéis de seção, membros e cabeça em volumes convexos, cada peça com peso só dos seus
+ossos. Medido: no andar, nenhuma aresta deforma; no pulo, 50 de 2.688 arestas. O personagem anterior (abaixo
+desta seção, ainda na pasta) tinha 466 no pulo.
+
+Versão anterior (arquivo enviado pelo jogador, convertido):
 do arquivo enviado pelo jogador (`Sem_Limites_Character_Rigged.glb`; o jogador informou que foi feito com IA —
 ver observação de origem abaixo).
 
