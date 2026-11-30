@@ -1,0 +1,9 @@
+rootProject.name = 'sem-limites'
+
+include ':core'
+
+// O módulo Android só entra quando há Android SDK disponível (ANDROID_HOME ou local.properties).
+// Sem SDK, o núcleo compila e testa normalmente no JVM.
+if (System.getenv('ANDROID_HOME') != null || file('local.properties').exists()) {
+    include ':android'
+}
