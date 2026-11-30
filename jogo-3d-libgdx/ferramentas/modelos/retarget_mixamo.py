@@ -14,7 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
-from retarget_quaternius import FPS, ler_biblioteca, mundos_biblioteca, pais_de, ler_jogo, rot_pura, mat_quat
+from retarget_quaternius import FPS, ler_biblioteca, mundos_biblioteca, pais_de, ler_jogo, rot_pura, mat_quat, trs
 from retarget_human_soldier import rotacao_entre, suaviza_picos
 from personagem_glb_para_g3dj import nome_do_osso
 
@@ -128,6 +128,75 @@ def pulo_sem_arma(caminho_quaternius, caminho_jogo):
     print('clipe JumpSemArma: %.2f s, %d quadros, %d ossos' % ((n - 1) / FPS, n, len(saida)))
 
 
+def separa_pernas_pulo(caminho_jogo, folga=0.07):
+    """
+    Pulo armado: em alguns quadros o Mixamo cruza uma perna na outra (o joelho esquerdo passa para o lado
+    direito do corpo). Testado: girar a coxa em Z ou em X/Y não tira o joelho do lado (a perna está dobrada
+    para cima, e esses eixos deformam o membro). O que funciona: misturar a rotação da coxa com a do repouso,
+    pelo MAIOR valor de mistura que ainda deixa o joelho a `folga` metros do centro, lado a lado. Por quadro e
+    por lado. Só mexe no clipe JumpArmed.
+    """
+    from scipy.spatial.transform import Rotation as Rot, Slerp
+    d = json.load(open(caminho_jogo))
+    nos = []
+
+    def v(n, p):
+        i = len(nos)
+        nos.append({'id': n['id'], 'pai': p, 't': np.array(n.get('translation', [0, 0, 0]), float),
+                    'r': np.array(n.get('rotation', [0, 0, 0, 1]), float), 's': np.array(n.get('scale', [1, 1, 1]), float)})
+        for c in n.get('children', []):
+            v(c, i)
+    for n in d['nodes']:
+        v(n, None)
+    idx = {n['id']: i for i, n in enumerate(nos)}
+    cl = next(a for a in d['animations'] if a['id'] == 'JumpArmed')
+    mapa = {b['boneId']: b for b in cl['bones']}
+    if 'LeftUpperLeg' not in mapa or 'RightUpperLeg' not in mapa:
+        return
+    rest = {lado: np.array(nos[idx[lado]]['r']) for lado in ('LeftUpperLeg', 'RightUpperLeg')}
+
+    def joelho_x(over, lado_coxa, rot_coxa):
+        W = [None] * len(nos)
+
+        def w(i):
+            if W[i] is None:
+                n = nos[i]
+                k = over.get(n['id'])
+                t = np.array(k['translation'], float) if k and 'translation' in k else n['t']
+                r = np.array(k['rotation'], float) if k else n['r']
+                if n['id'] == lado_coxa:
+                    r = rot_coxa
+                W[i] = (w(n['pai']) if n['pai'] is not None else np.eye(4)) @ trs(t, r, n['s'])
+            return W[i]
+        for i in range(len(nos)):
+            w(i)
+        return W[idx['LeftLowerLeg' if lado_coxa == 'LeftUpperLeg' else 'RightLowerLeg']][:3, 3][0]
+
+    n_frames = len(mapa['LeftUpperLeg']['keyframes'])
+    corrigidos = {'LeftUpperLeg': 0, 'RightUpperLeg': 0}
+    for q in range(n_frames):
+        over = {b: mapa[b]['keyframes'][q] for b in mapa}
+        for lado, lado_joelho, lado_sinal in (('LeftUpperLeg', 'LeftLowerLeg', 1.0), ('RightUpperLeg', 'RightLowerLeg', -1.0)):
+            clip_r = np.array(over[lado]['rotation'])
+            x_atual = joelho_x(over, lado, clip_r)
+            ok = (x_atual >= folga) if lado_sinal > 0 else (x_atual <= -folga)
+            if ok:
+                continue
+            melhor = None
+            for sm in np.linspace(1.0, 0.0, 41):
+                rot = Slerp([0, 1], Rot.from_quat([rest[lado], clip_r]))(sm).as_quat()
+                x_t = joelho_x(over, lado, rot)
+                if (x_t >= folga) if lado_sinal > 0 else (x_t <= -folga):
+                    melhor = rot
+                    break
+            if melhor is None:
+                melhor = rest[lado]
+            mapa[lado]['keyframes'][q]['rotation'] = [float(x) for x in melhor]
+            corrigidos[lado] += 1
+    json.dump(d, open(caminho_jogo, 'w'))
+    print('JumpArmed: coxa esquerda corrigida em %d quadros, direita em %d (de %d)' % (corrigidos['LeftUpperLeg'], corrigidos['RightUpperLeg'], n_frames))
+
+
 def main(caminho_lib, caminho_jogo):
     g, clipes_lib = ler_biblioteca(caminho_lib)
     d = json.load(open(caminho_jogo))
@@ -199,5 +268,6 @@ def main(caminho_lib, caminho_jogo):
 
 if __name__ == '__main__':
     main(sys.argv[1], sys.argv[2])
+    separa_pernas_pulo(sys.argv[2])   # pulo armado: as pernas não cruzam
     if len(sys.argv) > 3:   # opcional: caminho do glTF da Quaternius, para o pulo sem arma
         pulo_sem_arma(sys.argv[3], sys.argv[2])
