@@ -68,7 +68,8 @@ public class AnimTests extends ApplicationAdapter {
         frames(60, 1f / 30f);
         measure();
         float hz1 = hand.z - spine.z;
-        check("mirando: a mão vai para a frente do corpo", hz1 - hz0 > 0.15f, String.format("%.2f m → %.2f m", hz0, hz1));
+        // armado, o clipe de mira já põe a mão à frente; a pose de código não pode tirá-la do lugar
+        check("mirando: a mão à frente do corpo (clipe de mira)", hz1 > 0.15f && Math.abs(hz1 - hz0) < 0.1f, String.format("%.2f m → %.2f m", hz0, hz1));
         // o clipe Idle faz a mão oscilar: a checagem vale para o pior quadro dos próximos 2 s, não para um só
         float pior = Float.MAX_VALUE;
         for (int i = 0; i < 60; i++) {
@@ -109,7 +110,7 @@ public class AnimTests extends ApplicationAdapter {
         float kickMove = new Vector3(hand).sub(spine).dst(before);
         check("no tiro a mão se mexe (animação visual de coice)", kickMove > 0.005f, String.format("%.3f m", kickMove));
         ch.setArmPose(0f, 0f, 0f, 0f, 0f);
-        frames(71, 1f / 30f);   // 4 + 71 quadros = um ciclo do clipe Idle (2,5 s): volta à mesma fase da respiração
+        frames(42, 1f / 30f);   // 4 + 42 = 46 quadros = um ciclo do clipe de mira (1,53 s): volta à mesma fase
         measure();
         float volta = new Vector3(hand).sub(spine).dst(before);
         check("depois do coice a mão volta à posição", volta < 0.02f, String.format("%.3f m", volta));

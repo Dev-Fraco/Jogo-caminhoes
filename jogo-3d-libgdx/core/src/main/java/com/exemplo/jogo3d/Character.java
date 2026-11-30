@@ -66,6 +66,27 @@ public class Character {
         if (armed == a) return;
         armed = a;
         if (onceClip == null) applyClip();
+    }
+
+    /** Arma na mão: pistola (true) ou fuzil/espingarda (false). Escolhe os clipes de mira e de correr. */
+    public void setArmKind(boolean pistola) {
+        if (pistola == pistolaNaMao) return;
+        pistolaNaMao = pistola;
+        if (onceClip == null) applyClip();
+    }
+
+    /** Puxar a arma (troca ou pegada): toca o clipe "Draw" uma vez, por cima do movimento. */
+    public void puxaArma(boolean pistola) {
+        setArmKind(pistola);
+        setArmed(true);
+        playOnce("Draw");
+    }
+
+    private boolean pistolaNaMao = false;
+
+    /** O clipe que está tocando já é a mira em pé (fuzil ou pistola). */
+    private boolean clipeDeMira() {
+        return "AimRifle".equals(clipeLoop) || "AimPistol".equals(clipeLoop);
     }   // animação única que repete (ex.: queda livre)
 
     private final Quaternion tmpQ = new Quaternion();
@@ -380,7 +401,8 @@ public class Character {
         if (reach > 0.001f) addX("RightUpperArm", -reach * 69f);
         // Braço da arma: mirar (à frente), coice (antebraço), recarga (ao peito), guardar/sacar (baixo).
         // Os ossos animados são escritos pela animação a cada quadro: a pose vai sobre a transformação local.
-        if (armAim > 0.001f) localRot("RightUpperArm", ARM_AIM_AXIS, armAim * ARM_AIM_DEG);
+        // Com o clipe de mira tocando, o braço já aponta para a frente: a pose de código não soma por cima
+        if (armAim > 0.001f && !clipeDeMira()) localRot("RightUpperArm", ARM_AIM_AXIS, armAim * ARM_AIM_DEG);
         if (armKick > 0.001f) localRot("RightForeArm", ARM_KICK_AXIS, armKick * ARM_KICK_DEG);
         if (armReload > 0.001f) localRot("RightUpperArm", ARM_RELOAD_AXIS, armReload * ARM_RELOAD_DEG);
         // armLower (braço baixo): sem efeito por código. Com o clipe Idle o braço já cai ao lado do corpo;
@@ -556,13 +578,26 @@ public class Character {
      * pose de repouso. Ao trocar de clipe, o ciclo recomeça do zero.
      */
     private void applyClip() {
-        boolean agachado = crouch > 0.5f && current == State.IDLE;
+        // Escolhe o clipe pelo estado: armado (pistola ou fuzil), agachado e andando/correndo.
+        // Os nomes vêm de ferramentas/modelos/retarget_mixamo.py e retarget_quaternius.py.
+        boolean agachado = crouch > 0.5f;
         String clip;
         switch (current) {
-            case WALK: clip = "Walk"; break;
-            case RUN: clip = "Run"; break;
-            case JUMP: clip = "Idle"; break;
-            default: clip = agachado ? "Crouch" : "Idle"; break;
+            case JUMP:
+                clip = armed ? "JumpArmed" : "JumpSemArma";
+                break;
+            case WALK:
+                clip = agachado ? (armed ? "CrouchWalkArmed" : "CrouchWalk") : (armed ? "WalkArmed" : "Walk");
+                break;
+            case RUN:
+                if (agachado) clip = armed ? "CrouchWalkArmed" : "CrouchWalk";
+                else if (armed) clip = pistolaNaMao ? "RunPistol" : "RunRifle";
+                else clip = "Run";
+                break;
+            default:
+                if (armed) clip = pistolaNaMao ? "AimPistol" : "AimRifle";
+                else clip = agachado ? "Crouch" : "Idle";
+                break;
         }
         if (!clip.equals(clipeLoop)) {
             clipeLoop = clip;

@@ -606,7 +606,7 @@ final class Weapons {
         events |= EV_EQUIP;
         held = new ModelInstance(models[heldType]);
         ch.instances.add(held);
-        ch.setArmed(true);
+        ch.puxaArma(isPistol(type));   // troca ou pegada: clipe de puxar a arma, e a mira/corrida da arma certa
     }
 
     /** Troca para a próxima arma levada, na ordem dos slots. */
