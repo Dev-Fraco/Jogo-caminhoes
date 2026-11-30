@@ -125,6 +125,18 @@ public class ClipesTests extends ApplicationAdapter {
         check("mirando, a mão direita vai para a frente do corpo (mais de 20 cm)", Math.abs(maoMirando - maoParada) > 0.20f,
                 String.format("parado %.3f, mirando %.3f", maoParada, maoMirando));
         ch.setArmPose(0f, 0f, 0f, 0f, 0f);
+
+        System.out.println("== Puxar a arma: volta a andar e correr depois do gesto ==");
+        ch.puxaArma(false);
+        passar(2f);   // o gesto "Draw" dura ~1 s
+        check("depois de puxar a arma, o gesto termina sozinho", ch.onceFinished(), "");
+        pl.speed = 3.6f;
+        float pePassos = faixa("LeftFoot", 1, 1.5f);
+        check("depois de puxar a arma, o boneco ainda anda (pés se mexem)", pePassos > 0.05f, String.format("%.3f m", pePassos));
+        pl.speed = 8f;
+        float peCorrer = faixa("LeftFoot", 1, 1f);
+        check("depois de puxar a arma, o boneco ainda corre (pés se mexem)", peCorrer > 0.10f, String.format("%.3f m", peCorrer));
+        pl.speed = 0f;
     }
 
     public static void main(String[] args) {

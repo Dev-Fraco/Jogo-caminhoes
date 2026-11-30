@@ -307,6 +307,9 @@ public class Character {
         instance.transform.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
 
         atualizaAgachar(p);
+        // "Puxar a arma" é um gesto curto: ao terminar, volta sozinho ao movimento. Sem isso, o clipe ficava como
+        // animação única (segurando a última pose) e o boneco parava de andar, correr e pular até outra ação.
+        if (onceClip != null && onceDone && "Draw".equals(onceClip)) endOnce();
         if (onceClip == null) {
             State wanted;
             if (!p.grounded) wanted = State.JUMP;
