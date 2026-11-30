@@ -178,6 +178,17 @@ def main(caminho_lib, caminho_jogo):
                     k['rotation'] = list(pose['rotation'])
         print('%s: pernas travadas na pose do Idle' % nome)
 
+    # Pulo armado: o clipe do Mixamo sobe e desce o corpo inteiro (quadril 26 cm). No jogo o pulo já faz esse
+    # movimento pela física: se o clipe também subir, o corpo sobe duas vezes e o pé flutua. Por isso o
+    # quadril do pulo fica na altura do primeiro quadro (o movimento vertical fica só na física).
+    if 'JumpArmed' in novos:
+        for b in novos['JumpArmed']['bones']:
+            if b['boneId'] == 'Hips':
+                y0 = b['keyframes'][0]['translation'][1]
+                for k in b['keyframes']:
+                    k['translation'][1] = y0
+        print('JumpArmed: quadril travado na altura vertical do primeiro quadro (sem subir duas vezes)')
+
     existentes = {a['id']: a for a in d.get('animations', [])}
     existentes.update(novos)
     d['animations'] = list(existentes.values())
