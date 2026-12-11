@@ -71,6 +71,28 @@ func _init() -> void:
 	ok(Rules.deck_code(sd, d2) != cod, "trocar duas cartas muda o código do baralho")
 	ok(Rules.new_deck() != d1, "baralhos seguidos são diferentes")
 
+	# baralho de verdade: recolhe, traça e embaralha (nenhuma carta é criada na hora)
+	var caixa := Rules.baralho_da_caixa()
+	var e1 := Rules.embaralhar_fisico(caixa, 12345)
+	ok(Rules.embaralhar_fisico(caixa, 12345) == e1, "mesma pilha + mesma semente = mesmo embaralho")
+	ok(Rules.embaralhar_fisico(caixa, 999) != e1, "outra semente, outro embaralho")
+	var ord := e1.duplicate()
+	ord.sort()
+	ok(ord == caixa, "embaralhar não cria nem some carta (104, cada uma uma vez)")
+	# Quão bem embaralha: pares que continuam colados (n, n+1) depois de 7 embaralhadas
+	var colados := 0.0
+	var topo := {}
+	for k in 400:
+		var e := Rules.embaralhar_fisico(caixa, 1000 + k)
+		for i in e.size() - 1:
+			if e[i + 1] == e[i] + 1:
+				colados += 1
+		topo[e[-1]] = topo.get(e[-1], 0) + 1
+	colados /= 400.0
+	print("  pares que continuam juntos depois de embaralhar: %.2f (baralho em ordem: 103; ao acaso: ~1)" % colados)
+	ok(colados < 12.0, "embaralha de verdade (quase nenhum par continua junto)")
+	ok(topo.size() > 90, "qualquer carta pode sair em cima (%d de 104 apareceram)" % topo.size())
+
 	# desempenho da IA
 	var t := Time.get_ticks_msec()
 	for k in 20:

@@ -51,7 +51,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]AVANÇAR PRA BATER:[/b] se alguém jogou uma carta no lixo e você bate com ela, toque na carta do lixo logo depois do descarte: você avança fora da sua vez, pega a carta e bate. Não aparece aviso nenhum, fique de olho! Se não tocar, a vez passa. Os robôs também avançam: vale quem for mais rápido.
 
-[b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
+[b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também. Quem bateu também continua: compra uma carta e, se ela completar um jogo dele na mesa virando four (ex.: 8 8 8 + 8, ou 7 8 9 + 10 do mesmo naipe), leva o four. Do lixo, quem bateu só pega se a carta fizer o four.
 
 [b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
 
@@ -67,7 +67,9 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Quem dá as cartas:[/b] quem ganhou a rodada recolhe as cartas, traça, embaralha e distribui uma por uma; começa quem está depois dele.
 
-[b]Jogo limpo:[/b] o baralho é embaralhado de verdade (sorteio justo), e os robôs só enxergam as cartas deles, igual a você. Antes de dar as cartas aparece o código do baralho (Baralho nº ...). No fim da rodada, VER BARALHO mostra a semente, o mesmo código e a ordem completa das cartas: dá pra ver que nada foi trocado no meio da rodada.
+[b]Jogo limpo:[/b] as 104 cartas são sempre as mesmas, nenhuma é criada na hora. No fim da rodada, quem vai dar as cartas recolhe tudo do jeito que ficou na mesa, traça e embaralha 7 vezes; a ordem que sai é a ordem do monte. Os robôs só enxergam as cartas deles, igual a você. Antes de dar as cartas aparece o código do baralho (Baralho nº ...). No fim da rodada, VER BARALHO mostra a semente, o mesmo código e a ordem completa das cartas: dá pra ver que nada foi trocado no meio da rodada.
+
+[b]Online no Wi-Fi:[/b] em Começar Partida, escolha Online. Um celular abre a mesa (pública, que aparece pra quem está no mesmo Wi-Fi, ou privada, com código de 5 números) e os outros entram. Lugar vazio é robô. Quem abriu a mesa é o anfitrião: ele começa a partida e as próximas rodadas. Toque em FALAR pra mandar uma frase pra mesa.
 
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
@@ -275,6 +277,15 @@ func _build_top() -> void:
 		(menu.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(32)
 	bar.add_child(menu)
 	_ui_blockers.append(menu)
+	var chat := _button("chat", "💬", Color(0.15, 0.4, 0.55), Vector2(64, 64), 26)
+	chat.text = "FALAR"
+	chat.add_theme_font_size_override("font_size", 15)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		(chat.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(32)
+	chat.visible = false
+	chat.position = Vector2(16, 88)
+	game_ui.add_child(chat)
+	_ui_blockers.append(chat)
 
 	var players_box := _hbox(8)
 	bar.add_child(players_box)
@@ -454,7 +465,7 @@ func _build_columns() -> void:
 ## Vista da mesa com zoom: some com os botões de jogo e mostra só zoom e VOLTAR.
 func set_table_view(on: bool) -> void:
 	for k in buttons:
-		if k == "menu" or k == "view":
+		if k == "menu" or k == "view" or k == "chat":
 			continue
 		buttons[k].visible = (k == "zoom_in" or k == "zoom_out") == on
 	buttons["view"].text = "⌂ VOLTAR" if on else "◉ VER MESA"
@@ -854,6 +865,41 @@ func toast(t: String, col: Color = C_GOLD) -> void:
 	tw.tween_property(toast_panel, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.3)
 	tw.tween_property(toast_panel, "modulate:a", 0.0, 0.4)
+
+
+## Chat rápido: só aparece no jogo online.
+func set_chat(on: bool) -> void:
+	buttons["chat"].visible = on
+
+
+## Balão de fala embaixo da etiqueta do jogador i.
+func balao(i: int, texto: String) -> void:
+	if i < 0 or i >= player_tags.size():
+		return
+	var tag: Control = player_tags[i].panel
+	var p := PanelContainer.new()
+	var sb := _box(Color(0.98, 0.95, 0.86), 16, Color(0.4, 0.25, 0.1), 3)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 8
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(_label(texto, 19, Color(0.25, 0.12, 0.04), 0))
+	root.add_child(p)
+	var r := tag.get_global_rect()
+	p.reset_size()
+	p.position = Vector2(r.position.x + r.size.x * 0.5 - p.get_combined_minimum_size().x * 0.5, r.end.y + 8)
+	p.position.x = clampf(p.position.x, 8.0, root.size.x - p.get_combined_minimum_size().x - 8.0)
+	p.scale = Vector2(0.6, 0.6)
+	p.pivot_offset = Vector2(p.get_combined_minimum_size().x * 0.5, 0)
+	var tw := create_tween()
+	tw.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.6)
+	tw.tween_property(p, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(p.queue_free)
 
 
 ## O toque caiu em cima de algum controle do HUD?

@@ -11,6 +11,8 @@ var avancos := 0
 var cacas := 0
 var _msg_antes := ""
 var _caca_antes := false
+var cartas_ok := true
+var four_quem_bateu := 0
 
 func _initialize() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
@@ -43,8 +45,21 @@ func _process(_dt: float) -> bool:
 			" monte=", game.deck.size(), " lixo=", game.discard.size(),
 			" jogos baixados=", game.players.map(func(p): return p.melds.size()),
 			" four: '", game.four_text, "'")
+		# As 104 cartas continuam todas na mesa (monte, lixo, mãos e jogos), cada uma uma vez
+		var todas: Array = game.deck + game.discard
+		for p in game.players:
+			todas.append_array(p.hand)
+			for g in p.melds:
+				todas.append_array(g)
+		todas.sort()
+		if todas != Rules.baralho_da_caixa():
+			print("ERRO: cartas na mesa = ", todas.size(), " (deviam ser as 104)")
+			cartas_ok = false
+		if game.four_text.begins_with(game.players[maxi(game.round_winner, 0)].name + " fez o four"):
+			four_quem_bateu += 1
 		if rodadas >= 12:
-			print("OK: ", rodadas, " rodadas, avanços=", avancos, " caças ao four=", cacas)
+			print("OK: ", rodadas, " rodadas, avanços=", avancos, " caças ao four=", cacas,
+				" four feito por quem bateu=", four_quem_bateu, " cartas sempre 104: ", cartas_ok)
 			return true
 		game._on_action("next_round")
 	if frames > 200000:

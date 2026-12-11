@@ -74,6 +74,73 @@ static func fisher_yates(d: Array, rng: RandomNumberGenerator) -> void:
 		d[j] = tmp
 
 
+# ------------------------------------------------------------ baralho de verdade
+# As 104 cartas são sempre as mesmas (cada uma tem seu número, 0 a 103). Elas não são
+# sorteadas na hora: quem dá as cartas recolhe tudo da mesa do jeito que ficou, traça
+# (corta) e embaralha. A ordem que sai do embaralho é a ordem do monte, e a carta de
+# cima é sempre a próxima a sair.
+
+const EMBARALHADAS := 7  # quantas vezes quem dá as cartas embaralha (intercalando as metades)
+
+
+## Baralho saído da caixa: 2 baralhos em ordem (ninguém joga com ele assim).
+static func baralho_da_caixa() -> Array:
+	var d: Array = []
+	for i in DECK_SIZE:
+		d.append(i)
+	return d
+
+
+## Semente nova pro embaralho (as mãos de quem embaralha).
+static func nova_semente() -> int:
+	if _rng == null:
+		_rng = RandomNumberGenerator.new()
+		_rng.randomize()
+	last_seed = _rng.randi() * 4294967296 + _rng.randi()
+	return last_seed
+
+
+## Traça e embaralha de verdade a pilha (o fim do array é o topo do monte).
+## Traçar: tira um bolo de cima (entre 35% e 65% das cartas) e passa pra baixo.
+## Embaralhar: divide em duas metades (perto do meio) e intercala as duas, as cartas
+## caindo de uma ou da outra metade ao acaso (como na mão de verdade).
+static func embaralhar_fisico(pilha: Array, semente: int, vezes := EMBARALHADAS) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semente
+	var d := pilha.duplicate()
+	var n := d.size()
+	if n < 2:
+		return d
+	var k := rng.randi_range(int(n * 0.35), int(n * 0.65))
+	d = d.slice(n - k) + d.slice(0, n - k)  # o bolo de cima vai pra baixo
+	for r in vezes:
+		d = _intercalar(d, rng)
+	return d
+
+
+static func _intercalar(d: Array, rng: RandomNumberGenerator) -> Array:
+	var n := d.size()
+	var c := 0
+	for i in n:  # onde a mão divide: perto do meio, nunca exato
+		if rng.randf() < 0.5:
+			c += 1
+	var a := d.slice(0, c)
+	var b := d.slice(c)
+	var out: Array = []
+	var i := 0
+	var j := 0
+	while i < a.size() or j < b.size():
+		var ra := a.size() - i
+		var rb := b.size() - j
+		if rng.randf() * (ra + rb) < ra:
+			out.append(a[i])
+			i += 1
+		else:
+			out.append(b[j])
+			j += 1
+	return out
+
+
 ## "Impressão digital" do baralho: muda se qualquer carta trocar de lugar.
 static func deck_code(seed_value: int, d: Array) -> String:
 	var txt := "%d:" % seed_value

@@ -48,13 +48,13 @@ var pot_four := 0
 var preta_open := true
 var deck_seed := 0  # semente do baralho desta rodada
 var deck_order: Array = []  # ordem do baralho como foi sorteado
+var deck_antes: Array = []  # a pilha recolhida da mesa, antes de traçar e embaralhar
 var deck_codigo := ""  # impressão digital mostrada antes de dar as cartas
 var deal_starter := 0
 var reshuffle_rng := RandomNumberGenerator.new()
 var preta_bettors: Array = []  # quem casou a preta nesta rodada
 var perfil: Perfil
 var menu: MenuPrincipal
-signal preta_answer(sim: bool)
 var four_open := true
 var phase := Phase.MENU
 var selected := -1
@@ -113,12 +113,16 @@ func _ready() -> void:
 	hud.action.connect(_on_action)
 	perfil = Perfil.carregar()
 	aplicar_graficos()
-	for i in 4:
-		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0, "chips_start": START_CHIPS})
+	players.append({"name": NAMES[0], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": false,
+		"chips_start": START_CHIPS, "remote": 0, "avatar": perfil.avatar})
+	for i in range(1, 4):
+		players.append(_robo(i))
 	players[0].chips = perfil.milho
+	_criar_rede()
 	menu = MenuPrincipal.new()
-	menu.setup(hud, perfil)
+	menu.setup(hud, perfil, rede)
 	add_child(menu)
+	menu.online_comecar.connect(comecar_online)
 	menu.jogar.connect(_on_menu_jogar)
 	menu.regras.connect(func(): hud.show_rules("back_menu"))
 	menu.loja_fechada.connect(_apos_loja)
@@ -152,6 +156,8 @@ func _sync_perfil() -> void:
 
 func _open_main_menu() -> void:
 	_sync_perfil()
+	if online:
+		_sair_online()
 	token += 1
 	phase = Phase.MENU
 	get_tree().paused = false
@@ -166,6 +172,7 @@ func _open_main_menu() -> void:
 
 
 func _on_menu_jogar() -> void:
+	_sair_online()
 	players[0].name = perfil.nick if perfil.tem_nick() else NAMES[0]
 	_atualizar_avatares()
 	players[0].chips = perfil.milho
@@ -178,9 +185,11 @@ func _on_menu_jogar() -> void:
 
 
 func _atualizar_avatares() -> void:
-	hud.avatares = [Perfil.avatar_tex(perfil.avatar)]
-	for i in range(1, 4):
-		hud.avatares.append(Perfil.avatar_tex(Perfil.AVATAR_BOT.get(NAMES[i], i)))
+	if not cliente:
+		players[0].avatar = perfil.avatar
+	hud.avatares = []
+	for i in 4:
+		hud.avatares.append(Perfil.avatar_tex(int(players[i].get("avatar", 0))))
 	DisplayServer.screen_set_keep_on(perfil.tela_acesa)
 	_update_ui()
 
@@ -208,44 +217,65 @@ func _sem_milho() -> void:
 		[["loja_jogo", "LOJA DE MILHO", Color(0.85, 0.55, 0.1)], ["main_menu", "MENU PRINCIPAL", Color(0.36, 0.3, 0.26)]], 150.0)
 
 
-## Antes de dar as cartas: quem quer casar a preta?
+## Antes de dar as cartas: quem quer casar a preta? (robôs decidem; as pessoas respondem)
 func _ask_preta(tok: int) -> void:
 	preta_bettors = []
 	pot_preta = 0
 	preta_open = false
-	var quer := {}
+	preta_resp = {}
 	for p in 4:
-		quer[p] = players[p].chips >= PRETA_BET and randf() < 0.7
-	if not players[0].bot:
-		quer[0] = false
-		if players[0].chips >= PRETA_BET:
-			hud.show_overlay("Apostar no jogo de preta?",
-				"[center]Quem apostar casa [b][color=#ffd24d]%d grãos de milho[/color][/b].\nQuem mostrar a preta primeiro leva [b]todo o milho casado[/b].\n\nSó quem apostou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou.[/center]" % PRETA_BET,
-				[["preta_sim", "APOSTAR %d GRÃOS" % PRETA_BET, Color(0.16, 0.16, 0.2)], ["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
-			quer[0] = await preta_answer
-			if tok != token:
-				return
+		if players[p].chips < PRETA_BET:
+			preta_resp[p] = false
+		elif players[p].bot:
+			preta_resp[p] = randf() < 0.7
+		elif p == 0:
+			_mostrar_pergunta_preta()
+		else:
+			_enviar(p, {"t": "ask_preta"})
+	if preta_resp.size() < 4:
+		_msg("Apostar na preta? Esperando a resposta de todos...")
+	var t := 0.0
+	while preta_resp.size() < 4 and t < 20.0:
+		await wait(0.1)
+		if tok != token:
+			return
+		t += 0.1
+	for p in 4:
+		if not preta_resp.has(p):
+			preta_resp[p] = false
+			if p == 0:
+				_pergunta_preta = false
+				hud.hide_overlay()
+			else:
+				_enviar(p, {"t": "fecha_preta"})
 	var nomes: Array = []
 	for p in 4:
-		if quer[p]:
+		if preta_resp[p]:
 			preta_bettors.append(p)
 			players[p].chips -= PRETA_BET
 			nomes.append(players[p].name)
 	if preta_bettors.size() >= 2:
 		pot_preta = PRETA_BET * preta_bettors.size()
 		preta_open = true
-		hud.set_message("Casaram a preta: %s (%d grãos)" % [", ".join(nomes), pot_preta])
+		_msg("Casaram a preta: %s (%d grãos)" % [", ".join(nomes), pot_preta])
 	else:
 		for p in preta_bettors:
 			players[p].chips += PRETA_BET
 		if preta_bettors.size() == 1:
-			hud.set_message("Só %s quis casar a preta: sem preta nesta rodada." % nomes[0])
+			_msg("Só %s quis casar a preta: sem preta nesta rodada." % nomes[0])
 		else:
-			hud.set_message("Ninguém casou a preta nesta rodada.")
+			_msg("Ninguém casou a preta nesta rodada.")
 		preta_bettors = []
 	_sync_perfil()
 	_update_ui()
 	await wait(1.6)
+
+
+func _mostrar_pergunta_preta() -> void:
+	_pergunta_preta = true
+	hud.show_overlay("Apostar no jogo de preta?",
+		"[center]Quem apostar casa [b][color=#ffd24d]%d grãos de milho[/color][/b].\nQuem mostrar a preta primeiro leva [b]todo o milho casado[/b].\n\nSó quem apostou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou.[/center]" % PRETA_BET,
+		[["preta_sim", "APOSTAR %d GRÃOS" % PRETA_BET, Color(0.16, 0.16, 0.2)], ["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
 
 
 ## Transparência: mostra o baralho da rodada inteiro, na ordem em que foi sorteado,
@@ -254,9 +284,9 @@ func _ask_preta(tok: int) -> void:
 func _mostrar_baralho() -> void:
 	if deck_order.is_empty():
 		return
-	var conf := Rules.deck_code(deck_seed, Rules.deck_from_seed(deck_seed))
-	var t := "[center]Semente: [b]%d[/b]\nCódigo mostrado antes de dar as cartas: [b][color=#ffd24d]%s[/color][/b]\nRefazendo o baralho com a semente: [b][color=#7CFC9A]%s[/color][/b] %s[/center]\n\n" % [
-		deck_seed, deck_codigo, conf, "✔ igual" if conf == deck_codigo else "✖ diferente"]
+	var conf := Rules.deck_code(deck_seed, Rules.embaralhar_fisico(deck_antes, deck_seed))
+	var t := "[center]As 104 cartas são sempre as mesmas: nenhuma é criada na hora. Quem deu as cartas recolheu a mesa, traçou e embaralhou %d vezes.\nSemente do embaralho: [b]%d[/b]\nCódigo mostrado antes de dar as cartas: [b][color=#ffd24d]%s[/color][/b]\nRecolhendo as mesmas cartas e embaralhando igual: [b][color=#7CFC9A]%s[/color][/b] %s[/center]\n\n" % [
+		Rules.EMBARALHADAS, deck_seed, deck_codigo, conf, "✔ igual" if conf == deck_codigo else "✖ diferente"]
 	var ordem: Array = deck_order.duplicate()
 	ordem.reverse()  # as cartas saem de cima do monte
 	var maos := [[], [], [], []]
@@ -269,6 +299,9 @@ func _mostrar_baralho() -> void:
 	t += "\n[b]1ª carta do lixo:[/b] %s\n" % Rules.card_name(ordem[36])
 	var resto: Array = ordem.slice(37)
 	t += "\n[b]Monte, na ordem em que foi comprado:[/b]\n%s" % _cards_text(resto)
+	var antes: Array = deck_antes.duplicate()
+	antes.reverse()
+	t += "\n\n[b]Pilha recolhida da mesa, antes de traçar (de cima pra baixo):[/b]\n%s" % _cards_text(antes)
 	hud.show_overlay("Baralho da rodada", t, [["voltar_resumo", "VOLTAR", Color(0.15, 0.55, 0.28)]], 400.0)
 
 
@@ -291,7 +324,7 @@ func _registrar_rodada() -> void:
 	if round_winner == 0:
 		perfil.ganhas += 1
 	for i in range(1, 4):
-		perfil.registrar_bot(NAMES[i], round_winner == i)
+		perfil.registrar_bot(players[i].name, round_winner == i, int(players[i].get("avatar", i)))
 	for b in round_bets:
 		if (b[1] as Array).has(0):
 			if b[0] == "preta":
@@ -698,6 +731,8 @@ func _need_groups(p: int) -> int:
 
 
 func _clear_table_items() -> void:
+	mesa_mostra = []
+	_marcar()
 	for n in table_items:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -705,6 +740,8 @@ func _clear_table_items() -> void:
 
 
 func _show_cards_on_table(p: int, cards: Array, lateral: float, dist: float) -> void:
+	mesa_mostra.append([p, cards.duplicate(), lateral, dist])
+	_marcar()
 	var n := cards.size()
 	for k in n:
 		var c := Card3D.new(cards[k], true)
@@ -732,6 +769,7 @@ func wait(t: float) -> void:
 # =================================================================== UI
 
 func _update_ui() -> void:
+	_marcar()
 	var preta_saiu := false
 	for b in round_bets:
 		if b[0] == "preta":
@@ -751,18 +789,21 @@ func _update_ui() -> void:
 		l.text = players[i].name
 		l.modulate = Color(0.5, 1.0, 0.6) if i == show_cur else Color(1, 1, 1)
 
-	var my_turn := phase == Phase.H_DRAW or phase == Phase.H_DISCARD
+	var my_turn := _my_turn()
+	var draw_now := my_turn and phase == Phase.H_DRAW
+	var discard_now := my_turn and phase == Phase.H_DISCARD
+	var deal_now := phase == Phase.DEAL_WAIT and current == 0
 	var hand: Array = players[0].hand
 	var has_preta := my_turn and preta_open and preta_bettors.has(0) and not Rules.best_preta(hand, players[0].from_trash).is_empty()
-	var has_four := my_turn and four_open and not Rules.best_four(hand).is_empty()
-	var can_bate := phase == Phase.H_DISCARD and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
-	var can_meld: bool = phase == Phase.H_DISCARD and not hunting and players[0].melds.size() < 3 and hand.size() > 3 \
+	var has_four := my_turn and four_open and not _melhor_four(0).is_empty()
+	var can_bate := discard_now and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
+	var can_meld: bool = discard_now and not hunting and players[0].melds.size() < 3 and hand.size() > 3 \
 			and not Rules.all_groups(hand).is_empty()
 	hud.set_enabled({
-		"deck": phase == Phase.H_DRAW or phase == Phase.DEAL_WAIT,
+		"deck": draw_now or deal_now,
 		"flip": selected >= 0 and hand.size() == hand_nodes.size(),
-		"trash": phase == Phase.H_DRAW and discard.size() > 0,
-		"discard": phase == Phase.H_DISCARD and selected >= 0,
+		"trash": draw_now and discard.size() > 0,
+		"discard": discard_now and selected >= 0,
 		"preta": has_preta,
 		"four": has_four,
 		"bater": can_bate,
@@ -776,11 +817,17 @@ func _update_ui() -> void:
 	hud.set_glow("four", has_four)
 	hud.set_glow("bater", can_bate)
 	hud.set_glow("meld", can_meld)
-	hud.set_glow("deck", phase == Phase.DEAL_WAIT)
-	hud.buttons["deck"].text = "DISTRIBUIR\nCARTAS" if phase == Phase.DEAL_WAIT else "COMPRAR\nMONTE"
+	hud.set_glow("deck", deal_now)
+	hud.buttons["deck"].text = "DISTRIBUIR\nCARTAS" if deal_now else "COMPRAR\nMONTE"
 
 
 func _show_pause_menu() -> void:
+	if online:
+		# Online não dá pra parar o jogo dos outros
+		hud.show_overlay("Menu", "[center]Rodada %d · Jogo online: a mesa continua rodando[/center]" % round_num,
+			[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
+			["main_menu", "FECHAR A MESA" if not cliente else "SAIR DA MESA", Color(0.6, 0.2, 0.15)]], 60.0)
+		return
 	get_tree().paused = true
 	hud.show_overlay("Pausa", "[center]Rodada %d[/center]" % round_num,
 		[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
@@ -805,8 +852,19 @@ func _on_action(a: String) -> void:
 			_sync_perfil()
 			menu.mostrar_loja(true)
 		"preta_sim", "preta_nao":
+			_pergunta_preta = false
 			hud.hide_overlay()
-			preta_answer.emit(a == "preta_sim")
+			if cliente:
+				_pedir("preta", a == "preta_sim")
+			elif not preta_resp.has(0):
+				preta_resp[0] = a == "preta_sim"
+		"chat":
+			_abrir_chat()
+		"chat_fechar":
+			hud.hide_overlay()
+			_voltar_pergunta()
+		"fechar_resumo":
+			hud.hide_overlay()
 		"rules_pause":
 			hud.show_rules("back_pause")
 		"back_pause":
@@ -815,17 +873,17 @@ func _on_action(a: String) -> void:
 			get_tree().paused = false
 			hud.hide_overlay()
 		"start", "new":
+			if online:
+				return
 			get_tree().paused = false
 			hud.hide_overlay()
 			start_match()
 		"next_round":
 			hud.hide_overlay()
-			start_round()
+			if not cliente and phase == Phase.ROUND_END:
+				start_round()
 		"deck":
-			if phase == Phase.DEAL_WAIT:
-				deal_requested.emit()
-			else:
-				human_draw(false)
+			_tocar_monte()
 		"flip":
 			_flip_selected()
 		"trash":
@@ -849,6 +907,13 @@ func _on_action(a: String) -> void:
 			_table_zoom(ZOOM_STEP)
 		"zoom_out":
 			_table_zoom(-ZOOM_STEP)
+		_ when a.begins_with("chat:"):
+			hud.hide_overlay()
+			_voltar_pergunta()
+			if cliente:
+				_pedir("chat", int(a.substr(5)))
+			else:
+				_falar(0, int(a.substr(5)))
 		_ when a.begins_with("meld:"):
 			hud.hide_overlay()
 			var i: int = int(a.substr(5))
@@ -862,6 +927,17 @@ func _on_action(a: String) -> void:
 				_update_ui()
 		"left", "right":
 			_move_selected(-1 if a == "left" else 1)
+
+
+## Monte: na hora de dar as cartas distribui; na sua vez compra.
+func _tocar_monte() -> void:
+	if phase == Phase.DEAL_WAIT and current == 0:
+		if cliente:
+			_pedir("deck")
+		else:
+			deal_requested.emit()
+	else:
+		human_draw(false)
 
 
 func _move_selected(dir: int) -> void:
@@ -989,17 +1065,17 @@ func _drag_card_to(pos: Vector2) -> void:
 		hand_nodes.insert(j, c)
 	selected = j
 	_layout_hand(true, c)
-	if p.y > DROP_Y and phase == Phase.H_DISCARD:
+	if p.y > DROP_Y and phase == Phase.H_DISCARD and _my_turn():
 		hud.set_message("Solte pra jogar %s na mesa" % c.value_text())
 
 
 func _end_card_drag(pos: Vector2) -> void:
 	var p := _hand_point(pos)
 	selected = hand_nodes.find(drag_card)
-	if p.y > DROP_Y and phase == Phase.H_DISCARD:
+	if p.y > DROP_Y and phase == Phase.H_DISCARD and _my_turn():
 		human_discard()
 	else:
-		if p.y > DROP_Y and phase != Phase.H_DISCARD:
+		if p.y > DROP_Y and not (phase == Phase.H_DISCARD and _my_turn()):
 			hud.set_message("Primeiro compre uma carta; depois arraste pra mesa pra descartar." if phase == Phase.H_DRAW else "Espere a sua vez pra jogar na mesa.")
 		_layout_hand()
 	_update_ui()
@@ -1116,11 +1192,15 @@ func _tap(pos: Vector2) -> void:
 			_update_ui()
 			return
 	if advance_open and trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
-		advance_pressed = true
+		if cliente:
+			_pedir("avancar", trash_top.card_id)
+			advance_open = false  # uma tentativa por carta
+		else:
+			advance_pressed = true
 		return
-	if phase == Phase.DEAL_WAIT and deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
-		deal_requested.emit()
-	elif phase == Phase.H_DRAW:
+	if phase == Phase.DEAL_WAIT and current == 0 and deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
+		_tocar_monte()
+	elif _my_turn() and phase == Phase.H_DRAW:
 		if deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
 			human_draw(false)
 		elif trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
@@ -1142,7 +1222,7 @@ func start_match() -> void:
 		if l:
 			(l as Node3D).visible = true
 	for p in players:
-		p.chips = BOT_MILHO
+		p.chips = BOT_MILHO if p.bot else int(p.get("milho_ini", BOT_MILHO))
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
@@ -1151,12 +1231,14 @@ func start_match() -> void:
 	deck = []
 	discard = []
 	selected = -1
+	last_winner = -1
 	_clear_table_items()
 	for i in 4:
 		_rebuild_hand(i)
 		_refresh_melds(i)
 	_update_deck_visual()
 	_update_trash_visual()
+	_atualizar_avatares()
 	phase = Phase.BUSY
 	_update_ui()
 	var w: int = await _draw_for_start(tok)
@@ -1166,11 +1248,24 @@ func start_match() -> void:
 	start_round()
 
 
-## Antes da primeira rodada: cada um puxa uma carta, a mais alta ganha.
+## Antes da primeira rodada: baralho novo, embaralhado de verdade; cada um puxa uma carta, a mais alta ganha.
 func _draw_for_start(tok: int) -> int:
-	hud.set_message("Cada um puxa uma carta: a mais alta ganha!")
-	deck = Rules.new_deck()
+	deck_origin = _dealer_spot(0)
+	deck_yaw = _yaw(0)
+	deck_antes = Rules.baralho_da_caixa()
+	deck_seed = Rules.nova_semente()
+	deck = Rules.embaralhar_fisico(deck_antes, deck_seed)
 	_update_deck_visual()
+	_msg("Baralho novo (104 cartas): %s traça e embaralha" % players[0].name)
+	_fx_seat("shuffle", 0)
+	await _shuffle_anim(0, tok)
+	if tok != token:
+		return -1
+	_fx({"t": "center"})
+	await _deck_to_center(tok)
+	if tok != token:
+		return -1
+	_msg("Cada um puxa uma carta: a mais alta ganha!")
 	var contenders := [0, 1, 2, 3]
 	while true:
 		var pulled := {}
@@ -1178,7 +1273,7 @@ func _draw_for_start(tok: int) -> int:
 			var id: int = deck.pop_back()
 			pulled[p] = id
 			_update_deck_visual()
-			await fly(id, _t_deck_top(), _t_seat_table(p, 0, 0.26, 1.0), 0.35)
+			await _fly_d(id, ["deck"], ["seat", p, 0.0, 0.26, 1.0], 0.35)
 			if tok != token:
 				return -1
 			_show_cards_on_table(p, [id], 0, 0.26)
@@ -1195,25 +1290,62 @@ func _draw_for_start(tok: int) -> int:
 			return -1
 		if winners.size() == 1:
 			var w: int = winners[0]
-			hud.toast("%s puxou %s!" % [players[w].name, Rules.card_name(pulled[w])])
+			_toast("%s puxou %s!" % [players[w].name, Rules.card_name(pulled[w])])
 			var start: int = (w + 1) % 4
-			hud.set_message("%s ganhou o sorteio. Quem começa: %s" % [players[w].name, players[start].name])
+			_msg("%s ganhou o sorteio. Quem começa: %s" % [players[w].name, players[start].name])
 			await wait(2.0)
 			_clear_table_items()
+			_devolver_sorteio(pulled)
 			return w
 		var nomes: Array = []
 		for p in winners:
 			nomes.append(players[p].name)
-		hud.set_message("Empate entre %s! Puxam de novo." % " e ".join(nomes))
+		_msg("Empate entre %s! Puxam de novo." % " e ".join(nomes))
 		await wait(1.6)
 		if tok != token:
 			return -1
 		_clear_table_items()
+		_devolver_sorteio(pulled)
 		contenders = winners
 	return 0
 
 
+## As cartas puxadas no sorteio voltam pra cima do monte.
+func _devolver_sorteio(pulled: Dictionary) -> void:
+	for p in pulled:
+		deck.append(pulled[p])
+	_update_deck_visual()
+
+
+## Fim da rodada: quem vai dar as cartas recolhe tudo do jeito que ficou na mesa.
+## O resto do monte fica embaixo; por cima vão o lixo e, a partir de quem está depois dele,
+## os jogos baixados e as mãos de cada um. São sempre as mesmas 104 cartas.
+func _pilha_recolhida(dealer: int) -> Array:
+	var pilha: Array = deck.duplicate()
+	pilha.append_array(discard)
+	for k in range(1, 5):
+		var p := (dealer + k) % 4
+		for g in players[p].melds:
+			pilha.append_array(g)
+		pilha.append_array(players[p].hand)
+	# Conferência: as 104 cartas, cada uma uma vez só
+	var visto := {}
+	var limpa: Array = []
+	for c in pilha:
+		if c >= 0 and c < Rules.DECK_SIZE and not visto.has(c):
+			visto[c] = true
+			limpa.append(c)
+	if limpa.size() != Rules.DECK_SIZE:
+		push_error("Pilha com %d cartas (esperava %d)" % [limpa.size(), Rules.DECK_SIZE])
+		for c in Rules.DECK_SIZE:
+			if not visto.has(c):
+				limpa.append(c)
+	return limpa
+
+
 func start_round() -> void:
+	if cliente:
+		return
 	if not players[0].bot and players[0].chips < ANTE_BATE + ANTE_FOUR:
 		_sem_milho()
 		return
@@ -1224,15 +1356,25 @@ func start_round() -> void:
 	phase = Phase.BUSY
 	selected = -1
 	taken_from_trash = -1
-	hud.set_message("")
+	_msg("")
 	_update_ui()
+	# Convidado sem milho: um robô assume o lugar dele e ele vai pra loja.
+	for p in range(1, 4):
+		var pl: Dictionary = players[p]
+		if int(pl.remote) != 0 and pl.chips < ANTE_BATE + ANTE_FOUR:
+			_enviar(p, {"t": "sem_milho"})
+			pl.remote = 0
+			pl.bot = true
+			_toast("%s ficou sem milho: um robô assume" % pl.name, Color(1.0, 0.75, 0.3))
 	# Quem ganhou a rodada anterior (ou o sorteio) é quem dá as cartas.
 	var dealer: int = last_winner if last_winner >= 0 else 0
 	current = dealer
+	_fx_seat("gather", dealer)
 	await _gather_anim(dealer, tok)
 	if tok != token:
 		return
 	_clear_table_items()
+	var pilha := _pilha_recolhida(dealer)
 	var avisos: Array = []
 	for p in players:
 		var need := ANTE_BATE + ANTE_FOUR
@@ -1251,8 +1393,9 @@ func start_round() -> void:
 	preta_bettors = []
 	four_open = true
 	_sync_perfil()
-	deck = Rules.new_deck()
-	deck_seed = Rules.last_seed
+	deck_antes = pilha
+	deck_seed = Rules.nova_semente()
+	deck = Rules.embaralhar_fisico(pilha, deck_seed)
 	deck_order = deck.duplicate()
 	deck_codigo = Rules.deck_code(deck_seed, deck_order)
 	reshuffle_rng.seed = deck_seed + 1
@@ -1274,23 +1417,27 @@ func start_round() -> void:
 		return
 	if not players[dealer].bot:
 		phase = Phase.DEAL_WAIT
-		hud.set_message("Rodada %d — você ganhou, você dá as cartas: toque em DISTRIBUIR%s" % [round_num, extra])
+		_msg("Rodada %d — %s ganhou e vai dar as cartas%s" % [round_num, players[dealer].name, extra], dealer,
+			"Rodada %d — você ganhou, você dá as cartas: toque em DISTRIBUIR%s" % [round_num, extra])
 		_update_ui()
+		if int(players[dealer].remote) != 0:
+			_auto_distribuir(dealer, tok)
 		await deal_requested
 		if tok != token:
 			return
 	else:
-		hud.set_message("Rodada %d — %s ganhou e vai dar as cartas%s" % [round_num, players[dealer].name, extra])
+		_msg("Rodada %d — %s ganhou e vai dar as cartas%s" % [round_num, players[dealer].name, extra])
 		_update_ui()
 		await wait(1.0)
 		if tok != token:
 			return
 	phase = Phase.BUSY
 	_update_ui()
+	_fx_seat("shuffle", dealer)
 	await _shuffle_anim(dealer, tok)
 	if tok != token:
 		return
-	hud.set_message("%s distribui 9 cartas pra cada um, uma por uma · Baralho nº %s" % ["Você" if dealer == 0 else players[dealer].name, deck_codigo])
+	_msg("%s distribui 9 cartas pra cada um, uma por uma · Baralho nº %s" % [players[dealer].name, deck_codigo])
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
@@ -1308,13 +1455,14 @@ func start_round() -> void:
 	await wait(0.45)
 	if tok != token:
 		return
+	_fx({"t": "center"})
 	await _deck_to_center(tok)
 	if tok != token:
 		return
 	# Vira uma carta pro lixo
 	var first: int = deck.pop_back()
 	_update_deck_visual()
-	await fly(first, _t_deck_top(), _t_trash(1), 0.3)
+	await _fly_d(first, ["deck"], ["trash", 1], 0.3)
 	discard.append(first)
 	_update_trash_visual()
 	_update_ui()
@@ -1324,6 +1472,12 @@ func start_round() -> void:
 	current = starter
 	_begin_turn()
 
+
+## Convidado que demora pra distribuir: o jogo distribui por ele.
+func _auto_distribuir(dealer: int, tok: int) -> void:
+	await wait(15.0)
+	if tok == token and phase == Phase.DEAL_WAIT and current == dealer:
+		deal_requested.emit()
 
 # ------------------------------------------------------------ recolher, traçar e embaralhar
 
@@ -1414,7 +1568,7 @@ func _pile_at(m: MeshInstance3D, base: Vector3, dur: float, arc := 0.0) -> void:
 
 
 ## Quem dá as cartas traça (corta) o baralho e embaralha 3 vezes, intercalando as metades.
-## (A animação é só visual: a ordem das cartas já foi sorteada de forma justa em Rules.new_deck.)
+## A ordem que sai é a de Rules.embaralhar_fisico (o mesmo corte e as mesmas embaralhadas).
 func _shuffle_anim(p: int, tok: int) -> void:
 	var spot := _dealer_spot(p)
 	var yaw := _yaw(p)
@@ -1440,19 +1594,19 @@ func _shuffle_anim(p: int, tok: int) -> void:
 	await wait(0.55)
 	if tok != token:
 		return
-	hud.set_message("%s embaralha..." % quem)
-	for r in 3:
+	for r in Rules.EMBARALHADAS:
+		hud.set_message("%s embaralha... %d/%d" % [quem, r + 1, Rules.EMBARALHADAS])
 		# Divide em duas metades, uma de cada lado
-		_pile_at(a, spot - side * 0.1, 0.3, 0.05)
-		_pile_at(b, spot + side * 0.1, 0.3, 0.03)
-		await wait(0.35)
+		_pile_at(a, spot - side * 0.1, 0.2, 0.05)
+		_pile_at(b, spot + side * 0.1, 0.2, 0.03)
+		await wait(0.22)
 		if tok != token:
 			return
 		# Intercala: as cartas caem alternadas no meio
 		var c := _pile_box(0.0006)
 		c.rotation.y = yaw
 		c.position = spot
-		var steps := 14
+		var steps := 10
 		for i in steps:
 			var src: MeshInstance3D = a if (i % 2 == 0) != (randf() < 0.25) else b
 			var hs: float = src.get_meta("h")
@@ -1460,15 +1614,15 @@ func _shuffle_anim(p: int, tok: int) -> void:
 				src = b if src == a else a
 				hs = src.get_meta("h")
 			fly(-1, _t_pile(src.position + Vector3(0, hs * 0.5 + 0.002, 0), yaw),
-				_t_pile(spot + Vector3(0, c.get_meta("h") + 0.002, 0), yaw), 0.12)
+				_t_pile(spot + Vector3(0, c.get_meta("h") + 0.002, 0), yaw), 0.1)
 			_set_pile_h(src, hs - H / steps)
 			src.position = (src.get_meta("base") as Vector3) + Vector3(0, src.get_meta("h") * 0.5, 0)
 			_set_pile_h(c, c.get_meta("h") + H / steps)
 			c.position = spot + Vector3(0, c.get_meta("h") * 0.5, 0)
-			await wait(0.05)
+			await wait(0.035)
 			if tok != token:
 				return
-		await wait(0.15)
+		await wait(0.08)
 		a.queue_free()
 		b.queue_free()
 		# Junta e prepara a próxima embaralhada
@@ -1500,8 +1654,7 @@ func _deck_to_center(tok: int) -> void:
 
 
 func _fly_deal(p: int, id: int, n: int, tok: int) -> void:
-	var show_id := id if p == 0 else -1
-	await fly(show_id, _t_deck_top(), _player_target(p, n - 1, n), 0.3)
+	await _fly_d(id, ["deck"], ["hand", p, n - 1, n], 0.3, p)
 	if tok != token:
 		return
 	if p == 0:
@@ -1536,7 +1689,7 @@ func _check_deal_bets(tok: int) -> void:
 			if results[p].valor == maxv:
 				winners.append(p)
 		if results.size() > 1:
-			hud.set_message("Mais de um veio com %s na mão! Vale o jogo maior." % kind)
+			_msg("Mais de um veio com %s na mão! Vale o jogo maior." % kind)
 			for p in results:
 				_show_cards_on_table(p, results[p].cards, 0.0, _show_dist(p))
 			await wait(1.2)
@@ -1550,7 +1703,7 @@ func _check_deal_bets(tok: int) -> void:
 			return
 
 
-func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, tok := -1) -> void:
+func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, _tok := -1) -> void:
 	var pot := pot_preta if kind == "preta" else pot_four
 	round_bets.append([kind, winners.duplicate(), cards[winners[0]], pot])
 	var share: int = pot / winners.size()
@@ -1570,11 +1723,11 @@ func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, t
 	var titulo := "PRETA!" if kind == "preta" else "FOUR!"
 	var cor := Color(0.95, 0.95, 0.95) if kind == "preta" else Color(0.85, 0.5, 1.0)
 	if winners.size() > 1:
-		hud.toast("%s Empate!" % titulo, cor)
-		hud.set_message("%s empataram no %s e dividem %d grãos" % [" e ".join(nomes), kind, pot])
+		_toast("%s Empate!" % titulo, cor)
+		_msg("%s empataram no %s e dividem %d grãos" % [" e ".join(nomes), kind, pot])
 	else:
-		hud.toast("%s %s" % [titulo, nomes[0]], cor)
-		hud.set_message("%s mostrou %s e ganhou %d grãos: %s" % [nomes[0], kind, pot, _cards_text(cards[winners[0]])])
+		_toast("%s %s" % [titulo, nomes[0]], cor)
+		_msg("%s mostrou %s e ganhou %d grãos: %s" % [nomes[0], kind, pot, _cards_text(cards[winners[0]])])
 	_update_ui()
 	await wait(2.2)
 	_clear_table_items()
@@ -1589,24 +1742,69 @@ func _cards_text(cards: Array) -> String:
 
 # =================================================================== turnos
 
+## Melhor four de p: na mão, ou juntando uma carta da mão a um jogo de 3 que já está
+## na mesa (ex.: 8 8 8 baixado + um 8 na mão). É assim que quem bateu caça o four.
+func _melhor_four(p: int) -> Dictionary:
+	var hand: Array = players[p].hand
+	var b := Rules.best_four(hand)
+	var melds: Array = players[p].melds
+	for k in melds.size():
+		var g: Array = melds[k]
+		if g.size() != 3:
+			continue
+		for c in hand:
+			var t: Array = g.duplicate()
+			t.append(c)
+			var f := Rules.best_four(t)
+			if not f.is_empty() and (b.is_empty() or int(f.valor) > int(b.valor)):
+				b = {"cards": f.cards, "valor": f.valor, "meld": k, "carta": c}
+	return b
+
+
+## A carta c faz four com algum jogo de p que está na mesa?
+func _four_com(p: int, c: int) -> bool:
+	for g in players[p].melds:
+		if (g as Array).size() == 3:
+			var t: Array = (g as Array).duplicate()
+			t.append(c)
+			if not Rules.best_four(t).is_empty():
+				return true
+	return false
+
+
+## Depois de mostrar o four: se usou um jogo da mesa, a carta da mão vai pra junto dele.
+func _usar_four(p: int, b: Dictionary) -> void:
+	if not b.has("meld"):
+		return
+	players[p].hand.erase(int(b.carta))
+	players[p].melds[int(b.meld)] = b.cards
+	_rebuild_hand(p)
+	_refresh_melds(p)
+	_update_ui()
+
+
+## É a sua vez de jogar (neste aparelho)?
+func _my_turn() -> bool:
+	return (phase == Phase.H_DRAW or phase == Phase.H_DISCARD) and current == 0 and not players[0].bot
+
+
 func _begin_turn() -> void:
 	if phase == Phase.ROUND_END:
 		return
-	if hunting and current == round_winner:
-		current = (current + 1) % 4
 	taken_from_trash = -1
+	var vez := ("Caça ao four: vez de %s..." if hunting else "Vez de %s...") % players[current].name
 	if players[current].bot:
 		phase = Phase.BOT
-		hud.set_message(("Caça ao four: vez de %s..." if hunting else "Vez de %s...") % players[current].name)
+		_msg(vez)
 		_update_ui()
 		_bot_turn(current, token)
 	else:
 		phase = Phase.H_DRAW
-		if hunting:
-			hud.set_message("Caça ao four! Compre e tente fazer o four.")
-		else:
-			hud.set_message("Sua vez! Compre do monte ou pegue do lixo.")
+		_msg(vez, current, "Caça ao four! Compre e tente fazer o four." if hunting else "Sua vez! Compre do monte ou pegue do lixo.")
 		_update_ui()
+		if current == 0 and perfil.vibrar and online:
+			Input.vibrate_handheld(80)
+		_vez_remota(current)
 
 
 func _end_turn() -> void:
@@ -1621,140 +1819,193 @@ func _ensure_deck() -> bool:
 	if hunting or discard.size() <= 1:
 		return false
 	var top: int = discard.pop_back()
-	deck = discard
-	Rules.fisher_yates(deck, reshuffle_rng)
+	deck = Rules.embaralhar_fisico(discard, reshuffle_rng.randi())
 	discard = [top]
 	_update_deck_visual()
 	_update_trash_visual()
-	hud.toast("Embaralhando o lixo")
+	_toast("Embaralhando o lixo")
 	return true
 
 
-func human_draw(from_trash: bool) -> void:
-	if phase != Phase.H_DRAW:
+## Compra (do monte ou do lixo) pra cadeira p: você (0) ou quem joga em outro celular.
+func human_draw(from_trash: bool, p := 0) -> void:
+	if cliente:
+		if _my_turn() and phase == Phase.H_DRAW:
+			_pedir("comprar", from_trash)
+		return
+	if phase != Phase.H_DRAW or current != p:
 		return
 	if from_trash and discard.is_empty():
+		return
+	if from_trash and hunting and p == round_winner and not _four_com(p, int(discard[-1])):
+		_msg_seat(p, "Na caça ao four, quem bateu só pega do lixo se a carta fizer o four.")
 		return
 	var tok := token
 	phase = Phase.BUSY
 	_update_ui()
-	var hand: Array = players[0].hand
+	var hand: Array = players[p].hand
 	var id: int
-	var from: Transform3D
+	var from: Array
 	if from_trash:
 		id = discard.pop_back()
 		taken_from_trash = id
-		players[0].from_trash[id] = true
-		from = _t_trash(1)
+		players[p].from_trash[id] = true
+		from = ["trash", 1]
 		_update_trash_visual()
 	else:
 		if not _ensure_deck():
 			_round_draw()
 			return
 		id = deck.pop_back()
-		from = _t_deck_top()
+		from = ["deck"]
 		_update_deck_visual()
-	await fly(id, from, _player_target(0, hand.size(), hand.size() + 1), 0.3)
+	await _fly_d(id, from, ["hand", p, hand.size(), hand.size() + 1], 0.3, -2 if from_trash else p)
 	if tok != token:
 		return
 	hand.append(id)
-	var c := Card3D.new(id, true)
-	hand_anchor.add_child(c)
-	hand_nodes.append(c)
-	selected = hand.size() - 1
-	_layout_hand(false)
-	phase = Phase.H_DISCARD
-	if from_trash:
-		hud.set_message("Você pegou %s do lixo. Escolha uma carta pra descartar." % Rules.card_name(id))
+	if p == 0:
+		var c := Card3D.new(id, true)
+		hand_anchor.add_child(c)
+		hand_nodes.append(c)
+		selected = hand.size() - 1
+		_layout_hand(false)
 	else:
-		hud.set_message("Você comprou %s. Escolha uma carta pra descartar." % Rules.card_name(id))
+		_rebuild_bot_hand(p)
+	phase = Phase.H_DISCARD
+	var nome: String = players[p].name
+	if from_trash:
+		_msg("%s pegou %s do lixo" % [nome, Rules.card_name(id)], p,
+			"Você pegou %s do lixo. Escolha uma carta pra descartar." % Rules.card_name(id))
+	else:
+		_msg("%s comprou do monte" % nome, p, "Você comprou %s. Escolha uma carta pra descartar." % Rules.card_name(id))
 	_update_ui()
+	_vez_remota(p)
+	if from_trash and hunting and p == round_winner:
+		human_bet("four", p)  # pegou do lixo pra fazer o four: já mostra
 
 
-func human_discard() -> void:
-	if phase != Phase.H_DISCARD or selected < 0:
+## Descarta: você usa a carta escolhida; quem está em outro celular manda qual carta.
+func human_discard(p := 0, card := -1) -> void:
+	if cliente:
+		if not _my_turn() or phase != Phase.H_DISCARD or selected < 0 or selected >= players[0].hand.size():
+			return
+		var cid: int = players[0].hand[selected]
+		if cid == taken_from_trash:
+			hud.set_message("Não pode descartar a carta que acabou de pegar do lixo!")
+			_layout_hand()
+			return
+		_pedir("descartar", cid)
 		return
-	var hand: Array = players[0].hand
-	var id: int = hand[selected]
+	if phase != Phase.H_DISCARD or current != p:
+		return
+	var hand: Array = players[p].hand
+	var idx := -1
+	if p == 0 and card < 0:
+		idx = selected
+	else:
+		idx = hand.find(card)
+	if idx < 0 or idx >= hand.size():
+		return
+	var id: int = hand[idx]
 	if id == taken_from_trash:
-		hud.set_message("Não pode descartar a carta que acabou de pegar do lixo!")
-		_layout_hand()
+		_msg_seat(p, "Não pode descartar a carta que acabou de pegar do lixo!")
+		if p == 0:
+			_layout_hand()
 		return
 	var tok := token
-	await _human_throw(selected)
+	await _seat_throw(p, idx)
 	if tok != token:
 		return
-	if await _advance_window(0, tok):
+	if await _advance_window(p, tok):
 		return
 	if tok != token:
 		return
 	_end_turn()
 
 
-func _human_throw(idx: int) -> void:
+## Joga a carta idx da mão de p no lixo (com animação, igual pra todo mundo).
+func _seat_throw(p: int, idx: int) -> void:
 	phase = Phase.BUSY
-	var hand: Array = players[0].hand
+	var hand: Array = players[p].hand
 	var id: int = hand[idx]
-	var node: Card3D = hand_nodes[idx]
-	var from := node.global_transform
+	var from: Array = ["hand", p, idx, hand.size()]
+	if p == 0 and idx < hand_nodes.size():
+		var node: Card3D = hand_nodes[idx]
+		from = ["xf", node.global_transform, from]
+		hand_nodes.remove_at(idx)
+		node.queue_free()
+		selected = -1
 	hand.remove_at(idx)
-	hand_nodes.remove_at(idx)
-	node.queue_free()
-	selected = -1
-	_layout_hand()
+	if p == 0:
+		_layout_hand()
+	else:
+		_rebuild_bot_hand(p)
+	_msg("%s descartou %s" % [players[p].name, Rules.card_name(id)], p, "Você descartou %s" % Rules.card_name(id))
 	_update_ui()
-	await fly(id, from, _t_trash(1), 0.28)
+	await _fly_d(id, from, ["trash", 1], 0.3)
 	discard.append(id)
 	_update_trash_visual()
+	_update_ui()
 
 
-func human_bet(kind: String) -> void:
-	if phase != Phase.H_DRAW and phase != Phase.H_DISCARD:
+func human_bet(kind: String, p := 0) -> void:
+	if cliente:
+		if _my_turn():
+			_pedir("aposta", kind)
+		return
+	if (phase != Phase.H_DRAW and phase != Phase.H_DISCARD) or current != p:
 		return
 	if (kind == "preta" and not preta_open) or (kind == "four" and not four_open):
 		return
-	if kind == "preta" and not preta_bettors.has(0):
-		hud.set_message("Você não casou a preta nesta rodada.")
+	if kind == "preta" and not preta_bettors.has(p):
+		_msg_seat(p, "Você não casou a preta nesta rodada.")
 		return
-	var b: Dictionary = Rules.best_preta(players[0].hand, players[0].from_trash) if kind == "preta" else Rules.best_four(players[0].hand)
+	var hand: Array = players[p].hand
+	var b: Dictionary = Rules.best_preta(hand, players[p].from_trash) if kind == "preta" else _melhor_four(p)
 	if b.is_empty():
-		if kind == "preta" and not Rules.best_preta(players[0].hand).is_empty():
-			hud.set_message("Sua preta usa carta pega do lixo: não vale! Só cartas puxadas de dentro.")
+		if kind == "preta" and not Rules.best_preta(hand).is_empty():
+			_msg_seat(p, "Sua preta usa carta pega do lixo: não vale! Só cartas puxadas de dentro.")
 		else:
-			hud.set_message("Você não tem %s na mão." % kind)
+			_msg_seat(p, "Você não tem %s na mão." % kind)
 		return
 	var back := phase
 	var tok := token
 	phase = Phase.BUSY
 	_update_ui()
-	await _award_bet(kind, [0], {0: b.cards})
+	await _award_bet(kind, [p], {p: b.cards})
 	if tok != token:
 		return
+	if kind == "four":
+		_usar_four(p, b)
 	if hunting and not four_open:
-		_finish_hunt(0, b.cards)
+		_finish_hunt(p, b.cards)
 		return
 	phase = back
-	if phase == Phase.H_DRAW:
-		hud.set_message("Agora compre do monte ou pegue do lixo.")
-	else:
-		hud.set_message("Escolha uma carta pra descartar.")
+	_msg_seat(p, "Agora compre do monte ou pegue do lixo." if phase == Phase.H_DRAW else "Escolha uma carta pra descartar.")
 	_update_ui()
 
 
-func human_bater() -> void:
-	if phase != Phase.H_DISCARD or hunting:
+func human_bater(p := 0) -> void:
+	if cliente:
+		if _my_turn() and phase == Phase.H_DISCARD:
+			_pedir("bater")
 		return
-	var res := Rules.can_bater(players[0].hand, _need_groups(0))
+	if phase != Phase.H_DISCARD or hunting or current != p:
+		return
+	var res := Rules.can_bater(players[p].hand, _need_groups(p))
 	if res.is_empty():
 		return
+	var tok := token
 	if res.discard >= 0:
-		await _human_throw(players[0].hand.find(res.discard))
-	_win_round(0, res.groups)
+		await _seat_throw(p, players[p].hand.find(res.discard))
+		if tok != token:
+			return
+	_win_round(p, res.groups)
 
 
 ## Menu pra escolher qual jogo baixar na mesa (ou deixar escondido na mão).
 func _open_meld_menu() -> void:
-	if phase != Phase.H_DISCARD or hunting:
+	if not _my_turn() or phase != Phase.H_DISCARD or hunting:
 		return
 	meld_choices = Rules.meld_options(players[0].hand)
 	if meld_choices.is_empty():
@@ -1770,39 +2021,35 @@ func _open_meld_menu() -> void:
 		opts, 95.0)
 
 
-func human_meld(cards: Array) -> void:
-	if phase != Phase.H_DISCARD:
+func human_meld(cards: Array, p := 0) -> void:
+	if cliente:
+		_pedir("baixar", cards)
+		return
+	if phase != Phase.H_DISCARD or current != p or hunting:
+		return
+	var hand: Array = players[p].hand
+	# Confere: as cartas estão na mão e formam um jogo de verdade
+	var ok := false
+	var alvo := cards.duplicate()
+	alvo.sort()
+	for g in Rules.meld_options(hand):
+		var gg: Array = (g as Array).duplicate()
+		gg.sort()
+		if gg == alvo:
+			ok = true
+			break
+	if not ok or players[p].melds.size() >= 3:
 		return
 	var tok := token
 	phase = Phase.BUSY
-	selected = -1
-	var hand: Array = players[0].hand
-	var k: int = players[0].melds.size()
-	var last: Signal
-	for j in cards.size():
-		var idx := hand.find(cards[j])
-		var node: Card3D = hand_nodes[idx]
-		var from := node.global_transform
-		hand.remove_at(idx)
-		hand_nodes.remove_at(idx)
-		node.queue_free()
-		fly(cards[j], from, _t_meld(0, k, j, cards.size()), 0.3)
-	_layout_hand()
-	_update_ui()
-	await wait(0.35)
-	if tok != token:
-		return
-	players[0].melds.append(cards)
-	_refresh_melds(0)
-	hud.set_message("Você baixou %s" % _cards_text(cards))
-	await _meld_bets(0, cards, tok)
+	await _seat_meld(p, cards, tok)
 	if tok != token:
 		return
 	phase = Phase.H_DISCARD
-	if not Rules.can_bater(hand, _need_groups(0)).is_empty():
-		hud.set_message("Você pode bater! Toque em BATI!")
+	if not Rules.can_bater(hand, _need_groups(p)).is_empty():
+		_msg_seat(p, "Você pode bater! Toque em BATI!")
 	else:
-		hud.set_message("Escolha uma carta pra descartar.")
+		_msg_seat(p, "Escolha uma carta pra descartar.")
 	_update_ui()
 
 
@@ -1810,7 +2057,7 @@ func human_meld(cards: Array) -> void:
 func _meld_bets(p: int, cards: Array, tok: int) -> void:
 	var casou: bool = preta_bettors.has(p)
 	if preta_open and casou and Rules.is_preta(cards) and Rules.uses_trash(cards, players[p].from_trash):
-		hud.set_message("%s baixou uma sequência preta com carta do lixo: não vale como preta." % players[p].name)
+		_msg("%s baixou uma sequência preta com carta do lixo: não vale como preta." % players[p].name)
 		await wait(1.2)
 	if preta_open and casou and Rules.is_valid_preta(cards, players[p].from_trash):
 		await _award_bet("preta", [p], {p: cards}, false)
@@ -1820,15 +2067,26 @@ func _meld_bets(p: int, cards: Array, tok: int) -> void:
 		await _award_bet("four", [p], {p: cards}, false)
 
 
-func _bot_meld(p: int, cards: Array, tok: int) -> void:
+## Baixa um jogo da mão de p na mesa.
+func _seat_meld(p: int, cards: Array, tok: int) -> void:
 	var hand: Array = players[p].hand
 	var k: int = players[p].melds.size()
 	for j in cards.size():
 		var idx := hand.find(cards[j])
-		fly(cards[j], _player_target(p, idx, hand.size()), _t_meld(p, k, j, cards.size()), 0.35)
+		var from: Array = ["hand", p, idx, hand.size()]
+		if p == 0 and idx < hand_nodes.size():
+			var node: Card3D = hand_nodes[idx]
+			from = ["xf", node.global_transform, from]
+			hand_nodes.remove_at(idx)
+			node.queue_free()
 		hand.remove_at(idx)
-	_rebuild_hand(p)
-	hud.set_message("%s baixou %s" % [players[p].name, _cards_text(cards)])
+		_fly_d(cards[j], from, ["meld", p, k, j, cards.size()], 0.35)
+	if p == 0:
+		selected = -1
+		_layout_hand()
+	else:
+		_rebuild_bot_hand(p)
+	_msg("%s baixou %s" % [players[p].name, _cards_text(cards)], p, "Você baixou %s" % _cards_text(cards))
 	_update_ui()
 	await wait(0.4)
 	if tok != token:
@@ -1846,13 +2104,19 @@ func _bot_turn(p: int, tok: int) -> void:
 	var hand: Array = players[p].hand
 	var top: int = discard[-1] if discard.size() > 0 else -1
 	var took := -1
-	if top >= 0 and Rules.should_take_discard(hand, top):
+	var pega := false
+	if top >= 0:
+		if hunting and p == round_winner:
+			pega = _four_com(p, top)
+		else:
+			pega = Rules.should_take_discard(hand, top)
+	if pega:
 		discard.pop_back()
 		_update_trash_visual()
 		took = top
 		players[p].from_trash[top] = true
-		hud.set_message("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
-		await fly(top, _t_trash(1), _player_target(p, hand.size(), hand.size() + 1), 0.35)
+		_msg("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
+		await _fly_d(top, ["trash", 1], ["hand", p, hand.size(), hand.size() + 1], 0.35)
 		if tok != token:
 			return
 		hand.append(top)
@@ -1862,8 +2126,8 @@ func _bot_turn(p: int, tok: int) -> void:
 			return
 		var id: int = deck.pop_back()
 		_update_deck_visual()
-		hud.set_message("%s comprou do monte" % players[p].name)
-		await fly(-1, _t_deck_top(), _player_target(p, hand.size(), hand.size() + 1), 0.35)
+		_msg("%s comprou do monte" % players[p].name)
+		await _fly_d(id, ["deck"], ["hand", p, hand.size(), hand.size() + 1], 0.35, p)
 		if tok != token:
 			return
 		hand.append(id)
@@ -1881,17 +2145,18 @@ func _bot_turn(p: int, tok: int) -> void:
 			if tok != token:
 				return
 	if four_open:
-		var b := Rules.best_four(hand)
+		var b := _melhor_four(p)
 		if not b.is_empty():
 			await _award_bet("four", [p], {p: b.cards})
 			if tok != token:
 				return
+			_usar_four(p, b)
 			if hunting:
 				_finish_hunt(p, b.cards)
 				return
 
 	if hunting:
-		await _bot_throw(p, Rules.best_discard(hand, took))
+		await _seat_throw(p, Rules.best_discard(hand, took))
 		if tok != token:
 			return
 		_end_turn()
@@ -1905,7 +2170,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		if players[p].melds.size() >= 3 or hand.size() - g.size() < 2:
 			break
 		if randf() < BOT_MELD_CHANCE[p]:
-			await _bot_meld(p, g, tok)
+			await _seat_meld(p, g, tok)
 			if tok != token:
 				return
 
@@ -1913,11 +2178,13 @@ func _bot_turn(p: int, tok: int) -> void:
 	var res := Rules.can_bater(hand, _need_groups(p))
 	if not res.is_empty():
 		if res.discard >= 0:
-			await _bot_throw(p, hand.find(res.discard))
+			await _seat_throw(p, hand.find(res.discard))
+			if tok != token:
+				return
 		_win_round(p, res.groups)
 		return
 
-	await _bot_throw(p, Rules.best_discard(hand, took))
+	await _seat_throw(p, Rules.best_discard(hand, took))
 	if tok != token:
 		return
 	if await _advance_window(p, tok):
@@ -1927,20 +2194,6 @@ func _bot_turn(p: int, tok: int) -> void:
 	_end_turn()
 
 
-func _bot_throw(p: int, idx: int) -> void:
-	var hand: Array = players[p].hand
-	var id: int = hand[idx]
-	var from := _player_target(p, idx, hand.size())
-	hand.remove_at(idx)
-	_rebuild_hand(p)
-	_update_ui()
-	hud.set_message("%s descartou %s" % [players[p].name, Rules.card_name(id)])
-	await fly(id, from, _t_trash(1), 0.35)
-	discard.append(id)
-	_update_trash_visual()
-	_update_ui()
-
-
 # =================================================================== fim de rodada
 
 func _win_round(p: int, groups: Array) -> void:
@@ -1948,6 +2201,7 @@ func _win_round(p: int, groups: Array) -> void:
 	var tok := token
 	phase = Phase.ROUND_END
 	advance_open = false
+	avanco_ok = {}
 	var premio := pot_bate
 	players[p].chips += premio
 	pot_bate = 0
@@ -1958,7 +2212,8 @@ func _win_round(p: int, groups: Array) -> void:
 	players[p].hand = []
 	_rebuild_hand(p)
 	_refresh_melds(p)
-	hud.toast("BATEU! %s" % players[p].name, Color(1.0, 0.75, 0.2))
+	_toast("BATEU! %s" % players[p].name, Color(1.0, 0.75, 0.2))
+	_fx({"t": "vibrar"})
 	if perfil.vibrar:
 		Input.vibrate_handheld(300)
 	last_winner = p
@@ -1983,8 +2238,8 @@ func _win_round(p: int, groups: Array) -> void:
 		# O four ainda não saiu: todo mundo (menos quem bateu) continua puxando.
 		hunting = true
 		phase = Phase.BUSY
-		hud.toast("CAÇA AO FOUR!", Color(0.85, 0.5, 1.0))
-		hud.set_message("%s bateu, mas o four ainda não saiu! Todos continuam puxando até alguém fazer o four." % players[p].name)
+		_toast("CAÇA AO FOUR!", Color(0.85, 0.5, 1.0))
+		_msg("%s bateu, mas o four ainda não saiu! Todos continuam puxando (até quem bateu) até alguém fazer o four." % players[p].name)
 		_update_ui()
 		await wait(2.4)
 		if tok != token:
@@ -2012,30 +2267,21 @@ func _finish_hunt(p: int, cards: Array) -> void:
 func _show_round_end() -> void:
 	phase = Phase.ROUND_END
 	hunting = false
-	_update_ui()
 	var p := round_winner
 	var faixas: Array = []
 	for b in round_bets:
-		var nomes: Array = []
-		for w in b[1]:
-			nomes.append(players[w].name)
 		var cor := Color(0.92, 0.92, 0.96) if b[0] == "preta" else Color(0.82, 0.55, 1.0)
 		var titulo := "♠ PRETA" if b[0] == "preta" else "★ FOUR"
-		faixas.append({"title": titulo, "color": cor, "cards": b[2],
-			"text": "%s  +%d" % [" e ".join(nomes), b[3]]})
+		faixas.append({"title": titulo, "color": cor, "cards": b[2], "quem": b[1], "text": "+%d" % b[3]})
 	if four_open:
-		faixas.append({"title": "★ FOUR", "color": Color(0.82, 0.55, 1.0), "cards": [],
+		faixas.append({"title": "★ FOUR", "color": Color(0.82, 0.55, 1.0), "cards": [], "quem": [],
 			"text": "Ninguém fez: %d grãos ficam pra próxima" % pot_four})
 	if _settle_preta():
-		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [],
+		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [], "quem": [],
 			"text": "Ninguém fez: o milho casado voltou pra quem apostou"})
-	_registrar_rodada()
-	hud.set_message("")
-	hud.show_summary("Você bateu!" if p == 0 else "%s bateu!" % players[p].name,
-		"Levou %d grãos do Bate · Rodada %d · Baralho nº %s" % [round_premio, round_num, deck_codigo],
-		round_groups, faixas, _standings(p),
-		"Próxima rodada começa com %s" % players[(p + 1) % 4].name,
-		[["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)], ["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
+	_update_ui()
+	_fim_de_rodada({"win": p, "premio": round_premio, "groups": round_groups, "faixas": faixas,
+		"placar": _standings(p), "proximo": (p + 1) % 4})
 
 
 func _standings(winner: int) -> Array:
@@ -2050,22 +2296,96 @@ func _standings(winner: int) -> Array:
 func _round_draw() -> void:
 	token += 1
 	advance_open = false
+	avanco_ok = {}
 	if hunting:
-		hud.toast("Monte acabou!", Color(0.85, 0.5, 1.0))
+		_toast("Monte acabou!", Color(0.85, 0.5, 1.0))
 		_show_round_end()
 		return
 	phase = Phase.ROUND_END
-	var faixas: Array = [{"title": "BATE", "color": Color(0.95, 0.65, 0.15), "cards": [],
+	var faixas: Array = [{"title": "BATE", "color": Color(0.95, 0.65, 0.15), "cards": [], "quem": [],
 			"text": "%d grãos ficam pra próxima rodada" % pot_bate}]
 	if _settle_preta():
-		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [],
+		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [], "quem": [],
 			"text": "Ninguém fez: o milho casado voltou pra quem apostou"})
-	_registrar_rodada()
 	_update_ui()
-	hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d · Baralho nº %s" % [round_num, deck_codigo], [],
-		faixas,
-		_standings(-1), "Próxima rodada começa com %s" % players[(last_winner + 1) % 4].name if last_winner >= 0 else "",
-		[["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)], ["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
+	_fim_de_rodada({"win": -1, "premio": 0, "groups": [], "faixas": faixas, "placar": _standings(-1),
+		"proximo": (last_winner + 1) % 4 if last_winner >= 0 else -1})
+
+
+## Fim de rodada: monta o resumo aqui e manda pra quem está nos outros celulares.
+func _fim_de_rodada(d: Dictionary) -> void:
+	d["t"] = "resumo"
+	d["rn"] = round_num
+	d["cod"] = deck_codigo
+	d["seed"] = deck_seed
+	d["ordem"] = deck_order
+	d["antes"] = deck_antes
+	d["starter"] = deal_starter
+	d["four_text"] = four_text
+	d["rb"] = round_bets
+	if online and not cliente:
+		_flush()
+		for s in _remotos():
+			rede.enviar(s, _resumo_para(d, s))
+	_apresentar_resumo(d)
+
+
+## O resumo com as cadeiras vistas de quem está na cadeira s.
+func _resumo_para(d: Dictionary, s: int) -> Dictionary:
+	var r := d.duplicate(true)
+	r.win = _L(int(d.win), s)
+	r.proximo = _L(int(d.proximo), s)
+	r.starter = _L(int(d.starter), s)
+	for f in r.faixas:
+		var q: Array = []
+		for w in f.quem:
+			q.append(_L(int(w), s))
+		f.quem = q
+	for pl in r.placar:
+		pl.idx = _L(int(pl.idx), s)
+		pl.win = int(pl.idx) == int(r.win)
+	r.rb = _bets_para(d.rb, s)
+	r.placar.sort_custom(func(a, b): return a.idx < b.idx)
+	return r
+
+
+func _apresentar_resumo(d: Dictionary) -> void:
+	var p: int = d.win
+	round_winner = p
+	round_num = d.rn
+	deck_codigo = d.cod
+	deck_seed = d.seed
+	deck_order = d.ordem
+	deck_antes = d.get("antes", [])
+	deal_starter = d.starter
+	four_text = d.four_text
+	round_bets = d.rb
+	var faixas: Array = []
+	for f in d.faixas:
+		var nomes: Array = []
+		for w in f.quem:
+			nomes.append(players[int(w)].name)
+		var txt: String = f.text
+		if not nomes.is_empty():
+			txt = "%s  %s" % [" e ".join(nomes), txt]
+		faixas.append({"title": f.title, "color": f.color, "cards": f.cards, "text": txt})
+	_registrar_rodada()
+	_msg("")
+	hud.set_message("")
+	var opts: Array = [["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)]]
+	if cliente:
+		opts.append(["fechar_resumo", "OK (o anfitrião começa)", Color(0.15, 0.55, 0.28)])
+	else:
+		opts.append(["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)])
+	var prox: int = d.proximo
+	var footer := ("Próxima rodada começa com %s" % players[prox].name) if prox >= 0 else ""
+	if p >= 0:
+		hud.show_summary("Você bateu!" if p == 0 and not players[0].bot else "%s bateu!" % players[p].name,
+			"Levou %d grãos do Bate · Rodada %d · Baralho nº %s" % [d.premio, round_num, deck_codigo],
+			d.groups, faixas, d.placar, footer, opts)
+	else:
+		hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d · Baralho nº %s" % [round_num, deck_codigo], [],
+			faixas, d.placar, footer, opts)
 
 
 func _reset_round_flags() -> void:
@@ -2077,6 +2397,8 @@ func _reset_round_flags() -> void:
 	round_bets = []
 	advance_open = false
 	advance_pressed = false
+	avanco_ok = {}
+	avanco_press = {}
 
 
 # ------------------------------------------------------------ avançar pra bater
@@ -2113,12 +2435,18 @@ func _advance_window(d: int, tok: int) -> bool:
 			if r < bot_t:
 				bot_t = r
 				bot_p = p
-	# Você pode tentar em qualquer descarte dos outros (sem aviso nenhum: a pausa é sempre igual).
-	var human_try: bool = d != 0 and not players[0].bot
-	if not human_try and bot_p < 0:
+	# Toda pessoa (aqui ou em outro celular) pode tentar em qualquer descarte dos outros,
+	# sem aviso nenhum: a pausa é sempre igual.
+	avanco_ok = {}
+	for p in 4:
+		if p != d and not players[p].bot:
+			avanco_ok[p] = true
+	if avanco_ok.is_empty() and bot_p < 0:
 		return false
-	advance_open = human_try
+	avanco_press = {}
+	advance_open = avanco_ok.has(0)
 	advance_pressed = false
+	_update_ui()
 	var winner := -1
 	var t := 0.0
 	var limit: float = minf(bot_t, ADVANCE_WINDOW)
@@ -2126,16 +2454,28 @@ func _advance_window(d: int, tok: int) -> bool:
 		await wait(0.05)
 		if tok != token:
 			advance_open = false
+			avanco_ok = {}
 			return true
 		t += 0.05
 		if advance_pressed:
 			advance_pressed = false
-			if cands.has(0):
-				winner = 0
+			avanco_press[0] = true
+		for s in avanco_press.keys():
+			if not avanco_ok.has(s):
+				continue
+			if cands.has(s):
+				winner = s
 				break
-			hud.set_message("Você não bate com %s." % Rules.card_name(card))
-			advance_open = false  # uma tentativa por carta
+			_msg_seat(s, "Você não bate com %s." % Rules.card_name(card))
+			avanco_ok.erase(s)  # uma tentativa por carta
+			if s == 0:
+				advance_open = false
+		avanco_press = {}
+		if winner >= 0:
+			break
 	advance_open = false
+	avanco_ok = {}
+	_update_ui()
 	if winner < 0:
 		if bot_p >= 0 and t >= bot_t - 0.001:
 			winner = bot_p
@@ -2150,10 +2490,10 @@ func _do_advance(w: int, tok: int) -> void:
 	var card: int = discard.pop_back()
 	_update_trash_visual()
 	players[w].from_trash[card] = true
-	hud.toast("AVANÇOU!", Color(1.0, 0.6, 0.2))
-	hud.set_message("%s avançou e pegou %s pra bater!" % [players[w].name, Rules.card_name(card)])
+	_toast("AVANÇOU!", Color(1.0, 0.6, 0.2))
+	_msg("%s avançou e pegou %s pra bater!" % [players[w].name, Rules.card_name(card)])
 	var hand: Array = players[w].hand
-	await fly(card, _t_trash(1), _player_target(w, hand.size(), hand.size() + 1), 0.3)
+	await _fly_d(card, ["trash", 1], ["hand", w, hand.size(), hand.size() + 1], 0.3)
 	if tok != token:
 		return
 	hand.append(card)
@@ -2168,10 +2508,7 @@ func _do_advance(w: int, tok: int) -> void:
 		_end_turn()
 		return
 	if res.discard >= 0:
-		if w == 0:
-			await _human_throw(hand.find(res.discard))
-		else:
-			await _bot_throw(w, hand.find(res.discard))
+		await _seat_throw(w, hand.find(res.discard))
 		if tok != token:
 			return
 	current = w
@@ -2183,3 +2520,554 @@ func _chips_text() -> String:
 	for pl in players:
 		t += "%s: [color=#ffd24d]%d[/color] grãos\n" % [pl.name, pl.chips]
 	return t
+
+
+# =================================================================== online
+# Quem abre a mesa (anfitrião) roda o jogo de verdade. Cada convidado recebe:
+#  - "snap": o estado da mesa como ele vê (as cartas dos outros chegam viradas);
+#  - "fly": uma carta voando de um lugar pra outro;
+#  - animações (recolher, embaralhar), mensagens, avisos e o resumo da rodada.
+# O convidado só manda pedidos ("comprar", "descartar"...), e o anfitrião confere tudo.
+
+const AFK_TEMPO := 40.0  # segundos pra jogar antes do jogo jogar por você
+const FRASES := ["Bate logo!", "Vixe Maria!", "Tô armado!", "Que sorte, hein!", "Boa jogada!",
+	"Eita, lascou!", "Rapaz...", "Valeu, boa partida!"]
+
+var rede: Rede
+var online := false
+var cliente := false  # este celular entrou na mesa de outro
+var minha := 0  # cadeira deste celular na mesa do anfitrião
+var _sujo := false
+var _afk_n := 0
+var msg_geral := ""
+var msg_seat := -1
+var msg_pessoal := ""
+var mesa_mostra: Array = []  # [cadeira, cartas, lateral, distância] mostradas no meio da mesa
+var preta_resp := {}
+var avanco_ok := {}  # quem pode tentar avançar nesta carta
+var avanco_press := {}  # quem tocou na carta do lixo
+var _ult_snap := {}
+var _pergunta_preta := false  # a pergunta da preta está esperando sua resposta
+
+
+## Fechou o chat no meio da pergunta da preta: ela volta pra tela.
+func _voltar_pergunta() -> void:
+	if _pergunta_preta:
+		_mostrar_pergunta_preta()
+
+
+func _criar_rede() -> void:
+	rede = Rede.new()
+	rede.name = "Rede"
+	rede.perfil = perfil
+	add_child(rede)
+	rede.evento.connect(_on_evento)
+	rede.pedido_recebido.connect(_on_pedido)
+	rede.saiu.connect(_on_saiu)
+	rede.caiu.connect(func(m: String):
+		if online:
+			_sair_online()
+			_open_main_menu()
+			hud.toast(m, Color(1.0, 0.6, 0.4)))
+
+
+## Cadeira global g vista de quem está na cadeira s (cada um se vê embaixo, na cadeira 0).
+func _L(g: int, s: int) -> int:
+	return g if g < 0 else (g - s + 4) % 4
+
+
+func _remotos() -> Array:
+	var out: Array = []
+	if not online or cliente:
+		return out
+	for p in range(1, 4):
+		if int(players[p].remote) != 0:
+			out.append(p)
+	return out
+
+
+func _enviar(p: int, d: Dictionary) -> void:
+	if online and not cliente and int(players[p].remote) != 0:
+		rede.enviar(p, d)
+
+
+func _pedir(acao: String, arg: Variant = null) -> void:
+	rede.pedir(acao, arg)
+
+
+## Mensagem da faixa de cima. Quem está na cadeira `seat` vê `pessoal` (se tiver).
+func _msg(geral: String, seat := -1, pessoal := "") -> void:
+	msg_geral = geral
+	msg_seat = seat if pessoal != "" else -1
+	msg_pessoal = pessoal
+	if not cliente:
+		hud.set_message(pessoal if seat == 0 and pessoal != "" and not players[0].bot else geral)
+	_marcar()
+
+
+## Só pra quem está na cadeira p.
+func _msg_seat(p: int, t: String) -> void:
+	if p == 0:
+		hud.set_message(t)
+	else:
+		_enviar(p, {"t": "msg", "x": t})
+
+
+func _toast(t: String, col: Color = Hud.C_GOLD) -> void:
+	hud.toast(t, col)
+	_fx({"t": "toast", "x": t, "c": col.to_html()})
+
+
+func _marcar() -> void:
+	if online and not cliente:
+		_sujo = true
+
+
+func _process(_delta: float) -> void:
+	if _sujo:
+		_flush()
+
+
+## Manda o estado da mesa pra todo mundo (se mudou algo).
+func _flush() -> void:
+	_sujo = false
+	for s in _remotos():
+		rede.enviar(s, _snap_para(s))
+
+
+## Manda um efeito pra todos os convidados (as cadeiras dentro dele já estão certas).
+func _fx(d: Dictionary) -> void:
+	if not online or cliente:
+		return
+	_flush()
+	for s in _remotos():
+		rede.enviar(s, d)
+
+
+func _fx_seat(tipo: String, g: int) -> void:
+	if not online or cliente:
+		return
+	_flush()
+	for s in _remotos():
+		rede.enviar(s, {"t": tipo, "p": _L(g, s)})
+
+
+## Onde fica um lugar da mesa ([tipo, ...]) neste aparelho.
+func _loc(d: Array) -> Transform3D:
+	match d[0]:
+		"deck":
+			return _t_deck_top()
+		"trash":
+			return _t_trash(int(d[1]))
+		"hand":
+			return _player_target(int(d[1]), int(d[2]), int(d[3]))
+		"meld":
+			return _t_meld(int(d[1]), int(d[2]), int(d[3]), int(d[4]))
+		"seat":
+			return _t_seat_table(int(d[1]), float(d[2]), float(d[3]), float(d[4]))
+		"xf":
+			return d[1]
+	return _t_deck_top()
+
+
+func _loc_para(d: Array, s: int) -> Array:
+	if d[0] == "xf":
+		return _loc_para(d[2], s)
+	var r := d.duplicate()
+	if r[0] in ["hand", "meld", "seat"]:
+		r[1] = _L(int(r[1]), s)
+	return r
+
+
+## Carta voando, igual em todos os celulares. dono: -2 todos veem a carta,
+## >= 0 só aquela cadeira vê (compra do monte, distribuição).
+func _fly_d(id: int, a: Array, b: Array, dur := 0.3, dono := -2) -> void:
+	if online and not cliente:
+		_flush()
+		for s in _remotos():
+			rede.enviar(s, {"t": "fly", "id": id if (dono == -2 or dono == s) else -1,
+				"a": _loc_para(a, s), "b": _loc_para(b, s), "d": dur})
+	var ver: bool = dono == -2 or (dono == 0 and not players[0].bot)
+	await fly(id if ver else -1, _loc(a), _loc(b), dur)
+
+
+func _bets_para(bets: Array, s: int) -> Array:
+	var out: Array = []
+	for b in bets:
+		var w: Array = []
+		for x in b[1]:
+			w.append(_L(int(x), s))
+		out.append([b[0], w, b[2], b[3]])
+	return out
+
+
+## Estado da mesa como o jogador da cadeira s enxerga.
+func _snap_para(s: int) -> Dictionary:
+	var seats: Array = []
+	for l in 4:
+		var g := (l + s) % 4
+		var pl: Dictionary = players[g]
+		var mao: Array = []
+		if g == s:
+			mao = pl.hand.duplicate()
+		else:
+			mao.resize(pl.hand.size())
+			mao.fill(-1)
+		seats.append({"n": pl.name, "c": pl.chips, "cs": int(pl.get("chips_start", pl.chips)),
+			"a": int(pl.get("avatar", 0)), "h": mao, "m": pl.melds,
+			"ft": pl.from_trash.keys() if g == s else [], "b": pl.bot})
+	var rot := Basis(Vector3.UP, s * PI / 2.0)
+	var ph := phase
+	if (phase == Phase.H_DRAW or phase == Phase.H_DISCARD) and current != s:
+		ph = Phase.BOT
+	elif phase == Phase.DEAL_WAIT and current != s:
+		ph = Phase.BUSY
+	var shows: Array = []
+	for e in mesa_mostra:
+		shows.append([_L(int(e[0]), s), e[1], e[2], e[3]])
+	var pb: Array = []
+	for p in preta_bettors:
+		pb.append(_L(int(p), s))
+	return {"t": "snap", "seats": seats, "dn": deck.size(), "do": rot * deck_origin, "dy": deck_yaw + s * PI / 2.0,
+		"lx": discard.slice(maxi(0, discard.size() - 2)), "ln": discard.size(),
+		"pots": [pot_bate, pot_preta, pot_four], "po": preta_open, "fo": four_open, "pb": pb,
+		"rb": _bets_para(round_bets, s), "cur": _L(current, s), "ph": ph, "hu": hunting,
+		"rw": _L(round_winner, s), "rn": round_num, "cod": deck_codigo, "ts": shows,
+		"ao": avanco_ok.has(s), "tft": taken_from_trash if current == s else -1,
+		"msg": msg_pessoal if msg_seat == s else msg_geral}
+
+
+# ------------------------------------------------------------ convidado: aplica o que chega
+
+func _on_evento(d: Dictionary) -> void:
+	match str(d.get("t", "")):
+		"inicio":
+			_comecar_cliente()
+			return
+	if not (online and cliente):
+		return
+	match str(d.t):
+		"snap":
+			_aplicar_snap(d)
+		"fly":
+			fly(int(d.id), _loc(d.a), _loc(d.b), float(d.d))
+		"toast":
+			hud.toast(str(d.x), Color(str(d.c)))
+		"msg":
+			hud.set_message(str(d.x))
+		"vibrar":
+			if perfil.vibrar:
+				Input.vibrate_handheld(300)
+		"gather":
+			_gather_anim(int(d.p), token)
+		"shuffle":
+			_shuffle_anim(int(d.p), token)
+		"center":
+			_deck_to_center(token)
+		"ask_preta":
+			_mostrar_pergunta_preta()
+		"fecha_preta":
+			_pergunta_preta = false
+			if hud.overlay.visible and hud.overlay_title.text.begins_with("Apostar"):
+				hud.hide_overlay()
+		"resumo":
+			_apresentar_resumo(d)
+		"chat":
+			hud.balao(int(d.p), str(d.x))
+		"sem_milho":
+			_sair_online()
+			_open_main_menu()
+			menu.mostrar_loja(false)
+			hud.toast("Seu milho acabou! Pegue mais na loja.", Color(1.0, 0.75, 0.3))
+
+
+func _comecar_cliente() -> void:
+	online = true
+	cliente = true
+	minha = rede.minha_cadeira
+	token += 1
+	_reset_round_flags()
+	_ult_snap = {}
+	get_tree().paused = false
+	hud.hide_overlay()
+	menu.esconder()
+	hud.set_chat(true)
+	for l in bot_labels:
+		if l:
+			(l as Node3D).visible = true
+	for p in players:
+		p.hand = []
+		p.melds = []
+		p.from_trash = {}
+		p.bot = false
+	deck = []
+	discard = []
+	selected = -1
+	mesa_mostra = []
+	_clear_table_items()
+	for i in 4:
+		_rebuild_hand(i)
+		_refresh_melds(i)
+	_update_deck_visual()
+	_update_trash_visual()
+	phase = Phase.BUSY
+	hud.set_message("Entrando na mesa...")
+	_update_ui()
+
+
+func _mudou(chave: String, v: Variant) -> bool:
+	var h := var_to_str(v).hash()
+	if _ult_snap.get(chave, -1) == h:
+		return false
+	_ult_snap[chave] = h
+	return true
+
+
+func _aplicar_snap(d: Dictionary) -> void:
+	var fase_antes := phase
+	current = d.cur
+	phase = d.ph
+	hunting = d.hu
+	round_winner = d.rw
+	round_num = d.rn
+	deck_codigo = d.cod
+	taken_from_trash = d.tft
+	pot_bate = d.pots[0]
+	pot_preta = d.pots[1]
+	pot_four = d.pots[2]
+	preta_open = d.po
+	four_open = d.fo
+	preta_bettors = d.pb
+	round_bets = d.rb
+	advance_open = d.ao
+	var seats: Array = d.seats
+	var fotos := false
+	for l in 4:
+		var sd: Dictionary = seats[l]
+		var pl: Dictionary = players[l]
+		pl.name = sd.n
+		pl.chips = sd.c
+		pl.chips_start = sd.cs
+		if int(pl.get("avatar", -1)) != int(sd.a):
+			pl.avatar = sd.a
+			fotos = true
+		pl.bot = sd.b if l != 0 else false
+		if l == 0:
+			pl.from_trash = {}
+			for c in sd.ft:
+				pl.from_trash[c] = true
+			_mesclar_mao(sd.h)
+		elif _mudou("h%d" % l, (sd.h as Array).size()):
+			pl.hand = sd.h
+			_rebuild_bot_hand(l)
+		if _mudou("m%d" % l, sd.m):
+			pl.melds = sd.m
+			_refresh_melds(l)
+	if _mudou("deck", [d.dn, d.do, d.dy]):
+		deck.resize(int(d.dn))
+		deck.fill(-1)
+		deck_origin = d.do
+		deck_yaw = d.dy
+		_update_deck_visual()
+	if _mudou("lixo", [d.ln, d.lx]):
+		var lx: Array = d.lx
+		discard = []
+		for i in int(d.ln) - lx.size():
+			discard.append(-1)
+		discard.append_array(lx)
+		_update_trash_visual()
+	if _mudou("mesa", d.ts):
+		_clear_table_items()
+		for e in d.ts:
+			_show_cards_on_table(int(e[0]), e[1], float(e[2]), float(e[3]))
+	if _mudou("msg", d.msg):
+		hud.set_message(str(d.msg))
+	if fotos:
+		_atualizar_avatares()
+	# Começou outra rodada: fecha o resumo que ficou aberto
+	if fase_antes == Phase.ROUND_END and phase != Phase.ROUND_END and hud.overlay.visible \
+			and not hud.overlay_title.text.begins_with("Apostar"):
+		hud.hide_overlay()
+	_update_ui()
+
+
+## Junta a mão que veio do anfitrião com a ordem que você arrumou no seu leque.
+func _mesclar_mao(h: Array) -> void:
+	var atual: Array = players[0].hand
+	var resto := h.duplicate()
+	var novo: Array = []
+	for c in atual:
+		if resto.has(c):
+			novo.append(c)
+			resto.erase(c)
+	novo.append_array(resto)
+	if novo == atual and hand_nodes.size() == atual.size():
+		return
+	var so_uma := resto.size() == 1 and novo.size() == atual.size() + 1 and hand_nodes.size() == atual.size()
+	players[0].hand = novo
+	for k in flipped_ids.keys():
+		if not novo.has(k):
+			flipped_ids.erase(k)
+	if so_uma:
+		var c := Card3D.new(novo[-1], true)
+		hand_anchor.add_child(c)
+		hand_nodes.append(c)
+		if _my_turn() and phase == Phase.H_DISCARD:
+			selected = novo.size() - 1
+		_layout_hand(false)
+	else:
+		selected = -1
+		_rebuild_human_hand()
+
+
+# ------------------------------------------------------------ anfitrião: pedidos dos convidados
+
+func _on_pedido(p: int, acao: String, arg: Variant) -> void:
+	if not online or cliente or p <= 0 or p > 3 or int(players[p].remote) == 0:
+		return
+	match acao:
+		"comprar":
+			human_draw(bool(arg), p)
+		"descartar":
+			human_discard(p, int(arg))
+		"baixar":
+			if arg is Array:
+				var cs: Array = []
+				for c in arg:
+					cs.append(int(c))
+				human_meld(cs, p)
+		"aposta":
+			if str(arg) in ["preta", "four"]:
+				human_bet(str(arg), p)
+		"bater":
+			human_bater(p)
+		"deck":
+			if phase == Phase.DEAL_WAIT and current == p:
+				deal_requested.emit()
+		"preta":
+			if not preta_resp.has(p):
+				preta_resp[p] = bool(arg)
+		"avancar":
+			if avanco_ok.has(p) and not discard.is_empty() and int(arg) == int(discard[-1]):
+				avanco_press[p] = true
+		"chat":
+			_falar(p, int(arg))
+
+
+func _falar(p: int, i: int) -> void:
+	if i < 0 or i >= FRASES.size():
+		return
+	var g := p
+	if cliente:
+		_pedir("chat", i)
+		return
+	hud.balao(g, FRASES[i])
+	for s in _remotos():
+		rede.enviar(s, {"t": "chat", "p": _L(g, s), "x": FRASES[i]})
+
+
+func _abrir_chat() -> void:
+	var opts: Array = []
+	for i in FRASES.size():
+		opts.append(["chat:%d" % i, FRASES[i], Color(0.15, 0.4, 0.55)])
+	opts.append(["chat_fechar", "FECHAR", Color(0.36, 0.3, 0.26)])
+	hud.show_overlay("Falar na mesa", "", opts, 0.0)
+
+
+## Convidado na vez: se demorar demais, o jogo joga por ele.
+func _vez_remota(p: int) -> void:
+	if int(players[p].remote) == 0:
+		return
+	_afk_n += 1
+	var n := _afk_n
+	var tok := token
+	await wait(AFK_TEMPO)
+	if tok == token and n == _afk_n and current == p and int(players[p].remote) != 0:
+		_msg_seat(p, "Você demorou: o jogo jogou por você.")
+		_jogar_por(p)
+
+
+## Jogada automática pela cadeira p (demorou ou saiu da mesa).
+func _jogar_por(p: int) -> void:
+	var tok := token
+	if phase == Phase.H_DRAW and current == p:
+		await human_draw(false, p)
+		if tok != token:
+			return
+	if phase == Phase.H_DISCARD and current == p:
+		var hand: Array = players[p].hand
+		var idx := Rules.best_discard(hand, taken_from_trash)
+		if idx >= 0 and idx < hand.size():
+			human_discard(p, hand[idx])
+
+
+## Alguém saiu da mesa no meio da partida: um robô assume o lugar.
+func _on_saiu(c: int) -> void:
+	if not online or cliente or c <= 0:
+		return
+	var pl: Dictionary = players[c]
+	if int(pl.remote) == 0:
+		return
+	pl.remote = 0
+	pl.bot = true
+	_toast("%s saiu: um robô assume" % pl.name, Color(1.0, 0.6, 0.4))
+	if not preta_resp.has(c):
+		preta_resp[c] = false
+	if phase == Phase.DEAL_WAIT and current == c:
+		deal_requested.emit()
+	elif current == c and phase == Phase.H_DRAW:
+		phase = Phase.BOT
+		_bot_turn(c, token)
+	elif current == c and phase == Phase.H_DISCARD:
+		_jogar_por(c)
+	_update_ui()
+
+
+## O anfitrião tocou em COMEÇAR na sala: quem está lá joga, o resto vira robô.
+func comecar_online() -> void:
+	online = true
+	cliente = false
+	minha = 0
+	rede.fechar_entrada()
+	for g in range(1, 4):
+		var lugar = rede.sala[g]
+		if lugar != null:
+			players[g] = {"name": str(lugar.nick), "chips": int(lugar.milho), "milho_ini": int(lugar.milho),
+				"hand": [], "melds": [], "from_trash": {}, "bot": false, "remote": int(lugar.peer),
+				"avatar": int(lugar.avatar), "chips_start": int(lugar.milho)}
+		else:
+			players[g] = _robo(g)
+	players[0].name = perfil.nick
+	players[0].avatar = perfil.avatar
+	players[0].bot = false
+	players[0].remote = 0
+	hud.set_chat(true)
+	for s in _remotos():
+		rede.enviar(s, {"t": "inicio"})
+	start_match()
+
+
+func _robo(i: int) -> Dictionary:
+	return {"name": NAMES[i], "chips": BOT_MILHO, "hand": [], "melds": [], "from_trash": {}, "bot": true,
+		"remote": 0, "avatar": int(Perfil.AVATAR_BOT.get(NAMES[i], i)), "chips_start": BOT_MILHO}
+
+
+func _jogadores_offline() -> void:
+	for i in range(1, 4):
+		players[i] = _robo(i)
+	players[0].remote = 0
+	players[0].avatar = perfil.avatar
+
+
+## Sai do jogo online (fecha a mesa, se for o anfitrião).
+func _sair_online() -> void:
+	if online and cliente:
+		_sync_perfil()
+	online = false
+	cliente = false
+	minha = 0
+	_sujo = false
+	if rede:
+		rede.sair()
+	hud.set_chat(false)
+	_jogadores_offline()

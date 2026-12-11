@@ -8,6 +8,7 @@ extends CanvasLayer
 signal jogar
 signal regras
 signal loja_fechada
+signal online_comecar
 
 const FUNDO := preload("res://assets/ui/menu_fundo.jpg")
 const MILHO_TEX := preload("res://assets/ui/milho.png")
@@ -18,13 +19,15 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "1.7.1"
+const VERSAO := "1.8"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
 		"texto": "Que bom ter você no bar! Tome aqui uns grãos de milho pra começar a casar umas pretas."},
 	{"id": "jogo_limpo", "titulo": "Jogo limpo, sem trapaça", "presente": 0,
 		"texto": "O baralho é sorteado de forma justa e os robôs só enxergam as cartas deles. Antes de dar as cartas aparece o código do baralho; no fim da rodada, VER BARALHO mostra a ordem completa das cartas pra você conferir."},
+	{"id": "novidades_18", "titulo": "Novidade: jogo online!", "presente": 15,
+		"texto": "Agora dá pra jogar com os amigos no mesmo Wi-Fi: Começar Partida → Online no Wi-Fi. Abra uma mesa pública ou uma sala privada com código. Lugar vazio vira robô, e tem frases prontas pra falar na mesa."},
 	{"id": "novidades_17", "titulo": "Novidades da versão 1.7", "presente": 10,
 		"texto": "Menu novo do bar, avatares, nível e conquistas, ranking da mesa, roleta do dia com milho grátis, configurações e esta caixa de mensagens."},
 ]
@@ -52,9 +55,13 @@ var _roda: Control
 var _girando := false
 
 
-func setup(h: Hud, p: Perfil) -> void:
+var rede: Rede
+
+
+func setup(h: Hud, p: Perfil, r: Rede = null) -> void:
 	hud = h
 	perfil = p
+	rede = r
 
 
 func _ready() -> void:
@@ -233,7 +240,7 @@ func _montar_palco() -> void:
 	tw.tween_property(_sel_avatar, "modulate:a", 1.0, 0.6)
 
 	# --- botões grandes
-	_texto(Vector2(602, 513), 306, "Jogar agora • Contra 3 robôs", 17, CREME)
+	_texto(Vector2(602, 513), 306, "Robôs ou online no Wi-Fi", 17, CREME)
 	_hot(Rect2(598, 222, 314, 334), _comecar, 26)
 	_texto(Vector2(942, 389), 310, "Milho grátis por enquanto", 17, CREME)
 	_hot(Rect2(937, 222, 319, 206), func(): mostrar_loja(false), 24)
@@ -298,7 +305,7 @@ func _comecar() -> void:
 		hud.toast("Crie seu apelido primeiro!", Color(1.0, 0.75, 0.3))
 		_nick_edit.grab_focus()
 		return
-	jogar.emit()
+	_tela_modo()
 
 
 func _mensagens_novas() -> int:
@@ -312,6 +319,7 @@ func _mensagens_novas() -> int:
 # ================================================================== telas por cima
 
 func _fechar_tela() -> void:
+	_tela_nome = ""
 	if tela:
 		tela.queue_free()
 		tela = null
@@ -610,9 +618,16 @@ func _tela_ranking() -> void:
 	var c: VBoxContainer = pv[1]
 	var lista: Array = [{"nome": perfil.nick if perfil.tem_nick() else "Você", "av": perfil.avatar,
 		"p": perfil.partidas, "g": perfil.ganhas, "eu": true}]
+	var nomes: Array = perfil.bots.keys()
 	for nome in Perfil.AVATAR_BOT:
+		if not nomes.has(nome):
+			nomes.append(nome)
+	for nome in nomes:
+		if nome == perfil.nick:
+			continue
 		var b: Dictionary = perfil.bots.get(nome, {"partidas": 0, "ganhas": 0})
-		lista.append({"nome": nome, "av": Perfil.AVATAR_BOT[nome], "p": int(b.partidas), "g": int(b.ganhas), "eu": false})
+		var av: int = int(b.get("av", Perfil.AVATAR_BOT.get(nome, 0)))
+		lista.append({"nome": nome, "av": av, "p": int(b.partidas), "g": int(b.ganhas), "eu": false})
 	lista.sort_custom(func(a, b): return a.g > b.g or (a.g == b.g and a.p < b.p))
 	var cab := hud._hbox(10)
 	c.add_child(cab)
@@ -621,6 +636,13 @@ func _tela_ranking() -> void:
 		l.custom_minimum_size = Vector2(h[1], 0)
 		cab.add_child(l)
 	var cores := [Color(1.0, 0.82, 0.25), Color(0.8, 0.82, 0.86), Color(0.85, 0.55, 0.3), Color(0.5, 0.45, 0.4)]
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, mini(lista.size(), 5) * 68)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	c.add_child(sc)
+	var lb := hud._vbox(8)
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(lb)
 	for i in lista.size():
 		var e: Dictionary = lista[i]
 		var row := PanelContainer.new()
@@ -632,7 +654,7 @@ func _tela_ranking() -> void:
 		row.add_child(h)
 		var med := PanelContainer.new()
 		med.custom_minimum_size = Vector2(52, 52)
-		var ms := hud._box(cores[i], 26, Color(1, 1, 1, 0.6), 2)
+		var ms := hud._box(cores[mini(i, 3)], 26, Color(1, 1, 1, 0.6), 2)
 		ms.set_content_margin_all(0)
 		med.add_theme_stylebox_override("panel", ms)
 		med.add_child(hud._label("%dº" % (i + 1), 20, Color(0.15, 0.08, 0.02) if i < 3 else Color.WHITE, 0))
@@ -646,8 +668,8 @@ func _tela_ranking() -> void:
 			var l := hud._label(val, 24, Color.WHITE)
 			l.custom_minimum_size = Vector2(120 if val != "" else 90, 0)
 			h.add_child(l)
-		c.add_child(row)
-	c.add_child(hud._label("Ranking dos jogadores desta mesa. Ranking online em breve.", 15, Color(0.85, 0.78, 0.65), 3))
+		lb.add_child(row)
+	c.add_child(hud._label("Você, os robôs e quem jogou com você online no Wi-Fi.", 15, Color(0.85, 0.78, 0.65), 3))
 	var r := hud._hbox(0)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_child(_voltar_btn())
@@ -882,3 +904,265 @@ func _tela_mensagens() -> void:
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_child(_voltar_btn())
 	c.add_child(r)
+
+
+# ---- começar: contra robôs ou online
+
+var _tela_nome := ""
+var _lista_mesas: VBoxContainer
+var _cod_edit: LineEdit
+
+
+func _ligar_rede() -> void:
+	if rede == null or rede.sala_mudou.is_connected(_on_sala_mudou):
+		return
+	rede.sala_mudou.connect(_on_sala_mudou)
+	rede.mesas_mudaram.connect(func():
+		if _tela_nome == "online" and is_instance_valid(_lista_mesas):
+			_preencher_mesas())
+	rede.conectado.connect(func():
+		if visible:
+			_tela_sala())
+	rede.falhou.connect(func(m: String):
+		hud.toast(m, Color(1.0, 0.55, 0.45))
+		if visible and _tela_nome == "sala":
+			_tela_online())
+	rede.caiu.connect(func(m: String):
+		if visible and _tela_nome == "sala":
+			hud.toast(m, Color(1.0, 0.55, 0.45))
+			_tela_online())
+
+
+func _on_sala_mudou() -> void:
+	if visible and _tela_nome == "sala":
+		_tela_sala()
+
+
+func _tela_modo() -> void:
+	var v := _moldura("Começar Partida")
+	_tela_nome = "modo"
+	var pv := _painel(Vector2(860, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	var row := hud._hbox(22)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(row)
+	row.add_child(_cartao_modo("CONTRA ROBÔS", "Você contra Chico, Zé Bigode e Raimundo.", VERDE, func():
+		_fechar_tela()
+		jogar.emit()))
+	row.add_child(_cartao_modo("ONLINE NO WI-FI", "Jogue com os amigos que estão no mesmo Wi-Fi. Lugar vazio vira robô.",
+		Color(0.2, 0.42, 0.75), _tela_online))
+	var r := hud._hbox(0)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(_voltar_btn())
+	c.add_child(r)
+
+
+func _cartao_modo(titulo: String, desc: String, cor: Color, acao: Callable) -> Control:
+	var p := PanelContainer.new()
+	var ps := hud._box(Color(0, 0, 0, 0.28), 18, Color(cor, 0.8), 2)
+	ps.set_content_margin_all(14)
+	p.add_theme_stylebox_override("panel", ps)
+	var v := hud._vbox(10)
+	p.add_child(v)
+	v.add_child(_botao(titulo, cor, Vector2(370, 110), 28, acao))
+	var l := hud._label(desc, 17, CREME, 3)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(370, 0)
+	v.add_child(l)
+	return p
+
+
+func _bloco(titulo: String, larg: float) -> Array:
+	var p := PanelContainer.new()
+	var ps := hud._box(Color(0, 0, 0, 0.28), 16, Color(1, 1, 1, 0.1), 2)
+	ps.set_content_margin_all(14)
+	p.add_theme_stylebox_override("panel", ps)
+	p.custom_minimum_size = Vector2(larg, 0)
+	var v := hud._vbox(10)
+	p.add_child(v)
+	v.add_child(hud._label(titulo, 20, Color(1.0, 0.8, 0.4), 3))
+	return [p, v]
+
+
+func _tela_online() -> void:
+	_ligar_rede()
+	rede.procurar()
+	var v := _moldura("Jogar Online")
+	_tela_nome = "online"
+	var pv := _painel(Vector2(1000, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	var row := hud._hbox(16)
+	c.add_child(row)
+	# Abrir mesa
+	var esq := _bloco("ABRIR UMA MESA", 440)
+	row.add_child(esq[0])
+	var ev: VBoxContainer = esq[1]
+	var d := hud._label("Seu celular comanda a mesa e os amigos entram nele.", 16, CREME, 3)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ev.add_child(d)
+	ev.add_child(_botao("MESA PÚBLICA", VERDE, Vector2(0, 62), 22, func(): _abrir_mesa(true)))
+	ev.add_child(hud._label("Aparece pra todo mundo no mesmo Wi-Fi", 14, Color(0.85, 0.78, 0.65), 3))
+	ev.add_child(_botao("SALA PRIVADA", Color(0.45, 0.22, 0.55), Vector2(0, 62), 22, func(): _abrir_mesa(false)))
+	ev.add_child(hud._label("Só entra quem tiver o código", 14, Color(0.85, 0.78, 0.65), 3))
+	# Entrar
+	var dir := _bloco("MESAS NO WI-FI", 500)
+	row.add_child(dir[0])
+	var dv: VBoxContainer = dir[1]
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 150)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dv.add_child(sc)
+	_lista_mesas = hud._vbox(8)
+	_lista_mesas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(_lista_mesas)
+	_preencher_mesas()
+	dv.add_child(hud._label("TEM UM CÓDIGO?", 16, Color(1.0, 0.8, 0.4), 3))
+	var cr := hud._hbox(10)
+	dv.add_child(cr)
+	_cod_edit = LineEdit.new()
+	_cod_edit.placeholder_text = "5 números"
+	_cod_edit.max_length = 6
+	_cod_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	_cod_edit.custom_minimum_size = Vector2(260, 56)
+	_cod_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cod_edit.add_theme_font_size_override("font_size", 26)
+	_cod_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cod_edit.text_submitted.connect(func(_t): _entrar_codigo())
+	cr.add_child(_cod_edit)
+	cr.add_child(_botao("ENTRAR", Color(0.2, 0.42, 0.75), Vector2(160, 56), 20, _entrar_codigo))
+	var nota := hud._label("Todos precisam estar no mesmo Wi-Fi (ou no ponto de acesso do celular de alguém).", 15, Color(0.85, 0.78, 0.65), 3)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_child(nota)
+	var r := hud._hbox(0)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(_voltar_btn(func():
+		rede.parar_busca()
+		_tela_modo()))
+	c.add_child(r)
+
+
+func _preencher_mesas() -> void:
+	for ch in _lista_mesas.get_children():
+		ch.queue_free()
+	if rede.mesas.is_empty():
+		var l := hud._label("Procurando mesas públicas...", 17, Color(0.8, 0.74, 0.65), 3)
+		l.custom_minimum_size = Vector2(0, 60)
+		_lista_mesas.add_child(l)
+		return
+	for ip in rede.mesas:
+		var m: Dictionary = rede.mesas[ip]
+		var h := hud._hbox(10)
+		h.add_child(_retrato(Perfil.avatar_tex(int(m.avatar)), 46))
+		var t := _esq(hud._label("Mesa de %s" % m.nome, 19))
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(t)
+		if int(m.v) != Rede.VERSAO_REDE:
+			h.add_child(hud._label("versão diferente", 14, Color(1.0, 0.6, 0.5), 3))
+		elif int(m.vagas) <= 0:
+			h.add_child(hud._label("cheia", 16, Color(0.8, 0.7, 0.6), 3))
+		else:
+			var alvo: String = ip
+			h.add_child(hud._label("%d vaga%s" % [m.vagas, "s" if int(m.vagas) > 1 else ""], 15, Hud.C_GREEN, 3))
+			h.add_child(_botao("ENTRAR", VERDE, Vector2(120, 48), 17, func(): _entrar(alvo)))
+		_lista_mesas.add_child(h)
+
+
+func _tem_milho() -> bool:
+	if perfil.milho < 4:
+		hud.toast("Pegue milho na loja primeiro!", Color(1.0, 0.75, 0.3))
+		return false
+	return true
+
+
+func _entrar(ip: String) -> void:
+	if not _tem_milho():
+		return
+	hud.toast("Conectando...", Color(0.6, 0.85, 1.0))
+	rede.entrar(ip)
+
+
+func _entrar_codigo() -> void:
+	if not _tem_milho():
+		return
+	hud.toast("Conectando...", Color(0.6, 0.85, 1.0))
+	rede.entrar_codigo(_cod_edit.text)
+
+
+func _abrir_mesa(pub: bool) -> void:
+	if not _tem_milho():
+		return
+	rede.parar_busca()
+	var erro := rede.criar(pub)
+	if erro != "":
+		hud.toast(erro, Color(1.0, 0.55, 0.45))
+		return
+	_tela_sala()
+
+
+func _tela_sala() -> void:
+	if not rede.ativo:
+		_tela_online()
+		return
+	var dono = rede.sala[0]
+	var v := _moldura("Mesa de %s" % (str(dono.nick) if dono != null else "..."))
+	_tela_nome = "sala"
+	var pv := _painel(Vector2(940, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	var topo := hud._hbox(14)
+	topo.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(topo)
+	topo.add_child(hud._label("CÓDIGO DA MESA:", 20, Color(1.0, 0.8, 0.4), 3))
+	topo.add_child(hud._label(rede.codigo, 44, Hud.C_GOLD, 8))
+	topo.add_child(hud._label("Pública: aparece no Wi-Fi" if rede.publica else "Privada: passe o código", 16, CREME, 3))
+	var cad := hud._hbox(12)
+	cad.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(cad)
+	for i in 4:
+		var lugar = rede.sala[i]
+		var p := PanelContainer.new()
+		var eu: bool = i == rede.minha_cadeira
+		var ps := hud._box(Color(1.0, 0.82, 0.3, 0.14) if eu else Color(0, 0, 0, 0.28), 16,
+			Hud.C_GOLD if eu else Color(1, 1, 1, 0.1), 2)
+		ps.set_content_margin_all(10)
+		p.add_theme_stylebox_override("panel", ps)
+		p.custom_minimum_size = Vector2(200, 0)
+		var pvb := hud._vbox(6)
+		p.add_child(pvb)
+		if lugar != null:
+			var rt := _retrato(Perfil.avatar_tex(int(lugar.avatar)), 84)
+			rt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			pvb.add_child(rt)
+			pvb.add_child(hud._label(str(lugar.nick), 20))
+			var tag := "ANFITRIÃO" if i == 0 else "NA MESA"
+			if eu:
+				tag += " · VOCÊ"
+			pvb.add_child(hud._label(tag, 13, Hud.C_GREEN if i == 0 else Color(0.7, 0.85, 1.0), 3))
+		else:
+			var rt := _retrato(Perfil.avatar_tex(int(Perfil.AVATAR_BOT.values()[(i + 2) % 3])), 84, Color(1, 1, 1, 0.2))
+			rt.modulate = Color(1, 1, 1, 0.35)
+			rt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			pvb.add_child(rt)
+			pvb.add_child(hud._label("Vaga livre", 20, Color(0.75, 0.7, 0.62)))
+			pvb.add_child(hud._label("um robô joga aqui", 13, Color(0.7, 0.65, 0.58), 3))
+		cad.add_child(p)
+	var row := hud._hbox(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(row)
+	if rede.anfitriao:
+		row.add_child(_botao("COMEÇAR PARTIDA", VERDE, Vector2(320, 66), 24, func():
+			if not _tem_milho():
+				return
+			_fechar_tela()
+			online_comecar.emit()))
+		row.add_child(_botao("FECHAR MESA", Color(0.6, 0.18, 0.14), Vector2(220, 66), 20, func():
+			rede.sair()
+			_tela_online()))
+	else:
+		var l := hud._label("Esperando %s começar a partida..." % (str(dono.nick) if dono != null else "o anfitrião"), 19, CREME, 3)
+		row.add_child(l)
+		row.add_child(_botao("SAIR", Color(0.6, 0.18, 0.14), Vector2(160, 60), 20, func():
+			rede.sair()
+			_tela_online()))

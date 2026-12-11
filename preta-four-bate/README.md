@@ -56,6 +56,13 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
 - **Caça ao four:** se alguém bate e o four ainda não saiu, quem bateu leva o pote do Bate e os outros
   continuam puxando e descartando até alguém fazer o four. Na caça o lixo não é reembaralhado: se o monte
   acabar, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
+  Quem bateu também continua na roda: compra uma carta e, se ela completar um jogo dele na mesa virando
+  four (8 8 8 + 8, 7 8 9 + 10 do mesmo naipe), leva o four. Do lixo, só pega se a carta fizer o four.
+- **Baralho de verdade:** as 104 cartas são sempre as mesmas (cada uma com seu número, 0 a 103). No fim da
+  rodada quem vai dar as cartas recolhe a mesa do jeito que ficou (resto do monte embaixo, depois o lixo,
+  os jogos e as mãos), traça e embaralha 7 vezes (`Rules.embaralhar_fisico`). A carta de cima do monte é
+  sempre a próxima a sair: nada é sorteado na hora da compra. VER BARALHO refaz o embaralho a partir da
+  pilha recolhida e mostra o mesmo código.
 - **Baixar ou esconder:** jogo baixado fica na mesa, à vista de todos, e já conta pra bater;
   jogo escondido fica na mão sem ninguém saber. Baixar uma preta ou um four vale como mostrar a aposta.
   Os robôs também escolhem (Chico baixa muito, Zé Bigode quase sempre esconde).
@@ -79,7 +86,24 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
   aparece antes de dar as cartas, e no fim da rodada VER BARALHO mostra a semente, o código refeito e
   a ordem completa (mãos, 1ª do lixo e monte).
 
+## Jogo online (Wi-Fi)
+Começar Partida → **Online no Wi-Fi**. Todos os celulares precisam estar no mesmo Wi-Fi (ou no
+ponto de acesso do celular de alguém).
+- **Mesa pública:** aparece na lista "Mesas no Wi-Fi" de quem está na mesma rede.
+- **Sala privada:** não aparece na lista; entra quem digitar o código de 5 números.
+  O código é o final do endereço do celular do anfitrião, então também serve pra entrar numa mesa
+  pública quando a lista não achar (alguns roteadores bloqueiam o aviso da mesa).
+- Quem abre a mesa é o **anfitrião**: o celular dele embaralha, dá as cartas, joga pelos robôs e confere
+  todas as jogadas. Cada convidado só recebe as próprias cartas (as dos outros chegam viradas).
+- Lugar vazio vira robô. Se alguém sair no meio, um robô assume; quem demora 40 s tem a jogada feita
+  automaticamente. Se o anfitrião sair, a mesa fecha.
+- **Falar:** frases prontas que aparecem num balão em cima do jogador.
+- O milho de cada um vem do próprio perfil e volta pra ele no fim de cada rodada; o ranking guarda
+  também quem jogou com você.
+- Teste: dois processos no mesmo computador (anfitrião + convidado em `127.0.0.1`).
+
 ## Estrutura
+- `scripts/rede.gd` — rede local: abrir/achar/entrar em mesas (ENet + aviso por UDP), pedidos e eventos.
 - `scripts/perfil.gd` — perfil salvo no aparelho (nickname, ID aleatório, partidas, milho).
 - `scripts/loja.gd` — loja de milho (grátis por enquanto; pronta pra ligar o Google Play Billing).
 - `scripts/menu_principal.gd` — menu principal: nickname na primeira vez, perfil, loja e jogar.

@@ -134,8 +134,10 @@ func conquistas() -> Array:
 	]
 
 
-func registrar_bot(nome: String, ganhou: bool) -> void:
+func registrar_bot(nome: String, ganhou: bool, av := -1) -> void:
 	var b: Dictionary = bots.get(nome, {"partidas": 0, "ganhas": 0})
+	if av >= 0:
+		b["av"] = av
 	b.partidas = int(b.partidas) + 1
 	if ganhou:
 		b.ganhas = int(b.ganhas) + 1
