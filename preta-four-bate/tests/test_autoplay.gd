@@ -25,7 +25,8 @@ func _process(_dt: float) -> bool:
 			total += p.chips
 		print("rodada ", game.round_num, " fim. fichas: ", game.players.map(func(p): return p.chips),
 			" potes: ", [game.pot_bate, game.pot_preta, game.pot_four], " total=", total,
-			" monte=", game.deck.size(), " lixo=", game.discard.size())
+			" monte=", game.deck.size(), " lixo=", game.discard.size(),
+			" jogos baixados=", game.players.map(func(p): return p.melds.size()))
 		if rodadas >= 6:
 			print("OK: ", rodadas, " rodadas")
 			return true

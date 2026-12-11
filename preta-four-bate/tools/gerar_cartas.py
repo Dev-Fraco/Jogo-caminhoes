@@ -1,97 +1,137 @@
 """Gera as texturas das cartas (52 faces + verso) em assets/cards.
-Uso: python3 tools/gerar_cartas.py  (precisa de Pillow e da fonte DejaVu Sans Bold)
+Estilo de baralho de bar: papel branco gasto, índice grande serifado no canto
+(pra dar pra ler com as cartas abertas em leque).
+Uso: python3 tools/gerar_cartas.py  (precisa de Pillow)
 """
 import os
-from PIL import Image, ImageDraw, ImageFont
+import random
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
-W, H = 256, 360
-R = 22
+W, H = 300, 420
+R = 24
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(AQUI, "..", "assets", "cards")
-FONTE = os.path.join(AQUI, "..", "assets", "fonts", "DejaVuSans-Bold.ttf")
+SERIF = os.path.join(AQUI, "..", "assets", "fonts", "DejaVuSerif-Bold.ttf")
+SANS = os.path.join(AQUI, "..", "assets", "fonts", "DejaVuSans-Bold.ttf")
 NAIPES = ["S", "H", "D", "C"]  # espadas, copas, ouros, paus
 SIMB = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}
-VERM = (200, 20, 35)
-PRETO = (20, 20, 25)
+VERM = (196, 22, 30)
+PRETO = (18, 18, 20)
 NOMES = {11: "J", 12: "Q", 13: "K", 14: "A"}
 
 os.makedirs(SAIDA, exist_ok=True)
-f_rank = ImageFont.truetype(FONTE, 44)
-f_ten = ImageFont.truetype(FONTE, 36)
-f_small = ImageFont.truetype(FONTE, 36)
-f_pip = ImageFont.truetype(FONTE, 42)
-f_big = ImageFont.truetype(FONTE, 150)
-f_face = ImageFont.truetype(FONTE, 120)
+f_rank = ImageFont.truetype(SERIF, 92)
+f_suit_idx = ImageFont.truetype(SANS, 66)
+f_pip = ImageFont.truetype(SANS, 40)
+f_ace = ImageFont.truetype(SANS, 100)
+f_face = ImageFont.truetype(SERIF, 120)
+f_face_suit = ImageFont.truetype(SANS, 42)
 
 
-def base():
+def mascara():
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, W - 1, H - 1), R, fill=255)
+    return m
+
+
+MASK = mascara()
+
+
+def papel(seed):
+    """Papel off-white com manchas e desgaste leves."""
+    rnd = random.Random(seed)
+    base = Image.new("RGB", (W, H), (240, 238, 232))
+    ruido = Image.effect_noise((W, H), 18).convert("RGB")
+    ruido = ruido.filter(ImageFilter.GaussianBlur(1.2))
+    base = ImageChops.blend(base, ImageChops.multiply(base, ruido.point(lambda v: 200 + v * 55 // 255)), 0.5)
+    manchas = Image.new("L", (W, H), 0)
+    md = ImageDraw.Draw(manchas)
+    for _ in range(rnd.randint(4, 9)):
+        x, y = rnd.randint(0, W), rnd.randint(0, H)
+        r = rnd.randint(15, 70)
+        md.ellipse((x - r, y - r, x + r, y + r), fill=rnd.randint(10, 28))
+    # bordas mais gastas
+    borda = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(borda).rounded_rectangle((0, 0, W - 1, H - 1), R, outline=60, width=10)
+    manchas = ImageChops.add(manchas, borda).filter(ImageFilter.GaussianBlur(14))
+    sujo = Image.new("RGB", (W, H), (150, 145, 135))
+    base = Image.composite(sujo, base, manchas)
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    img.paste(base, (0, 0), MASK)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((1, 1, W - 2, H - 2), R, fill=(250, 248, 240), outline=(120, 120, 120), width=3)
-    return img, d
+    d.rounded_rectangle((1, 1, W - 2, H - 2), R, outline=(170, 168, 160), width=2)
+    return img
 
 
-def centro(d, xy, txt, font, cor):
-    d.text(xy, txt, font=font, fill=cor, anchor="mm")
+def texto(img, xy, txt, font, cor, anchor="mm", condensar=1.0):
+    if condensar == 1.0:
+        ImageDraw.Draw(img).text(xy, txt, font=font, fill=cor, anchor=anchor)
+        return
+    camada = Image.new("RGBA", (W * 2, H), (0, 0, 0, 0))
+    ImageDraw.Draw(camada).text((W, H // 2), txt, font=font, fill=cor, anchor="mm")
+    bb = camada.getbbox()
+    pedaco = camada.crop(bb)
+    pedaco = pedaco.resize((int(pedaco.width * condensar), pedaco.height), Image.LANCZOS)
+    x, y = xy
+    img.alpha_composite(pedaco, (int(x - pedaco.width / 2), int(y - pedaco.height / 2)))
+
+
+def indice(img, rank, s, cor):
+    camada = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    txt = NOMES.get(rank, str(rank))
+    texto(camada, (50, 58), txt, f_rank, cor, condensar=0.72 if rank == 10 else 1.0)
+    texto(camada, (50, 138), SIMB[s], f_suit_idx, cor)
+    img.alpha_composite(camada)
+    img.alpha_composite(camada.rotate(180))
 
 
 def pips(rank):
-    # posições (x,y) normalizadas para cartas numéricas
-    L, M, Rr = 0.37, 0.5, 0.63
-    col = {
-        2: [(M, .25), (M, .75)],
-        3: [(M, .25), (M, .5), (M, .75)],
-        4: [(L, .25), (Rr, .25), (L, .75), (Rr, .75)],
-        5: [(L, .25), (Rr, .25), (M, .5), (L, .75), (Rr, .75)],
-        6: [(L, .25), (Rr, .25), (L, .5), (Rr, .5), (L, .75), (Rr, .75)],
-        7: [(L, .25), (Rr, .25), (M, .375), (L, .5), (Rr, .5), (L, .75), (Rr, .75)],
-        8: [(L, .25), (Rr, .25), (M, .375), (L, .5), (Rr, .5), (M, .625), (L, .75), (Rr, .75)],
-        9: [(L, .22), (Rr, .22), (L, .41), (Rr, .41), (M, .5), (L, .59), (Rr, .59), (L, .78), (Rr, .78)],
-        10: [(L, .22), (Rr, .22), (M, .32), (L, .41), (Rr, .41), (L, .59), (Rr, .59), (M, .68), (L, .78), (Rr, .78)],
-    }
-    return col[rank]
+    L, M, Rr = 0.42, 0.5, 0.58
+    t, b = 0.16, 0.84
+    m1, m2 = 0.39, 0.61
+    return {
+        2: [(M, t), (M, b)],
+        3: [(M, t), (M, .5), (M, b)],
+        4: [(L, t), (Rr, t), (L, b), (Rr, b)],
+        5: [(L, t), (Rr, t), (M, .5), (L, b), (Rr, b)],
+        6: [(L, t), (Rr, t), (L, .5), (Rr, .5), (L, b), (Rr, b)],
+        7: [(L, t), (Rr, t), (M, .35), (L, .5), (Rr, .5), (L, b), (Rr, b)],
+        8: [(L, t), (Rr, t), (M, .35), (L, .5), (Rr, .5), (M, .65), (L, b), (Rr, b)],
+        9: [(L, t), (Rr, t), (L, m1), (Rr, m1), (M, .5), (L, m2), (Rr, m2), (L, b), (Rr, b)],
+        10: [(L, t), (Rr, t), (M, .3), (L, m1), (Rr, m1), (L, m2), (Rr, m2), (M, .7), (L, b), (Rr, b)],
+    }[rank]
 
 
-for s in NAIPES:
+for si, s in enumerate(NAIPES):
     cor = VERM if s in "HD" else PRETO
     for rank in range(2, 15):
-        img, d = base()
-        txt = NOMES.get(rank, str(rank))
-        # cantos
-        for flip in (False, True):
-            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            ld = ImageDraw.Draw(layer)
-            centro(ld, (34, 36), txt, f_rank if rank != 10 else f_ten, cor)
-            centro(ld, (34, 78), SIMB[s], f_small, cor)
-            if flip:
-                layer = layer.rotate(180)
-            img.alpha_composite(layer)
-        d = ImageDraw.Draw(img)
+        img = papel(si * 100 + rank)
+        indice(img, rank, s, cor)
         if rank <= 10:
             for (x, y) in pips(rank):
-                centro(d, (x * W, y * H), SIMB[s], f_pip, cor)
+                cam = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                texto(cam, (x * W, y * H), SIMB[s], f_pip, cor)
+                if y > 0.55:
+                    cam = cam.rotate(180, center=(x * W, y * H))
+                img.alpha_composite(cam)
         elif rank == 14:
-            centro(d, (W / 2, H / 2), SIMB[s], f_big, cor)
+            texto(img, (W * 0.5, H * 0.5), SIMB[s], f_ace, cor)
         else:
-            d.rounded_rectangle((62, 72, W - 62, H - 72), 12, outline=cor, width=4, fill=(255, 236, 170))
-            centro(d, (W / 2, H / 2 - 18), txt, f_face, cor)
-            centro(d, (W / 2, H / 2 + 72), SIMB[s], f_small, cor)
+            texto(img, (W * 0.5, H * 0.48), NOMES[rank], f_face, cor)
+            texto(img, (W * 0.5, H * 0.27), SIMB[s], f_face_suit, cor)
+            texto(img, (W * 0.5, H * 0.71), SIMB[s], f_face_suit, cor)
         img.save(os.path.join(SAIDA, f"{s}{rank}.png"))
 
 # verso
-img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
-d.rounded_rectangle((1, 1, W - 2, H - 2), R, fill=(250, 248, 240), outline=(120, 120, 120), width=3)
-d.rounded_rectangle((14, 14, W - 15, H - 15), 14, fill=(150, 20, 30))
+img = papel(999)
 pat = Image.new("RGBA", (W, H), (150, 20, 30, 255))
 pd = ImageDraw.Draw(pat)
-for i in range(-H, W + H, 18):
-    pd.line((i, 0, i + H, H), fill=(175, 40, 50), width=4)
-    pd.line((i, H, i + H, 0), fill=(175, 40, 50), width=4)
-mask = Image.new("L", (W, H), 0)
-ImageDraw.Draw(mask).rounded_rectangle((14, 14, W - 15, H - 15), 14, fill=255)
-img.paste(pat, (0, 0), mask)
-d = ImageDraw.Draw(img)
-d.rounded_rectangle((14, 14, W - 15, H - 15), 14, outline=(250, 248, 240), width=6)
+for i in range(-H, W + H, 20):
+    pd.line((i, 0, i + H, H), fill=(178, 42, 52), width=4)
+    pd.line((i, H, i + H, 0), fill=(178, 42, 52), width=4)
+m = Image.new("L", (W, H), 0)
+ImageDraw.Draw(m).rounded_rectangle((16, 16, W - 17, H - 17), 14, fill=255)
+img.paste(pat, (0, 0), m)
+ImageDraw.Draw(img).rounded_rectangle((16, 16, W - 17, H - 17), 14, outline=(240, 238, 232), width=6)
 img.save(os.path.join(SAIDA, "verso.png"))
 print("ok")

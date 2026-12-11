@@ -217,15 +217,16 @@ static func _cover(i: int, used: int, n: int, by_first: Array, memo: Dictionary)
 	return best
 
 
-## Pode bater? Precisa estar com 10 cartas (depois de comprar):
-## 3 jogos de 3 cartas + 1 descarte, ou um four + 2 trincas (usa as 10).
+## Pode bater? Chamado depois de comprar. `need` = quantos jogos ainda faltam na mão
+## (3 menos os jogos já baixados na mesa). A mão precisa fechar esses jogos usando todas
+## as cartas (ex.: four + 2 trincas com 10 cartas) ou sobrando só 1 pra descartar.
 ## Retorna {} ou {groups: Array de arrays de cartas, discard: carta ou -1}
-static func can_bater(hand: Array) -> Dictionary:
+static func can_bater(hand: Array, need: int = 3) -> Dictionary:
 	var n := hand.size()
-	if n != HAND_SIZE + 1:
+	if need < 0 or need > 3:
 		return {}
 	var mc := max_cover(hand)
-	if mc.groups.size() != 3:
+	if mc.groups.size() != need:
 		return {}
 	if mc.cover == n or mc.cover == n - 1:
 		var gs: Array = []
@@ -236,6 +237,30 @@ static func can_bater(hand: Array) -> Dictionary:
 			disc = hand[mc.leftover[0]]
 		return {"groups": gs, "discard": disc}
 	return {}
+
+
+## Jogos diferentes que dá pra baixar (sem repetir o mesmo desenho de cartas).
+static func meld_options(hand: Array, limit := 8) -> Array:
+	var seen := {}
+	var out: Array = []
+	var gs := all_groups(hand)
+	gs.sort_custom(func(a, b): return a.size * 100 + a.top > b.size * 100 + b.top)
+	for g in gs:
+		var cards := idx_to_cards(hand, g.idx)
+		cards.sort_custom(func(x, y):
+			if rank(x) != rank(y):
+				return rank(x) < rank(y)
+			return suit(x) < suit(y))
+		var key := ""
+		for c in cards:
+			key += card_name(c) + " "
+		if seen.has(key):
+			continue
+		seen[key] = true
+		out.append(cards)
+		if out.size() >= limit:
+			break
+	return out
 
 
 ## Ordena: primeiro os jogos prontos, depois o resto por naipe e valor.

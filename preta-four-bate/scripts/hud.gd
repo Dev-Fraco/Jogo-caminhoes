@@ -17,7 +17,7 @@ var overlay: Control
 var overlay_panel: PanelContainer
 var overlay_title: Label
 var overlay_body: RichTextLabel
-var overlay_buttons: HBoxContainer
+var overlay_buttons: HFlowContainer
 var _ui_blockers: Array = []
 var _font: Font
 
@@ -34,6 +34,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]BATE:[/b] ganha a rodada quem formar 3 jogos. Na sua vez você compra (do monte ou do lixo) e fica com 10 cartas: bate com 3 jogos de 3 e descarta a que sobrou, ou com um four + 2 trincas.
 
+[b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
+
 [b]PRETA:[/b] aposta separada. Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
 
 [b]FOUR:[/b] aposta separada. É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Mesma regra da preta para quem mostra primeiro e para empate.
@@ -47,6 +49,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 • Toque numa carta da sua mão para escolher e depois em DESCARTAR.
 • ◀ ▶ mudam a carta escolhida de lugar; ORGANIZAR junta os jogos.
 • Arraste o dedo na tela para olhar em volta.
+• BAIXAR JOGO acende quando você tem um jogo armado.
+• VER MESA abaixa o leque pra enxergar a mesa.
 • Quando acender, toque em PRETA!, FOUR! ou BATI!"""
 
 
@@ -209,7 +213,8 @@ func _build_columns() -> void:
 		_ui_blockers.append(b)
 
 	var right := _column(false)
-	for b in [_button("deck", "COMPRAR\nMONTE", Color(0.12, 0.35, 0.6), Vector2(200, 80), 22),
+	for b in [_button("view", "VER MESA", Color(0.3, 0.28, 0.26), Vector2(200, 54), 18),
+			_button("meld", "BAIXAR JOGO", Color(0.2, 0.35, 0.55), Vector2(200, 70), 22),_button("deck", "COMPRAR\nMONTE", Color(0.12, 0.35, 0.6), Vector2(200, 80), 22),
 			_button("trash", "PEGAR\nLIXO", Color(0.15, 0.45, 0.3), Vector2(200, 80), 22),
 			_button("discard", "DESCARTAR", Color(0.65, 0.15, 0.15), Vector2(200, 80), 23)]:
 		right.add_child(b)
@@ -267,9 +272,11 @@ func _build_overlay() -> void:
 	overlay_body.add_theme_font_size_override("bold_font_size", 22)
 	overlay_body.add_theme_color_override("default_color", Color(0.95, 0.92, 0.85))
 	scroll.add_child(overlay_body)
-	overlay_buttons = HBoxContainer.new()
-	overlay_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	overlay_buttons.add_theme_constant_override("separation", 20)
+	overlay_buttons = HFlowContainer.new()
+	overlay_buttons.alignment = FlowContainer.ALIGNMENT_CENTER
+	overlay_buttons.custom_minimum_size = Vector2(820, 0)
+	overlay_buttons.add_theme_constant_override("h_separation", 16)
+	overlay_buttons.add_theme_constant_override("v_separation", 12)
 	v.add_child(overlay_buttons)
 
 
@@ -285,7 +292,7 @@ func show_overlay(title: String, body: String, opts: Array, body_height: float =
 	for o in opts:
 		var b := Button.new()
 		b.text = o[1]
-		b.custom_minimum_size = Vector2(240, 76)
+		b.custom_minimum_size = Vector2(240, 72)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 26)
 		_style_button(b, o[2])
