@@ -12,6 +12,7 @@ const ANTE_FOUR := 2
 const START_CHIPS := 100
 const DECK_POS := Vector3(-0.13, TABLE_Y, 0.0)
 const TRASH_POS := Vector3(0.16, TABLE_Y, 0.0)
+const ADVANCE_WINDOW := 1.4  # tempo, depois de cada descarte, pra tocar na carta do lixo e avançar
 const TRASH_SCALE := 2.5  # carta do lixo bem maior que o monte, pra ler número e naipe
 const TRASH_TILT := 0.5  # a carta de cima do lixo fica inclinada pra você (rad)
 const HAND_SCALE := 1.5
@@ -65,6 +66,8 @@ var hand_nodes: Array = []
 var bot_roots: Array = [null, null, null, null]
 var bot_labels: Array = [null, null, null, null]
 var deck_stack: MeshInstance3D
+var deck_origin := DECK_POS  # onde o monte está (na distribuição fica na frente de quem dá as cartas)
+var deck_yaw := 0.0
 var deck_top: Card3D
 var trash_top: Card3D
 var trash_under: Card3D
@@ -317,7 +320,17 @@ func _build_seats() -> void:
 
 func _t_deck_top() -> Transform3D:
 	var h := deck.size() * 0.00028
-	return Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)).scaled(Vector3.ONE * PILE_SCALE), DECK_POS + Vector3(0, h + 0.001, 0))
+	return _t_pile(deck_origin + Vector3(0, h + 0.001, 0), deck_yaw)
+
+
+## Carta de costas, deitada como numa pilha.
+func _t_pile(pos: Vector3, yaw: float) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(PI / 2, yaw, 0)).scaled(Vector3.ONE * PILE_SCALE), pos)
+
+
+## Onde fica o baralho de quem distribui.
+func _dealer_spot(p: int) -> Vector3:
+	return SEAT_DIRS[p] * (0.24 if p == 0 else 0.3) + Vector3(0, TABLE_Y, 0)
 
 
 func _t_trash(layer := 0) -> Transform3D:
@@ -376,7 +389,8 @@ func _update_deck_visual() -> void:
 	if n > 1:
 		var h := n * 0.00028
 		(deck_stack.mesh as BoxMesh).size = Vector3(Card3D.W * PILE_SCALE * 0.97, h, Card3D.H * PILE_SCALE * 0.97)
-		deck_stack.position = DECK_POS + Vector3(0, h * 0.5, 0)
+		deck_stack.position = deck_origin + Vector3(0, h * 0.5, 0)
+		deck_stack.rotation = Vector3(0, deck_yaw, 0)
 	if n > 0:
 		deck_top.global_transform = _t_deck_top()
 
@@ -439,13 +453,25 @@ func _rebuild_hand(p: int) -> void:
 
 
 ## Distância do centro da mesa onde ficam os jogos baixados de cada jogador.
+## Onde aparecem as cartas mostradas (preta/four na distribuição): no meio, à vista de todos.
+func _show_dist(p: int) -> float:
+	return 0.19 if p == 0 else 0.3
+
+
 func _meld_dist(p: int) -> float:
-	return 0.2 if p == 0 else 0.33
+	return 0.35 if p == 0 else 0.37
 
 
 func _t_meld(p: int, k: int, j: int, n: int) -> Transform3D:
-	var sc: float = 1.25 if p == 0 else MELD_SCALE
-	var gap: float = 0.28 if p == 0 else 0.22
+	if p == 0:
+		# Seus jogos ficam perto de você, dos dois lados da mão (o 3º um pouco à frente).
+		var lat: float = [-0.235, 0.235, 0.0][mini(k, 2)]
+		var dist: float = [0.32, 0.32, 0.19][mini(k, 2)]
+		var t0 := _t_seat_table(0, lat + (j - (n - 1) / 2.0) * 0.043 * 1.05, dist, 1.05)
+		t0.origin.y += j * 0.0005
+		return t0
+	var sc: float = MELD_SCALE
+	var gap: float = 0.22
 	var t := _t_seat_table(p, (k - 1) * gap + (j - (n - 1) / 2.0) * 0.05 * sc, _meld_dist(p), sc)
 	t.origin.y += j * 0.0005
 	return t
@@ -611,9 +637,6 @@ func _on_action(a: String) -> void:
 			human_bet("four")
 		"bater":
 			human_bater()
-		"advance":
-			if advance_open:
-				advance_pressed = true
 		"meld":
 			_open_meld_menu()
 		"meld_cancel":
@@ -889,6 +912,9 @@ func _tap(pos: Vector2) -> void:
 			_layout_hand()
 			_update_ui()
 			return
+	if advance_open and trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
+		advance_pressed = true
+		return
 	if phase == Phase.DEAL_WAIT and deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
 		deal_requested.emit()
 	elif phase == Phase.H_DRAW:
@@ -986,6 +1012,14 @@ func start_round() -> void:
 	phase = Phase.BUSY
 	selected = -1
 	taken_from_trash = -1
+	hud.set_message("")
+	_update_ui()
+	# Quem ganhou a rodada anterior (ou o sorteio) é quem dá as cartas.
+	var dealer: int = last_winner if last_winner >= 0 else 0
+	current = dealer
+	await _gather_anim(dealer, tok)
+	if tok != token:
+		return
 	_clear_table_items()
 	var avisos: Array = []
 	for p in players:
@@ -1005,21 +1039,35 @@ func start_round() -> void:
 	four_open = true
 	deck = Rules.new_deck()
 	discard = []
+	deck_origin = _dealer_spot(dealer)
+	deck_yaw = _yaw(dealer)
 	for i in 4:
 		_rebuild_hand(i)
 		_refresh_melds(i)
 	_update_deck_visual()
 	_update_trash_visual()
-	var starter: int = (last_winner + 1) % 4
+	var starter: int = (dealer + 1) % 4
 	flipped_ids.clear()
-	phase = Phase.DEAL_WAIT
-	hud.set_message("Rodada %d — toque em DISTRIBUIR pra dar as cartas" % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
+	var extra := ("  (" + ", ".join(avisos) + ")") if not avisos.is_empty() else ""
+	if not players[dealer].bot:
+		phase = Phase.DEAL_WAIT
+		hud.set_message("Rodada %d — você ganhou, você dá as cartas: toque em DISTRIBUIR%s" % [round_num, extra])
+		_update_ui()
+		await deal_requested
+		if tok != token:
+			return
+	else:
+		hud.set_message("Rodada %d — %s ganhou e vai dar as cartas%s" % [round_num, players[dealer].name, extra])
+		_update_ui()
+		await wait(1.0)
+		if tok != token:
+			return
+	phase = Phase.BUSY
 	_update_ui()
-	await deal_requested
+	await _shuffle_anim(dealer, tok)
 	if tok != token:
 		return
-	phase = Phase.BUSY
-	hud.set_message("Distribuindo 9 cartas pra cada um, no sentido horário...")
+	hud.set_message("%s distribui 9 cartas pra cada um, uma por uma, no sentido horário..." % ("Você" if dealer == 0 else players[dealer].name))
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
@@ -1031,10 +1079,13 @@ func start_round() -> void:
 			_update_deck_visual()
 			var n: int = players[p].hand.size()
 			_fly_deal(p, id, n, tok)
-			await wait(0.045)
+			await wait(0.1)
 			if tok != token:
 				return
-	await wait(0.4)
+	await wait(0.45)
+	if tok != token:
+		return
+	await _deck_to_center(tok)
 	if tok != token:
 		return
 	# Vira uma carta pro lixo
@@ -1051,9 +1102,183 @@ func start_round() -> void:
 	_begin_turn()
 
 
+# ------------------------------------------------------------ recolher, traçar e embaralhar
+
+## Fim de rodada: todas as cartas da mesa e das mãos voltam pra quem vai dar as cartas.
+func _gather_anim(dealer: int, tok: int) -> void:
+	var spot := _dealer_spot(dealer)
+	var yaw := _yaw(dealer)
+	var nodes: Array = []
+	for c in hand_nodes:
+		nodes.append(c)
+	hand_nodes.clear()
+	for i in range(1, 4):
+		for c in (bot_roots[i] as Node3D).get_children():
+			nodes.append(c)
+	for p in 4:
+		for c in meld_nodes[p]:
+			if is_instance_valid(c):
+				nodes.append(c)
+		meld_nodes[p] = []
+	for c in table_items:
+		if is_instance_valid(c):
+			nodes.append(c)
+	table_items.clear()
+	for c in [trash_under, trash_top]:
+		var t3: Card3D = c
+		if t3.visible:
+			var k := Card3D.new(t3.card_id, true)
+			add_child(k)
+			k.global_transform = t3.global_transform
+			nodes.append(k)
+			t3.visible = false
+	if nodes.is_empty() and deck_origin.is_equal_approx(spot):
+		return
+	hud.set_message("Recolhendo as cartas...")
+	var target := _t_pile(spot + Vector3(0, 0.012, 0), yaw)
+	var k := 0
+	for n in nodes:
+		var nd: Node3D = n
+		if nd.get_parent() != self:
+			nd.reparent(self)
+		var tw := create_tween()
+		tw.tween_interval(k * 0.018)
+		tw.tween_property(nd, "global_transform", target, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(nd.queue_free)
+		k += 1
+	if deck.size() > 0:
+		var h := deck.size() * 0.00028
+		var tw := create_tween().set_parallel()
+		tw.tween_property(deck_stack, "position", spot + Vector3(0, h * 0.5, 0), 0.5).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(deck_stack, "rotation", Vector3(0, yaw, 0), 0.5)
+		tw.tween_property(deck_top, "global_transform", _t_pile(spot + Vector3(0, h + 0.001, 0), yaw), 0.5).set_trans(Tween.TRANS_SINE)
+	await wait(0.5 + k * 0.018)
+
+
+func _pile_box(h: float) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	m.mesh = b
+	m.material_override = deck_stack.material_override
+	add_child(m)
+	var back := Card3D.new(-1)
+	m.add_child(back)
+	back.name = "Back"
+	_set_pile_h(m, h)
+	return m
+
+
+func _set_pile_h(m: MeshInstance3D, h: float) -> void:
+	h = maxf(h, 0.0006)
+	(m.mesh as BoxMesh).size = Vector3(Card3D.W * PILE_SCALE * 0.97, h, Card3D.H * PILE_SCALE * 0.97)
+	m.set_meta("h", h)
+	var back: Card3D = m.get_node("Back")
+	back.transform = Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)).scaled(Vector3.ONE * PILE_SCALE), Vector3(0, h * 0.5 + 0.0006, 0))
+
+
+## Posição (centro) de uma pilha de altura h apoiada no ponto base.
+func _pile_at(m: MeshInstance3D, base: Vector3, dur: float, arc := 0.0) -> void:
+	var h: float = m.get_meta("h")
+	m.set_meta("base", base)
+	var to := base + Vector3(0, h * 0.5, 0)
+	var tw := create_tween()
+	if arc > 0.0:
+		var mid := (m.position + to) * 0.5 + Vector3(0, arc, 0)
+		tw.tween_property(m, "position", mid, dur * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(m, "position", to, dur * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	else:
+		tw.tween_property(m, "position", to, dur).set_trans(Tween.TRANS_SINE)
+
+
+## Quem dá as cartas traça (corta) o baralho e embaralha 3 vezes, intercalando as metades.
+## (A animação é só visual: a ordem das cartas já foi sorteada de forma justa em Rules.new_deck.)
+func _shuffle_anim(p: int, tok: int) -> void:
+	var spot := _dealer_spot(p)
+	var yaw := _yaw(p)
+	var dv: Vector3 = SEAT_DIRS[p]
+	var side := Vector3(dv.z, 0, -dv.x)
+	var H := deck.size() * 0.00028
+	deck_stack.visible = false
+	deck_top.visible = false
+	var quem: String = "Você" if p == 0 else players[p].name
+	var a := _pile_box(H * 0.5)
+	var b := _pile_box(H * 0.5)
+	for m in [a, b]:
+		m.rotation.y = yaw
+	a.position = spot + Vector3(0, H * 0.25, 0)
+	b.position = spot + Vector3(0, H * 0.75, 0)
+	hud.set_message("%s traça o baralho..." % quem)
+	# Corte: a metade de cima vai pro lado, a de baixo passa por cima dela.
+	_pile_at(b, spot + side * 0.15, 0.45, 0.07)
+	await wait(0.5)
+	if tok != token:
+		return
+	_pile_at(a, spot + side * 0.15 + Vector3(0, H * 0.5, 0), 0.45, 0.09)
+	await wait(0.55)
+	if tok != token:
+		return
+	hud.set_message("%s embaralha..." % quem)
+	for r in 3:
+		# Divide em duas metades, uma de cada lado
+		_pile_at(a, spot - side * 0.1, 0.3, 0.05)
+		_pile_at(b, spot + side * 0.1, 0.3, 0.03)
+		await wait(0.35)
+		if tok != token:
+			return
+		# Intercala: as cartas caem alternadas no meio
+		var c := _pile_box(0.0006)
+		c.rotation.y = yaw
+		c.position = spot
+		var steps := 14
+		for i in steps:
+			var src: MeshInstance3D = a if (i % 2 == 0) != (randf() < 0.25) else b
+			var hs: float = src.get_meta("h")
+			if hs <= 0.0008:
+				src = b if src == a else a
+				hs = src.get_meta("h")
+			fly(-1, _t_pile(src.position + Vector3(0, hs * 0.5 + 0.002, 0), yaw),
+				_t_pile(spot + Vector3(0, c.get_meta("h") + 0.002, 0), yaw), 0.12)
+			_set_pile_h(src, hs - H / steps)
+			src.position = (src.get_meta("base") as Vector3) + Vector3(0, src.get_meta("h") * 0.5, 0)
+			_set_pile_h(c, c.get_meta("h") + H / steps)
+			c.position = spot + Vector3(0, c.get_meta("h") * 0.5, 0)
+			await wait(0.05)
+			if tok != token:
+				return
+		await wait(0.15)
+		a.queue_free()
+		b.queue_free()
+		# Junta e prepara a próxima embaralhada
+		a = c
+		_set_pile_h(a, H * 0.5)
+		a.position = spot + Vector3(0, H * 0.25, 0)
+		b = _pile_box(H * 0.5)
+		b.rotation.y = yaw
+		b.position = spot + Vector3(0, H * 0.75, 0)
+		if tok != token:
+			return
+	a.queue_free()
+	b.queue_free()
+	_update_deck_visual()
+
+
+## Depois de distribuir, o monte vai pro meio da mesa.
+func _deck_to_center(tok: int) -> void:
+	var h := deck.size() * 0.00028
+	var tw := create_tween().set_parallel()
+	tw.tween_property(deck_stack, "position", DECK_POS + Vector3(0, h * 0.5, 0), 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(deck_stack, "rotation", Vector3.ZERO, 0.45)
+	tw.tween_property(deck_top, "global_transform", _t_pile(DECK_POS + Vector3(0, h + 0.001, 0), 0.0), 0.45).set_trans(Tween.TRANS_SINE)
+	await wait(0.5)
+	deck_origin = DECK_POS
+	deck_yaw = 0.0
+	if tok == token:
+		_update_deck_visual()
+
+
 func _fly_deal(p: int, id: int, n: int, tok: int) -> void:
 	var show_id := id if p == 0 else -1
-	await fly(show_id, _t_deck_top(), _player_target(p, n - 1, n), 0.22)
+	await fly(show_id, _t_deck_top(), _player_target(p, n - 1, n), 0.3)
 	if tok != token:
 		return
 	if p == 0:
@@ -1086,7 +1311,7 @@ func _check_deal_bets(tok: int) -> void:
 		if results.size() > 1:
 			hud.set_message("Mais de um veio com %s na mão! Vale o jogo maior." % kind)
 			for p in results:
-				_show_cards_on_table(p, results[p].cards, 0.0, _meld_dist(p))
+				_show_cards_on_table(p, results[p].cards, 0.0, _show_dist(p))
 			await wait(1.2)
 			if tok != token:
 				return
@@ -1108,7 +1333,7 @@ func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, t
 		players[p].chips += share + (pot % winners.size() if i == 0 else 0)
 		nomes.append(players[p].name)
 		if show:
-			_show_cards_on_table(p, cards[p], 0.0, _meld_dist(p))
+			_show_cards_on_table(p, cards[p], 0.0, _show_dist(p))
 	if kind == "preta":
 		pot_preta = 0
 		preta_open = false
@@ -1492,7 +1717,6 @@ func _win_round(p: int, groups: Array) -> void:
 	var tok := token
 	phase = Phase.ROUND_END
 	advance_open = false
-	hud.show_advance(false)
 	var premio := pot_bate
 	players[p].chips += premio
 	pot_bate = 0
@@ -1592,7 +1816,6 @@ func _standings(winner: int) -> Array:
 func _round_draw() -> void:
 	token += 1
 	advance_open = false
-	hud.show_advance(false)
 	if hunting:
 		hud.toast("Monte acabou!", Color(0.85, 0.5, 1.0))
 		_show_round_end()
@@ -1615,8 +1838,6 @@ func _reset_round_flags() -> void:
 	round_bets = []
 	advance_open = false
 	advance_pressed = false
-	if hud:
-		hud.show_advance(false)
 
 
 # ------------------------------------------------------------ avançar pra bater
@@ -1640,47 +1861,47 @@ func _advance_candidates(d: int) -> Array:
 ## Depois de um descarte: quem bate com a carta pode avançar, fora da vez, e pegar ela.
 ## Retorna true se alguém avançou (a rodada já foi resolvida).
 func _advance_window(d: int, tok: int) -> bool:
-	var cands := _advance_candidates(d)
-	if cands.is_empty():
+	if hunting or discard.is_empty():
 		return false
 	var card: int = discard[-1]
-	var human := -1
-	var bot := -1
-	for p in cands:  # já vem em sentido horário a partir de quem descartou
+	var cands := _advance_candidates(d)
+	# Cada robô que bate com a carta tem um tempo de reação sorteado; o mais rápido avança.
+	var bot_t := INF
+	var bot_p := -1
+	for p in cands:
 		if players[p].bot:
-			if bot < 0:
-				bot = p
-		elif human < 0:
-			human = p
+			var r := randf_range(0.7, ADVANCE_WINDOW)
+			if r < bot_t:
+				bot_t = r
+				bot_p = p
+	# Você pode tentar em qualquer descarte dos outros (sem aviso nenhum: a pausa é sempre igual).
+	var human_try: bool = d != 0 and not players[0].bot
+	if not human_try and bot_p < 0:
+		return false
+	advance_open = human_try
+	advance_pressed = false
 	var winner := -1
-	if human >= 0:
-		phase = Phase.BUSY
-		_update_ui()
-		advance_open = true
-		advance_pressed = false
-		hud.show_advance(true)
-		hud.set_message("O %s te faz bater! Toque em AVANÇAR rápido antes que outro avance!" % Rules.card_name(card))
-		var limit: float = randf_range(1.2, 2.0) if bot >= 0 else 3.0
-		var t := 0.0
-		while t < limit and not advance_pressed:
-			await wait(0.05)
-			if tok != token:
-				return true
-			t += 0.05
-		advance_open = false
-		hud.show_advance(false)
-		if advance_pressed:
-			winner = human
-		elif bot >= 0:
-			winner = bot
-		else:
-			hud.set_message("Você não avançou.")
-			return false
-	else:
-		await wait(0.6)
+	var t := 0.0
+	var limit: float = minf(bot_t, ADVANCE_WINDOW)
+	while t < limit:
+		await wait(0.05)
 		if tok != token:
+			advance_open = false
 			return true
-		winner = bot
+		t += 0.05
+		if advance_pressed:
+			advance_pressed = false
+			if cands.has(0):
+				winner = 0
+				break
+			hud.set_message("Você não bate com %s." % Rules.card_name(card))
+			advance_open = false  # uma tentativa por carta
+	advance_open = false
+	if winner < 0:
+		if bot_p >= 0 and t >= bot_t - 0.001:
+			winner = bot_p
+		else:
+			return false
 	await _do_advance(winner, tok)
 	return true
 

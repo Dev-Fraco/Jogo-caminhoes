@@ -46,7 +46,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]BATE:[/b] ganha a rodada quem formar 3 jogos. Na sua vez você compra (do monte ou do lixo) e fica com 10 cartas: bate com 3 jogos de 3 e descarta a que sobrou, ou com um four + 2 trincas.
 
-[b]AVANÇAR PRA BATER:[/b] se alguém jogou uma carta no lixo e você bate com ela, pode avançar fora da sua vez, pegar a carta e bater. Aparece o botão AVANÇAR PRA BATER! por poucos segundos: seja rápido, os outros também avançam. Se mais de um avançar, vale quem foi mais rápido.
+[b]AVANÇAR PRA BATER:[/b] se alguém jogou uma carta no lixo e você bate com ela, toque na carta do lixo logo depois do descarte: você avança fora da sua vez, pega a carta e bate. Não aparece aviso nenhum, fique de olho! Se não tocar, a vez passa. Os robôs também avançam: vale quem for mais rápido.
 
 [b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
 
@@ -86,7 +86,6 @@ func _ready() -> void:
 	root.add_child(game_ui)
 	_build_top()
 	_build_columns()
-	_build_advance()
 	_build_toast()
 	_build_overlay()
 	set_table_view(false)
@@ -436,33 +435,10 @@ func _build_columns() -> void:
 ## Vista da mesa com zoom: some com os botões de jogo e mostra só zoom e VOLTAR.
 func set_table_view(on: bool) -> void:
 	for k in buttons:
-		if k == "menu" or k == "view" or k == "advance":
+		if k == "menu" or k == "view":
 			continue
 		buttons[k].visible = (k == "zoom_in" or k == "zoom_out") == on
 	buttons["view"].text = "⌂ VOLTAR" if on else "◉ VER MESA"
-
-
-## Botão grande que aparece por poucos segundos quando a carta do lixo te faz bater.
-func _build_advance() -> void:
-	var b := _button("advance", "⚡ AVANÇAR PRA BATER! ⚡", Color(0.92, 0.38, 0.05), Vector2(480, 100), 32)
-	b.set_anchors_preset(Control.PRESET_CENTER)
-	b.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	b.grow_vertical = Control.GROW_DIRECTION_BOTH
-	b.position = Vector2(-240, 30)
-	b.visible = false
-	game_ui.add_child(b)
-	_ui_blockers.append(b)
-
-
-func show_advance(on: bool) -> void:
-	var b: Button = buttons["advance"]
-	b.visible = on
-	b.disabled = false
-	set_glow("advance", on)
-	if on:
-		b.pivot_offset = b.size * 0.5
-		b.scale = Vector2(0.4, 0.4)
-		create_tween().tween_property(b, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_toast() -> void:

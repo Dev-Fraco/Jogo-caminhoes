@@ -41,11 +41,23 @@ static func texture_code(c: int) -> String:
 	return SUIT_CODES[suit(c)] + str(rank(c))
 
 
+static var _rng: RandomNumberGenerator
+
+
+## Baralho justo: Fisher-Yates com gerador aleatório próprio, semeado pelo sistema.
+## Ninguém (nem os robôs) sabe a ordem das cartas; nenhuma mão é "arrumada".
 static func new_deck() -> Array:
+	if _rng == null:
+		_rng = RandomNumberGenerator.new()
+		_rng.randomize()
 	var d: Array = []
 	for i in DECK_SIZE:
 		d.append(i)
-	d.shuffle()
+	for i in range(d.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var tmp: int = d[i]
+		d[i] = d[j]
+		d[j] = tmp
 	return d
 
 
