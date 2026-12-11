@@ -20,6 +20,16 @@ de bordas arredondadas) e gera as 52, colocando as UVs da frente na célula cert
 Cada carta tem valor e naipe de verdade (`Rules.rank` / `Rules.suit`); cartas que você não
 pode ver (mão dos robôs, monte) usam a versão só com o verso.
 
+## Gerar o APK
+1. No Godot 4.3: *Editor → Gerenciar modelos de exportação* → baixar.
+2. *Editor → Configurações do editor → Exportar → Android*: caminho do Android SDK e do Java (JDK 17+).
+3. *Projeto → Exportar* → predefinição **Android** (já configurada em `export_presets.cfg`:
+   pacote `com.flexonix.pretafourbate`, arm64-v8a + armeabi-v7a, paisagem) → *Exportar projeto*.
+   Para versão de loja, use a sua chave de release (keystore) nas opções da predefinição.
+
+As cartas vêm de `assets/models/baralho_cartas.res` (malhas prontas). Se trocar o `card.fbx`,
+gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
+
 ## Controles (só toque)
 - No começo de cada rodada toque em **DISTRIBUIR** (ou no monte): 9 cartas pra cada um, no sentido horário.
 - Toque no **monte** ou no **lixo** na mesa (ou nos botões COMPRAR / PEGAR LIXO) para comprar.
@@ -56,7 +66,7 @@ pode ver (mão dos robôs, monte) usam a versão só com o verso.
 - `scripts/game.gd` — cena 3D, câmera, fluxo das rodadas e dos turnos.
 - `scripts/hud.gd` — HUD de toque.
 - `scripts/card3d.gd` — carta 3D (usa as malhas de `card_models.gd`).
-- `scripts/card_models.gd` — carrega o FBX e monta as 52 cartas + verso.
+- `scripts/card_models.gd` — monta as 52 cartas + verso a partir do FBX (ou carrega o `.res` pronto).
 - `assets/models/card.fbx`, `assets/cards/baralho_atlas.png` — baralho. Fonte do HUD: DejaVu Sans Bold.
   Ao importar, o Godot avisa que não achou "All the Cards Texture.png" ao lado do FBX: pode
   ignorar, o material é trocado pelo atlas no código.

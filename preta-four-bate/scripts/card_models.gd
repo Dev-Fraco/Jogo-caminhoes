@@ -12,6 +12,10 @@ extends RefCounted
 
 const FBX_PATH := "res://assets/models/card.fbx"
 const ATLAS_PATH := "res://assets/cards/baralho_atlas.png"
+## Malhas já prontas (geradas por tools/assar_cartas.gd a partir do FBX). Se existir, o jogo
+## usa direto — mais rápido e não depende de ler a malha de volta da GPU no celular.
+const BAKED_PATH := "res://assets/models/baralho_cartas.res"
+const BACK_ITEM := 52
 const COLS := 13
 const ROWS := 5
 ## linha do atlas -> nosso naipe (0 espadas, 1 copas, 2 ouros, 3 paus)
@@ -22,12 +26,22 @@ static var _back_mesh: ArrayMesh
 static var _mats := {}
 static var _loaded := false
 static var card_size := Vector2.ZERO
+static var force_fbx := false  # usado pela ferramenta que gera o arquivo pronto
 
 
 static func ensure_loaded() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	if not force_fbx and ResourceLoader.exists(BAKED_PATH):
+		var lib: MeshLibrary = load(BAKED_PATH)
+		if lib != null and lib.get_item_list().size() == 53:
+			for id in 52:
+				_meshes[id] = lib.get_item_mesh(id)
+			_back_mesh = lib.get_item_mesh(BACK_ITEM)
+			var aabb := _back_mesh.get_aabb()
+			card_size = Vector2(aabb.size.x, aabb.size.y)
+			return
 	var scene: PackedScene = load(FBX_PATH)
 	var root := scene.instantiate()
 	var template: MeshInstance3D = null
@@ -45,6 +59,23 @@ static func ensure_loaded() -> void:
 	else:
 		_build_from_template(template)
 	root.free()
+
+
+## Salva as 52 cartas + verso prontos num MeshLibrary (rodar tools/assar_cartas.gd).
+static func bake() -> Error:
+	force_fbx = true
+	_loaded = false
+	_meshes.clear()
+	ensure_loaded()
+	var lib := MeshLibrary.new()
+	for id in 52:
+		lib.create_item(id)
+		lib.set_item_name(id, Rules.card_name(id))
+		lib.set_item_mesh(id, _meshes[id])
+	lib.create_item(BACK_ITEM)
+	lib.set_item_name(BACK_ITEM, "verso")
+	lib.set_item_mesh(BACK_ITEM, _back_mesh)
+	return ResourceSaver.save(lib, BAKED_PATH, ResourceSaver.FLAG_COMPRESS)
 
 
 static func mesh_for(id: int) -> Mesh:
