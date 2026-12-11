@@ -38,7 +38,7 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
   pra cima, até a mesa, e solte.
 - Arraste uma carta pro lado pra mudar de lugar no leque. **VIRAR** vira a carta escolhida.
 - **BAIXAR JOGO** acende quando você tem um jogo armado: escolha qual baixar na mesa ou
-  **DEIXAR ESCONDIDO** na mão. **VER MESA** abaixa o leque pra enxergar a mesa.
+  **DEIXAR ESCONDIDO** na mão. **VER MESA** leva a câmera pra cima da mesa (monte, lixo e jogos baixados grandes); **VOLTAR** retorna.
 - **◀ ▶** também mudam a carta escolhida de lugar, **ORGANIZAR** junta os jogos prontos.
 - **PRETA!**, **FOUR!** e **BATI!** acendem e piscam quando você pode usar.
 - Arraste o dedo na tela para olhar em volta. ☰ abre pausa, regras e nova partida.
@@ -52,7 +52,8 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
 - **Baixar ou esconder:** jogo baixado fica na mesa, à vista de todos, e já conta pra bater;
   jogo escondido fica na mão sem ninguém saber. Baixar uma preta ou um four vale como mostrar a aposta.
   Os robôs também escolhem (Chico baixa muito, Zé Bigode quase sempre esconde).
-- **Preta:** sequência toda de espadas ou toda de paus. Ganha quem mostrar primeiro. Se na hora de
+- **Preta:** sequência toda de espadas ou toda de paus, só com cartas puxadas de dentro
+  (distribuídas ou compradas do monte): carta pega do lixo não vale pra preta. Ganha quem mostrar primeiro. Se na hora de
   distribuir mais de um já vier com preta, ganha o jogo maior (preta de 4 > preta de 3, depois a carta
   mais alta); empate divide o pote meio a meio.
 - **Four:** uma carta a mais (10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes). Mesma regra da preta.

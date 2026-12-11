@@ -10,16 +10,21 @@ const ANTE_BATE := 5
 const ANTE_PRETA := 2
 const ANTE_FOUR := 2
 const START_CHIPS := 100
-const DECK_POS := Vector3(-0.1, TABLE_Y, 0.04)
-const TRASH_POS := Vector3(0.1, TABLE_Y, 0.04)
+const DECK_POS := Vector3(-0.13, TABLE_Y, 0.0)
+const TRASH_POS := Vector3(0.13, TABLE_Y, 0.0)
 const HAND_SCALE := 1.5
 const FAN_RADIUS := 0.2
 const HAND_Y_UP := -0.10
-const HAND_Y_DOWN := -0.215
-const MELD_SCALE := 0.8
+const HAND_Y_DOWN := -0.245
+const MELD_SCALE := 1.05
 ## Chance de cada robô baixar um jogo pronto (o resto ele esconde na mão).
 const BOT_MELD_CHANCE := [0.0, 0.6, 0.2, 0.4]
-const PILE_SCALE := 1.4
+const PILE_SCALE := 1.85
+const CAM_POS := Vector3(0, 1.24, 0.8)
+const CAM_LOOK := Vector3(0, TABLE_Y, -0.02)
+## VER MESA: câmera quase de cima, pra ler as cartas da mesa
+const CAM_TOP_POS := Vector3(0, 1.47, 0.24)
+const CAM_TOP_LOOK := Vector3(0, TABLE_Y, -0.04)
 
 enum Phase { MENU, BUSY, DEAL_WAIT, H_DRAW, H_DISCARD, BOT, ROUND_END }
 
@@ -80,7 +85,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.action.connect(_on_action)
 	for i in 4:
-		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "bot": i != 0})
+		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0})
 	_update_deck_visual()
 	_update_trash_visual()
 	_update_ui()
@@ -162,7 +167,7 @@ func _build_world() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 1.5, 0)
 	lamp.light_color = Color(1.0, 0.86, 0.62)
-	lamp.light_energy = 1.7
+	lamp.light_energy = 1.35
 	lamp.omni_range = 5.0
 	lamp.omni_attenuation = 0.8
 	lamp.shadow_enabled = true
@@ -228,7 +233,7 @@ func _build_world() -> void:
 
 func _build_table() -> void:
 	# Mesa de bar de plástico, vermelha
-	var red := _mat(Color(0.62, 0.07, 0.06), 0.55)
+	var red := _mat(Color(0.26, 0.035, 0.03), 0.95)
 	_box(Vector3(TABLE_HALF * 2, 0.025, TABLE_HALF * 2), Vector3(0, TABLE_Y - 0.0125, 0), red)
 	_box(Vector3(TABLE_HALF * 2 - 0.04, 0.07, TABLE_HALF * 2 - 0.04), Vector3(0, TABLE_Y - 0.06, 0), _mat(Color(0.5, 0.05, 0.04), 0.6))
 	for sx in [-1, 1]:
@@ -250,9 +255,9 @@ func _build_table() -> void:
 	add_child(deck_stack)
 	deck_top = Card3D.new(-1)
 	add_child(deck_top)
-	trash_under = Card3D.new(-1)
+	trash_under = Card3D.new(-1, true)
 	add_child(trash_under)
-	trash_top = Card3D.new(-1)
+	trash_top = Card3D.new(-1, true)
 	add_child(trash_top)
 
 
@@ -261,8 +266,8 @@ func _build_camera() -> void:
 	camera.fov = 62
 	camera.near = 0.02
 	add_child(camera)
-	camera.position = Vector3(0, 1.15, 0.86)
-	camera.look_at(Vector3(0, TABLE_Y, 0.02))
+	camera.position = CAM_POS
+	camera.look_at(CAM_LOOK)
 	base_pitch = camera.rotation.x
 	camera.make_current()
 	hand_anchor = Node3D.new()
@@ -346,7 +351,7 @@ func _player_target(p: int, idx: int, n: int) -> Transform3D:
 func _update_deck_visual() -> void:
 	var n := deck.size()
 	if hud != null:
-		hud.set_monte(n)
+		hud.set_monte(n, Rules.card_name(discard[-1]) if discard.size() > 0 else "")
 	deck_stack.visible = n > 1
 	deck_top.visible = n > 0
 	if n > 1:
@@ -367,6 +372,8 @@ func _update_trash_visual() -> void:
 	if n > 1:
 		trash_under.set_card(discard[-2])
 		trash_under.global_transform = _t_trash(0)
+	if hud != null:
+		hud.set_monte(deck.size(), Rules.card_name(discard[-1]) if n > 0 else "")
 
 
 func _layout_hand(animate := true, skip: Node = null) -> void:
@@ -414,12 +421,13 @@ func _rebuild_hand(p: int) -> void:
 
 ## Distância do centro da mesa onde ficam os jogos baixados de cada jogador.
 func _meld_dist(p: int) -> float:
-	return 0.155 if p == 0 else 0.33
+	return 0.2 if p == 0 else 0.33
 
 
 func _t_meld(p: int, k: int, j: int, n: int) -> Transform3D:
-	var sc: float = 1.0 if p == 0 else MELD_SCALE
-	var t := _t_seat_table(p, (k - 1) * 0.21 + (j - (n - 1) / 2.0) * 0.05 * sc, _meld_dist(p), sc)
+	var sc: float = 1.25 if p == 0 else MELD_SCALE
+	var gap: float = 0.28 if p == 0 else 0.22
+	var t := _t_seat_table(p, (k - 1) * gap + (j - (n - 1) / 2.0) * 0.05 * sc, _meld_dist(p), sc)
 	t.origin.y += j * 0.0005
 	return t
 
@@ -433,7 +441,7 @@ func _refresh_melds(p: int) -> void:
 	for k in melds.size():
 		var g: Array = melds[k]
 		for j in g.size():
-			var c := Card3D.new(g[j])
+			var c := Card3D.new(g[j], true)
 			add_child(c)
 			c.global_transform = _t_meld(p, k, j, g.size())
 			meld_nodes[p].append(c)
@@ -460,7 +468,7 @@ func _clear_table_items() -> void:
 func _show_cards_on_table(p: int, cards: Array, lateral: float, dist: float) -> void:
 	var n := cards.size()
 	for k in n:
-		var c := Card3D.new(cards[k])
+		var c := Card3D.new(cards[k], true)
 		add_child(c)
 		var t := _t_seat_table(p, lateral + (k - (n - 1) / 2.0) * 0.06, dist, 1.1)
 		t.origin.y += 0.006 + k * 0.0006
@@ -502,7 +510,7 @@ func _update_ui() -> void:
 
 	var my_turn := phase == Phase.H_DRAW or phase == Phase.H_DISCARD
 	var hand: Array = players[0].hand
-	var has_preta := my_turn and preta_open and not Rules.best_preta(hand).is_empty()
+	var has_preta := my_turn and preta_open and not Rules.best_preta(hand, players[0].from_trash).is_empty()
 	var has_four := my_turn and four_open and not Rules.best_four(hand).is_empty()
 	var can_bate := phase == Phase.H_DISCARD and not Rules.can_bater(hand, _need_groups(0)).is_empty()
 	var can_meld: bool = phase == Phase.H_DISCARD and players[0].melds.size() < 3 and hand.size() > 3 \
@@ -590,10 +598,7 @@ func _on_action(a: String) -> void:
 			hud.hide_overlay()
 			hud.set_message("Jogo escondido na mão. Escolha uma carta pra descartar.")
 		"view":
-			hand_lowered = not hand_lowered
-			var tw := create_tween()
-			tw.tween_property(hand_anchor, "position:y", HAND_Y_DOWN if hand_lowered else HAND_Y_UP, 0.25).set_trans(Tween.TRANS_SINE)
-			hud.buttons["view"].text = "LEVANTAR MÃO" if hand_lowered else "VER MESA"
+			_toggle_table_view()
 		_ when a.begins_with("meld:"):
 			hud.hide_overlay()
 			var i: int = int(a.substr(5))
@@ -652,7 +657,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if dragging:
 			if drag_card != null and is_instance_valid(drag_card) and _can_arrange():
 				_drag_card_to(event.position)
-			else:
+			elif not table_view:
 				drag_card = null
 				cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
 				cam_pitch = clamp(cam_pitch - event.relative.y * 0.0035, -0.35, 0.45)
@@ -723,6 +728,23 @@ func _end_card_drag(pos: Vector2) -> void:
 	_update_ui()
 
 
+var table_view := false
+
+
+## VER MESA: câmera sobe e olha a mesa de cima, a mão abaixa. Tocar de novo volta.
+func _toggle_table_view() -> void:
+	table_view = not table_view
+	hand_lowered = table_view
+	cam_yaw = 0.0
+	cam_pitch = 0.0
+	var target := Transform3D.IDENTITY.translated(CAM_TOP_POS if table_view else CAM_POS)
+	target = target.looking_at(CAM_TOP_LOOK if table_view else CAM_LOOK)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(camera, "transform", target, 0.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(hand_anchor, "position:y", HAND_Y_DOWN if table_view else HAND_Y_UP, 0.3).set_trans(Tween.TRANS_SINE)
+	hud.buttons["view"].text = "VOLTAR" if table_view else "VER MESA"
+
+
 ## Vira a carta escolhida na sua mão (mostra o verso / volta a frente).
 func _flip_selected() -> void:
 	if selected < 0 or selected >= hand_nodes.size():
@@ -769,6 +791,7 @@ func start_match() -> void:
 		p.chips = START_CHIPS
 		p.hand = []
 		p.melds = []
+		p.from_trash = {}
 	deck = []
 	discard = []
 	selected = -1
@@ -851,6 +874,7 @@ func start_round() -> void:
 		p.chips -= need
 		p.hand = []
 		p.melds = []
+		p.from_trash = {}
 	pot_bate += ANTE_BATE * 4
 	pot_preta += ANTE_PRETA * 4
 	pot_four += ANTE_FOUR * 4
@@ -1039,6 +1063,7 @@ func human_draw(from_trash: bool) -> void:
 	if from_trash:
 		id = discard.pop_back()
 		taken_from_trash = id
+		players[0].from_trash[id] = true
 		from = _t_trash(1)
 		_update_trash_visual()
 	else:
@@ -1100,9 +1125,12 @@ func human_bet(kind: String) -> void:
 		return
 	if (kind == "preta" and not preta_open) or (kind == "four" and not four_open):
 		return
-	var b: Dictionary = Rules.best_preta(players[0].hand) if kind == "preta" else Rules.best_four(players[0].hand)
+	var b: Dictionary = Rules.best_preta(players[0].hand, players[0].from_trash) if kind == "preta" else Rules.best_four(players[0].hand)
 	if b.is_empty():
-		hud.set_message("Você não tem %s na mão." % kind)
+		if kind == "preta" and not Rules.best_preta(players[0].hand).is_empty():
+			hud.set_message("Sua preta usa carta pega do lixo: não vale! Só cartas puxadas de dentro.")
+		else:
+			hud.set_message("Você não tem %s na mão." % kind)
 		return
 	var back := phase
 	var tok := token
@@ -1140,7 +1168,7 @@ func _open_meld_menu() -> void:
 	var opts: Array = []
 	for i in meld_choices.size():
 		var g: Array = meld_choices[i]
-		var cor := Color(0.12, 0.12, 0.14) if Rules.is_preta(g) else (Color(0.45, 0.15, 0.55) if g.size() == 4 else Color(0.2, 0.35, 0.55))
+		var cor := Color(0.12, 0.12, 0.14) if Rules.is_valid_preta(g, players[0].from_trash) else (Color(0.45, 0.15, 0.55) if g.size() == 4 else Color(0.2, 0.35, 0.55))
 		opts.append(["meld:%d" % i, _cards_text(g), cor])
 	opts.append(["meld_cancel", "DEIXAR ESCONDIDO", Color(0.35, 0.3, 0.28)])
 	hud.show_overlay("Baixar jogo na mesa?",
@@ -1186,7 +1214,10 @@ func human_meld(cards: Array) -> void:
 
 ## Baixar uma preta ou um four já conta como mostrar a aposta.
 func _meld_bets(p: int, cards: Array, tok: int) -> void:
-	if preta_open and Rules.is_preta(cards):
+	if preta_open and Rules.is_preta(cards) and Rules.uses_trash(cards, players[p].from_trash):
+		hud.set_message("%s baixou uma sequência preta com carta do lixo: não vale como preta." % players[p].name)
+		await wait(1.2)
+	if preta_open and Rules.is_valid_preta(cards, players[p].from_trash):
 		await _award_bet("preta", [p], {p: cards}, false)
 		if tok != token:
 			return
@@ -1224,6 +1255,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		discard.pop_back()
 		_update_trash_visual()
 		took = top
+		players[p].from_trash[top] = true
 		hud.set_message("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
 		await fly(top, _t_trash(1), _player_target(p, hand.size(), hand.size() + 1), 0.35)
 		if tok != token:
@@ -1248,7 +1280,7 @@ func _bot_turn(p: int, tok: int) -> void:
 
 	# Mostra preta / four se tiver
 	if preta_open:
-		var b := Rules.best_preta(hand)
+		var b := Rules.best_preta(hand, players[p].from_trash)
 		if not b.is_empty():
 			await _award_bet("preta", [p], {p: b.cards})
 			if tok != token:

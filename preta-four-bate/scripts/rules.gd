@@ -146,16 +146,32 @@ static func idx_to_cards(hand: Array, idx: Array) -> Array:
 
 
 ## Melhor jogo de preta da mão (quadra de preta vale mais que trinca; depois a carta mais alta).
+## A preta só vale com cartas "de dentro" (distribuídas ou compradas do monte): cartas
+## pegas do lixo ficam em `from_trash` e não podem entrar na preta.
 ## Retorna {} se não tiver. Campos: cards, valor.
-static func best_preta(hand: Array) -> Dictionary:
+static func best_preta(hand: Array, from_trash: Dictionary = {}) -> Dictionary:
 	var best := {}
 	for g in all_groups(hand):
 		if not g.preta:
+			continue
+		if uses_trash(idx_to_cards(hand, g.idx), from_trash):
 			continue
 		var valor: int = g.size * 100 + g.top
 		if best.is_empty() or valor > best.valor:
 			best = {"cards": idx_to_cards(hand, g.idx), "valor": valor}
 	return best
+
+
+static func uses_trash(cards: Array, from_trash: Dictionary) -> bool:
+	for c in cards:
+		if from_trash.has(c):
+			return true
+	return false
+
+
+## Preta válida pra aposta: sequência preta sem nenhuma carta pega do lixo.
+static func is_valid_preta(cards: Array, from_trash: Dictionary = {}) -> bool:
+	return is_preta(cards) and not uses_trash(cards, from_trash)
 
 
 ## Melhor four (4 cartas: quadra de mesmo valor com 4 naipes ou sequência de 4 do mesmo naipe).

@@ -48,6 +48,8 @@ func _init() -> void:
 	var p := Rules.best_preta(mao)
 	ok(not p.is_empty() and p.valor == 305, "acha a preta 3 4 5")
 	ok(Rules.best_four(mao).is_empty(), "sem four")
+	ok(Rules.best_preta(mao, {c(0, 4): true}).is_empty(), "preta com carta pega do lixo não vale")
+	ok(not Rules.best_preta(mao, {c(1, 9): true}).is_empty(), "carta do lixo fora da preta não atrapalha")
 
 	var mao4 := [c(0, 10), c(0, 11), c(0, 12), c(0, 13), c(1, 9), c(2, 9), c(3, 9), c(1, 5), c(1, 6), c(1, 7)]
 	ok(not Rules.can_bater(mao4).is_empty() and Rules.can_bater(mao4).discard == -1, "bate com four + 2 trincas (10 cartas)")

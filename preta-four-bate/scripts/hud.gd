@@ -22,6 +22,7 @@ var _ui_blockers: Array = []
 var _font: Font
 var _pots_text := ""
 var _monte := 0
+var _lixo := ""
 
 const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
@@ -38,7 +39,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
 
-[b]PRETA:[/b] aposta separada. Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
+[b]PRETA:[/b] aposta separada. Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). A preta só vale com cartas puxadas de dentro (as distribuídas e as compradas do monte): carta pega do lixo não serve pra preta. Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
 
 [b]FOUR:[/b] aposta separada. É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Mesma regra da preta para quem mostra primeiro e para empate.
 
@@ -54,7 +55,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 • VIRAR vira a carta escolhida na sua mão.
 • Arraste o dedo na tela para olhar em volta.
 • BAIXAR JOGO acende quando você tem um jogo armado.
-• VER MESA abaixa o leque pra enxergar a mesa.
+• VER MESA leva a câmera pra cima da mesa pra ler as cartas; VOLTAR retorna.
 • Quando acender, toque em PRETA!, FOUR! ou BATI!"""
 
 
@@ -330,13 +331,15 @@ func set_pots(bate: int, preta: int, four: int, preta_open: bool, four_open: boo
 
 
 ## Cartas no monte (o jogo usa 2 baralhos = 104 cartas).
-func set_monte(n: int) -> void:
+func set_monte(n: int, lixo := "") -> void:
 	_monte = n
+	_lixo = lixo
 	_render_pots()
 
 
 func _render_pots() -> void:
-	pots_label.text = "[center]%s   |   Monte: [color=#9fd3ff]%d[/color]/%d[/center]" % [_pots_text, _monte, Rules.DECK_SIZE]
+	var lx := ("   |   Lixo: [color=#ffffff]%s[/color]" % _lixo) if _lixo != "" else ""
+	pots_label.text = "[center]%s\nMonte: [color=#9fd3ff]%d[/color]/%d%s[/center]" % [_pots_text, _monte, Rules.DECK_SIZE, lx]
 
 
 func set_players(names: Array, chips: Array, counts: Array, current: int) -> void:
