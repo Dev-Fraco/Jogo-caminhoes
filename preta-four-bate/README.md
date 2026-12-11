@@ -66,10 +66,19 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
 - **Four:** uma carta a mais (10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes). Mesma regra da preta.
 - Sentido horário. Começa quem está depois de quem ganhou a rodada anterior. Na primeira rodada cada um
   puxa uma carta: a mais alta é considerada a "ganhadora" e o próximo começa.
-- Apostas por rodada: 5 fichas no Bate, 2 na Preta e 2 no Four. Pote de preta/four sem ganhador acumula.
-  Se o monte acabar, o lixo é embaralhado; se não der mais, a rodada termina sem ganhador.
+- **Milho:** as apostas são em grãos de milho. Toda rodada cada um põe 3 grãos no Bate e 1 no Four
+  (sem ganhador, o pote acumula).
+- **Preta casada:** antes de dar as cartas aparece "Apostar no jogo de preta?". Quem aposta casa 3 grãos;
+  quem mostrar a preta primeiro leva todo o milho casado. Só quem casou pode ganhar a preta. Precisa de
+  pelo menos 2 casando; se ninguém fizer a preta, o milho volta pra quem casou.
+- **Quem dá as cartas:** quem ganhou a rodada recolhe, traça, embaralha e distribui uma por uma.
+- **Jogo limpo:** o baralho é sorteado com Fisher-Yates (`Rules.new_deck`) e os robôs só veem as cartas
+  deles. `tests/test_justica.gd` confere que nenhum lugar da mesa é favorecido.
 
 ## Estrutura
+- `scripts/perfil.gd` — perfil salvo no aparelho (nickname, ID aleatório, partidas, milho).
+- `scripts/loja.gd` — loja de milho (grátis por enquanto; pronta pra ligar o Google Play Billing).
+- `scripts/menu_principal.gd` — menu principal: nickname na primeira vez, perfil, loja e jogar.
 - `scripts/rules.gd` — regras puras (grupos, preta, four, bater) e a IA dos robôs.
 - `scripts/game.gd` — cena 3D, câmera, fluxo das rodadas e dos turnos.
 - `scripts/hud.gd` — HUD de toque.

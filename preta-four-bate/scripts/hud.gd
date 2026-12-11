@@ -11,6 +11,8 @@ const C_GREEN := Color(0.45, 0.95, 0.55)
 const AVATAR_CORES := [Color(0.2, 0.55, 0.85), Color(0.85, 0.45, 0.15), Color(0.55, 0.3, 0.75), Color(0.2, 0.6, 0.4)]
 
 var root: Control
+var menu_aberto := false  # menu principal na tela: o HUD do jogo fica escondido
+const MILHO := "res://assets/ui/milho.png"
 var game_ui: Control  # tudo do jogo; some quando abre uma janela
 var summary_box: VBoxContainer
 var overlay_scroll: ScrollContainer
@@ -52,13 +54,19 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
 
-[b]PRETA:[/b] aposta separada. Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). A preta só vale com cartas puxadas de dentro (as distribuídas e as compradas do monte): carta pega do lixo não serve pra preta. Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
+[b]PRETA:[/b] aposta casada por fora (veja abaixo). Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). A preta só vale com cartas puxadas de dentro (as distribuídas e as compradas do monte): carta pega do lixo não serve pra preta. Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
 
-[b]FOUR:[/b] aposta separada. É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Mesma regra da preta para quem mostra primeiro e para empate.
+[b]FOUR:[/b] aposta de todos (1 grão cada). É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Mesma regra da preta para quem mostra primeiro e para empate.
 
 [b]Ordem:[/b] as cartas giram no sentido horário. Começa sempre quem está depois de quem ganhou a rodada anterior. Na primeira rodada, cada um puxa uma carta: quem puxar a mais alta é o 'ganhador' e o próximo começa.
 
-[b]Apostas:[/b] toda rodada cada um põe 5 fichas no Bate, 2 na Preta e 2 no Four. Se ninguém fizer preta ou four, o pote acumula pra próxima rodada.
+[b]Apostas (grãos de milho):[/b] toda rodada cada um põe 3 grãos no Bate e 1 no Four. Se ninguém bater ou ninguém fizer o four, o pote fica pra próxima rodada.
+
+[b]Preta casada:[/b] a preta é apostada por fora. Antes de dar as cartas aparece "Apostar no jogo de preta?": quem aposta casa 3 grãos, e quem mostrar a preta primeiro leva todo o milho casado. Só quem casou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou (e precisa de pelo menos 2 casando).
+
+[b]Quem dá as cartas:[/b] quem ganhou a rodada recolhe as cartas, traça, embaralha e distribui uma por uma; começa quem está depois dele.
+
+[b]Jogo limpo:[/b] o baralho é embaralhado de verdade (sorteio justo), e os robôs só enxergam as cartas deles, igual a você.
 
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
@@ -373,8 +381,12 @@ func _pot_badge(key: String, title: String, col: Color) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(v)
 	v.add_child(_label(title, 13, col, 3))
+	var vr := _hbox(3)
+	vr.alignment = BoxContainer.ALIGNMENT_CENTER
+	vr.add_child(milho_icon(20))
 	var val := _label("0", 24, C_GOLD)
-	v.add_child(val)
+	vr.add_child(val)
+	v.add_child(vr)
 	pot_values[key] = val
 	pot_panels[key] = p
 	return p
@@ -584,7 +596,17 @@ func _open_overlay(opts: Array) -> void:
 
 func hide_overlay() -> void:
 	overlay.visible = false
-	game_ui.visible = true
+	game_ui.visible = not menu_aberto
+
+
+func milho_icon(tam: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(MILHO)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(tam, tam)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 # ------------------------------------------------------------------ resumo da rodada
@@ -706,10 +728,12 @@ func show_summary(title: String, sub: String, groups: Array, faixas: Array, plac
 			C_GREEN if d > 0 else (Color(1.0, 0.45, 0.4) if d < 0 else Color(0.7, 0.7, 0.7)), 3)
 		dl.custom_minimum_size = Vector2(52, 0)
 		h.add_child(dl)
-		var cl := _label("● %d" % pl.chips, 18, C_GOLD)
-		cl.custom_minimum_size = Vector2(76, 0)
-		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		h.add_child(cl)
+		var cb := _hbox(3)
+		cb.custom_minimum_size = Vector2(84, 0)
+		cb.alignment = BoxContainer.ALIGNMENT_END
+		cb.add_child(milho_icon(22))
+		cb.add_child(_label("%d" % pl.chips, 18, C_GOLD))
+		h.add_child(cb)
 		sec[1].add_child(row)
 
 	if footer != "":
@@ -727,15 +751,15 @@ func set_message(t: String) -> void:
 	msg_panel.visible = t != ""
 
 
-func set_pots(bate: int, preta: int, four: int, preta_open: bool, four_open: bool) -> void:
+func set_pots(bate: int, preta: int, four: int, preta_open: bool, four_open: bool, preta_fechada := "SAIU") -> void:
 	_set_pot("bate", bate, true)
-	_set_pot("preta", preta, preta_open)
+	_set_pot("preta", preta, preta_open, preta_fechada)
 	_set_pot("four", four, four_open)
 
 
-func _set_pot(key: String, v: int, open: bool) -> void:
+func _set_pot(key: String, v: int, open: bool, fechado := "SAIU") -> void:
 	var l: Label = pot_values[key]
-	var txt := str(v) if open else "SAIU"
+	var txt := str(v) if open else fechado
 	if l.text != txt:
 		l.text = txt
 		l.pivot_offset = l.size * 0.5
@@ -745,6 +769,7 @@ func _set_pot(key: String, v: int, open: bool) -> void:
 	l.add_theme_font_size_override("font_size", 24 if open else 18)
 	l.add_theme_color_override("font_color", C_GOLD if open else Color(0.6, 0.6, 0.6))
 	(pot_panels[key] as Control).modulate = Color.WHITE if open else Color(1, 1, 1, 0.6)
+	(l.get_parent().get_child(0) as Control).visible = open
 
 
 ## Cartas no monte (o jogo usa 2 baralhos = 104 cartas).
@@ -759,7 +784,7 @@ func set_players(names: Array, chips: Array, counts: Array, current: int) -> voi
 		var nome: String = names[i]
 		(tag.name as Label).text = nome
 		(tag.avatar as Label).text = nome.substr(0, 1)
-		(tag.info as RichTextLabel).text = "[color=#ffd24d]● %d[/color]  [color=#bbbbbb]%d cartas[/color]" % [chips[i], counts[i]]
+		(tag.info as RichTextLabel).text = "[img=15x15]%s[/img][color=#ffd24d]%d[/color]  [color=#bbbbbb]%d cartas[/color]" % [MILHO, chips[i], counts[i]]
 		var sb: StyleBoxFlat = tag.sb
 		var atual := i == current
 		sb.border_color = C_GREEN if atual else Color(1, 1, 1, 0.12)

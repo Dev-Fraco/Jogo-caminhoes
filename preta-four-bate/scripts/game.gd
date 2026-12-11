@@ -6,10 +6,11 @@ const NAMES := ["Você", "Chico", "Zé Bigode", "Raimundo"]
 const SEAT_DIRS := [Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(1, 0, 0)]
 const TABLE_Y := 0.74
 const TABLE_HALF := 0.45
-const ANTE_BATE := 5
-const ANTE_PRETA := 2
-const ANTE_FOUR := 2
-const START_CHIPS := 100
+const ANTE_BATE := 3  # grãos de milho de cada um pro Bate
+const ANTE_FOUR := 1  # grão de cada um pro Four
+const PRETA_BET := 3  # a preta é casada por fora: só entra quem quer
+const BOT_MILHO := 60  # milho dos robôs no começo da partida
+const START_CHIPS := BOT_MILHO
 const DECK_POS := Vector3(-0.13, TABLE_Y, 0.0)
 const TRASH_POS := Vector3(0.16, TABLE_Y, 0.0)
 const ADVANCE_WINDOW := 1.4  # tempo, depois de cada descarte, pra tocar na carta do lixo e avançar
@@ -45,6 +46,10 @@ var pot_bate := 0
 var pot_preta := 0
 var pot_four := 0
 var preta_open := true
+var preta_bettors: Array = []  # quem casou a preta nesta rodada
+var perfil: Perfil
+var menu: MenuPrincipal
+signal preta_answer(sim: bool)
 var four_open := true
 var phase := Phase.MENU
 var selected := -1
@@ -100,12 +105,144 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 	hud.action.connect(_on_action)
+	perfil = Perfil.carregar()
 	for i in 4:
 		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0, "chips_start": START_CHIPS})
+	players[0].chips = perfil.milho
+	menu = MenuPrincipal.new()
+	menu.setup(hud, perfil)
+	add_child(menu)
+	menu.jogar.connect(_on_menu_jogar)
+	menu.regras.connect(func(): hud.show_rules("back_menu"))
+	menu.loja_fechada.connect(_apos_loja)
 	_update_deck_visual()
 	_update_trash_visual()
 	_update_ui()
-	_show_start_menu()
+	_open_main_menu()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_sync_perfil()
+
+
+## Seu milho vai pro perfil salvo no aparelho.
+func _sync_perfil() -> void:
+	if perfil == null or players.is_empty() or players[0].bot:
+		return
+	perfil.milho = players[0].chips
+	perfil.salvar()
+
+
+func _open_main_menu() -> void:
+	_sync_perfil()
+	token += 1
+	phase = Phase.MENU
+	get_tree().paused = false
+	hud.hide_overlay()
+	hud.set_message("")
+	if table_view:
+		_toggle_table_view()
+	for l in bot_labels:
+		if l:
+			(l as Node3D).visible = false
+	menu.mostrar()
+
+
+func _on_menu_jogar() -> void:
+	players[0].name = perfil.nick if perfil.tem_nick() else NAMES[0]
+	players[0].chips = perfil.milho
+	menu.esconder()
+	if players[0].chips < ANTE_BATE + ANTE_FOUR:
+		menu.mostrar_loja(true)
+		hud.toast("Pegue milho pra jogar!", Color(1.0, 0.75, 0.25))
+		return
+	start_match()
+
+
+func _apos_loja() -> void:
+	players[0].chips = perfil.milho
+	if phase == Phase.MENU:
+		start_match()
+	else:
+		hud.hide_overlay()
+		start_round()
+
+
+## Sem milho pra próxima rodada: loja ou menu.
+func _sem_milho() -> void:
+	phase = Phase.ROUND_END
+	_update_ui()
+	hud.show_overlay("Seu milho acabou!",
+		"[center]Você precisa de pelo menos [b]%d grãos[/b] pra entrar na rodada (Bate %d + Four %d).\n\nPasse na loja de milho: por enquanto é de graça![/center]" % [ANTE_BATE + ANTE_FOUR, ANTE_BATE, ANTE_FOUR],
+		[["loja_jogo", "LOJA DE MILHO", Color(0.85, 0.55, 0.1)], ["main_menu", "MENU PRINCIPAL", Color(0.36, 0.3, 0.26)]], 150.0)
+
+
+## Antes de dar as cartas: quem quer casar a preta?
+func _ask_preta(tok: int) -> void:
+	preta_bettors = []
+	pot_preta = 0
+	preta_open = false
+	var quer := {}
+	for p in 4:
+		quer[p] = players[p].chips >= PRETA_BET and randf() < 0.7
+	if not players[0].bot:
+		quer[0] = false
+		if players[0].chips >= PRETA_BET:
+			hud.show_overlay("Apostar no jogo de preta?",
+				"[center]Quem apostar casa [b][color=#ffd24d]%d grãos de milho[/color][/b].\nQuem mostrar a preta primeiro leva [b]todo o milho casado[/b].\n\nSó quem apostou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou.[/center]" % PRETA_BET,
+				[["preta_sim", "APOSTAR %d GRÃOS" % PRETA_BET, Color(0.16, 0.16, 0.2)], ["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
+			quer[0] = await preta_answer
+			if tok != token:
+				return
+	var nomes: Array = []
+	for p in 4:
+		if quer[p]:
+			preta_bettors.append(p)
+			players[p].chips -= PRETA_BET
+			nomes.append(players[p].name)
+	if preta_bettors.size() >= 2:
+		pot_preta = PRETA_BET * preta_bettors.size()
+		preta_open = true
+		hud.set_message("Casaram a preta: %s (%d grãos)" % [", ".join(nomes), pot_preta])
+	else:
+		for p in preta_bettors:
+			players[p].chips += PRETA_BET
+		if preta_bettors.size() == 1:
+			hud.set_message("Só %s quis casar a preta: sem preta nesta rodada." % nomes[0])
+		else:
+			hud.set_message("Ninguém casou a preta nesta rodada.")
+		preta_bettors = []
+	_sync_perfil()
+	_update_ui()
+	await wait(1.6)
+
+
+## Fim da rodada: se a preta casada não saiu, o milho volta pra quem casou.
+func _settle_preta() -> bool:
+	if not preta_open or pot_preta <= 0:
+		return false
+	for p in preta_bettors:
+		players[p].chips += PRETA_BET
+	pot_preta = 0
+	preta_open = false
+	return true
+
+
+## Conta a rodada no perfil (partidas jogadas/ganhas, pretas e fours).
+func _registrar_rodada() -> void:
+	if players[0].bot:
+		return
+	perfil.partidas += 1
+	if round_winner == 0:
+		perfil.ganhas += 1
+	for b in round_bets:
+		if (b[1] as Array).has(0):
+			if b[0] == "preta":
+				perfil.pretas += 1
+			else:
+				perfil.fours += 1
+	_sync_perfil()
 
 
 # =================================================================== cenário
@@ -538,7 +675,11 @@ func wait(t: float) -> void:
 # =================================================================== UI
 
 func _update_ui() -> void:
-	hud.set_pots(pot_bate, pot_preta, pot_four, preta_open, four_open)
+	var preta_saiu := false
+	for b in round_bets:
+		if b[0] == "preta":
+			preta_saiu = true
+	hud.set_pots(pot_bate, pot_preta, pot_four, preta_open, four_open, "SAIU" if preta_saiu else "—")
 	var names: Array = []
 	var chips: Array = []
 	var counts: Array = []
@@ -555,7 +696,7 @@ func _update_ui() -> void:
 
 	var my_turn := phase == Phase.H_DRAW or phase == Phase.H_DISCARD
 	var hand: Array = players[0].hand
-	var has_preta := my_turn and preta_open and not Rules.best_preta(hand, players[0].from_trash).is_empty()
+	var has_preta := my_turn and preta_open and preta_bettors.has(0) and not Rules.best_preta(hand, players[0].from_trash).is_empty()
 	var has_four := my_turn and four_open and not Rules.best_four(hand).is_empty()
 	var can_bate := phase == Phase.H_DISCARD and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
 	var can_meld: bool = phase == Phase.H_DISCARD and not hunting and players[0].melds.size() < 3 and hand.size() > 3 \
@@ -582,30 +723,29 @@ func _update_ui() -> void:
 	hud.buttons["deck"].text = "DISTRIBUIR\nCARTAS" if phase == Phase.DEAL_WAIT else "COMPRAR\nMONTE"
 
 
-func _show_start_menu() -> void:
-	hud.show_overlay("Preta, Four e Bate",
-		"[center]O tradicional jogo de baralho do Ceará.\n\nVocê contra Chico, Zé Bigode e Raimundo numa mesa de bar.\nForme 3 jogos para [b]bater[/b], e fique de olho na [b]preta[/b] e no [b]four[/b]!\n\nCada um começa com %d fichas.[/center]" % START_CHIPS,
-		[["start", "JOGAR", Color(0.15, 0.5, 0.25)], ["rules_start", "REGRAS", Color(0.3, 0.28, 0.26)]], 260.0)
-
-
 func _show_pause_menu() -> void:
 	get_tree().paused = true
 	hud.show_overlay("Pausa", "[center]Rodada %d[/center]" % round_num,
 		[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
-		["new", "NOVA PARTIDA", Color(0.6, 0.2, 0.15)]], 60.0)
+		["main_menu", "MENU PRINCIPAL", Color(0.6, 0.2, 0.15)]], 60.0)
 
 
 func _on_action(a: String) -> void:
 	match a:
 		"menu":
-			if phase == Phase.MENU:
-				_show_start_menu()
-			else:
+			if phase != Phase.MENU:
 				_show_pause_menu()
-		"rules_start":
-			hud.show_rules("back_start")
-		"back_start":
-			_show_start_menu()
+		"main_menu":
+			_open_main_menu()
+		"back_menu":
+			hud.hide_overlay()
+		"loja_jogo":
+			hud.hide_overlay()
+			_sync_perfil()
+			menu.mostrar_loja(true)
+		"preta_sim", "preta_nao":
+			hud.hide_overlay()
+			preta_answer.emit(a == "preta_sim")
 		"rules_pause":
 			hud.show_rules("back_pause")
 		"back_pause":
@@ -682,6 +822,8 @@ func _move_selected(dir: int) -> void:
 # =================================================================== toque
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu != null and menu.visible:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			touches[event.index] = event.position
@@ -934,11 +1076,17 @@ func start_match() -> void:
 	pot_bate = 0
 	pot_preta = 0
 	pot_four = 0
+	menu.esconder()
+	for l in bot_labels:
+		if l:
+			(l as Node3D).visible = true
 	for p in players:
-		p.chips = START_CHIPS
+		p.chips = BOT_MILHO
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
+	if not players[0].bot:
+		players[0].chips = perfil.milho
 	deck = []
 	discard = []
 	selected = -1
@@ -1005,6 +1153,9 @@ func _draw_for_start(tok: int) -> int:
 
 
 func start_round() -> void:
+	if not players[0].bot and players[0].chips < ANTE_BATE + ANTE_FOUR:
+		_sem_milho()
+		return
 	token += 1
 	var tok := token
 	round_num += 1
@@ -1023,20 +1174,22 @@ func start_round() -> void:
 	_clear_table_items()
 	var avisos: Array = []
 	for p in players:
-		var need := ANTE_BATE + ANTE_PRETA + ANTE_FOUR
-		if p.chips < need:
-			p.chips += START_CHIPS
-			avisos.append("%s pegou mais %d fichas" % [p.name, START_CHIPS])
+		var need := ANTE_BATE + ANTE_FOUR
+		if p.chips < need and p.bot:
+			p.chips += BOT_MILHO
+			avisos.append("%s pegou mais %d grãos" % [p.name, BOT_MILHO])
 		p.chips_start = p.chips
 		p.chips -= need
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
 	pot_bate += ANTE_BATE * 4
-	pot_preta += ANTE_PRETA * 4
 	pot_four += ANTE_FOUR * 4
-	preta_open = true
+	pot_preta = 0
+	preta_open = false
+	preta_bettors = []
 	four_open = true
+	_sync_perfil()
 	deck = Rules.new_deck()
 	discard = []
 	deck_origin = _dealer_spot(dealer)
@@ -1049,6 +1202,10 @@ func start_round() -> void:
 	var starter: int = (dealer + 1) % 4
 	flipped_ids.clear()
 	var extra := ("  (" + ", ".join(avisos) + ")") if not avisos.is_empty() else ""
+	_update_ui()
+	await _ask_preta(tok)
+	if tok != token:
+		return
 	if not players[dealer].bot:
 		phase = Phase.DEAL_WAIT
 		hud.set_message("Rodada %d — você ganhou, você dá as cartas: toque em DISTRIBUIR%s" % [round_num, extra])
@@ -1296,6 +1453,10 @@ func _check_deal_bets(tok: int) -> void:
 	for kind in ["preta", "four"]:
 		var results := {}
 		for p in 4:
+			if kind == "preta" and not (preta_open and preta_bettors.has(p)):
+				continue
+			if kind == "four" and not four_open:
+				continue
 			var b: Dictionary = Rules.best_preta(players[p].hand) if kind == "preta" else Rules.best_four(players[p].hand)
 			if not b.is_empty():
 				results[p] = b
@@ -1344,10 +1505,10 @@ func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, t
 	var cor := Color(0.95, 0.95, 0.95) if kind == "preta" else Color(0.85, 0.5, 1.0)
 	if winners.size() > 1:
 		hud.toast("%s Empate!" % titulo, cor)
-		hud.set_message("%s empataram no %s e dividem %d fichas" % [" e ".join(nomes), kind, pot])
+		hud.set_message("%s empataram no %s e dividem %d grãos" % [" e ".join(nomes), kind, pot])
 	else:
 		hud.toast("%s %s" % [titulo, nomes[0]], cor)
-		hud.set_message("%s mostrou %s e ganhou %d fichas: %s" % [nomes[0], kind, pot, _cards_text(cards[winners[0]])])
+		hud.set_message("%s mostrou %s e ganhou %d grãos: %s" % [nomes[0], kind, pot, _cards_text(cards[winners[0]])])
 	_update_ui()
 	await wait(2.2)
 	_clear_table_items()
@@ -1486,6 +1647,9 @@ func human_bet(kind: String) -> void:
 		return
 	if (kind == "preta" and not preta_open) or (kind == "four" and not four_open):
 		return
+	if kind == "preta" and not preta_bettors.has(0):
+		hud.set_message("Você não casou a preta nesta rodada.")
+		return
 	var b: Dictionary = Rules.best_preta(players[0].hand, players[0].from_trash) if kind == "preta" else Rules.best_four(players[0].hand)
 	if b.is_empty():
 		if kind == "preta" and not Rules.best_preta(players[0].hand).is_empty():
@@ -1578,10 +1742,11 @@ func human_meld(cards: Array) -> void:
 
 ## Baixar uma preta ou um four já conta como mostrar a aposta.
 func _meld_bets(p: int, cards: Array, tok: int) -> void:
-	if preta_open and Rules.is_preta(cards) and Rules.uses_trash(cards, players[p].from_trash):
+	var casou: bool = preta_bettors.has(p)
+	if preta_open and casou and Rules.is_preta(cards) and Rules.uses_trash(cards, players[p].from_trash):
 		hud.set_message("%s baixou uma sequência preta com carta do lixo: não vale como preta." % players[p].name)
 		await wait(1.2)
-	if preta_open and Rules.is_valid_preta(cards, players[p].from_trash):
+	if preta_open and casou and Rules.is_valid_preta(cards, players[p].from_trash):
 		await _award_bet("preta", [p], {p: cards}, false)
 		if tok != token:
 			return
@@ -1643,7 +1808,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		return
 
 	# Mostra preta / four se tiver
-	if preta_open:
+	if preta_open and preta_bettors.has(p):
 		var b := Rules.best_preta(hand, players[p].from_trash)
 		if not b.is_empty():
 			await _award_bet("preta", [p], {p: b.cards})
@@ -1792,13 +1957,14 @@ func _show_round_end() -> void:
 			"text": "%s  +%d" % [" e ".join(nomes), b[3]]})
 	if four_open:
 		faixas.append({"title": "★ FOUR", "color": Color(0.82, 0.55, 1.0), "cards": [],
-			"text": "Ninguém fez: %d fichas ficam pra próxima" % pot_four})
-	if preta_open:
+			"text": "Ninguém fez: %d grãos ficam pra próxima" % pot_four})
+	if _settle_preta():
 		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [],
-			"text": "Ninguém fez: %d fichas ficam pra próxima" % pot_preta})
+			"text": "Ninguém fez: o milho casado voltou pra quem apostou"})
+	_registrar_rodada()
 	hud.set_message("")
 	hud.show_summary("Você bateu!" if p == 0 else "%s bateu!" % players[p].name,
-		"Levou %d fichas do Bate · Rodada %d" % [round_premio, round_num],
+		"Levou %d grãos do Bate · Rodada %d" % [round_premio, round_num],
 		round_groups, faixas, _standings(p),
 		"Próxima rodada começa com %s" % players[(p + 1) % 4].name,
 		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
@@ -1821,10 +1987,15 @@ func _round_draw() -> void:
 		_show_round_end()
 		return
 	phase = Phase.ROUND_END
+	var faixas: Array = [{"title": "BATE", "color": Color(0.95, 0.65, 0.15), "cards": [],
+			"text": "%d grãos ficam pra próxima rodada" % pot_bate}]
+	if _settle_preta():
+		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [],
+			"text": "Ninguém fez: o milho casado voltou pra quem apostou"})
+	_registrar_rodada()
 	_update_ui()
 	hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d" % round_num, [],
-		[{"title": "BATE", "color": Color(0.95, 0.65, 0.15), "cards": [],
-			"text": "%d fichas ficam pra próxima rodada" % pot_bate}],
+		faixas,
 		_standings(-1), "Próxima rodada começa com %s" % players[(last_winner + 1) % 4].name if last_winner >= 0 else "",
 		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
 
@@ -1942,5 +2113,5 @@ func _do_advance(w: int, tok: int) -> void:
 func _chips_text() -> String:
 	var t := ""
 	for pl in players:
-		t += "%s: [color=#ffd24d]%d[/color] fichas\n" % [pl.name, pl.chips]
+		t += "%s: [color=#ffd24d]%d[/color] grãos\n" % [pl.name, pl.chips]
 	return t
