@@ -38,7 +38,7 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
   pra cima, até a mesa, e solte.
 - Arraste uma carta pro lado pra mudar de lugar no leque. **VIRAR** vira a carta escolhida.
 - **BAIXAR JOGO** acende quando você tem um jogo armado: escolha qual baixar na mesa ou
-  **DEIXAR ESCONDIDO** na mão. **VER MESA** leva a câmera pra cima da mesa (monte, lixo e jogos baixados grandes); **VOLTAR** retorna.
+  **DEIXAR ESCONDIDO** na mão. **VER MESA** dá zoom na mesa: arraste pra mover, **+ / −** ou pinça com dois dedos pra aproximar, toque numa carta da mesa pra chegar bem perto; **VOLTAR** retorna.
 - **◀ ▶** também mudam a carta escolhida de lugar, **ORGANIZAR** junta os jogos prontos.
 - **PRETA!**, **FOUR!** e **BATI!** acendem e piscam quando você pode usar.
 - Arraste o dedo na tela para olhar em volta. ☰ abre pausa, regras e nova partida.

@@ -599,6 +599,10 @@ func _on_action(a: String) -> void:
 			hud.set_message("Jogo escondido na mão. Escolha uma carta pra descartar.")
 		"view":
 			_toggle_table_view()
+		"zoom_in":
+			_table_zoom(0.7)
+		"zoom_out":
+			_table_zoom(1.0 / 0.7)
 		_ when a.begins_with("meld:"):
 			hud.hide_overlay()
 			var i: int = int(a.substr(5))
@@ -635,6 +639,25 @@ func _move_selected(dir: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			touches[event.index] = event.position
+		else:
+			touches.erase(event.index)
+	elif event is InputEventScreenDrag:
+		if table_view and touches.size() >= 2 and touches.has(event.index):
+			# pinça: muda o zoom conforme a distância entre os dois dedos
+			var ks: Array = touches.keys()
+			var other: Vector2 = touches[ks[0] if ks[0] != event.index else ks[1]]
+			var before: float = (touches[event.index] as Vector2).distance_to(other)
+			var after: float = event.position.distance_to(other)
+			touches[event.index] = event.position
+			dragging = true
+			if before > 1.0 and after > 1.0:
+				_table_zoom(before / after, 0.0)
+			return
+		if touches.has(event.index):
+			touches[event.index] = event.position
+	if event is InputEventScreenTouch:
+		if event.pressed:
 			if touch_index == -1 and not hud.is_point_on_ui(event.position):
 				touch_index = event.index
 				touch_start = event.position
@@ -657,7 +680,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if dragging:
 			if drag_card != null and is_instance_valid(drag_card) and _can_arrange():
 				_drag_card_to(event.position)
-			elif not table_view:
+			elif table_view:
+				var k := _meters_per_px()
+				tv_center -= event.relative * k
+				_apply_table_cam()
+			else:
 				drag_card = null
 				cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
 				cam_pitch = clamp(cam_pitch - event.relative.y * 0.0035, -0.35, 0.45)
@@ -667,7 +694,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Pode mexer nas cartas da mão agora? (não durante animações de compra/distribuição)
 func _can_arrange() -> bool:
 	return phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.ROUND_END] \
-			and hand_nodes.size() == players[0].hand.size() and not get_tree().paused
+			and hand_nodes.size() == players[0].hand.size() and not get_tree().paused and not table_view
 
 
 func _hand_index_at(pos: Vector2) -> int:
@@ -729,20 +756,85 @@ func _end_card_drag(pos: Vector2) -> void:
 
 
 var table_view := false
+var tv_center := Vector2.ZERO  # (x, z) do ponto da mesa no centro da tela
+var tv_height := TV_MAX_H  # altura da câmera acima da mesa
+var touches := {}  # dedos na tela (pra pinça)
+const TV_MAX_H := 0.7  # mesa inteira na tela (abaixo da luminária)
+const TV_MIN_H := 0.2  # bem de perto
+const TV_CARD_H := 0.3  # altura ao tocar numa carta
 
 
-## VER MESA: câmera sobe e olha a mesa de cima, a mão abaixa. Tocar de novo volta.
+## VER MESA: câmera vai pra cima da mesa olhando reto pra baixo (zoom), a mão sai da frente.
 func _toggle_table_view() -> void:
 	table_view = not table_view
-	hand_lowered = table_view
 	cam_yaw = 0.0
 	cam_pitch = 0.0
-	var target := Transform3D.IDENTITY.translated(CAM_TOP_POS if table_view else CAM_POS)
-	target = target.looking_at(CAM_TOP_LOOK if table_view else CAM_LOOK)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(camera, "transform", target, 0.4).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(hand_anchor, "position:y", HAND_Y_DOWN if table_view else HAND_Y_UP, 0.3).set_trans(Tween.TRANS_SINE)
-	hud.buttons["view"].text = "VOLTAR" if table_view else "VER MESA"
+	hud.set_table_view(table_view)
+	if table_view:
+		tv_center = Vector2.ZERO
+		tv_height = TV_MAX_H
+		hand_anchor.visible = false
+		_apply_table_cam(0.45)
+		hud.set_message("Arraste pra mover • + / − ou pinça pra zoom • toque numa carta pra aproximar")
+	else:
+		var tw := create_tween()
+		tw.tween_property(camera, "transform", Transform3D.IDENTITY.translated(CAM_POS).looking_at(CAM_LOOK), 0.4).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func(): hand_anchor.visible = true)
+		_update_ui()
+
+
+func _table_cam_transform() -> Transform3D:
+	var pos := Vector3(tv_center.x, TABLE_Y + tv_height, tv_center.y)
+	# olhando pra baixo, com o seu lado da mesa embaixo da tela
+	return Transform3D.IDENTITY.translated(pos).looking_at(pos + Vector3.DOWN, Vector3.FORWARD)
+
+
+func _apply_table_cam(anim := 0.0) -> void:
+	var lim := 0.5 - tv_height * 0.35  # perto: pode andar mais; longe: fica centralizado
+	tv_center = tv_center.clamp(Vector2(-lim, -lim), Vector2(lim, lim))
+	var t := _table_cam_transform()
+	if anim > 0.0:
+		var tw := create_tween()
+		tw.tween_property(camera, "transform", t, anim).set_trans(Tween.TRANS_SINE)
+	else:
+		camera.transform = t
+
+
+func _table_zoom(factor: float, anim := 0.2) -> void:
+	tv_height = clamp(tv_height * factor, TV_MIN_H, TV_MAX_H)
+	_apply_table_cam(anim)
+
+
+## Quantos metros da mesa cabem em 1 pixel da tela, na altura atual.
+func _meters_per_px() -> float:
+	return 2.0 * tv_height * tan(deg_to_rad(camera.fov) * 0.5) / get_viewport().get_visible_rect().size.y
+
+
+## Toque numa carta da mesa na vista de zoom: aproxima nela.
+func _table_tap(pos: Vector2) -> void:
+	var o := camera.project_ray_origin(pos)
+	var d := camera.project_ray_normal(pos)
+	var cands: Array = [deck_top, trash_top]
+	cands.append_array(table_items)
+	for m in meld_nodes:
+		cands.append_array(m)
+	var best: Card3D = null
+	var best_t := INF
+	for c in cands:
+		if c is Card3D and is_instance_valid(c):
+			var t: float = c.ray_hit(o, d, 1.1)
+			if t > 0.0 and t < best_t:
+				best_t = t
+				best = c
+	if best != null:
+		tv_center = Vector2(best.global_position.x, best.global_position.z)
+		tv_height = TV_CARD_H if tv_height > TV_CARD_H + 0.01 else TV_MAX_H
+		if best.card_id >= 0 and best != deck_top:
+			hud.set_message("%s" % Rules.card_name(best.card_id))
+	else:
+		tv_center = Vector2.ZERO
+		tv_height = TV_MAX_H
+	_apply_table_cam(0.3)
 
 
 ## Vira a carta escolhida na sua mão (mostra o verso / volta a frente).
@@ -759,6 +851,9 @@ func _flip_selected() -> void:
 
 func _tap(pos: Vector2) -> void:
 	if phase == Phase.MENU or get_tree().paused:
+		return
+	if table_view:
+		_table_tap(pos)
 		return
 	var o := camera.project_ray_origin(pos)
 	var d := camera.project_ray_normal(pos)

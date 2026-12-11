@@ -55,7 +55,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 • VIRAR vira a carta escolhida na sua mão.
 • Arraste o dedo na tela para olhar em volta.
 • BAIXAR JOGO acende quando você tem um jogo armado.
-• VER MESA leva a câmera pra cima da mesa pra ler as cartas; VOLTAR retorna.
+• VER MESA dá zoom na mesa: arraste pra mover, + / − ou pinça com dois dedos pra aproximar, toque numa carta da mesa pra chegar bem perto. VOLTAR retorna.
 • Quando acender, toque em PRETA!, FOUR! ou BATI!"""
 
 
@@ -71,6 +71,7 @@ func _ready() -> void:
 	_build_columns()
 	_build_toast()
 	_build_overlay()
+	set_table_view(false)
 
 
 # ------------------------------------------------------------------ tema
@@ -222,12 +223,23 @@ func _build_columns() -> void:
 		_ui_blockers.append(b)
 
 	var right := _column(false)
-	for b in [_button("view", "VER MESA", Color(0.3, 0.28, 0.26), Vector2(200, 54), 18),
+	for b in [_button("zoom_in", "+  ZOOM", Color(0.2, 0.4, 0.3), Vector2(200, 70), 24),
+			_button("zoom_out", "−  ZOOM", Color(0.2, 0.4, 0.3), Vector2(200, 70), 24),
+			_button("view", "VER MESA", Color(0.3, 0.28, 0.26), Vector2(200, 54), 18),
 			_button("meld", "BAIXAR JOGO", Color(0.2, 0.35, 0.55), Vector2(200, 70), 22),_button("deck", "COMPRAR\nMONTE", Color(0.12, 0.35, 0.6), Vector2(200, 80), 22),
 			_button("trash", "PEGAR\nLIXO", Color(0.15, 0.45, 0.3), Vector2(200, 80), 22),
 			_button("discard", "DESCARTAR", Color(0.65, 0.15, 0.15), Vector2(200, 80), 23)]:
 		right.add_child(b)
 		_ui_blockers.append(b)
+
+
+## Vista da mesa com zoom: some com os botões de jogo e mostra só zoom e VOLTAR.
+func set_table_view(on: bool) -> void:
+	for k in buttons:
+		if k == "menu" or k == "view":
+			continue
+		buttons[k].visible = (k == "zoom_in" or k == "zoom_out") == on
+	buttons["view"].text = "VOLTAR" if on else "VER MESA"
 
 
 func _build_toast() -> void:
