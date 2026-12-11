@@ -86,6 +86,7 @@ var meld_nodes: Array = [[], [], [], []]
 var meld_choices: Array = []
 var hand_lowered := false
 var hud: Hud
+var lamp_luz: OmniLight3D
 var font: Font
 
 var base_pitch := 0.0
@@ -111,6 +112,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.action.connect(_on_action)
 	perfil = Perfil.carregar()
+	aplicar_graficos()
 	for i in 4:
 		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0, "chips_start": START_CHIPS})
 	players[0].chips = perfil.milho
@@ -124,6 +126,15 @@ func _ready() -> void:
 	_update_trash_visual()
 	_update_ui()
 	_open_main_menu()
+
+
+## Gráficos leves (padrão no celular): sem sombra e sem anti-serrilhado.
+## Alguns celulares (GPU PowerVR, ex.: LG K12) ficam com a mesa toda preta com eles ligados.
+func aplicar_graficos() -> void:
+	var bonito: bool = perfil != null and perfil.graficos_bonitos
+	get_viewport().msaa_3d = Viewport.MSAA_2X if bonito else Viewport.MSAA_DISABLED
+	if lamp_luz:
+		lamp_luz.shadow_enabled = bonito
 
 
 func _notification(what: int) -> void:
@@ -368,7 +379,8 @@ func _build_world() -> void:
 	lamp.light_energy = 1.35
 	lamp.omni_range = 5.0
 	lamp.omni_attenuation = 0.8
-	lamp.shadow_enabled = true
+	lamp.shadow_enabled = false  # ligada em aplicar_graficos() se o aparelho aguenta
+	lamp_luz = lamp
 	add_child(lamp)
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, 2.2, -2.8)

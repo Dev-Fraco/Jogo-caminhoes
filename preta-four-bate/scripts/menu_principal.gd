@@ -18,14 +18,14 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "1.7"
+const VERSAO := "1.7.1"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
 		"texto": "Que bom ter você no bar! Tome aqui uns grãos de milho pra começar a casar umas pretas."},
 	{"id": "jogo_limpo", "titulo": "Jogo limpo, sem trapaça", "presente": 0,
 		"texto": "O baralho é sorteado de forma justa e os robôs só enxergam as cartas deles. Antes de dar as cartas aparece o código do baralho; no fim da rodada, VER BARALHO mostra a ordem completa das cartas pra você conferir."},
-	{"id": "novidades_17", "titulo": "Novidades da versão " + VERSAO, "presente": 10,
+	{"id": "novidades_17", "titulo": "Novidades da versão 1.7", "presente": 10,
 		"texto": "Menu novo do bar, avatares, nível e conquistas, ranking da mesa, roleta do dia com milho grátis, configurações e esta caixa de mensagens."},
 ]
 
@@ -768,6 +768,12 @@ func _tela_config() -> void:
 			perfil.vibrar = k == 1
 			if perfil.vibrar:
 				Input.vibrate_handheld(120))
+	_opcao(c, "Gráficos", "Leve: sem sombras. Use se a mesa ficar preta ou o celular travar.",
+		["LEVE", "BONITO"], 1 if perfil.graficos_bonitos else 0, func(k):
+			perfil.graficos_bonitos = k == 1
+			var g := get_parent()
+			if g and g.has_method("aplicar_graficos"):
+				g.aplicar_graficos())
 	_opcao(c, "Tela sempre acesa", "A tela não apaga enquanto você joga.",
 		["NÃO", "SIM"], 1 if perfil.tela_acesa else 0, func(k):
 			perfil.tela_acesa = k == 1
