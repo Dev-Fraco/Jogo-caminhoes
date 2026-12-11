@@ -11,7 +11,9 @@ const ANTE_PRETA := 2
 const ANTE_FOUR := 2
 const START_CHIPS := 100
 const DECK_POS := Vector3(-0.13, TABLE_Y, 0.0)
-const TRASH_POS := Vector3(0.13, TABLE_Y, 0.0)
+const TRASH_POS := Vector3(0.16, TABLE_Y, 0.0)
+const TRASH_SCALE := 2.5  # carta do lixo bem maior que o monte, pra ler número e naipe
+const TRASH_TILT := 0.5  # a carta de cima do lixo fica inclinada pra você (rad)
 const HAND_SCALE := 1.5
 const FAN_RADIUS := 0.2
 const HAND_Y_UP := -0.10
@@ -53,6 +55,7 @@ var round_winner := -1
 var round_premio := 0
 var round_groups: Array = []
 var four_text := ""
+var round_bets: Array = []  # [tipo, vencedores, cartas, fichas] de preta/four desta rodada
 var advance_open := false
 var advance_pressed := false
 
@@ -95,7 +98,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.action.connect(_on_action)
 	for i in 4:
-		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0})
+		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "melds": [], "from_trash": {}, "bot": i != 0, "chips_start": START_CHIPS})
 	_update_deck_visual()
 	_update_trash_visual()
 	_update_ui()
@@ -318,7 +321,13 @@ func _t_deck_top() -> Transform3D:
 
 
 func _t_trash(layer := 0) -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(-PI / 2, 0.08 * layer, 0)).scaled(Vector3.ONE * PILE_SCALE), TRASH_POS + Vector3(0, 0.002 + layer * 0.0008, 0))
+	if layer == 0:
+		return Transform3D(Basis.from_euler(Vector3(-PI / 2, -0.12, 0)).scaled(Vector3.ONE * TRASH_SCALE), TRASH_POS + Vector3(0, 0.002, 0))
+	# A de cima fica de pé, apoiada e inclinada pro seu lado, virada um pouco pra você.
+	var yaw := atan2(-TRASH_POS.x, CAM_POS.z - TRASH_POS.z) * 0.6
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2 + TRASH_TILT)
+	var lift := Card3D.H * TRASH_SCALE * 0.5 * sin(TRASH_TILT) + 0.004
+	return Transform3D(b.scaled(Vector3.ONE * TRASH_SCALE), TRASH_POS + Vector3(0, lift, 0))
 
 
 ## Carta virada pra cima na mesa, na frente do jogador i.
@@ -515,7 +524,7 @@ func _update_ui() -> void:
 	hud.set_players(names, chips, counts, show_cur)
 	for i in range(1, 4):
 		var l: Label3D = bot_labels[i]
-		l.text = "%s\n%d fichas" % [players[i].name, players[i].chips]
+		l.text = players[i].name
 		l.modulate = Color(0.5, 1.0, 0.6) if i == show_cur else Color(1, 1, 1)
 
 	var my_turn := phase == Phase.H_DRAW or phase == Phase.H_DISCARD
@@ -984,6 +993,7 @@ func start_round() -> void:
 		if p.chips < need:
 			p.chips += START_CHIPS
 			avisos.append("%s pegou mais %d fichas" % [p.name, START_CHIPS])
+		p.chips_start = p.chips
 		p.chips -= need
 		p.hand = []
 		p.melds = []
@@ -1090,6 +1100,7 @@ func _check_deal_bets(tok: int) -> void:
 
 func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, tok := -1) -> void:
 	var pot := pot_preta if kind == "preta" else pot_four
+	round_bets.append([kind, winners.duplicate(), cards[winners[0]], pot])
 	var share: int = pot / winners.size()
 	var nomes: Array = []
 	for i in winners.size():
@@ -1546,18 +1557,36 @@ func _show_round_end() -> void:
 	hunting = false
 	_update_ui()
 	var p := round_winner
-	var txt := "[center][b]%s[/b] bateu e levou [color=#ffd24d]%d fichas[/color]!\n\n" % [players[p].name, round_premio]
-	for g in round_groups:
-		txt += _cards_text(g) + "\n"
-	if four_text != "":
-		txt += "\n[color=#d98cff]FOUR:[/color] %s\n" % four_text
-	elif four_open:
-		txt += "\n[color=#d98cff]Ninguém fez o four:[/color] o pote do four (%d) fica pra próxima.\n" % pot_four
-	txt += "\n" + _chips_text()
-	txt += "\nPróxima rodada começa com [b]%s[/b].[/center]" % players[(p + 1) % 4].name
+	var faixas: Array = []
+	for b in round_bets:
+		var nomes: Array = []
+		for w in b[1]:
+			nomes.append(players[w].name)
+		var cor := Color(0.92, 0.92, 0.96) if b[0] == "preta" else Color(0.82, 0.55, 1.0)
+		var titulo := "♠ PRETA" if b[0] == "preta" else "★ FOUR"
+		faixas.append({"title": titulo, "color": cor, "cards": b[2],
+			"text": "%s  +%d" % [" e ".join(nomes), b[3]]})
+	if four_open:
+		faixas.append({"title": "★ FOUR", "color": Color(0.82, 0.55, 1.0), "cards": [],
+			"text": "Ninguém fez: %d fichas ficam pra próxima" % pot_four})
+	if preta_open:
+		faixas.append({"title": "♠ PRETA", "color": Color(0.92, 0.92, 0.96), "cards": [],
+			"text": "Ninguém fez: %d fichas ficam pra próxima" % pot_preta})
 	hud.set_message("")
-	hud.show_overlay("Você bateu!" if p == 0 else "%s bateu!" % players[p].name, txt,
-		[["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 360.0)
+	hud.show_summary("Você bateu!" if p == 0 else "%s bateu!" % players[p].name,
+		"Levou %d fichas do Bate · Rodada %d" % [round_premio, round_num],
+		round_groups, faixas, _standings(p),
+		"Próxima rodada começa com %s" % players[(p + 1) % 4].name,
+		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
+
+
+func _standings(winner: int) -> Array:
+	var out: Array = []
+	for i in 4:
+		var pl: Dictionary = players[i]
+		out.append({"name": pl.name, "chips": pl.chips, "idx": i, "win": i == winner,
+			"delta": pl.chips - int(pl.get("chips_start", pl.chips))})
+	return out
 
 
 func _round_draw() -> void:
@@ -1570,8 +1599,11 @@ func _round_draw() -> void:
 		return
 	phase = Phase.ROUND_END
 	_update_ui()
-	var txt := "[center]O monte acabou e ninguém bateu.\nO pote do Bate ([color=#ffd24d]%d[/color]) fica pra próxima.\n\n%s[/center]" % [pot_bate, _chips_text()]
-	hud.show_overlay("Ninguém bateu", txt, [["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 260.0)
+	hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d" % round_num, [],
+		[{"title": "BATE", "color": Color(0.95, 0.65, 0.15), "cards": [],
+			"text": "%d fichas ficam pra próxima rodada" % pot_bate}],
+		_standings(-1), "Próxima rodada começa com %s" % players[(last_winner + 1) % 4].name if last_winner >= 0 else "",
+		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
 
 
 func _reset_round_flags() -> void:
@@ -1580,6 +1612,7 @@ func _reset_round_flags() -> void:
 	round_premio = 0
 	round_groups = []
 	four_text = ""
+	round_bets = []
 	advance_open = false
 	advance_pressed = false
 	if hud:
