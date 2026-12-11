@@ -156,6 +156,7 @@ func _open_main_menu() -> void:
 
 func _on_menu_jogar() -> void:
 	players[0].name = perfil.nick if perfil.tem_nick() else NAMES[0]
+	_atualizar_avatares()
 	players[0].chips = perfil.milho
 	menu.esconder()
 	if players[0].chips < ANTE_BATE + ANTE_FOUR:
@@ -163,6 +164,19 @@ func _on_menu_jogar() -> void:
 		hud.toast("Pegue milho pra jogar!", Color(1.0, 0.75, 0.25))
 		return
 	start_match()
+
+
+func _atualizar_avatares() -> void:
+	hud.avatares = [Perfil.avatar_tex(perfil.avatar)]
+	for i in range(1, 4):
+		hud.avatares.append(Perfil.avatar_tex(Perfil.AVATAR_BOT.get(NAMES[i], i)))
+	DisplayServer.screen_set_keep_on(perfil.tela_acesa)
+	_update_ui()
+
+
+## Robôs mais rápidos nas configurações.
+func _bot_vel() -> float:
+	return 0.5 if perfil != null and perfil.bot_rapido else 1.0
 
 
 func _apos_loja() -> void:
@@ -265,6 +279,8 @@ func _registrar_rodada() -> void:
 	perfil.partidas += 1
 	if round_winner == 0:
 		perfil.ganhas += 1
+	for i in range(1, 4):
+		perfil.registrar_bot(NAMES[i], round_winner == i)
 	for b in round_bets:
 		if (b[1] as Array).has(0):
 			if b[0] == "preta":
@@ -1812,7 +1828,7 @@ func _bot_meld(p: int, cards: Array, tok: int) -> void:
 
 
 func _bot_turn(p: int, tok: int) -> void:
-	await wait(randf_range(0.7, 1.1))
+	await wait(randf_range(0.7, 1.1) * _bot_vel())
 	if tok != token:
 		return
 	var hand: Array = players[p].hand
@@ -1841,7 +1857,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		hand.append(id)
 	_rebuild_hand(p)
 	_update_ui()
-	await wait(randf_range(0.5, 0.9))
+	await wait(randf_range(0.5, 0.9) * _bot_vel())
 	if tok != token:
 		return
 
@@ -1931,6 +1947,8 @@ func _win_round(p: int, groups: Array) -> void:
 	_rebuild_hand(p)
 	_refresh_melds(p)
 	hud.toast("BATEU! %s" % players[p].name, Color(1.0, 0.75, 0.2))
+	if perfil.vibrar:
+		Input.vibrate_handheld(300)
 	last_winner = p
 	round_winner = p
 	round_premio = premio

@@ -15,6 +15,21 @@ var pretas := 0
 var fours := 0
 var milho := MILHO_INICIAL
 var criado_em := ""
+var avatar := 0
+var bots := {}  # nome -> {partidas, ganhas}: pro ranking da mesa
+var roleta_dia := ""  # último dia em que girou a roleta
+var presentes := {}  # id da mensagem -> true quando já resgatou
+var lidas := {}  # id da mensagem -> true quando já abriu
+# configurações
+var bot_rapido := false
+var vibrar := true
+var tela_acesa := true
+
+const AVATARES := [
+	"res://assets/ui/avatar_0.png", "res://assets/ui/avatar_1.png", "res://assets/ui/avatar_2.png",
+	"res://assets/ui/avatar_3.png", "res://assets/ui/avatar_4.png",
+]
+const AVATAR_BOT := {"Chico": 1, "Zé Bigode": 3, "Raimundo": 4}
 
 
 static func carregar() -> Perfil:
@@ -29,6 +44,14 @@ static func carregar() -> Perfil:
 		p.fours = cfg.get_value("stats", "fours", 0)
 		p.milho = cfg.get_value("carteira", "milho", MILHO_INICIAL)
 		p.criado_em = cfg.get_value("perfil", "criado_em", "")
+		p.avatar = cfg.get_value("perfil", "avatar", 0)
+		p.bots = cfg.get_value("stats", "bots", {})
+		p.roleta_dia = cfg.get_value("extras", "roleta_dia", "")
+		p.presentes = cfg.get_value("extras", "presentes", {})
+		p.lidas = cfg.get_value("extras", "lidas", {})
+		p.bot_rapido = cfg.get_value("config", "bot_rapido", false)
+		p.vibrar = cfg.get_value("config", "vibrar", true)
+		p.tela_acesa = cfg.get_value("config", "tela_acesa", true)
 	if p.id == "":
 		p.id = novo_id()
 	return p
@@ -48,6 +71,14 @@ func salvar() -> void:
 	cfg.set_value("stats", "pretas", pretas)
 	cfg.set_value("stats", "fours", fours)
 	cfg.set_value("carteira", "milho", milho)
+	cfg.set_value("perfil", "avatar", avatar)
+	cfg.set_value("stats", "bots", bots)
+	cfg.set_value("extras", "roleta_dia", roleta_dia)
+	cfg.set_value("extras", "presentes", presentes)
+	cfg.set_value("extras", "lidas", lidas)
+	cfg.set_value("config", "bot_rapido", bot_rapido)
+	cfg.set_value("config", "vibrar", vibrar)
+	cfg.set_value("config", "tela_acesa", tela_acesa)
 	cfg.save(PATH)
 
 
@@ -70,3 +101,65 @@ static func limpar_nick(t: String) -> String:
 
 func taxa_vitorias() -> float:
 	return 0.0 if partidas == 0 else 100.0 * ganhas / partidas
+
+
+## Experiência: cada partida jogada dá 10, ganhar dá mais 40, preta e four 20 cada.
+func xp() -> int:
+	return partidas * 10 + ganhas * 40 + pretas * 20 + fours * 20
+
+
+func nivel() -> int:
+	return 1 + xp() / 100
+
+
+func xp_no_nivel() -> int:
+	return xp() % 100
+
+
+static func avatar_tex(i: int) -> Texture2D:
+	return load(AVATARES[clampi(i, 0, AVATARES.size() - 1)])
+
+
+func conquistas() -> Array:
+	return [
+		["Primeira batida", "Bata uma vez", ganhas >= 1],
+		["Batedor", "Bata 10 vezes", ganhas >= 10],
+		["Preta na mão", "Ganhe uma preta", pretas >= 1],
+		["Four!", "Ganhe um four", fours >= 1],
+		["Freguês da casa", "Jogue 50 partidas", partidas >= 50],
+		["Veterano", "Chegue ao nível 5", nivel() >= 5],
+	]
+
+
+func registrar_bot(nome: String, ganhou: bool) -> void:
+	var b: Dictionary = bots.get(nome, {"partidas": 0, "ganhas": 0})
+	b.partidas = int(b.partidas) + 1
+	if ganhou:
+		b.ganhas = int(b.ganhas) + 1
+	bots[nome] = b
+
+
+static func hoje() -> String:
+	return Time.get_date_string_from_system()
+
+
+func pode_girar() -> bool:
+	return roleta_dia != hoje()
+
+
+## Apaga tudo e começa do zero (ID novo).
+func apagar() -> void:
+	nick = ""
+	id = novo_id()
+	partidas = 0
+	ganhas = 0
+	pretas = 0
+	fours = 0
+	milho = MILHO_INICIAL
+	criado_em = ""
+	avatar = 0
+	bots = {}
+	roleta_dia = ""
+	presentes = {}
+	lidas = {}
+	salvar()

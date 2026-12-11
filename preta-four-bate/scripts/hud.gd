@@ -26,6 +26,7 @@ var pot_values := {}  # "bate"/"preta"/"four" -> Label
 var pot_panels := {}
 var monte_label: Label
 var lixo_label: Label
+var avatares: Array = []  # foto de cada jogador nas etiquetas de cima
 var player_tags: Array = []  # [{panel, name, info, avatar}]
 var overlay: Control
 var overlay_panel: PanelContainer
@@ -345,8 +346,14 @@ func _player_tag(i: int) -> Control:
 	ab.content_margin_top = 0
 	ab.content_margin_bottom = 0
 	av.add_theme_stylebox_override("panel", ab)
+	av.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	var al := _label("?", 20)
 	av.add_child(al)
+	var at := TextureRect.new()
+	at.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	at.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	at.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	av.add_child(at)
 	h.add_child(av)
 	var v := _vbox(0)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -364,7 +371,7 @@ func _player_tag(i: int) -> Control:
 	info.add_theme_font_size_override("bold_font_size", 14)
 	v.add_child(nl)
 	v.add_child(info)
-	player_tags.append({"panel": p, "name": nl, "info": info, "avatar": al, "sb": sb})
+	player_tags.append({"panel": p, "name": nl, "info": info, "avatar": al, "foto": at, "sb": sb})
 	return p
 
 
@@ -793,6 +800,7 @@ func set_players(names: Array, chips: Array, counts: Array, current: int) -> voi
 		var nome: String = names[i]
 		(tag.name as Label).text = nome
 		(tag.avatar as Label).text = nome.substr(0, 1)
+		(tag.foto as TextureRect).texture = avatares[i] if i < avatares.size() else null
 		(tag.info as RichTextLabel).text = "[img=15x15]%s[/img][color=#ffd24d]%d[/color]  [color=#bbbbbb]%d cartas[/color]" % [MILHO, chips[i], counts[i]]
 		var sb: StyleBoxFlat = tag.sb
 		var atual := i == current
