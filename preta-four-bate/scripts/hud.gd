@@ -37,6 +37,10 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]BATE:[/b] ganha a rodada quem formar 3 jogos. Na sua vez você compra (do monte ou do lixo) e fica com 10 cartas: bate com 3 jogos de 3 e descarta a que sobrou, ou com um four + 2 trincas.
 
+[b]AVANÇAR PRA BATER:[/b] se alguém jogou uma carta no lixo e você bate com ela, pode avançar fora da sua vez, pegar a carta e bater. Aparece o botão AVANÇAR PRA BATER! por poucos segundos: seja rápido, os outros também avançam. Se mais de um avançar, vale quem foi mais rápido.
+
+[b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
+
 [b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
 
 [b]PRETA:[/b] aposta separada. Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). A preta só vale com cartas puxadas de dentro (as distribuídas e as compradas do monte): carta pega do lixo não serve pra preta. Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
@@ -69,6 +73,7 @@ func _ready() -> void:
 	add_child(root)
 	_build_top()
 	_build_columns()
+	_build_advance()
 	_build_toast()
 	_build_overlay()
 	set_table_view(false)
@@ -236,10 +241,29 @@ func _build_columns() -> void:
 ## Vista da mesa com zoom: some com os botões de jogo e mostra só zoom e VOLTAR.
 func set_table_view(on: bool) -> void:
 	for k in buttons:
-		if k == "menu" or k == "view":
+		if k == "menu" or k == "view" or k == "advance":
 			continue
 		buttons[k].visible = (k == "zoom_in" or k == "zoom_out") == on
 	buttons["view"].text = "VOLTAR" if on else "VER MESA"
+
+
+## Botão grande que aparece por poucos segundos quando a carta do lixo te faz bater.
+func _build_advance() -> void:
+	var b := _button("advance", "AVANÇAR PRA BATER!", Color(0.85, 0.35, 0.05), Vector2(440, 96), 34)
+	b.set_anchors_preset(Control.PRESET_CENTER)
+	b.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	b.grow_vertical = Control.GROW_DIRECTION_BOTH
+	b.position = Vector2(-220, 40)
+	b.visible = false
+	root.add_child(b)
+	_ui_blockers.append(b)
+
+
+func show_advance(on: bool) -> void:
+	var b: Button = buttons["advance"]
+	b.visible = on
+	b.disabled = false
+	set_glow("advance", on)
 
 
 func _build_toast() -> void:

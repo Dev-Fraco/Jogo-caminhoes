@@ -49,6 +49,12 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
   J=11, Q=12, K=13, A=14 e também 1 (vale A23 e QKA; KA2 não vale).
 - **Bate:** na sua vez você compra (fica com 10) e bate com 3 jogos de 3, descartando a que sobra,
   ou com um four + 2 trincas (usa as 10).
+- **Avançar pra bater:** se alguém joga no lixo uma carta com que você bate, você pode avançar fora da vez,
+  pegar a carta e bater. Aparece o botão AVANÇAR PRA BATER! por alguns segundos; os robôs também avançam
+  (com um tempinho de reação), então vale quem for mais rápido.
+- **Caça ao four:** se alguém bate e o four ainda não saiu, quem bateu leva o pote do Bate e os outros
+  continuam puxando e descartando até alguém fazer o four. Na caça o lixo não é reembaralhado: se o monte
+  acabar, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
 - **Baixar ou esconder:** jogo baixado fica na mesa, à vista de todos, e já conta pra bater;
   jogo escondido fica na mão sem ninguém saber. Baixar uma preta ou um four vale como mostrar a aposta.
   Os robôs também escolhem (Chico baixa muito, Zé Bigode quase sempre esconde).

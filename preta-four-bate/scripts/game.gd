@@ -48,6 +48,13 @@ var selected := -1
 var taken_from_trash := -1
 var round_num := 0
 var token := 0  # muda a cada rodada/partida para cancelar animações antigas
+var hunting := false  # alguém já bateu e o four não saiu: os outros continuam puxando
+var round_winner := -1
+var round_premio := 0
+var round_groups: Array = []
+var four_text := ""
+var advance_open := false
+var advance_pressed := false
 
 var camera: Camera3D
 var hand_anchor: Node3D
@@ -515,8 +522,8 @@ func _update_ui() -> void:
 	var hand: Array = players[0].hand
 	var has_preta := my_turn and preta_open and not Rules.best_preta(hand, players[0].from_trash).is_empty()
 	var has_four := my_turn and four_open and not Rules.best_four(hand).is_empty()
-	var can_bate := phase == Phase.H_DISCARD and not Rules.can_bater(hand, _need_groups(0)).is_empty()
-	var can_meld: bool = phase == Phase.H_DISCARD and players[0].melds.size() < 3 and hand.size() > 3 \
+	var can_bate := phase == Phase.H_DISCARD and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
+	var can_meld: bool = phase == Phase.H_DISCARD and not hunting and players[0].melds.size() < 3 and hand.size() > 3 \
 			and not Rules.all_groups(hand).is_empty()
 	hud.set_enabled({
 		"deck": phase == Phase.H_DRAW or phase == Phase.DEAL_WAIT,
@@ -595,6 +602,9 @@ func _on_action(a: String) -> void:
 			human_bet("four")
 		"bater":
 			human_bater()
+		"advance":
+			if advance_open:
+				advance_pressed = true
 		"meld":
 			_open_meld_menu()
 		"meld_cancel":
@@ -885,6 +895,7 @@ func start_match() -> void:
 	token += 1
 	var tok := token
 	round_num = 0
+	_reset_round_flags()
 	pot_bate = 0
 	pot_preta = 0
 	pot_four = 0
@@ -962,6 +973,7 @@ func start_round() -> void:
 	token += 1
 	var tok := token
 	round_num += 1
+	_reset_round_flags()
 	phase = Phase.BUSY
 	selected = -1
 	taken_from_trash = -1
@@ -1117,15 +1129,20 @@ func _cards_text(cards: Array) -> String:
 func _begin_turn() -> void:
 	if phase == Phase.ROUND_END:
 		return
+	if hunting and current == round_winner:
+		current = (current + 1) % 4
 	taken_from_trash = -1
 	if players[current].bot:
 		phase = Phase.BOT
-		hud.set_message("Vez de %s..." % players[current].name)
+		hud.set_message(("Caça ao four: vez de %s..." if hunting else "Vez de %s...") % players[current].name)
 		_update_ui()
 		_bot_turn(current, token)
 	else:
 		phase = Phase.H_DRAW
-		hud.set_message("Sua vez! Compre do monte ou pegue do lixo.")
+		if hunting:
+			hud.set_message("Caça ao four! Compre e tente fazer o four.")
+		else:
+			hud.set_message("Sua vez! Compre do monte ou pegue do lixo.")
 		_update_ui()
 
 
@@ -1138,7 +1155,7 @@ func _end_turn() -> void:
 func _ensure_deck() -> bool:
 	if deck.size() > 0:
 		return true
-	if discard.size() <= 1:
+	if hunting or discard.size() <= 1:
 		return false
 	var top: int = discard.pop_back()
 	deck = discard
@@ -1200,7 +1217,14 @@ func human_discard() -> void:
 		hud.set_message("Não pode descartar a carta que acabou de pegar do lixo!")
 		_layout_hand()
 		return
+	var tok := token
 	await _human_throw(selected)
+	if tok != token:
+		return
+	if await _advance_window(0, tok):
+		return
+	if tok != token:
+		return
 	_end_turn()
 
 
@@ -1240,6 +1264,9 @@ func human_bet(kind: String) -> void:
 	await _award_bet(kind, [0], {0: b.cards})
 	if tok != token:
 		return
+	if hunting and not four_open:
+		_finish_hunt(0, b.cards)
+		return
 	phase = back
 	if phase == Phase.H_DRAW:
 		hud.set_message("Agora compre do monte ou pegue do lixo.")
@@ -1249,7 +1276,7 @@ func human_bet(kind: String) -> void:
 
 
 func human_bater() -> void:
-	if phase != Phase.H_DISCARD:
+	if phase != Phase.H_DISCARD or hunting:
 		return
 	var res := Rules.can_bater(players[0].hand, _need_groups(0))
 	if res.is_empty():
@@ -1261,7 +1288,7 @@ func human_bater() -> void:
 
 ## Menu pra escolher qual jogo baixar na mesa (ou deixar escondido na mão).
 func _open_meld_menu() -> void:
-	if phase != Phase.H_DISCARD:
+	if phase != Phase.H_DISCARD or hunting:
 		return
 	meld_choices = Rules.meld_options(players[0].hand)
 	if meld_choices.is_empty():
@@ -1392,6 +1419,16 @@ func _bot_turn(p: int, tok: int) -> void:
 			await _award_bet("four", [p], {p: b.cards})
 			if tok != token:
 				return
+			if hunting:
+				_finish_hunt(p, b.cards)
+				return
+
+	if hunting:
+		await _bot_throw(p, Rules.best_discard(hand, took))
+		if tok != token:
+			return
+		_end_turn()
+		return
 
 	# Baixa algum jogo? (cada robô tem seu jeito: uns mostram, outros escondem)
 	var prontos: Array = []
@@ -1416,6 +1453,10 @@ func _bot_turn(p: int, tok: int) -> void:
 	await _bot_throw(p, Rules.best_discard(hand, took))
 	if tok != token:
 		return
+	if await _advance_window(p, tok):
+		return
+	if tok != token:
+		return
 	_end_turn()
 
 
@@ -1437,11 +1478,15 @@ func _bot_throw(p: int, idx: int) -> void:
 
 func _win_round(p: int, groups: Array) -> void:
 	token += 1
+	var tok := token
 	phase = Phase.ROUND_END
+	advance_open = false
+	hud.show_advance(false)
 	var premio := pot_bate
 	players[p].chips += premio
 	pot_bate = 0
 	_clear_table_items()
+	var novos := groups
 	groups = players[p].melds + groups
 	players[p].melds = groups
 	players[p].hand = []
@@ -1449,24 +1494,195 @@ func _win_round(p: int, groups: Array) -> void:
 	_refresh_melds(p)
 	hud.toast("BATEU! %s" % players[p].name, Color(1.0, 0.75, 0.2))
 	last_winner = p
+	round_winner = p
+	round_premio = premio
+	round_groups = groups
+	four_text = ""
 	_update_ui()
-	await get_tree().create_timer(2.2, false).timeout
-	var txt := "[center][b]%s[/b] bateu e levou [color=#ffd24d]%d fichas[/color]!\n\n" % [players[p].name, premio]
-	for g in groups:
+	await wait(2.2)
+	if tok != token:
+		return
+	# Bateu com um four na mão? Já leva o four também.
+	if four_open:
+		for g in novos:
+			if g.size() == 4:
+				await _award_bet("four", [p], {p: g}, false)
+				if tok != token:
+					return
+				four_text = "%s bateu com four: %s" % [players[p].name, _cards_text(g)]
+				break
+	if four_open:
+		# O four ainda não saiu: todo mundo (menos quem bateu) continua puxando.
+		hunting = true
+		phase = Phase.BUSY
+		hud.toast("CAÇA AO FOUR!", Color(0.85, 0.5, 1.0))
+		hud.set_message("%s bateu, mas o four ainda não saiu! Todos continuam puxando até alguém fazer o four." % players[p].name)
+		_update_ui()
+		await wait(2.4)
+		if tok != token:
+			return
+		current = p
+		_end_turn()
+		return
+	_show_round_end()
+
+
+## Fim da caça: alguém fez o four.
+func _finish_hunt(p: int, cards: Array) -> void:
+	token += 1
+	hunting = false
+	phase = Phase.ROUND_END
+	four_text = "%s fez o four: %s" % [players[p].name, _cards_text(cards)]
+	_update_ui()
+	var tok := token
+	await wait(1.6)
+	if tok != token:
+		return
+	_show_round_end()
+
+
+func _show_round_end() -> void:
+	phase = Phase.ROUND_END
+	hunting = false
+	_update_ui()
+	var p := round_winner
+	var txt := "[center][b]%s[/b] bateu e levou [color=#ffd24d]%d fichas[/color]!\n\n" % [players[p].name, round_premio]
+	for g in round_groups:
 		txt += _cards_text(g) + "\n"
+	if four_text != "":
+		txt += "\n[color=#d98cff]FOUR:[/color] %s\n" % four_text
+	elif four_open:
+		txt += "\n[color=#d98cff]Ninguém fez o four:[/color] o pote do four (%d) fica pra próxima.\n" % pot_four
 	txt += "\n" + _chips_text()
 	txt += "\nPróxima rodada começa com [b]%s[/b].[/center]" % players[(p + 1) % 4].name
 	hud.set_message("")
 	hud.show_overlay("Você bateu!" if p == 0 else "%s bateu!" % players[p].name, txt,
-		[["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 330.0)
+		[["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 360.0)
 
 
 func _round_draw() -> void:
 	token += 1
+	advance_open = false
+	hud.show_advance(false)
+	if hunting:
+		hud.toast("Monte acabou!", Color(0.85, 0.5, 1.0))
+		_show_round_end()
+		return
 	phase = Phase.ROUND_END
 	_update_ui()
 	var txt := "[center]O monte acabou e ninguém bateu.\nO pote do Bate ([color=#ffd24d]%d[/color]) fica pra próxima.\n\n%s[/center]" % [pot_bate, _chips_text()]
 	hud.show_overlay("Ninguém bateu", txt, [["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 260.0)
+
+
+func _reset_round_flags() -> void:
+	hunting = false
+	round_winner = -1
+	round_premio = 0
+	round_groups = []
+	four_text = ""
+	advance_open = false
+	advance_pressed = false
+	if hud:
+		hud.show_advance(false)
+
+
+# ------------------------------------------------------------ avançar pra bater
+
+## Quem bate com a carta que acabou de cair no lixo?
+func _advance_candidates(d: int) -> Array:
+	var out: Array = []
+	if hunting or discard.is_empty():
+		return out
+	var card: int = discard[-1]
+	for k in range(1, 4):
+		var p := (d + k) % 4
+		var h: Array = players[p].hand.duplicate()
+		h.append(card)
+		var res := Rules.can_bater(h, _need_groups(p))
+		if not res.is_empty() and res.discard != card:
+			out.append(p)
+	return out
+
+
+## Depois de um descarte: quem bate com a carta pode avançar, fora da vez, e pegar ela.
+## Retorna true se alguém avançou (a rodada já foi resolvida).
+func _advance_window(d: int, tok: int) -> bool:
+	var cands := _advance_candidates(d)
+	if cands.is_empty():
+		return false
+	var card: int = discard[-1]
+	var human := -1
+	var bot := -1
+	for p in cands:  # já vem em sentido horário a partir de quem descartou
+		if players[p].bot:
+			if bot < 0:
+				bot = p
+		elif human < 0:
+			human = p
+	var winner := -1
+	if human >= 0:
+		phase = Phase.BUSY
+		_update_ui()
+		advance_open = true
+		advance_pressed = false
+		hud.show_advance(true)
+		hud.set_message("O %s te faz bater! Toque em AVANÇAR rápido antes que outro avance!" % Rules.card_name(card))
+		var limit: float = randf_range(1.2, 2.0) if bot >= 0 else 3.0
+		var t := 0.0
+		while t < limit and not advance_pressed:
+			await wait(0.05)
+			if tok != token:
+				return true
+			t += 0.05
+		advance_open = false
+		hud.show_advance(false)
+		if advance_pressed:
+			winner = human
+		elif bot >= 0:
+			winner = bot
+		else:
+			hud.set_message("Você não avançou.")
+			return false
+	else:
+		await wait(0.6)
+		if tok != token:
+			return true
+		winner = bot
+	await _do_advance(winner, tok)
+	return true
+
+
+func _do_advance(w: int, tok: int) -> void:
+	phase = Phase.BUSY
+	var card: int = discard.pop_back()
+	_update_trash_visual()
+	players[w].from_trash[card] = true
+	hud.toast("AVANÇOU!", Color(1.0, 0.6, 0.2))
+	hud.set_message("%s avançou e pegou %s pra bater!" % [players[w].name, Rules.card_name(card)])
+	var hand: Array = players[w].hand
+	await fly(card, _t_trash(1), _player_target(w, hand.size(), hand.size() + 1), 0.3)
+	if tok != token:
+		return
+	hand.append(card)
+	_rebuild_hand(w)
+	_update_ui()
+	await wait(0.5)
+	if tok != token:
+		return
+	var res := Rules.can_bater(hand, _need_groups(w))
+	if res.is_empty():  # não deve acontecer
+		current = w
+		_end_turn()
+		return
+	if res.discard >= 0:
+		if w == 0:
+			await _human_throw(hand.find(res.discard))
+		else:
+			await _bot_throw(w, hand.find(res.discard))
+		if tok != token:
+			return
+	current = w
+	_win_round(w, res.groups)
 
 
 func _chips_text() -> String:
