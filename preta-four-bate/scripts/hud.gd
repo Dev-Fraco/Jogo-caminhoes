@@ -55,7 +55,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 • VIRAR vira a carta escolhida na sua mão.
 • Arraste o dedo na tela para olhar em volta.
 • BAIXAR JOGO acende quando você tem um jogo armado.
-• VER MESA dá zoom na mesa: arraste pra mover, + / − ou pinça com dois dedos pra aproximar, toque numa carta da mesa pra chegar bem perto. VOLTAR retorna.
+• VER MESA dá zoom em primeira pessoa: + / − ou pinça pra aproximar, arraste pra olhar em volta, toque numa carta da mesa pra chegar perto. VOLTAR retorna.
 • Quando acender, toque em PRETA!, FOUR! ou BATI!"""
 
 

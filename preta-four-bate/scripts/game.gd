@@ -20,11 +20,14 @@ const MELD_SCALE := 1.05
 ## Chance de cada robô baixar um jogo pronto (o resto ele esconde na mão).
 const BOT_MELD_CHANCE := [0.0, 0.6, 0.2, 0.4]
 const PILE_SCALE := 1.85
-const CAM_POS := Vector3(0, 1.24, 0.8)
-const CAM_LOOK := Vector3(0, TABLE_Y, -0.02)
+## Câmera em primeira pessoa (mesmo ângulo da primeira versão, sentado mais perto da mesa)
+const CAM_POS := Vector3(0, 1.09, 0.74)
+const CAM_LOOK := Vector3(0, TABLE_Y, 0.02)
+const CAM_FOV := 62.0
+## VER MESA: inclina o corpo sobre a mesa (continua em primeira pessoa) e fecha o campo de visão
+const CAM_LEAN_POS := Vector3(0, 1.0, 0.44)
+const CAM_ZOOM_FOV := 34.0
 ## VER MESA: câmera quase de cima, pra ler as cartas da mesa
-const CAM_TOP_POS := Vector3(0, 1.47, 0.24)
-const CAM_TOP_LOOK := Vector3(0, TABLE_Y, -0.04)
 
 enum Phase { MENU, BUSY, DEAL_WAIT, H_DRAW, H_DISCARD, BOT, ROUND_END }
 
@@ -263,7 +266,7 @@ func _build_table() -> void:
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
-	camera.fov = 62
+	camera.fov = CAM_FOV
 	camera.near = 0.02
 	add_child(camera)
 	camera.position = CAM_POS
@@ -600,9 +603,9 @@ func _on_action(a: String) -> void:
 		"view":
 			_toggle_table_view()
 		"zoom_in":
-			_table_zoom(0.7)
+			_table_zoom(ZOOM_STEP)
 		"zoom_out":
-			_table_zoom(1.0 / 0.7)
+			_table_zoom(-ZOOM_STEP)
 		_ when a.begins_with("meld:"):
 			hud.hide_overlay()
 			var i: int = int(a.substr(5))
@@ -652,7 +655,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			touches[event.index] = event.position
 			dragging = true
 			if before > 1.0 and after > 1.0:
-				_table_zoom(before / after, 0.0)
+				_table_zoom((after - before) / 400.0, 0.0)
 			return
 		if touches.has(event.index):
 			touches[event.index] = event.position
@@ -681,9 +684,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if drag_card != null and is_instance_valid(drag_card) and _can_arrange():
 				_drag_card_to(event.position)
 			elif table_view:
-				var k := _meters_per_px()
-				tv_center -= event.relative * k
-				_apply_table_cam()
+				# arrastar = virar o olhar pela mesa (mais devagar com zoom)
+				var k: float = 0.0016 * (1.0 - zoom * 0.6)
+				look_target.x -= event.relative.x * k
+				look_target.z -= event.relative.y * k
+				_apply_zoom()
 			else:
 				drag_card = null
 				cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
@@ -756,61 +761,60 @@ func _end_card_drag(pos: Vector2) -> void:
 
 
 var table_view := false
-var tv_center := Vector2.ZERO  # (x, z) do ponto da mesa no centro da tela
-var tv_height := TV_MAX_H  # altura da câmera acima da mesa
+var zoom := 0.0  # 0 = normal, 1 = bem perto
+var look_target := CAM_LOOK  # ponto da mesa pra onde você está olhando
 var touches := {}  # dedos na tela (pra pinça)
-const TV_MAX_H := 0.7  # mesa inteira na tela (abaixo da luminária)
-const TV_MIN_H := 0.2  # bem de perto
-const TV_CARD_H := 0.3  # altura ao tocar numa carta
+const ZOOM_OPEN := 0.45  # zoom ao tocar em VER MESA
+const ZOOM_STEP := 0.25
 
 
-## VER MESA: câmera vai pra cima da mesa olhando reto pra baixo (zoom), a mão sai da frente.
+## VER MESA: zoom em primeira pessoa — você se inclina sobre a mesa e o olhar fecha,
+## as cartas da mesa ficam grandes. A mão sai da frente. VOLTAR retorna.
 func _toggle_table_view() -> void:
 	table_view = not table_view
 	cam_yaw = 0.0
 	cam_pitch = 0.0
 	hud.set_table_view(table_view)
 	if table_view:
-		tv_center = Vector2.ZERO
-		tv_height = TV_MAX_H
+		zoom = ZOOM_OPEN
+		look_target = Vector3(0, TABLE_Y, 0.0)
 		hand_anchor.visible = false
-		_apply_table_cam(0.45)
-		hud.set_message("Arraste pra mover • + / − ou pinça pra zoom • toque numa carta pra aproximar")
+		_apply_zoom(0.4)
+		hud.set_message("+ / − ou pinça pra zoom • arraste pra olhar em volta • toque numa carta pra aproximar")
 	else:
-		var tw := create_tween()
-		tw.tween_property(camera, "transform", Transform3D.IDENTITY.translated(CAM_POS).looking_at(CAM_LOOK), 0.4).set_trans(Tween.TRANS_SINE)
-		tw.tween_callback(func(): hand_anchor.visible = true)
+		zoom = 0.0
+		look_target = CAM_LOOK
+		_apply_zoom(0.4)
+		get_tree().create_timer(0.4, false).timeout.connect(func(): if not table_view: hand_anchor.visible = true)
 		_update_ui()
 
 
-func _table_cam_transform() -> Transform3D:
-	var pos := Vector3(tv_center.x, TABLE_Y + tv_height, tv_center.y)
-	# olhando pra baixo, com o seu lado da mesa embaixo da tela
-	return Transform3D.IDENTITY.translated(pos).looking_at(pos + Vector3.DOWN, Vector3.FORWARD)
+func _zoom_transform() -> Transform3D:
+	var pos := CAM_POS.lerp(CAM_LEAN_POS, zoom)
+	return Transform3D.IDENTITY.translated(pos).looking_at(look_target)
 
 
-func _apply_table_cam(anim := 0.0) -> void:
-	var lim := 0.5 - tv_height * 0.35  # perto: pode andar mais; longe: fica centralizado
-	tv_center = tv_center.clamp(Vector2(-lim, -lim), Vector2(lim, lim))
-	var t := _table_cam_transform()
+func _apply_zoom(anim := 0.0) -> void:
+	zoom = clamp(zoom, 0.0, 1.0)
+	look_target.x = clamp(look_target.x, -0.5, 0.5)
+	look_target.z = clamp(look_target.z, -0.5, 0.42)
+	var t := _zoom_transform()
+	var fov: float = lerp(CAM_FOV, CAM_ZOOM_FOV, zoom)
 	if anim > 0.0:
-		var tw := create_tween()
+		var tw := create_tween().set_parallel()
 		tw.tween_property(camera, "transform", t, anim).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(camera, "fov", fov, anim).set_trans(Tween.TRANS_SINE)
 	else:
 		camera.transform = t
+		camera.fov = fov
 
 
-func _table_zoom(factor: float, anim := 0.2) -> void:
-	tv_height = clamp(tv_height * factor, TV_MIN_H, TV_MAX_H)
-	_apply_table_cam(anim)
+func _table_zoom(delta: float, anim := 0.2) -> void:
+	zoom += delta
+	_apply_zoom(anim)
 
 
-## Quantos metros da mesa cabem em 1 pixel da tela, na altura atual.
-func _meters_per_px() -> float:
-	return 2.0 * tv_height * tan(deg_to_rad(camera.fov) * 0.5) / get_viewport().get_visible_rect().size.y
-
-
-## Toque numa carta da mesa na vista de zoom: aproxima nela.
+## Toque numa carta da mesa no VER MESA: olha pra ela e aproxima.
 func _table_tap(pos: Vector2) -> void:
 	var o := camera.project_ray_origin(pos)
 	var d := camera.project_ray_normal(pos)
@@ -827,14 +831,16 @@ func _table_tap(pos: Vector2) -> void:
 				best_t = t
 				best = c
 	if best != null:
-		tv_center = Vector2(best.global_position.x, best.global_position.z)
-		tv_height = TV_CARD_H if tv_height > TV_CARD_H + 0.01 else TV_MAX_H
-		if best.card_id >= 0 and best != deck_top:
-			hud.set_message("%s" % Rules.card_name(best.card_id))
+		var alvo := Vector3(best.global_position.x, TABLE_Y, best.global_position.z)
+		var mesma := alvo.distance_to(look_target) < 0.03 and zoom > 0.95
+		look_target = Vector3(0, TABLE_Y, 0.0) if mesma else alvo
+		zoom = ZOOM_OPEN if mesma else 1.0
+		if best.card_id >= 0 and best != deck_top and not mesma:
+			hud.set_message(Rules.card_name(best.card_id))
 	else:
-		tv_center = Vector2.ZERO
-		tv_height = TV_MAX_H
-	_apply_table_cam(0.3)
+		look_target = Vector3(0, TABLE_Y, 0.0)
+		zoom = ZOOM_OPEN
+	_apply_zoom(0.3)
 
 
 ## Vira a carta escolhida na sua mão (mostra o verso / volta a frente).
