@@ -1,0 +1,1053 @@
+extends Node3D
+## Preta, Four e Bate — jogo principal (mesa, câmera em primeira pessoa, rodadas e robôs).
+
+const NAMES := ["Você", "Chico", "Zé Bigode", "Raimundo"]
+## Lugares na mesa. Vista de cima, o sentido horário é: você (frente) → esquerda → fundo → direita.
+const SEAT_DIRS := [Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(1, 0, 0)]
+const TABLE_Y := 0.74
+const TABLE_HALF := 0.45
+const ANTE_BATE := 5
+const ANTE_PRETA := 2
+const ANTE_FOUR := 2
+const START_CHIPS := 100
+const DECK_POS := Vector3(-0.1, TABLE_Y, 0.04)
+const TRASH_POS := Vector3(0.1, TABLE_Y, 0.04)
+const HAND_SCALE := 1.25
+const PILE_SCALE := 1.4
+
+enum Phase { MENU, BUSY, H_DRAW, H_DISCARD, BOT, ROUND_END }
+
+var players: Array = []
+var deck: Array = []
+var discard: Array = []
+var current := 0
+var last_winner := -1
+var pot_bate := 0
+var pot_preta := 0
+var pot_four := 0
+var preta_open := true
+var four_open := true
+var phase := Phase.MENU
+var selected := -1
+var taken_from_trash := -1
+var round_num := 0
+var token := 0  # muda a cada rodada/partida para cancelar animações antigas
+
+var camera: Camera3D
+var hand_anchor: Node3D
+var hand_nodes: Array = []
+var bot_roots: Array = [null, null, null, null]
+var bot_labels: Array = [null, null, null, null]
+var deck_stack: MeshInstance3D
+var deck_top: Card3D
+var trash_top: Card3D
+var trash_under: Card3D
+var table_items: Array = []
+var hud: Hud
+var font: Font
+
+var base_pitch := 0.0
+var cam_yaw := 0.0
+var cam_pitch := 0.0
+var touch_index := -1
+var touch_start := Vector2.ZERO
+var dragging := false
+
+
+func _ready() -> void:
+	randomize()
+	font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	_build_world()
+	_build_table()
+	_build_camera()
+	_build_seats()
+	hud = Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(hud)
+	hud.action.connect(_on_action)
+	for i in 4:
+		players.append({"name": NAMES[i], "chips": START_CHIPS, "hand": [], "bot": i != 0})
+	_update_deck_visual()
+	_update_trash_visual()
+	_update_ui()
+	_show_start_menu()
+
+
+# =================================================================== cenário
+
+func _mat(col: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _tile_tex(a: Color, b: Color, grout: bool) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var c := a
+			if grout:
+				if x % 32 < 2 or y % 32 < 2:
+					c = b
+			elif (x / 32 + y / 32) % 2 == 1:
+				c = b
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _tri_mat(tex: Texture2D, scale: float, rough := 0.6) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	m.roughness = rough
+	return m
+
+
+func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node = self) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _cyl(top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material, parent: Node = self) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	cm.radial_segments = 24
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.05, 0.04, 0.03)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.45, 0.36)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	# Lâmpada pendurada em cima da mesa
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 1.5, 0)
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	lamp.light_energy = 1.7
+	lamp.omni_range = 5.0
+	lamp.omni_attenuation = 0.8
+	lamp.shadow_enabled = true
+	add_child(lamp)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0, 2.2, -2.8)
+	fill.light_color = Color(1.0, 0.75, 0.5)
+	fill.light_energy = 1.2
+	fill.omni_range = 4.0
+	add_child(fill)
+	_cyl(0.004, 0.004, 1.2, Vector3(0, 2.2, 0), _mat(Color(0.05, 0.05, 0.05)))
+	_cyl(0.05, 0.2, 0.14, Vector3(0, 1.6, 0), _mat(Color(0.12, 0.35, 0.2), 0.4, 0.5))
+	var bulb_mat := _mat(Color(1, 0.95, 0.8))
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1, 0.9, 0.6)
+	bulb_mat.emission_energy_multiplier = 3.0
+	var bulb := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	bulb.mesh = sm
+	bulb.material_override = bulb_mat
+	bulb.position = Vector3(0, 1.52, 0)
+	add_child(bulb)
+
+	# Salão do bar: piso de lajota, paredes com azulejo verde embaixo
+	var floor_mat := _tri_mat(_tile_tex(Color(0.55, 0.22, 0.14), Color(0.48, 0.18, 0.11), false), 1.0, 0.8)
+	_box(Vector3(8, 0.02, 8), Vector3(0, -0.01, 0), floor_mat)
+	var tile_mat := _tri_mat(_tile_tex(Color(0.35, 0.6, 0.5), Color(0.85, 0.88, 0.85), true), 3.0, 0.3)
+	var paint := _mat(Color(0.86, 0.8, 0.62), 0.9)
+	for w in [[Vector3(8, 0, 0.1), Vector3(0, 0, -4)], [Vector3(8, 0, 0.1), Vector3(0, 0, 4)],
+			[Vector3(0.1, 0, 8), Vector3(-4, 0, 0)], [Vector3(0.1, 0, 8), Vector3(4, 0, 0)]]:
+		var sz: Vector3 = w[0]
+		var p: Vector3 = w[1]
+		_box(Vector3(sz.x, 1.2, sz.z), p + Vector3(0, 0.6, 0), tile_mat)
+		_box(Vector3(sz.x, 1.6, sz.z), p + Vector3(0, 2.0, 0), paint)
+	_box(Vector3(8, 0.05, 8), Vector3(0, 2.82, 0), _mat(Color(0.3, 0.25, 0.2)))
+
+	# Balcão e prateleira com garrafas ao fundo
+	var wood := _mat(Color(0.35, 0.2, 0.1), 0.6)
+	_box(Vector3(3.2, 1.05, 0.6), Vector3(0.3, 0.525, -3.3), wood)
+	_box(Vector3(3.4, 0.05, 0.7), Vector3(0.3, 1.075, -3.3), _mat(Color(0.25, 0.25, 0.27), 0.3, 0.6))
+	for sh in [1.45, 1.85]:
+		_box(Vector3(3.0, 0.04, 0.25), Vector3(0.3, sh, -3.85), wood)
+	var cores := [Color(0.3, 0.15, 0.05, 1), Color(0.1, 0.35, 0.1, 1), Color(0.9, 0.9, 0.95, 1), Color(0.55, 0.3, 0.05, 1)]
+	for i in 22:
+		var sh: float = 1.45 if i < 11 else 1.85
+		var x := -1.0 + (i % 11) * 0.26
+		var gm := _mat(cores[i % cores.size()], 0.15, 0.1)
+		_cyl(0.035, 0.035, 0.22, Vector3(x, sh + 0.13, -3.85), gm)
+		_cyl(0.012, 0.03, 0.08, Vector3(x, sh + 0.28, -3.85), gm)
+	var placa := Label3D.new()
+	placa.text = "BAR DO CHICO"
+	placa.font = font
+	placa.font_size = 160
+	placa.pixel_size = 0.0025
+	placa.modulate = Color(1.0, 0.85, 0.3)
+	placa.outline_size = 24
+	placa.outline_modulate = Color(0.4, 0.05, 0.05)
+	placa.position = Vector3(0.3, 2.35, -3.94)
+	add_child(placa)
+
+
+func _build_table() -> void:
+	# Mesa de bar de plástico, vermelha
+	var red := _mat(Color(0.62, 0.07, 0.06), 0.55)
+	_box(Vector3(TABLE_HALF * 2, 0.025, TABLE_HALF * 2), Vector3(0, TABLE_Y - 0.0125, 0), red)
+	_box(Vector3(TABLE_HALF * 2 - 0.04, 0.07, TABLE_HALF * 2 - 0.04), Vector3(0, TABLE_Y - 0.06, 0), _mat(Color(0.5, 0.05, 0.04), 0.6))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			var leg := _cyl(0.022, 0.03, TABLE_Y - 0.05, Vector3(sx * 0.37, (TABLE_Y - 0.05) * 0.5, sz * 0.37), red)
+			leg.rotation = Vector3(sz * 0.06, 0, -sx * 0.06)
+	# Garrafa e copo americano no canto (ambiente de bar)
+	var amber := _mat(Color(0.35, 0.16, 0.03), 0.15, 0.1)
+	_cyl(0.035, 0.035, 0.17, Vector3(0.36, TABLE_Y + 0.085, -0.36), amber)
+	_cyl(0.013, 0.033, 0.09, Vector3(0.36, TABLE_Y + 0.215, -0.36), amber)
+	var glass := _mat(Color(0.95, 0.8, 0.3, 0.75), 0.1)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cyl(0.032, 0.026, 0.09, Vector3(0.28, TABLE_Y + 0.045, -0.38), glass)
+
+	# Monte (pilha) e lixo
+	deck_stack = MeshInstance3D.new()
+	deck_stack.mesh = BoxMesh.new()
+	deck_stack.material_override = _mat(Color(0.92, 0.9, 0.85), 0.8)
+	add_child(deck_stack)
+	deck_top = Card3D.new(-1)
+	add_child(deck_top)
+	trash_under = Card3D.new(-1)
+	add_child(trash_under)
+	trash_top = Card3D.new(-1)
+	add_child(trash_top)
+
+
+func _build_camera() -> void:
+	camera = Camera3D.new()
+	camera.fov = 62
+	camera.near = 0.02
+	add_child(camera)
+	camera.position = Vector3(0, 1.15, 0.86)
+	camera.look_at(Vector3(0, TABLE_Y, 0.02))
+	base_pitch = camera.rotation.x
+	camera.make_current()
+	hand_anchor = Node3D.new()
+	hand_anchor.position = Vector3(0, -0.13, -0.42)
+	hand_anchor.rotation_degrees = Vector3(-6, 0, 0)
+	camera.add_child(hand_anchor)
+
+
+func _yaw(i: int) -> float:
+	var d: Vector3 = SEAT_DIRS[i]
+	return atan2(d.x, d.z)
+
+
+func _build_seats() -> void:
+	for i in range(1, 4):
+		var r := Node3D.new()
+		r.position = SEAT_DIRS[i] * 0.62 + Vector3(0, 0.9, 0)
+		r.rotation.y = _yaw(i)
+		add_child(r)
+		bot_roots[i] = r
+		var l := Label3D.new()
+		l.font = font
+		l.font_size = 48
+		l.pixel_size = 0.0006
+		l.outline_size = 14
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.position = SEAT_DIRS[i] * 0.66 + Vector3(0, 1.0, 0)
+		add_child(l)
+		bot_labels[i] = l
+
+
+# =================================================================== transformações
+
+func _t_deck_top() -> Transform3D:
+	var h := deck.size() * 0.00028
+	return Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0)).scaled(Vector3.ONE * PILE_SCALE), DECK_POS + Vector3(0, h + 0.001, 0))
+
+
+func _t_trash(layer := 0) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(-PI / 2, 0.08 * layer, 0)).scaled(Vector3.ONE * PILE_SCALE), TRASH_POS + Vector3(0, 0.002 + layer * 0.0008, 0))
+
+
+## Carta virada pra cima na mesa, na frente do jogador i.
+func _t_seat_table(i: int, lateral: float, dist: float, s := 0.9) -> Transform3D:
+	var d: Vector3 = SEAT_DIRS[i]
+	var side := Vector3(d.z, 0, -d.x)  # direita de quem está sentado olhando pro centro
+	var pos := d * dist + side * lateral + Vector3(0, TABLE_Y + 0.003, 0)
+	return Transform3D(Basis.from_euler(Vector3(-PI / 2, _yaw(i), 0)).scaled(Vector3.ONE * s), pos)
+
+
+func _hand_slot_local(i: int, n: int, sel: bool) -> Transform3D:
+	var spacing: float = min(0.047, 0.45 / max(n - 1, 1))
+	var x := (i - (n - 1) / 2.0) * spacing
+	var y := -x * x * 0.7 + (0.028 if sel else 0.0)
+	var b := Basis.from_euler(Vector3(0, 0, -x * 1.1)).scaled(Vector3.ONE * HAND_SCALE)
+	return Transform3D(b, Vector3(x, y, i * 0.0016))
+
+
+func _bot_slot_local(i: int, n: int) -> Transform3D:
+	var spacing: float = min(0.03, 0.3 / max(n - 1, 1))
+	var x := (i - (n - 1) / 2.0) * spacing
+	var b := Basis.from_euler(Vector3(-0.35, 0, -x * 1.6)).scaled(Vector3.ONE * 1.3)
+	return Transform3D(b, Vector3(x, -x * x * 0.8, -i * 0.0012))
+
+
+func _player_target(p: int, idx: int, n: int) -> Transform3D:
+	if p == 0:
+		return hand_anchor.global_transform * _hand_slot_local(idx, n, false)
+	return bot_roots[p].global_transform * _bot_slot_local(idx, n)
+
+
+# =================================================================== visual
+
+func _update_deck_visual() -> void:
+	var n := deck.size()
+	deck_stack.visible = n > 1
+	deck_top.visible = n > 0
+	if n > 1:
+		var h := n * 0.00028
+		(deck_stack.mesh as BoxMesh).size = Vector3(Card3D.W * PILE_SCALE * 0.97, h, Card3D.H * PILE_SCALE * 0.97)
+		deck_stack.position = DECK_POS + Vector3(0, h * 0.5, 0)
+	if n > 0:
+		deck_top.global_transform = _t_deck_top()
+
+
+func _update_trash_visual() -> void:
+	var n := discard.size()
+	trash_top.visible = n > 0
+	trash_under.visible = n > 1
+	if n > 0:
+		trash_top.set_card(discard[-1])
+		trash_top.global_transform = _t_trash(1)
+	if n > 1:
+		trash_under.set_card(discard[-2])
+		trash_under.global_transform = _t_trash(0)
+
+
+func _layout_hand(animate := true) -> void:
+	var n := hand_nodes.size()
+	for i in n:
+		var c: Card3D = hand_nodes[i]
+		var t := _hand_slot_local(i, n, i == selected)
+		if animate:
+			var tw := c.create_tween()
+			tw.tween_property(c, "transform", t, 0.15).set_trans(Tween.TRANS_SINE)
+		else:
+			c.transform = t
+
+
+func _rebuild_human_hand() -> void:
+	for c in hand_nodes:
+		c.queue_free()
+	hand_nodes.clear()
+	for id in players[0].hand:
+		var c := Card3D.new(id, true)
+		hand_anchor.add_child(c)
+		hand_nodes.append(c)
+	_layout_hand(false)
+
+
+func _rebuild_bot_hand(p: int) -> void:
+	var r: Node3D = bot_roots[p]
+	for c in r.get_children():
+		c.queue_free()
+	var n: int = players[p].hand.size()
+	for i in n:
+		var c := Card3D.new(-1)
+		r.add_child(c)
+		c.transform = _bot_slot_local(i, n)
+
+
+func _rebuild_hand(p: int) -> void:
+	if p == 0:
+		_rebuild_human_hand()
+	else:
+		_rebuild_bot_hand(p)
+
+
+func _clear_table_items() -> void:
+	for n in table_items:
+		if is_instance_valid(n):
+			n.queue_free()
+	table_items.clear()
+
+
+func _show_cards_on_table(p: int, cards: Array, lateral: float, dist: float) -> void:
+	var n := cards.size()
+	for k in n:
+		var c := Card3D.new(cards[k])
+		add_child(c)
+		var t := _t_seat_table(p, lateral + (k - (n - 1) / 2.0) * 0.06, dist, 1.1)
+		t.origin.y += k * 0.0006
+		c.global_transform = t
+		table_items.append(c)
+
+
+func fly(id: int, from: Transform3D, to: Transform3D, dur := 0.3) -> void:
+	var c := Card3D.new(id)
+	add_child(c)
+	c.global_transform = from
+	var tw := create_tween()
+	tw.tween_property(c, "global_transform", to, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	c.queue_free()
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t, false).timeout
+
+
+# =================================================================== UI
+
+func _update_ui() -> void:
+	hud.set_pots(pot_bate, pot_preta, pot_four, preta_open, four_open)
+	var names: Array = []
+	var chips: Array = []
+	var counts: Array = []
+	for p in players:
+		names.append(p.name)
+		chips.append(p.chips)
+		counts.append(p.hand.size())
+	var show_cur := current if phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.BUSY] else -1
+	hud.set_players(names, chips, counts, show_cur)
+	for i in range(1, 4):
+		var l: Label3D = bot_labels[i]
+		l.text = "%s\n%d fichas" % [players[i].name, players[i].chips]
+		l.modulate = Color(0.5, 1.0, 0.6) if i == show_cur else Color(1, 1, 1)
+
+	var my_turn := phase == Phase.H_DRAW or phase == Phase.H_DISCARD
+	var hand: Array = players[0].hand
+	var has_preta := my_turn and preta_open and not Rules.best_preta(hand).is_empty()
+	var has_four := my_turn and four_open and not Rules.best_four(hand).is_empty()
+	var can_bate := phase == Phase.H_DISCARD and not Rules.can_bater(hand).is_empty()
+	hud.set_enabled({
+		"deck": phase == Phase.H_DRAW,
+		"trash": phase == Phase.H_DRAW and discard.size() > 0,
+		"discard": phase == Phase.H_DISCARD and selected >= 0,
+		"preta": has_preta,
+		"four": has_four,
+		"bater": can_bate,
+		"sort": hand.size() > 0 and hand.size() == hand_nodes.size() and phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.ROUND_END],
+		"left": selected > 0,
+		"right": selected >= 0 and selected < hand.size() - 1,
+	})
+	hud.set_glow("preta", has_preta)
+	hud.set_glow("four", has_four)
+	hud.set_glow("bater", can_bate)
+
+
+func _show_start_menu() -> void:
+	hud.show_overlay("Preta, Four e Bate",
+		"[center]O tradicional jogo de baralho do Ceará.\n\nVocê contra Chico, Zé Bigode e Raimundo numa mesa de bar.\nForme 3 jogos para [b]bater[/b], e fique de olho na [b]preta[/b] e no [b]four[/b]!\n\nCada um começa com %d fichas.[/center]" % START_CHIPS,
+		[["start", "JOGAR", Color(0.15, 0.5, 0.25)], ["rules_start", "REGRAS", Color(0.3, 0.28, 0.26)]], 260.0)
+
+
+func _show_pause_menu() -> void:
+	get_tree().paused = true
+	hud.show_overlay("Pausa", "[center]Rodada %d[/center]" % round_num,
+		[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
+		["new", "NOVA PARTIDA", Color(0.6, 0.2, 0.15)]], 60.0)
+
+
+func _on_action(a: String) -> void:
+	match a:
+		"menu":
+			if phase == Phase.MENU:
+				_show_start_menu()
+			else:
+				_show_pause_menu()
+		"rules_start":
+			hud.show_rules("back_start")
+		"back_start":
+			_show_start_menu()
+		"rules_pause":
+			hud.show_rules("back_pause")
+		"back_pause":
+			_show_pause_menu()
+		"resume":
+			get_tree().paused = false
+			hud.hide_overlay()
+		"start", "new":
+			get_tree().paused = false
+			hud.hide_overlay()
+			start_match()
+		"next_round":
+			hud.hide_overlay()
+			start_round()
+		"deck":
+			human_draw(false)
+		"trash":
+			human_draw(true)
+		"discard":
+			human_discard()
+		"preta":
+			human_bet("preta")
+		"four":
+			human_bet("four")
+		"bater":
+			human_bater()
+		"sort":
+			if players[0].hand.size() > 0:
+				players[0].hand = Rules.sort_hand(players[0].hand)
+				selected = -1
+				_rebuild_human_hand()
+				_update_ui()
+		"left", "right":
+			_move_selected(-1 if a == "left" else 1)
+
+
+func _move_selected(dir: int) -> void:
+	var hand: Array = players[0].hand
+	var j := selected + dir
+	if selected < 0 or j < 0 or j >= hand.size():
+		return
+	var tmp = hand[selected]
+	hand[selected] = hand[j]
+	hand[j] = tmp
+	var tn = hand_nodes[selected]
+	hand_nodes[selected] = hand_nodes[j]
+	hand_nodes[j] = tn
+	selected = j
+	_layout_hand()
+	_update_ui()
+
+
+# =================================================================== toque
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if touch_index == -1 and not hud.is_point_on_ui(event.position):
+				touch_index = event.index
+				touch_start = event.position
+				dragging = false
+		elif event.index == touch_index:
+			if not dragging:
+				_tap(event.position)
+			touch_index = -1
+	elif event is InputEventScreenDrag and event.index == touch_index:
+		if not dragging and event.position.distance_to(touch_start) > 14.0:
+			dragging = true
+		if dragging:
+			cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
+			cam_pitch = clamp(cam_pitch - event.relative.y * 0.0035, -0.35, 0.45)
+			camera.rotation = Vector3(base_pitch + cam_pitch, cam_yaw, 0)
+
+
+func _tap(pos: Vector2) -> void:
+	if phase == Phase.MENU or get_tree().paused:
+		return
+	if hand_nodes.size() != players[0].hand.size():
+		return
+	var o := camera.project_ray_origin(pos)
+	var d := camera.project_ray_normal(pos)
+	# cartas da mão: a de cima (índice maior) tem prioridade
+	for i in range(hand_nodes.size() - 1, -1, -1):
+		if (hand_nodes[i] as Card3D).ray_hit(o, d) > 0.0:
+			selected = -1 if selected == i else i
+			_layout_hand()
+			_update_ui()
+			return
+	if phase == Phase.H_DRAW:
+		if deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
+			human_draw(false)
+		elif trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
+			human_draw(true)
+
+
+# =================================================================== partida
+
+func start_match() -> void:
+	token += 1
+	var tok := token
+	round_num = 0
+	pot_bate = 0
+	pot_preta = 0
+	pot_four = 0
+	for p in players:
+		p.chips = START_CHIPS
+		p.hand = []
+	deck = []
+	discard = []
+	selected = -1
+	_clear_table_items()
+	for i in 4:
+		_rebuild_hand(i)
+	_update_deck_visual()
+	_update_trash_visual()
+	phase = Phase.BUSY
+	_update_ui()
+	var w: int = await _draw_for_start(tok)
+	if tok != token:
+		return
+	last_winner = w
+	start_round()
+
+
+## Antes da primeira rodada: cada um puxa uma carta, a mais alta ganha.
+func _draw_for_start(tok: int) -> int:
+	hud.set_message("Cada um puxa uma carta: a mais alta ganha!")
+	deck = Rules.new_deck()
+	_update_deck_visual()
+	var contenders := [0, 1, 2, 3]
+	while true:
+		var pulled := {}
+		for p in contenders:
+			var id: int = deck.pop_back()
+			pulled[p] = id
+			_update_deck_visual()
+			await fly(id, _t_deck_top(), _t_seat_table(p, 0, 0.26, 1.0), 0.35)
+			if tok != token:
+				return -1
+			_show_cards_on_table(p, [id], 0, 0.26)
+			await wait(0.25)
+		var best := 0
+		for p in pulled:
+			best = max(best, Rules.rank(pulled[p]))
+		var winners: Array = []
+		for p in pulled:
+			if Rules.rank(pulled[p]) == best:
+				winners.append(p)
+		await wait(0.8)
+		if tok != token:
+			return -1
+		if winners.size() == 1:
+			var w: int = winners[0]
+			hud.toast("%s puxou %s!" % [players[w].name, Rules.card_name(pulled[w])])
+			var start: int = (w + 1) % 4
+			hud.set_message("%s ganhou o sorteio. Quem começa: %s" % [players[w].name, players[start].name])
+			await wait(2.0)
+			_clear_table_items()
+			return w
+		var nomes: Array = []
+		for p in winners:
+			nomes.append(players[p].name)
+		hud.set_message("Empate entre %s! Puxam de novo." % " e ".join(nomes))
+		await wait(1.6)
+		if tok != token:
+			return -1
+		_clear_table_items()
+		contenders = winners
+	return 0
+
+
+func start_round() -> void:
+	token += 1
+	var tok := token
+	round_num += 1
+	phase = Phase.BUSY
+	selected = -1
+	taken_from_trash = -1
+	_clear_table_items()
+	var avisos: Array = []
+	for p in players:
+		var need := ANTE_BATE + ANTE_PRETA + ANTE_FOUR
+		if p.chips < need:
+			p.chips += START_CHIPS
+			avisos.append("%s pegou mais %d fichas" % [p.name, START_CHIPS])
+		p.chips -= need
+		p.hand = []
+	pot_bate += ANTE_BATE * 4
+	pot_preta += ANTE_PRETA * 4
+	pot_four += ANTE_FOUR * 4
+	preta_open = true
+	four_open = true
+	deck = Rules.new_deck()
+	discard = []
+	for i in 4:
+		_rebuild_hand(i)
+	_update_deck_visual()
+	_update_trash_visual()
+	var starter: int = (last_winner + 1) % 4
+	hud.set_message("Rodada %d — distribuindo as cartas..." % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
+	_update_ui()
+
+	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
+	for k in Rules.HAND_SIZE:
+		for j in 4:
+			var p: int = (starter + j) % 4
+			var id: int = deck.pop_back()
+			players[p].hand.append(id)
+			_update_deck_visual()
+			var n: int = players[p].hand.size()
+			_fly_deal(p, id, n, tok)
+			await wait(0.045)
+			if tok != token:
+				return
+	await wait(0.4)
+	if tok != token:
+		return
+	# Vira uma carta pro lixo
+	var first: int = deck.pop_back()
+	_update_deck_visual()
+	await fly(first, _t_deck_top(), _t_trash(1), 0.3)
+	discard.append(first)
+	_update_trash_visual()
+	_update_ui()
+	await _check_deal_bets(tok)
+	if tok != token:
+		return
+	current = starter
+	_begin_turn()
+
+
+func _fly_deal(p: int, id: int, n: int, tok: int) -> void:
+	var show_id := id if p == 0 else -1
+	await fly(show_id, _t_deck_top(), _player_target(p, n - 1, n), 0.22)
+	if tok != token:
+		return
+	if p == 0:
+		var c := Card3D.new(id, true)
+		hand_anchor.add_child(c)
+		hand_nodes.append(c)
+		_layout_hand(false)
+	else:
+		_rebuild_bot_hand(p)
+	_update_ui()
+
+
+## Na hora de entregar as cartas: quem já veio com preta/four ganha; empate divide.
+func _check_deal_bets(tok: int) -> void:
+	for kind in ["preta", "four"]:
+		var results := {}
+		for p in 4:
+			var b: Dictionary = Rules.best_preta(players[p].hand) if kind == "preta" else Rules.best_four(players[p].hand)
+			if not b.is_empty():
+				results[p] = b
+		if results.is_empty():
+			continue
+		var maxv := -1
+		for p in results:
+			maxv = max(maxv, results[p].valor)
+		var winners: Array = []
+		for p in results:
+			if results[p].valor == maxv:
+				winners.append(p)
+		if results.size() > 1:
+			hud.set_message("Mais de um veio com %s na mão! Vale o jogo maior." % kind)
+			for p in results:
+				_show_cards_on_table(p, results[p].cards, -0.14 if kind == "preta" else 0.14, 0.31)
+			await wait(1.2)
+			if tok != token:
+				return
+		var cards := {}
+		for p in winners:
+			cards[p] = results[p].cards
+		await _award_bet(kind, winners, cards, results.size() == 1, tok)
+		if tok != token:
+			return
+
+
+func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, tok := -1) -> void:
+	var pot := pot_preta if kind == "preta" else pot_four
+	var share: int = pot / winners.size()
+	var nomes: Array = []
+	for i in winners.size():
+		var p: int = winners[i]
+		players[p].chips += share + (pot % winners.size() if i == 0 else 0)
+		nomes.append(players[p].name)
+		if show:
+			_show_cards_on_table(p, cards[p], -0.14 if kind == "preta" else 0.14, 0.31)
+	if kind == "preta":
+		pot_preta = 0
+		preta_open = false
+	else:
+		pot_four = 0
+		four_open = false
+	var titulo := "PRETA!" if kind == "preta" else "FOUR!"
+	var cor := Color(0.95, 0.95, 0.95) if kind == "preta" else Color(0.85, 0.5, 1.0)
+	if winners.size() > 1:
+		hud.toast("%s Empate!" % titulo, cor)
+		hud.set_message("%s empataram no %s e dividem %d fichas" % [" e ".join(nomes), kind, pot])
+	else:
+		hud.toast("%s %s" % [titulo, nomes[0]], cor)
+		hud.set_message("%s mostrou %s e ganhou %d fichas: %s" % [nomes[0], kind, pot, _cards_text(cards[winners[0]])])
+	_update_ui()
+	await wait(2.0)
+
+
+func _cards_text(cards: Array) -> String:
+	var t: Array = []
+	for c in cards:
+		t.append(Rules.card_name(c))
+	return " ".join(t)
+
+
+# =================================================================== turnos
+
+func _begin_turn() -> void:
+	if phase == Phase.ROUND_END:
+		return
+	taken_from_trash = -1
+	if players[current].bot:
+		phase = Phase.BOT
+		hud.set_message("Vez de %s..." % players[current].name)
+		_update_ui()
+		_bot_turn(current, token)
+	else:
+		phase = Phase.H_DRAW
+		hud.set_message("Sua vez! Compre do monte ou pegue do lixo.")
+		_update_ui()
+
+
+func _end_turn() -> void:
+	current = (current + 1) % 4
+	_begin_turn()
+
+
+## Garante que tem carta no monte (embaralha o lixo se precisar). false = acabou.
+func _ensure_deck() -> bool:
+	if deck.size() > 0:
+		return true
+	if discard.size() <= 1:
+		return false
+	var top: int = discard.pop_back()
+	deck = discard
+	deck.shuffle()
+	discard = [top]
+	_update_deck_visual()
+	_update_trash_visual()
+	hud.toast("Embaralhando o lixo")
+	return true
+
+
+func human_draw(from_trash: bool) -> void:
+	if phase != Phase.H_DRAW:
+		return
+	if from_trash and discard.is_empty():
+		return
+	var tok := token
+	phase = Phase.BUSY
+	_update_ui()
+	var hand: Array = players[0].hand
+	var id: int
+	var from: Transform3D
+	if from_trash:
+		id = discard.pop_back()
+		taken_from_trash = id
+		from = _t_trash(1)
+		_update_trash_visual()
+	else:
+		if not _ensure_deck():
+			_round_draw()
+			return
+		id = deck.pop_back()
+		from = _t_deck_top()
+		_update_deck_visual()
+	await fly(id, from, _player_target(0, hand.size(), hand.size() + 1), 0.3)
+	if tok != token:
+		return
+	hand.append(id)
+	var c := Card3D.new(id, true)
+	hand_anchor.add_child(c)
+	hand_nodes.append(c)
+	selected = hand.size() - 1
+	_layout_hand(false)
+	phase = Phase.H_DISCARD
+	if from_trash:
+		hud.set_message("Você pegou %s do lixo. Escolha uma carta pra descartar." % Rules.card_name(id))
+	else:
+		hud.set_message("Você comprou %s. Escolha uma carta pra descartar." % Rules.card_name(id))
+	_update_ui()
+
+
+func human_discard() -> void:
+	if phase != Phase.H_DISCARD or selected < 0:
+		return
+	var hand: Array = players[0].hand
+	var id: int = hand[selected]
+	if id == taken_from_trash:
+		hud.set_message("Não pode descartar a carta que acabou de pegar do lixo!")
+		return
+	await _human_throw(selected)
+	_end_turn()
+
+
+func _human_throw(idx: int) -> void:
+	phase = Phase.BUSY
+	var hand: Array = players[0].hand
+	var id: int = hand[idx]
+	var node: Card3D = hand_nodes[idx]
+	var from := node.global_transform
+	hand.remove_at(idx)
+	hand_nodes.remove_at(idx)
+	node.queue_free()
+	selected = -1
+	_layout_hand()
+	_update_ui()
+	await fly(id, from, _t_trash(1), 0.28)
+	discard.append(id)
+	_update_trash_visual()
+
+
+func human_bet(kind: String) -> void:
+	if phase != Phase.H_DRAW and phase != Phase.H_DISCARD:
+		return
+	if (kind == "preta" and not preta_open) or (kind == "four" and not four_open):
+		return
+	var b: Dictionary = Rules.best_preta(players[0].hand) if kind == "preta" else Rules.best_four(players[0].hand)
+	if b.is_empty():
+		hud.set_message("Você não tem %s na mão." % kind)
+		return
+	var back := phase
+	var tok := token
+	phase = Phase.BUSY
+	_update_ui()
+	await _award_bet(kind, [0], {0: b.cards})
+	if tok != token:
+		return
+	phase = back
+	if phase == Phase.H_DRAW:
+		hud.set_message("Agora compre do monte ou pegue do lixo.")
+	else:
+		hud.set_message("Escolha uma carta pra descartar.")
+	_update_ui()
+
+
+func human_bater() -> void:
+	if phase != Phase.H_DISCARD:
+		return
+	var res := Rules.can_bater(players[0].hand)
+	if res.is_empty():
+		return
+	if res.discard >= 0:
+		await _human_throw(players[0].hand.find(res.discard))
+	_win_round(0, res.groups)
+
+
+func _bot_turn(p: int, tok: int) -> void:
+	await wait(randf_range(0.7, 1.1))
+	if tok != token:
+		return
+	var hand: Array = players[p].hand
+	var top: int = discard[-1] if discard.size() > 0 else -1
+	var took := -1
+	if top >= 0 and Rules.should_take_discard(hand, top):
+		discard.pop_back()
+		_update_trash_visual()
+		took = top
+		hud.set_message("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
+		await fly(top, _t_trash(1), _player_target(p, hand.size(), hand.size() + 1), 0.35)
+		if tok != token:
+			return
+		hand.append(top)
+	else:
+		if not _ensure_deck():
+			_round_draw()
+			return
+		var id: int = deck.pop_back()
+		_update_deck_visual()
+		hud.set_message("%s comprou do monte" % players[p].name)
+		await fly(-1, _t_deck_top(), _player_target(p, hand.size(), hand.size() + 1), 0.35)
+		if tok != token:
+			return
+		hand.append(id)
+	_rebuild_hand(p)
+	_update_ui()
+	await wait(randf_range(0.5, 0.9))
+	if tok != token:
+		return
+
+	# Mostra preta / four se tiver
+	if preta_open:
+		var b := Rules.best_preta(hand)
+		if not b.is_empty():
+			await _award_bet("preta", [p], {p: b.cards})
+			if tok != token:
+				return
+	if four_open:
+		var b := Rules.best_four(hand)
+		if not b.is_empty():
+			await _award_bet("four", [p], {p: b.cards})
+			if tok != token:
+				return
+
+	# Bate?
+	var res := Rules.can_bater(hand)
+	if not res.is_empty():
+		if res.discard >= 0:
+			await _bot_throw(p, hand.find(res.discard))
+		_win_round(p, res.groups)
+		return
+
+	await _bot_throw(p, Rules.best_discard(hand, took))
+	if tok != token:
+		return
+	_end_turn()
+
+
+func _bot_throw(p: int, idx: int) -> void:
+	var hand: Array = players[p].hand
+	var id: int = hand[idx]
+	var from := _player_target(p, idx, hand.size())
+	hand.remove_at(idx)
+	_rebuild_hand(p)
+	_update_ui()
+	hud.set_message("%s descartou %s" % [players[p].name, Rules.card_name(id)])
+	await fly(id, from, _t_trash(1), 0.35)
+	discard.append(id)
+	_update_trash_visual()
+	_update_ui()
+
+
+# =================================================================== fim de rodada
+
+func _win_round(p: int, groups: Array) -> void:
+	token += 1
+	phase = Phase.ROUND_END
+	var premio := pot_bate
+	players[p].chips += premio
+	pot_bate = 0
+	_clear_table_items()
+	for g in groups.size():
+		_show_cards_on_table(p, groups[g], (g - 1) * 0.2, 0.2)
+	hud.toast("BATEU! %s" % players[p].name, Color(1.0, 0.75, 0.2))
+	last_winner = p
+	_update_ui()
+	await get_tree().create_timer(2.2, false).timeout
+	var txt := "[center][b]%s[/b] bateu e levou [color=#ffd24d]%d fichas[/color]!\n\n" % [players[p].name, premio]
+	for g in groups:
+		txt += _cards_text(g) + "\n"
+	txt += "\n" + _chips_text()
+	txt += "\nPróxima rodada começa com [b]%s[/b].[/center]" % players[(p + 1) % 4].name
+	hud.set_message("")
+	hud.show_overlay("Você bateu!" if p == 0 else "%s bateu!" % players[p].name, txt,
+		[["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 330.0)
+
+
+func _round_draw() -> void:
+	token += 1
+	phase = Phase.ROUND_END
+	_update_ui()
+	var txt := "[center]O monte acabou e ninguém bateu.\nO pote do Bate ([color=#ffd24d]%d[/color]) fica pra próxima.\n\n%s[/center]" % [pot_bate, _chips_text()]
+	hud.show_overlay("Ninguém bateu", txt, [["next_round", "PRÓXIMA RODADA", Color(0.15, 0.5, 0.25)]], 260.0)
+
+
+func _chips_text() -> String:
+	var t := ""
+	for pl in players:
+		t += "%s: [color=#ffd24d]%d[/color] fichas\n" % [pl.name, pl.chips]
+	return t
