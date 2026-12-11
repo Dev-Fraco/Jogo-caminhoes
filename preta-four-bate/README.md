@@ -73,7 +73,11 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
   pelo menos 2 casando; se ninguém fizer a preta, o milho volta pra quem casou.
 - **Quem dá as cartas:** quem ganhou a rodada recolhe, traça, embaralha e distribui uma por uma.
 - **Jogo limpo:** o baralho é sorteado com Fisher-Yates (`Rules.new_deck`) e os robôs só veem as cartas
-  deles. `tests/test_justica.gd` confere que nenhum lugar da mesa é favorecido.
+  deles. `tests/test_justica.gd` confere que nenhum lugar da mesa é favorecido e
+  `tests/test_descarte.gd` confere que os descartes dos robôs não "entregam" cartas pra você.
+- **Baralho conferível:** cada rodada tem uma semente; o código do baralho (SHA-256 da semente + ordem)
+  aparece antes de dar as cartas, e no fim da rodada VER BARALHO mostra a semente, o código refeito e
+  a ordem completa (mãos, 1ª do lixo e monte).
 
 ## Estrutura
 - `scripts/perfil.gd` — perfil salvo no aparelho (nickname, ID aleatório, partidas, milho).

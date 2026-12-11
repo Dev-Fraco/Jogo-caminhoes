@@ -59,6 +59,18 @@ func _init() -> void:
 	var ruim := [c(0, 2), c(1, 5), c(2, 8), c(3, 11), c(0, 13), c(1, 3), c(2, 6), c(3, 9), c(0, 12), c(1, 14)]
 	ok(Rules.can_bater(ruim).is_empty(), "mão sem jogo não bate")
 
+	# baralho conferível: mesma semente = mesmo baralho; trocar uma carta muda o código
+	var d1 := Rules.new_deck()
+	var sd := Rules.last_seed
+	ok(Rules.deck_from_seed(sd) == d1, "mesma semente refaz o mesmo baralho")
+	var cod := Rules.deck_code(sd, d1)
+	var d2 := d1.duplicate()
+	var tmp = d2[0]
+	d2[0] = d2[50]
+	d2[50] = tmp
+	ok(Rules.deck_code(sd, d2) != cod, "trocar duas cartas muda o código do baralho")
+	ok(Rules.new_deck() != d1, "baralhos seguidos são diferentes")
+
 	# desempenho da IA
 	var t := Time.get_ticks_msec()
 	for k in 20:

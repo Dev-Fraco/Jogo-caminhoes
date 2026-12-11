@@ -46,6 +46,11 @@ var pot_bate := 0
 var pot_preta := 0
 var pot_four := 0
 var preta_open := true
+var deck_seed := 0  # semente do baralho desta rodada
+var deck_order: Array = []  # ordem do baralho como foi sorteado
+var deck_codigo := ""  # impressão digital mostrada antes de dar as cartas
+var deal_starter := 0
+var reshuffle_rng := RandomNumberGenerator.new()
 var preta_bettors: Array = []  # quem casou a preta nesta rodada
 var perfil: Perfil
 var menu: MenuPrincipal
@@ -216,6 +221,30 @@ func _ask_preta(tok: int) -> void:
 	_sync_perfil()
 	_update_ui()
 	await wait(1.6)
+
+
+## Transparência: mostra o baralho da rodada inteiro, na ordem em que foi sorteado,
+## e a semente + código. O código foi mostrado antes de dar as cartas: se fosse trocada
+## qualquer carta no meio da rodada, o código seria outro.
+func _mostrar_baralho() -> void:
+	if deck_order.is_empty():
+		return
+	var conf := Rules.deck_code(deck_seed, Rules.deck_from_seed(deck_seed))
+	var t := "[center]Semente: [b]%d[/b]\nCódigo mostrado antes de dar as cartas: [b][color=#ffd24d]%s[/color][/b]\nRefazendo o baralho com a semente: [b][color=#7CFC9A]%s[/color][/b] %s[/center]\n\n" % [
+		deck_seed, deck_codigo, conf, "✔ igual" if conf == deck_codigo else "✖ diferente"]
+	var ordem: Array = deck_order.duplicate()
+	ordem.reverse()  # as cartas saem de cima do monte
+	var maos := [[], [], [], []]
+	for k in 36:
+		maos[(deal_starter + k % 4) % 4].append(ordem[k])
+	t += "[b]Mãos que cada um recebeu:[/b]\n"
+	for j in 4:
+		var p: int = (deal_starter + j) % 4
+		t += "• %s: %s\n" % [players[p].name, _cards_text(maos[p])]
+	t += "\n[b]1ª carta do lixo:[/b] %s\n" % Rules.card_name(ordem[36])
+	var resto: Array = ordem.slice(37)
+	t += "\n[b]Monte, na ordem em que foi comprado:[/b]\n%s" % _cards_text(resto)
+	hud.show_overlay("Baralho da rodada", t, [["voltar_resumo", "VOLTAR", Color(0.15, 0.55, 0.28)]], 400.0)
 
 
 ## Fim da rodada: se a preta casada não saiu, o milho volta pra quem casou.
@@ -737,6 +766,10 @@ func _on_action(a: String) -> void:
 				_show_pause_menu()
 		"main_menu":
 			_open_main_menu()
+		"ver_baralho":
+			_mostrar_baralho()
+		"voltar_resumo":
+			hud.show_last_summary()
 		"back_menu":
 			hud.hide_overlay()
 		"loja_jogo":
@@ -1191,6 +1224,10 @@ func start_round() -> void:
 	four_open = true
 	_sync_perfil()
 	deck = Rules.new_deck()
+	deck_seed = Rules.last_seed
+	deck_order = deck.duplicate()
+	deck_codigo = Rules.deck_code(deck_seed, deck_order)
+	reshuffle_rng.seed = deck_seed + 1
 	discard = []
 	deck_origin = _dealer_spot(dealer)
 	deck_yaw = _yaw(dealer)
@@ -1200,6 +1237,7 @@ func start_round() -> void:
 	_update_deck_visual()
 	_update_trash_visual()
 	var starter: int = (dealer + 1) % 4
+	deal_starter = starter
 	flipped_ids.clear()
 	var extra := ("  (" + ", ".join(avisos) + ")") if not avisos.is_empty() else ""
 	_update_ui()
@@ -1224,7 +1262,7 @@ func start_round() -> void:
 	await _shuffle_anim(dealer, tok)
 	if tok != token:
 		return
-	hud.set_message("%s distribui 9 cartas pra cada um, uma por uma, no sentido horário..." % ("Você" if dealer == 0 else players[dealer].name))
+	hud.set_message("%s distribui 9 cartas pra cada um, uma por uma · Baralho nº %s" % ["Você" if dealer == 0 else players[dealer].name, deck_codigo])
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
@@ -1556,7 +1594,7 @@ func _ensure_deck() -> bool:
 		return false
 	var top: int = discard.pop_back()
 	deck = discard
-	deck.shuffle()
+	Rules.fisher_yates(deck, reshuffle_rng)
 	discard = [top]
 	_update_deck_visual()
 	_update_trash_visual()
@@ -1964,10 +2002,10 @@ func _show_round_end() -> void:
 	_registrar_rodada()
 	hud.set_message("")
 	hud.show_summary("Você bateu!" if p == 0 else "%s bateu!" % players[p].name,
-		"Levou %d grãos do Bate · Rodada %d" % [round_premio, round_num],
+		"Levou %d grãos do Bate · Rodada %d · Baralho nº %s" % [round_premio, round_num, deck_codigo],
 		round_groups, faixas, _standings(p),
 		"Próxima rodada começa com %s" % players[(p + 1) % 4].name,
-		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
+		[["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)], ["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
 
 
 func _standings(winner: int) -> Array:
@@ -1994,10 +2032,10 @@ func _round_draw() -> void:
 			"text": "Ninguém fez: o milho casado voltou pra quem apostou"})
 	_registrar_rodada()
 	_update_ui()
-	hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d" % round_num, [],
+	hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d · Baralho nº %s" % [round_num, deck_codigo], [],
 		faixas,
 		_standings(-1), "Próxima rodada começa com %s" % players[(last_winner + 1) % 4].name if last_winner >= 0 else "",
-		[["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
+		[["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)], ["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)]])
 
 
 func _reset_round_flags() -> void:

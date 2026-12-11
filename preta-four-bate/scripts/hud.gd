@@ -66,7 +66,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Quem dá as cartas:[/b] quem ganhou a rodada recolhe as cartas, traça, embaralha e distribui uma por uma; começa quem está depois dele.
 
-[b]Jogo limpo:[/b] o baralho é embaralhado de verdade (sorteio justo), e os robôs só enxergam as cartas deles, igual a você.
+[b]Jogo limpo:[/b] o baralho é embaralhado de verdade (sorteio justo), e os robôs só enxergam as cartas deles, igual a você. Antes de dar as cartas aparece o código do baralho (Baralho nº ...). No fim da rodada, VER BARALHO mostra a semente, o mesmo código e a ordem completa das cartas: dá pra ver que nada foi trocado no meio da rodada.
 
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
@@ -655,8 +655,17 @@ func _section(title: String, col: Color) -> Array:
 
 ## Tela de fim de rodada: jogos de quem bateu, apostas e placar.
 ## faixas = [{title, color, cards, text}], placar = [{name, chips, delta, idx, win}]
+var _last_summary: Array = []
+
+
+func show_last_summary() -> void:
+	if not _last_summary.is_empty():
+		callv("show_summary", _last_summary)
+
+
 func show_summary(title: String, sub: String, groups: Array, faixas: Array, placar: Array,
 		footer: String, opts: Array) -> void:
+	_last_summary = [title, sub, groups, faixas, placar, footer, opts]
 	overlay_title.text = title
 	overlay_sub.text = sub
 	overlay_sub.visible = sub != ""

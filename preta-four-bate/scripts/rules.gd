@@ -42,6 +42,7 @@ static func texture_code(c: int) -> String:
 
 
 static var _rng: RandomNumberGenerator
+static var last_seed := 0  # semente do último baralho (pra conferir no fim da rodada)
 
 
 ## Baralho justo: Fisher-Yates com gerador aleatório próprio, semeado pelo sistema.
@@ -50,15 +51,35 @@ static func new_deck() -> Array:
 	if _rng == null:
 		_rng = RandomNumberGenerator.new()
 		_rng.randomize()
+	last_seed = _rng.randi() * 4294967296 + _rng.randi()
+	return deck_from_seed(last_seed)
+
+
+## A mesma semente sempre dá o mesmo baralho: dá pra refazer e conferir.
+static func deck_from_seed(seed_value: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
 	var d: Array = []
 	for i in DECK_SIZE:
 		d.append(i)
+	fisher_yates(d, rng)
+	return d
+
+
+static func fisher_yates(d: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(d.size() - 1, 0, -1):
-		var j := _rng.randi_range(0, i)
-		var tmp: int = d[i]
+		var j := rng.randi_range(0, i)
+		var tmp = d[i]
 		d[i] = d[j]
 		d[j] = tmp
-	return d
+
+
+## "Impressão digital" do baralho: muda se qualquer carta trocar de lugar.
+static func deck_code(seed_value: int, d: Array) -> String:
+	var txt := "%d:" % seed_value
+	for c in d:
+		txt += "%d," % c
+	return txt.sha256_text().substr(0, 12).to_upper()
 
 
 # ---------------------------------------------------------------- grupos
