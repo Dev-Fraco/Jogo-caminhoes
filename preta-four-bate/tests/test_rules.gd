@@ -32,6 +32,16 @@ func _init() -> void:
 	ok(Rules.is_preta([c(3, 3), c(3, 4), c(3, 5)]), "preta 3 4 5 de paus")
 	ok(not Rules.is_preta([c(1, 3), c(1, 4), c(1, 5)]), "copas não é preta")
 
+	var baralho := Rules.new_deck()
+	var vezes := {}
+	for carta in baralho:
+		var k := Rules.texture_code(carta)
+		vezes[k] = vezes.get(k, 0) + 1
+	var todas_duas := vezes.size() == 52
+	for k in vezes:
+		todas_duas = todas_duas and vezes[k] == 2
+	ok(baralho.size() == 104 and todas_duas, "2 baralhos: 104 cartas, cada uma das 52 aparece 2 vezes")
+
 	var mao := [c(0, 3), c(0, 4), c(0, 5), c(1, 9), c(2, 9), c(3, 9), c(1, 12), c(1, 13), c(1, 14), c(2, 2)]
 	var b := Rules.can_bater(mao)
 	ok(not b.is_empty() and b.discard == c(2, 2), "bate com 3 jogos e descarta o 2 de ouros")

@@ -20,6 +20,8 @@ var overlay_body: RichTextLabel
 var overlay_buttons: HFlowContainer
 var _ui_blockers: Array = []
 var _font: Font
+var _pots_text := ""
+var _monte := 0
 
 const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
@@ -156,7 +158,8 @@ func _build_top() -> void:
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_font_size_override("font_size", 24)
 	msg_label.add_theme_color_override("font_color", C_GOLD)
-	msg_label.custom_minimum_size = Vector2(560, 0)
+	msg_label.custom_minimum_size = Vector2(640, 0)
+	msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(msg_label)
 
 	var chips_panel := PanelContainer.new()
@@ -322,7 +325,18 @@ func set_message(t: String) -> void:
 func set_pots(bate: int, preta: int, four: int, preta_open: bool, four_open: bool) -> void:
 	var p := "[color=#bbbbbb]fechada[/color]" if not preta_open else "[color=#ffd24d]%d[/color]" % preta
 	var f := "[color=#bbbbbb]fechado[/color]" if not four_open else "[color=#ffd24d]%d[/color]" % four
-	pots_label.text = "[center]Bate: [color=#ffd24d]%d[/color]   |   Preta: %s   |   Four: %s[/center]" % [bate, p, f]
+	_pots_text = "Bate: [color=#ffd24d]%d[/color]   |   Preta: %s   |   Four: %s" % [bate, p, f]
+	_render_pots()
+
+
+## Cartas no monte (o jogo usa 2 baralhos = 104 cartas).
+func set_monte(n: int) -> void:
+	_monte = n
+	_render_pots()
+
+
+func _render_pots() -> void:
+	pots_label.text = "[center]%s   |   Monte: [color=#9fd3ff]%d[/color]/%d[/center]" % [_pots_text, _monte, Rules.DECK_SIZE]
 
 
 func set_players(names: Array, chips: Array, counts: Array, current: int) -> void:

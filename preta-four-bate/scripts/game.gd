@@ -345,6 +345,8 @@ func _player_target(p: int, idx: int, n: int) -> Transform3D:
 
 func _update_deck_visual() -> void:
 	var n := deck.size()
+	if hud != null:
+		hud.set_monte(n)
 	deck_stack.visible = n > 1
 	deck_top.visible = n > 0
 	if n > 1:
@@ -864,7 +866,7 @@ func start_round() -> void:
 	var starter: int = (last_winner + 1) % 4
 	flipped_ids.clear()
 	phase = Phase.DEAL_WAIT
-	hud.set_message("Rodada %d — toque em DISTRIBUIR (ou no monte) pra dar as cartas" % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
+	hud.set_message("Rodada %d — toque em DISTRIBUIR pra dar as cartas" % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
 	_update_ui()
 	await deal_requested
 	if tok != token:
