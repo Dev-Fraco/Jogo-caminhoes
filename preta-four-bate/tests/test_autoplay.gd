@@ -18,6 +18,8 @@ func _process(_dt: float) -> bool:
 		Engine.time_scale = 40.0
 		game.players[0].bot = true
 		game._on_action("start")
+	if frames > 5 and game.phase == game.Phase.DEAL_WAIT:
+		game._on_action("deck")
 	if frames > 5 and game.phase == game.Phase.ROUND_END and game.hud.overlay.visible:
 		rodadas += 1
 		var total: int = game.pot_bate + game.pot_preta + game.pot_four

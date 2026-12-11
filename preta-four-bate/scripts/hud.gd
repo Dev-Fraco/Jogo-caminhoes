@@ -45,9 +45,11 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 [b]Apostas:[/b] toda rodada cada um põe 5 fichas no Bate, 2 na Preta e 2 no Four. Se ninguém fizer preta ou four, o pote acumula pra próxima rodada.
 
 [b]Como jogar no celular:[/b]
+• No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
 • Toque no MONTE ou no LIXO (na mesa ou nos botões) para comprar.
-• Toque numa carta da sua mão para escolher e depois em DESCARTAR.
-• ◀ ▶ mudam a carta escolhida de lugar; ORGANIZAR junta os jogos.
+• Toque numa carta da sua mão para escolher e depois em DESCARTAR, ou arraste a carta pra cima, até a mesa, e solte pra jogar.
+• Arraste uma carta pro lado pra mudar de lugar no leque (ou use ◀ ▶). ORGANIZAR junta os jogos.
+• VIRAR vira a carta escolhida na sua mão.
 • Arraste o dedo na tela para olhar em volta.
 • BAIXAR JOGO acende quando você tem um jogo armado.
 • VER MESA abaixa o leque pra enxergar a mesa.
@@ -196,14 +198,17 @@ func _column(left: bool) -> VBoxContainer:
 
 func _build_columns() -> void:
 	var left := _column(true)
+	var cinza := Color(0.3, 0.28, 0.26)
+	var sort := _button("sort", "ORGANIZAR", cinza, Vector2(200, 50), 18)
+	left.add_child(sort)
+	_ui_blockers.append(sort)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(row)
-	var cinza := Color(0.3, 0.28, 0.26)
-	for b in [_button("left", "◀", cinza, Vector2(50, 60), 24),
-			_button("sort", "ORGANIZAR", cinza, Vector2(84, 60), 16),
-			_button("right", "▶", cinza, Vector2(50, 60), 24)]:
+	for b in [_button("left", "◀", cinza, Vector2(50, 56), 24),
+			_button("flip", "VIRAR", Color(0.35, 0.25, 0.15), Vector2(84, 56), 18),
+			_button("right", "▶", cinza, Vector2(50, 56), 24)]:
 		row.add_child(b)
 		_ui_blockers.append(b)
 	for b in [_button("preta", "PRETA!", Color(0.12, 0.12, 0.14), Vector2(200, 70), 26),

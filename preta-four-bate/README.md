@@ -11,13 +11,25 @@ Jogo de baralho tradicional do Ceará. Você joga numa mesa de bar contra 3 rob�
 
 Renderizador: *Compatibility* (OpenGL ES 3), o que roda na maior parte dos celulares. Tela em paisagem.
 
+## Baralho 3D
+As cartas usam o modelo `assets/models/card.fbx` com a textura `assets/cards/baralho_atlas.png`
+(atlas 13 × 5: paus, ouros, copas, espadas e o verso; reduzido pra 4096 px de largura, limite
+de muitos celulares). O FBX só traz 27 cartas com UVs diferentes (as outras apontam todas pro
+A de paus), então `scripts/card_models.gd` usa uma carta do FBX como molde (mesma geometria
+de bordas arredondadas) e gera as 52, colocando as UVs da frente na célula certa do atlas.
+Cada carta tem valor e naipe de verdade (`Rules.rank` / `Rules.suit`); cartas que você não
+pode ver (mão dos robôs, monte) usam a versão só com o verso.
+
 ## Controles (só toque)
+- No começo de cada rodada toque em **DISTRIBUIR** (ou no monte): 9 cartas pra cada um, no sentido horário.
 - Toque no **monte** ou no **lixo** na mesa (ou nos botões COMPRAR / PEGAR LIXO) para comprar.
-- Sua mão fica aberta em leque, com o índice grande no canto de cada carta (estilo baralho de bar).
-- Toque numa carta da mão para escolher; **DESCARTAR** joga ela no lixo.
+- Sua mão fica aberta em leque na sua frente, em primeira pessoa.
+- Toque numa carta da mão para escolher; **DESCARTAR** joga ela no lixo. Ou arraste a carta
+  pra cima, até a mesa, e solte.
+- Arraste uma carta pro lado pra mudar de lugar no leque. **VIRAR** vira a carta escolhida.
 - **BAIXAR JOGO** acende quando você tem um jogo armado: escolha qual baixar na mesa ou
   **DEIXAR ESCONDIDO** na mão. **VER MESA** abaixa o leque pra enxergar a mesa.
-- **◀ ▶** mudam a carta escolhida de lugar, **ORGANIZAR** junta os jogos prontos.
+- **◀ ▶** também mudam a carta escolhida de lugar, **ORGANIZAR** junta os jogos prontos.
 - **PRETA!**, **FOUR!** e **BATI!** acendem e piscam quando você pode usar.
 - Arraste o dedo na tela para olhar em volta. ☰ abre pausa, regras e nova partida.
 
@@ -43,7 +55,10 @@ Renderizador: *Compatibility* (OpenGL ES 3), o que roda na maior parte dos celul
 - `scripts/rules.gd` — regras puras (grupos, preta, four, bater) e a IA dos robôs.
 - `scripts/game.gd` — cena 3D, câmera, fluxo das rodadas e dos turnos.
 - `scripts/hud.gd` — HUD de toque.
-- `scripts/card3d.gd` — carta 3D.
-- `assets/cards/` — texturas geradas por `tools/gerar_cartas.py` (Pillow). Fonte: DejaVu Sans Bold.
+- `scripts/card3d.gd` — carta 3D (usa as malhas de `card_models.gd`).
+- `scripts/card_models.gd` — carrega o FBX e monta as 52 cartas + verso.
+- `assets/models/card.fbx`, `assets/cards/baralho_atlas.png` — baralho. Fonte do HUD: DejaVu Sans Bold.
+  Ao importar, o Godot avisa que não achou "All the Cards Texture.png" ao lado do FBX: pode
+  ignorar, o material é trocado pelo atlas no código.
 - `tests/` — `godot --headless --path . -s tests/test_rules.gd` (regras) e `-s tests/test_autoplay.gd`
   (partida automática só com robôs).

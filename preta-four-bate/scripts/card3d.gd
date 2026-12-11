@@ -1,72 +1,33 @@
 class_name Card3D
 extends Node3D
-## Carta 3D: frente no +Z local, verso no -Z. Tamanho de carta de baralho real.
+## Carta 3D do baralho (modelo card.fbx + atlas). Frente no +Z local, topo no +Y.
+## card_id: 0..103 (valor/naipe em Rules). -1 = carta virada que você não pode ver.
 
 const W := 0.063
 const H := 0.088
 
-static var _front_mats := {}
-static var _back_mats := {}
-static var _quad: QuadMesh
-
 var card_id := -1
 var unshaded := false
-var _front: MeshInstance3D
-var _back: MeshInstance3D
+var face_down := false  # virada pra baixo (mostra o verso mesmo sendo carta conhecida)
+var _mi: MeshInstance3D
 
 
-static func _make_mat(tex: Texture2D, unshaded: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = tex
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.5
-	m.roughness = 0.55
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.cull_mode = BaseMaterial3D.CULL_BACK
-	return m
-
-
-static func front_material(id: int, unshaded := false) -> StandardMaterial3D:
-	var code := Rules.texture_code(id)
-	var key := code + ("u" if unshaded else "")
-	if not _front_mats.has(key):
-		_front_mats[key] = _make_mat(load("res://assets/cards/%s.png" % code), unshaded)
-	return _front_mats[key]
-
-
-static func back_material(unshaded := false) -> StandardMaterial3D:
-	if not _back_mats.has(unshaded):
-		_back_mats[unshaded] = _make_mat(load("res://assets/cards/verso.png"), unshaded)
-	return _back_mats[unshaded]
-
-
-## unshaded = true para as cartas da sua mão (sempre bem legíveis, sem depender da luz).
+## flat = true para as cartas da sua mão (sempre legíveis, sem depender da luz).
 func _init(id: int = -1, flat := false) -> void:
 	unshaded = flat
-	if _quad == null:
-		_quad = QuadMesh.new()
-		_quad.size = Vector2(W, H)
-	_front = MeshInstance3D.new()
-	_front.mesh = _quad
-	_front.position.z = 0.0004
-	add_child(_front)
-	_back = MeshInstance3D.new()
-	_back.mesh = _quad
-	_back.rotation.y = PI
-	_back.position.z = -0.0004
-	_back.material_override = back_material(unshaded)
-	add_child(_back)
+	_mi = MeshInstance3D.new()
+	_mi.material_override = CardModels.material(unshaded)
+	add_child(_mi)
 	set_card(id)
 
 
 func set_card(id: int) -> void:
 	card_id = id
-	if id >= 0:
-		_front.material_override = front_material(id, unshaded)
-	else:
-		_front.material_override = back_material(unshaded)
+	_mi.mesh = CardModels.mesh_for(id)
+
+
+func value_text() -> String:
+	return Rules.card_name(card_id) if card_id >= 0 else "?"
 
 
 ## Toque (raio da câmera) acerta esta carta? Retorna a distância ou -1.

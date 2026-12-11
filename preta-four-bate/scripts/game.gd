@@ -21,7 +21,9 @@ const MELD_SCALE := 0.8
 const BOT_MELD_CHANCE := [0.0, 0.6, 0.2, 0.4]
 const PILE_SCALE := 1.4
 
-enum Phase { MENU, BUSY, H_DRAW, H_DISCARD, BOT, ROUND_END }
+enum Phase { MENU, BUSY, DEAL_WAIT, H_DRAW, H_DISCARD, BOT, ROUND_END }
+
+signal deal_requested
 
 var players: Array = []
 var deck: Array = []
@@ -61,6 +63,9 @@ var cam_pitch := 0.0
 var touch_index := -1
 var touch_start := Vector2.ZERO
 var dragging := false
+var drag_card: Card3D = null  # carta da mão sendo arrastada
+var flipped_ids := {}  # cartas da sua mão que você virou (mostrando o verso)
+const DROP_Y := 0.115  # arrastou a carta acima disso (no plano da mão) = jogar na mesa
 
 
 func _ready() -> void:
@@ -311,12 +316,15 @@ func _t_seat_table(i: int, lateral: float, dist: float, s := 0.9) -> Transform3D
 
 ## Leque de verdade: as cartas giram em volta de um ponto embaixo (onde ficaria a mão),
 ## a da direita por cima, deixando o canto de cada uma à mostra.
-func _hand_slot_local(i: int, n: int, sel: bool) -> Transform3D:
+func _hand_slot_local(i: int, n: int, sel: bool, flipped := false) -> Transform3D:
 	var step: float = deg_to_rad(min(7.5, 68.0 / max(n - 1, 1)))
 	var a := -(i - (n - 1) / 2.0) * step
 	var r := FAN_RADIUS + (0.024 if sel else 0.0)
 	var pos := Vector3(0, -FAN_RADIUS, 0) + Vector3(-sin(a), cos(a), 0) * r
-	var b := Basis(Vector3(0, 0, 1), a).scaled(Vector3.ONE * HAND_SCALE)
+	var b := Basis(Vector3(0, 0, 1), a)
+	if flipped:
+		b = b * Basis(Vector3.UP, PI)
+	b = b.scaled(Vector3.ONE * HAND_SCALE)
 	return Transform3D(b, pos + Vector3(0, 0, i * 0.0016))
 
 
@@ -359,11 +367,13 @@ func _update_trash_visual() -> void:
 		trash_under.global_transform = _t_trash(0)
 
 
-func _layout_hand(animate := true) -> void:
+func _layout_hand(animate := true, skip: Node = null) -> void:
 	var n := hand_nodes.size()
 	for i in n:
 		var c: Card3D = hand_nodes[i]
-		var t := _hand_slot_local(i, n, i == selected)
+		if c == skip:
+			continue
+		var t := _hand_slot_local(i, n, i == selected, flipped_ids.has(c.card_id))
 		if animate:
 			var tw := c.create_tween()
 			tw.tween_property(c, "transform", t, 0.15).set_trans(Tween.TRANS_SINE)
@@ -496,7 +506,8 @@ func _update_ui() -> void:
 	var can_meld: bool = phase == Phase.H_DISCARD and players[0].melds.size() < 3 and hand.size() > 3 \
 			and not Rules.all_groups(hand).is_empty()
 	hud.set_enabled({
-		"deck": phase == Phase.H_DRAW,
+		"deck": phase == Phase.H_DRAW or phase == Phase.DEAL_WAIT,
+		"flip": selected >= 0 and hand.size() == hand_nodes.size(),
 		"trash": phase == Phase.H_DRAW and discard.size() > 0,
 		"discard": phase == Phase.H_DISCARD and selected >= 0,
 		"preta": has_preta,
@@ -512,6 +523,8 @@ func _update_ui() -> void:
 	hud.set_glow("four", has_four)
 	hud.set_glow("bater", can_bate)
 	hud.set_glow("meld", can_meld)
+	hud.set_glow("deck", phase == Phase.DEAL_WAIT)
+	hud.buttons["deck"].text = "DISTRIBUIR\nCARTAS" if phase == Phase.DEAL_WAIT else "COMPRAR\nMONTE"
 
 
 func _show_start_menu() -> void:
@@ -553,7 +566,12 @@ func _on_action(a: String) -> void:
 			hud.hide_overlay()
 			start_round()
 		"deck":
-			human_draw(false)
+			if phase == Phase.DEAL_WAIT:
+				deal_requested.emit()
+			else:
+				human_draw(false)
+		"flip":
+			_flip_selected()
 		"trash":
 			human_draw(true)
 		"discard":
@@ -614,34 +632,122 @@ func _unhandled_input(event: InputEvent) -> void:
 				touch_index = event.index
 				touch_start = event.position
 				dragging = false
+				drag_card = null
+				if _can_arrange():
+					var i := _hand_index_at(event.position)
+					if i >= 0:
+						drag_card = hand_nodes[i]
 		elif event.index == touch_index:
-			if not dragging:
+			if dragging and drag_card != null:
+				_end_card_drag(event.position)
+			elif not dragging:
 				_tap(event.position)
 			touch_index = -1
+			drag_card = null
 	elif event is InputEventScreenDrag and event.index == touch_index:
 		if not dragging and event.position.distance_to(touch_start) > 14.0:
 			dragging = true
 		if dragging:
-			cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
-			cam_pitch = clamp(cam_pitch - event.relative.y * 0.0035, -0.35, 0.45)
-			camera.rotation = Vector3(base_pitch + cam_pitch, cam_yaw, 0)
+			if drag_card != null and is_instance_valid(drag_card) and _can_arrange():
+				_drag_card_to(event.position)
+			else:
+				drag_card = null
+				cam_yaw = clamp(cam_yaw - event.relative.x * 0.0035, -0.75, 0.75)
+				cam_pitch = clamp(cam_pitch - event.relative.y * 0.0035, -0.35, 0.45)
+				camera.rotation = Vector3(base_pitch + cam_pitch, cam_yaw, 0)
+
+
+## Pode mexer nas cartas da mão agora? (não durante animações de compra/distribuição)
+func _can_arrange() -> bool:
+	return phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.ROUND_END] \
+			and hand_nodes.size() == players[0].hand.size() and not get_tree().paused
+
+
+func _hand_index_at(pos: Vector2) -> int:
+	var o := camera.project_ray_origin(pos)
+	var d := camera.project_ray_normal(pos)
+	# a de cima (índice maior) tem prioridade
+	for i in range(hand_nodes.size() - 1, -1, -1):
+		if (hand_nodes[i] as Card3D).ray_hit(o, d) > 0.0:
+			return i
+	return -1
+
+
+## Ponto do dedo no plano da mão (coordenadas locais do leque).
+func _hand_point(pos: Vector2) -> Vector3:
+	var inv := hand_anchor.global_transform.affine_inverse()
+	var o := inv * camera.project_ray_origin(pos)
+	var d := inv.basis * camera.project_ray_normal(pos)
+	if abs(d.z) < 0.0001:
+		return Vector3.ZERO
+	return o + d * (-o.z / d.z)
+
+
+func _drag_card_to(pos: Vector2) -> void:
+	var p := _hand_point(pos)
+	var c := drag_card
+	var b := Basis.IDENTITY
+	if flipped_ids.has(c.card_id):
+		b = Basis(Vector3.UP, PI)
+	c.transform = Transform3D(b.scaled(Vector3.ONE * HAND_SCALE), Vector3(p.x, p.y, 0.03))
+	# muda de lugar no leque conforme o ângulo em volta do ponto da mão
+	var n := hand_nodes.size()
+	var step: float = deg_to_rad(min(7.5, 68.0 / max(n - 1, 1)))
+	var ang := atan2(-p.x, p.y + FAN_RADIUS)
+	var j := int(clamp(round((n - 1) / 2.0 - ang / step), 0, n - 1))
+	var i := hand_nodes.find(c)
+	if j != i:
+		var hand: Array = players[0].hand
+		var id = hand[i]
+		hand.remove_at(i)
+		hand.insert(j, id)
+		hand_nodes.remove_at(i)
+		hand_nodes.insert(j, c)
+	selected = j
+	_layout_hand(true, c)
+	if p.y > DROP_Y and phase == Phase.H_DISCARD:
+		hud.set_message("Solte pra jogar %s na mesa" % c.value_text())
+
+
+func _end_card_drag(pos: Vector2) -> void:
+	var p := _hand_point(pos)
+	selected = hand_nodes.find(drag_card)
+	if p.y > DROP_Y and phase == Phase.H_DISCARD:
+		human_discard()
+	else:
+		if p.y > DROP_Y and phase != Phase.H_DISCARD:
+			hud.set_message("Primeiro compre uma carta; depois arraste pra mesa pra descartar." if phase == Phase.H_DRAW else "Espere a sua vez pra jogar na mesa.")
+		_layout_hand()
+	_update_ui()
+
+
+## Vira a carta escolhida na sua mão (mostra o verso / volta a frente).
+func _flip_selected() -> void:
+	if selected < 0 or selected >= hand_nodes.size():
+		return
+	var id: int = hand_nodes[selected].card_id
+	if flipped_ids.has(id):
+		flipped_ids.erase(id)
+	else:
+		flipped_ids[id] = true
+	_layout_hand()
 
 
 func _tap(pos: Vector2) -> void:
 	if phase == Phase.MENU or get_tree().paused:
 		return
-	if hand_nodes.size() != players[0].hand.size():
-		return
 	var o := camera.project_ray_origin(pos)
 	var d := camera.project_ray_normal(pos)
-	# cartas da mão: a de cima (índice maior) tem prioridade
-	for i in range(hand_nodes.size() - 1, -1, -1):
-		if (hand_nodes[i] as Card3D).ray_hit(o, d) > 0.0:
+	if hand_nodes.size() == players[0].hand.size():
+		var i := _hand_index_at(pos)
+		if i >= 0:
 			selected = -1 if selected == i else i
 			_layout_hand()
 			_update_ui()
 			return
-	if phase == Phase.H_DRAW:
+	if phase == Phase.DEAL_WAIT and deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
+		deal_requested.emit()
+	elif phase == Phase.H_DRAW:
 		if deck_top.visible and deck_top.ray_hit(o, d, 1.8) > 0.0:
 			human_draw(false)
 		elif trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
@@ -756,7 +862,15 @@ func start_round() -> void:
 	_update_deck_visual()
 	_update_trash_visual()
 	var starter: int = (last_winner + 1) % 4
-	hud.set_message("Rodada %d — distribuindo as cartas..." % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
+	flipped_ids.clear()
+	phase = Phase.DEAL_WAIT
+	hud.set_message("Rodada %d — toque em DISTRIBUIR (ou no monte) pra dar as cartas" % round_num + ("  (" + ", ".join(avisos) + ")" if not avisos.is_empty() else ""))
+	_update_ui()
+	await deal_requested
+	if tok != token:
+		return
+	phase = Phase.BUSY
+	hud.set_message("Distribuindo 9 cartas pra cada um, no sentido horário...")
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
@@ -956,6 +1070,7 @@ func human_discard() -> void:
 	var id: int = hand[selected]
 	if id == taken_from_trash:
 		hud.set_message("Não pode descartar a carta que acabou de pegar do lixo!")
+		_layout_hand()
 		return
 	await _human_throw(selected)
 	_end_turn()
