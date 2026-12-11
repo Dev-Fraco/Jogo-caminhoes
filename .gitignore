@@ -1,14 +1,20 @@
-node_modules
-dist
-*.local
-.DS_Store
-android/app/build
-android/build
-android/.gradle
-android/local.properties
-*.keystore
-*.jks
+# Godot
+.godot/
+.import/
+export_credentials.cfg
+*.translation
 
-# Conteúdo Premium gerado pelo build da loja (scripts/split-premium.mjs)
-android/premium_pack/src/main/assets/prem/*
-!android/premium_pack/src/main/assets/prem/LEIAME.txt
+# .NET
+.mono/
+bin/
+obj/
+*.user
+
+# Builds
+build/
+*.apk
+*.aab
+
+# Sistema
+.DS_Store
+Thumbs.db

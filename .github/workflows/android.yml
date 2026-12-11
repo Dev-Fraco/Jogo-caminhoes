@@ -1,75 +1,122 @@
-name: Android (APK + AAB)
+name: Android APK (Godot C#)
 
 on:
   workflow_dispatch: # botão "Run workflow" na aba Actions (funciona pelo celular)
-    inputs:
-      store:
-        description: 'Build da loja: exige a compra do Premium (Play Billing). Deixe desmarcado nos APKs de teste.'
-        type: boolean
-        default: false
   push:
-    branches: [main]
+    branches: [main, claude/godot-delivery-game-brazil-eqq8kn]
 
 permissions:
   contents: write # necessário para publicar a Release com o APK
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_TAG: "4.8-stable"
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 17 }
-      # O Android SDK já vem instalado no runner do GitHub; só aceitamos as licenças (a action android-actions/setup-android@v3 quebrou: 'Failed to find package tools')
-      - name: Aceitar licenças do Android SDK
-        run: |
-          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
-          if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses > /dev/null || true; fi
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-        env:
-          VITE_ENFORCE_BILLING: ${{ inputs.store && '1' || '' }}
-          VITE_SPLIT_PREMIUM: ${{ inputs.store && '1' || '' }} # build da loja: a parte Premium vai para o pacote da Play
-      - name: Separar o pacote Premium (build da loja)
-        if: ${{ inputs.store }}
-        run: node scripts/split-premium.mjs
-      - run: npx cap sync android
-      - name: Chave de assinatura da loja (segredos do GitHub)
-        if: ${{ inputs.store }}
-        env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "RELEASE_KEYSTORE_PASSWORD=${{ secrets.RELEASE_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-            echo "RELEASE_KEY_ALIAS=${{ secrets.RELEASE_KEY_ALIAS }}" >> "$GITHUB_ENV"
-            echo "RELEASE_KEY_PASSWORD=${{ secrets.RELEASE_KEY_PASSWORD }}" >> "$GITHUB_ENV"
-          else
-            echo "Sem segredo RELEASE_KEYSTORE_B64: o AAB da loja sai sem assinatura."
-          fi
-      - name: APK de teste (debug)
-        run: cd android && ./gradlew assembleDebug
-      - name: AAB (release, sem assinatura)
-        run: cd android && ./gradlew bundleRelease
-      - uses: actions/upload-artifact@v4
+
+      - uses: actions/setup-dotnet@v4
         with:
-          name: android-builds
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache do Godot e templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
           path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/bundle/release/*.aab
-      - name: Publicar APK na Release do GitHub (só builds de teste; o build da loja NUNCA vai para a Release pública)
-        if: ${{ !inputs.store }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_TAG }}-mono
+
+      - name: Baixar Godot .NET e templates de exportação
+        if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Vida-Real-FC.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab Vida-Real-FC.aab
-          TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" Vida-Real-FC.apk Vida-Real-FC.aab \
-            --target "${{ github.sha }}" --prerelease \
-            --title "Vida Real FC — build ${{ github.run_number }}" \
-            --notes "APK de teste (debug) para instalar no celular + AAB sem assinatura. Gerado automaticamente do commit ${{ github.sha }}."
+          set -e
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          mkdir -p ~/godot
+          cd ~/godot
+          curl -fsSL -o editor.zip "$BASE/Godot_v${GODOT_TAG}_mono_linux_x86_64.zip"
+          unzip -q editor.zip && rm editor.zip
+          curl -fsSL -o templates.tpz "$BASE/Godot_v${GODOT_TAG}_mono_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          DEST=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono
+          mkdir -p "$DEST"
+          mv templates/* "$DEST"/
+          rmdir templates
+          ls "$DEST"
+
+      - name: Configurar Godot (SDK Android e Java)
+        run: |
+          set -e
+          GODOT=$(ls ~/godot/Godot_v${GODOT_TAG}_mono_linux_x86_64/Godot_v${GODOT_TAG}_mono_linux.x86_64)
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "Android SDK: $SDK"; ls "$SDK/build-tools" || true
+          SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses > /dev/null || true; fi
+          mkdir -p ~/.config/godot
+          for f in editor_settings-${GODOT_VERSION}.tres editor_settings-4.tres; do
+            cat > ~/.config/godot/$f <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+            sed -i 's/^          //' ~/.config/godot/$f
+          done
+          cat ~/.config/godot/editor_settings-${GODOT_VERSION}.tres
+
+      - name: Compilar C#
+        run: dotnet build EntregadorBR.csproj
+
+      - name: Importar recursos
+        run: |
+          "$GODOT" --headless --import --path . || true
+          "$GODOT" --headless --import --path . 2>&1 | tail -20 || true
+
+      - name: Exportar APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android_keystore/entregadorbr.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: entregadorbr
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: entregador123
+        run: |
+          set -e
+          mkdir -p build
+          sed -i "s/^version\/code=.*/version\/code=${GITHUB_RUN_NUMBER}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.1.${GITHUB_RUN_NUMBER}\"/" export_presets.cfg
+          "$GODOT" --headless --path . --export-release "Android" build/EntregadorBR.apk 2>&1 | tee export.log
+          ls -la build
+          test -s build/EntregadorBR.apk
+
+      - name: Enviar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: EntregadorBR-apk
+          path: build/EntregadorBR.apk
+
+      - name: Publicar Release (download pelo celular)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Entregador BR - build ${{ github.run_number }}
+          make_latest: true
+          body: |
+            APK do jogo **Entregador BR** (Godot 4.8 C#).
+            Baixe o arquivo `EntregadorBR.apk` abaixo no celular Android e instale
+            (permita "instalar apps de fontes desconhecidas").
+            Commit: ${{ github.sha }}
+          files: build/EntregadorBR.apk
