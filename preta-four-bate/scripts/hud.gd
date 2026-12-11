@@ -51,13 +51,13 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]AVANÇAR PRA BATER:[/b] se alguém jogou uma carta no lixo e você bate com ela, toque na carta do lixo logo depois do descarte: você avança fora da sua vez, pega a carta e bate. Não aparece aviso nenhum, fique de olho! Se não tocar, a vez passa. Os robôs também avançam: vale quem for mais rápido.
 
-[b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também. Quem bateu também continua: compra uma carta e, se ela completar um jogo dele na mesa virando four (ex.: 8 8 8 + 8, ou 7 8 9 + 10 do mesmo naipe), leva o four. Do lixo, quem bateu só pega se a carta fizer o four.
+[b]CAÇA AO FOUR:[/b] se alguém bater e o four ainda não tiver saído, quem bateu leva o pote do Bate e os outros continuam puxando e descartando até alguém fazer o four. Se o monte acabar antes, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também. Quem bateu também continua: compra uma carta do monte e, se ela completar um jogo dele na mesa virando four (ex.: 8 8 8 + 8, ou 7 8 9 + 10 do mesmo naipe), leva o four. Quem bateu não pega do lixo na caça.
 
 [b]BAIXAR OU ESCONDER:[/b] quando você arma um jogo, pode baixar na mesa (todo mundo vê, e o jogo já conta pra bater) ou deixar escondido na mão pra ninguém saber que está armado. Baixar uma preta ou um four já vale como mostrar a aposta.
 
 [b]PRETA:[/b] aposta casada por fora (veja abaixo). Ganha quem mostrar primeiro um jogo todo preto (sequência de espadas ♠ ou de paus ♣, ex: 3 4 5 de espadas). A preta só vale com cartas puxadas de dentro (as distribuídas e as compradas do monte): carta pega do lixo não serve pra preta. Se na hora de distribuir mais de um jogador vier com preta, ganha o jogo maior; se empatar, divide meio a meio.
 
-[b]FOUR:[/b] aposta de todos (1 grão cada). É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Mesma regra da preta para quem mostra primeiro e para empate.
+[b]FOUR:[/b] aposta de todos (1 grão cada). É sempre uma carta a mais: 10 J Q K do mesmo naipe, ou 8 8 8 8 de naipes diferentes. Igual à preta: só vale com cartas novas (as distribuídas e as compradas do monte); four com carta pega do lixo não vale. Mesma regra da preta para quem mostra primeiro e para empate.
 
 [b]Ordem:[/b] as cartas giram no sentido horário. Começa sempre quem está depois de quem ganhou a rodada anterior. Na primeira rodada, cada um puxa uma carta: quem puxar a mais alta é o 'ganhador' e o próximo começa.
 
@@ -220,7 +220,9 @@ func _button(act: String, text: String, col: Color, size: Vector2, font_size: in
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", font_size)
 	_style_button(b, col)
-	b.pressed.connect(func(): action.emit(act))
+	b.pressed.connect(func():
+		Som.tocar("clique")
+		action.emit(act))
 	b.button_down.connect(func(): _bump(b))
 	buttons[act] = b
 	return b
@@ -597,7 +599,9 @@ func _open_overlay(opts: Array) -> void:
 		b.add_theme_font_size_override("font_size", 26)
 		_style_button(b, o[2])
 		var nome: String = o[0]
-		b.pressed.connect(func(): action.emit(nome))
+		b.pressed.connect(func():
+			Som.tocar("clique")
+			action.emit(nome))
 		b.button_down.connect(func(): _bump(b))
 		overlay_buttons.add_child(b)
 	var was_visible := overlay.visible
@@ -788,6 +792,8 @@ func _set_pot(key: String, v: int, open: bool, fechado := "SAIU") -> void:
 	var l: Label = pot_values[key]
 	var txt := str(v) if open else fechado
 	if l.text != txt:
+		if l.text != "" and open:
+			Som.tocar("milho", -5.0, 0.1, 150)
 		l.text = txt
 		l.pivot_offset = l.size * 0.5
 		var tw := create_tween()
@@ -849,6 +855,21 @@ func set_glow(btn: String, on: bool) -> void:
 
 
 func toast(t: String, col: Color = C_GOLD) -> void:
+	var up := t.to_upper()
+	if up.begins_with("BATEU"):
+		Som.tocar("bateu")
+	elif up.begins_with("PRETA"):
+		Som.tocar("preta")
+	elif up.begins_with("FOUR"):
+		Som.tocar("four")
+	elif up.begins_with("AVANÇOU"):
+		Som.tocar("avancou")
+	elif up.begins_with("CAÇA"):
+		Som.tocar("caca")
+	elif t.begins_with("+"):
+		Som.tocar("milho_muito")
+	else:
+		Som.tocar("aviso", -4.0)
 	toast_label.text = t
 	toast_label.add_theme_color_override("font_color", col)
 	var sb: StyleBoxFlat = toast_panel.get_theme_stylebox("panel")
@@ -889,6 +910,7 @@ func balao(i: int, texto: String) -> void:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(_label(texto, 19, Color(0.25, 0.12, 0.04), 0))
 	root.add_child(p)
+	Som.tocar("pop")
 	var r := tag.get_global_rect()
 	p.reset_size()
 	p.position = Vector2(r.position.x + r.size.x * 0.5 - p.get_combined_minimum_size().x * 0.5, r.end.y + 8)

@@ -56,8 +56,9 @@ gere de novo com `godot --headless --path . -s tools/assar_cartas.gd`.
 - **Caça ao four:** se alguém bate e o four ainda não saiu, quem bateu leva o pote do Bate e os outros
   continuam puxando e descartando até alguém fazer o four. Na caça o lixo não é reembaralhado: se o monte
   acabar, o pote do four fica pra próxima. Se quem bateu tinha um four no jogo, já leva o four também.
-  Quem bateu também continua na roda: compra uma carta e, se ela completar um jogo dele na mesa virando
-  four (8 8 8 + 8, 7 8 9 + 10 do mesmo naipe), leva o four. Do lixo, só pega se a carta fizer o four.
+  Quem bateu também continua na roda: compra uma carta do monte e, se ela completar um jogo dele na mesa
+  virando four (8 8 8 + 8, 7 8 9 + 10 do mesmo naipe), leva o four. Na caça, quem bateu não pega do lixo.
+- **Four só com carta nova:** igual à preta, four com carta pega do lixo não vale.
 - **Baralho de verdade:** as 104 cartas são sempre as mesmas (cada uma com seu número, 0 a 103). No fim da
   rodada quem vai dar as cartas recolhe a mesa do jeito que ficou (resto do monte embaixo, depois o lixo,
   os jogos e as mãos), traça e embaralha 7 vezes (`Rules.embaralhar_fisico`). A carta de cima do monte é
@@ -103,6 +104,8 @@ ponto de acesso do celular de alguém).
 - Teste: dois processos no mesmo computador (anfitrião + convidado em `127.0.0.1`).
 
 ## Estrutura
+- `scripts/som.gd` — sons (autoload `Som`): cartas, embaralhar, milho, sanfoninha do bate. Os `.wav` de
+  `assets/sons/` foram gerados por síntese (sem direitos de terceiros); dá pra desligar nas Configurações.
 - `scripts/rede.gd` — rede local: abrir/achar/entrar em mesas (ENet + aviso por UDP), pedidos e eventos.
 - `scripts/perfil.gd` — perfil salvo no aparelho (nickname, ID aleatório, partidas, milho).
 - `scripts/loja.gd` — loja de milho (grátis por enquanto; pronta pra ligar o Google Play Billing).

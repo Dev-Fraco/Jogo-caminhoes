@@ -19,7 +19,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "1.8"
+const VERSAO := "1.9"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
@@ -144,6 +144,7 @@ func _hot(r: Rect2, acao: Callable, raio := 18) -> Button:
 	for st in ["normal", "hover", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, vazio)
 	b.add_theme_stylebox_override("pressed", hud._box(Color(1, 0.95, 0.8, 0.22), raio))
+	b.pressed.connect(func(): Som.tocar("clique"))
 	b.pressed.connect(acao)
 	palco.add_child(b)
 	return b
@@ -295,6 +296,7 @@ func _salvar_nick() -> void:
 
 
 func _escolher_avatar(i: int) -> void:
+	Som.tocar("pop")
 	perfil.avatar = i
 	perfil.salvar()
 	_atualizar()
@@ -378,6 +380,7 @@ func _botao(texto: String, cor: Color, tam: Vector2, fonte: int, acao: Callable,
 		b.icon = icone
 		b.add_theme_constant_override("icon_max_width", int(fonte * 1.4))
 		b.add_theme_constant_override("h_separation", 10)
+	b.pressed.connect(func(): Som.tocar("clique"))
 	if acao.is_valid():
 		b.pressed.connect(acao)
 	b.button_down.connect(func(): hud._bump(b))
@@ -765,7 +768,14 @@ func _girar(btn: Button) -> void:
 	_roda.rotation = 0.0
 	var tw := create_tween()
 	tw.tween_property(_roda, "rotation", alvo, 4.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	var fatia := -1
+	while tw.is_running():
+		var f := int(floor(_roda.rotation / a))
+		if f != fatia:
+			fatia = f
+			Som.tocar("roleta_tique", -2.0, 0.05, 0)
+		await get_tree().process_frame
+	Som.tocar("premio")
 	var premio: int = PREMIOS[i]
 	perfil.milho += premio
 	perfil.roleta_dia = Perfil.hoje()
@@ -785,6 +795,10 @@ func _tela_config() -> void:
 	_opcao(c, "Velocidade dos robôs", "Rápida: os robôs pensam mais rápido na vez deles.",
 		["NORMAL", "RÁPIDA"], 1 if perfil.bot_rapido else 0, func(k):
 			perfil.bot_rapido = k == 1)
+	_opcao(c, "Sons", "Cartas, embaralhar, milho e a sanfoninha do bate.",
+		["NÃO", "SIM"], 1 if perfil.sons else 0, func(k):
+			perfil.sons = k == 1
+			Som.ligado = perfil.sons)
 	_opcao(c, "Vibrar ao bater", "O celular vibra quando alguém bate.",
 		["NÃO", "SIM"], 1 if perfil.vibrar else 0, func(k):
 			perfil.vibrar = k == 1
