@@ -151,6 +151,9 @@ func _ready() -> void:
 	enfeites_bar.setup(self)
 	enfeites_bar.aplicar(perfil)
 	menu.enfeites_mudaram.connect(func(): enfeites_bar.aplicar(perfil))
+	passeio = Passeio.new()
+	add_child(passeio)
+	passeio.setup(self)
 	for c in Som.CANAIS:
 		Som.bus(c[0])
 	Som.aplicar_volumes(perfil.volumes)
@@ -185,6 +188,8 @@ func _sync_perfil() -> void:
 
 
 func _open_main_menu() -> void:
+	if passeio and passeio.ativo:
+		passeio._sentar_agora()
 	_sync_perfil()
 	if online:
 		_sair_online()
@@ -1794,6 +1799,12 @@ func _on_action(a: String) -> void:
 				_mostrar_respostas_junim()
 		"junim_fechar":
 			hud.hide_overlay()
+		"andar":
+			if passeio:
+				if passeio.pode_levantar():
+					passeio.levantar()
+				elif table_view:
+					hud.toast("Volte da VISTA DA MESA primeiro.", Color(1.0, 0.7, 0.4))
 		"camp_fim":
 			hud.hide_overlay()
 			_camp_final()
@@ -1939,6 +1950,8 @@ func _move_selected(dir: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if menu != null and menu.visible:
+		return
+	if passeio and passeio.ativo:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -4662,8 +4675,14 @@ func _animar_menino(_delta: float) -> void:
 		return
 	menino.visible = perfil.pitaco or modo == "treino"
 	hud.buttons["junim"].visible = perfil.pitaco and phase != Phase.MENU and modo != "treino"
+	hud.buttons["andar"].visible = phase != Phase.MENU
+	hud.buttons["andar"].position.x = 258.0 if hud.buttons["junim"].visible else 148.0
 	var t := _t_cena
 	_junim_rodada_nova()
+	# o Junim dá passo quando anda em volta da mesa
+	menino.andar = move_toward(menino.andar, 1.0 if _junim_andando else 0.0, _delta * 5.0)
+	if menino.andar > 0.0:
+		menino._fase += _delta * 9.0
 	if current != _junim_cur_ult:
 		_junim_cur_ult = current
 		_turnos += 1
@@ -5239,6 +5258,7 @@ func _toque_no_radio(o: Vector3, d: Vector3) -> bool:
 var _radio_som: AudioStreamPlayer3D
 var _radio_caixa: StandardMaterial3D
 var enfeites_bar: EnfeitesBar
+var passeio: Passeio
 var _radio_luz: MeshInstance3D
 
 

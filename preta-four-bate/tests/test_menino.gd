@@ -53,7 +53,7 @@ func _process(_d: float) -> bool:
 			game._on_action("deck")
 	if fases.size() == 2:
 		var fl: Dictionary = game.conversa.pitaco("joga", 5)
-		checa("fala do pitaco tem a carta", str(fl.texto).find("sete de ouros") >= 0 or str(fl.texto).find("oh") >= 0)
+		checa("fala do pitaco tem a carta", str(fl.texto).find(game.conversa.carta_texto(5)) >= 0 or str(fl.texto).find("oh") >= 0)
 		var sem_audio := 0
 		for tipo in Conversa.PITACOS:
 			for c in [-1, 7, 51]:

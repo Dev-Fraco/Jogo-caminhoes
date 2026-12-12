@@ -64,6 +64,10 @@ var apontar := Vector3.INF  # (global) a mão direita aponta pra cá; INF = não
 var _alt := 0.0  # quanto o quadril sobe quando a pessoa está em pé
 var _beber_t := -1.0  # tomando um gole (segundos desde que começou)
 var _copo := Vector3.ZERO  # onde está o copo (coordenadas da cadeira)
+## Andando (seu personagem no passeio): 0 parado .. 1 andando ligeiro.
+var andar := 0.0
+var _fase := 0.0
+var _pernas_pe: Array = []  # em pé: [coxa, canela, sapato] por lado
 
 
 ## Pega o copo na mesa, leva à boca, toma um gole e devolve (uns 2,6 s).
@@ -241,9 +245,15 @@ func _montar() -> void:
 			var quadril := Vector3(sx * 0.095, 0.93, 0.04)
 			var joelho := Vector3(sx * 0.105, 0.5, 0.0)
 			var tornozelo := Vector3(sx * 0.11, 0.09, 0.03)
-			_osso(_cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), quadril, joelho, 0.072)
-			_osso(_cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, canela_mat, self), joelho, tornozelo, 0.058)
-			_caixa(Vector3(0.095, 0.07, 0.24), Vector3(sx * 0.11, 0.035, -0.04), sapato, self)
+			var coxa := _cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self)
+			var canela := _cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, canela_mat, self)
+			_osso(coxa, quadril, joelho, 0.072)
+			_osso(canela, joelho, tornozelo, 0.058)
+			var pe := Node3D.new()
+			pe.position = Vector3(sx * 0.11, 0.0, 0.03)
+			add_child(pe)
+			_caixa(Vector3(0.095, 0.07, 0.24), Vector3(0, 0.035, -0.07), sapato, pe)
+			_pernas_pe.append([coxa, canela, pe])
 	for sx in ([] if na_rede or em_pe else [-1, 1]):
 		var quadril := Vector3(sx * 0.095, 0.53, 0.04)
 		var joelho := Vector3(sx * 0.11, 0.54, -0.36)
@@ -544,6 +554,9 @@ func _process(delta: float) -> void:
 				alvo_mao = boca.lerp(_copo, (k - 1.7) / 0.5)
 			else:
 				alvo_mao = _copo.lerp(alvo_mao, (k - 2.2) / 0.4)
+		if em_pe and andar > 0.01 and _g_peso <= 0.0 and _beber_t < 0.0:
+			# andando: braço balança ao contrário da perna
+			alvo_mao = Vector3(sx * 0.2, 0.42 + _alt, 0.02 + sin(_fase + i * PI) * 0.2 * andar)
 		if i == 1 and apontar != Vector3.INF:
 			alvo_mao = global_transform.affine_inverse() * apontar  # o braço estica na direção da carta
 		if na_rede:
@@ -574,6 +587,32 @@ func _process(delta: float) -> void:
 		mn.transform = Transform3D(Basis(lado, cima, -dir), mao)
 	if na_rede:
 		_animar_pernas(delta)
+	if em_pe and not _pernas_pe.is_empty():
+		_animar_passos(delta)
+
+
+## Em pé: pernas dando passo quando `andar` > 0 (o jogo avança a fase pela distância andada).
+func _animar_passos(_delta: float) -> void:
+	var a := clampf(andar, 0.0, 1.0)
+	for i in 2:
+		var sx := -1.0 if i == 0 else 1.0
+		var ph := _fase + (0.0 if i == 0 else PI)
+		var quadril := Vector3(sx * 0.095, 0.93, 0.04)
+		var frente := -sin(ph) * 0.2 * a  # -Z é a frente
+		var sobe := maxf(cos(ph), 0.0) * 0.09 * a
+		var pe := Vector3(sx * 0.11, 0.09 + sobe, 0.03 + frente)
+		var d := pe - quadril
+		var l := clampf(d.length(), 0.1, COXA + CANELA - 0.01)
+		pe = quadril + d.normalized() * l
+		var joelho := _cotovelo(quadril, pe, Vector3(sx * 0.1, 0.5, -1.0), COXA, CANELA)
+		var s: Array = _pernas_pe[i]
+		_osso(s[0], quadril, joelho, 0.072)
+		_osso(s[1], joelho, pe, 0.058)
+		var n: Node3D = s[2]
+		n.position = pe - Vector3(0, 0.09, 0)
+		n.rotation.x = -sin(ph) * 0.35 * a * (1.0 if sobe > 0.0 else 0.4)
+	if a > 0.01:
+		_tronco.position.y += absf(sin(_fase)) * 0.025 * a
 
 
 ## Na rede: a perna de dentro descansa no pano; a do lado da parede fica pendurada e,

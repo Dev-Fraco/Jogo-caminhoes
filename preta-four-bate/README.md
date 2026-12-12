@@ -232,3 +232,22 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - Cada grupo de som toca no seu canal (bus). O volume fica salvo no perfil.
 - A chuva e o trovão ficaram mais baixos por padrão (canal da chuva começa em 50%).
 
+
+## v3.3 — Andar pelo bar
+
+- Botão **ANDAR** no HUD: seu personagem se levanta da cadeira e anda pelo bar (`scripts/passeio.gd`).
+- **Controles:**
+  - Joystick na metade esquerda da tela; arrastar na direita gira a câmera.
+  - No PC: WASD/setas para andar, E ou espaço para interagir.
+  - Câmera em 3ª pessoa (atrás do corpo) ou **1ª PESSOA**.
+- O corpo anda de verdade: pernas dão passos, braços balançam, e ele bate na mesa, no balcão, no povo e nas paredes.
+- **Botão de interação** que muda conforme o que estiver perto:
+  - trocar a música no rádio;
+  - carinho no gato ou no cachorro;
+  - pedir café ou cachaça no balcão (o personagem bebe);
+  - olhar a rua;
+  - conversar com os jogadores, o Junim e a plateia;
+  - tocar a sanfona, beber água do filtro, olhar o quadro (se desbloqueados).
+- **SENTAR**: o personagem volta andando até a cadeira.
+- Quando é a sua vez aparece o aviso **SUA VEZ!**. No online ele senta sozinho depois de 15 s.
+- O Junim também anda mexendo as pernas.

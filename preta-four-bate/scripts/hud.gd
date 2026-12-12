@@ -87,6 +87,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Conquistas, enfeites e loja:[/b] em Perfil você vê as conquistas (cada uma bota um enfeite no bar: bandeirinhas, chapéu de couro, quadro do Padim, galo de barro, sanfona, filtro de barro, placa do fiado, garrafa de ouro e a pipa do Junim), as estatísticas (maior all in, maior sequência, você contra cada robô, campeonatos) e a loja de enfeites, onde se compra com milho as costas das cartas, a toalha da mesa, a cor do rádio e o chapéu do Junim.
 
+[b]Andar pelo bar:[/b] toque em ANDAR (em cima, à esquerda) pra levantar da cadeira. Arraste o dedo no lado esquerdo da tela pra andar (aparece um joystick) e no lado direito pra olhar em volta. Chegando perto das coisas aparece um botão: trocar a música do rádio, fazer carinho no gato e no cachorro, pedir um café no balcão, olhar a rua pela janela, conversar com o Tonho, com o pessoal da mesa e da plateia, falar com o Junim, tocar a sanfona... 1ª/3ª PESSOA troca a câmera. Quando chegar a sua vez aparece o aviso: toque em SENTAR e seu personagem volta pra cadeira.
+
 [b]Rádio:[/b] toque no radinho do balcão pra trocar de música.
 
 [b]Volume dos sons:[/b] em Configurações → VOLUME DOS SONS (ou na Pausa → VOLUME) tem uma barrinha pra cada som: volume geral, cartas e efeitos, vozes do pessoal, rádio, bar (gato, cachorro, grilo, moto) e chuva e trovão. Tudo pra esquerda deixa mudo.
@@ -918,6 +920,7 @@ func set_chat(on: bool) -> void:
 	buttons["mic"].position = Vector2(16, y)
 	buttons["digitar"].position = Vector2(88, y + 6)
 	buttons["junim"].position = Vector2(148, y + 6)
+	buttons["andar"].position = Vector2(258 if buttons["junim"].visible else 148, y + 6)
 
 
 # ------------------------------------------------------------------ conversa por voz
@@ -953,6 +956,12 @@ func _build_conversa() -> void:
 	jun.position = Vector2(148, 94)
 	game_ui.add_child(jun)
 	_ui_blockers.append(jun)
+	var andar := _button("andar", "ANDAR", Color(0.2, 0.45, 0.6), Vector2(104, 52), 19)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		(andar.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(26)
+	andar.position = Vector2(258, 94)
+	game_ui.add_child(andar)
+	_ui_blockers.append(andar)
 
 	legenda = PanelContainer.new()
 	var sb := _box(Color(0.07, 0.05, 0.04, 0.88), 16, Color(0.85, 0.3, 0.2), 2)
