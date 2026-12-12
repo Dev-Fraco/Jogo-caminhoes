@@ -62,6 +62,8 @@ var taken_from_trash := -1
 var round_num := 0
 var token := 0  # muda a cada rodada/partida para cancelar animações antigas
 var hunting := false  # alguém já bateu e o four não saiu: os outros continuam puxando
+var caca_embaralhos := 0  # quantas vezes o lixo virou monte de novo durante a caça
+const CACA_MAX_EMBARALHOS := 8  # trava de segurança (na prática o four sai bem antes)
 var round_winner := -1
 var round_premio := 0
 var round_groups: Array = []
@@ -587,6 +589,7 @@ func _build_world() -> void:
 	for p in range(1, 4):
 		_cadeira(p)
 	_enfeites()
+	_criar_milho()
 
 	# ---- Pós-processamento: vinheta + grão (sempre) e correção de cor (modo BONITO)
 	var pl := CanvasLayer.new()
@@ -731,15 +734,15 @@ func _build_table() -> void:
 		for sz in [-1, 1]:
 			_box(Vector3(0.055, TABLE_Y - 0.035, 0.055), Vector3(sx * (TABLE_HALF - 0.06), (TABLE_Y - 0.035) * 0.5, sz * (TABLE_HALF - 0.06)), pe)
 	_sombra_chao(Vector3.ZERO, Vector2(1.5, 1.5), 0.65, true)
-	# Garrafa de cerveja e copo americano no canto
+	# Garrafa de cerveja e copo americano em cima do balcão
 	var ambar := _sh("vidro", {"cor": Color(0.36, 0.15, 0.02, 1.0), "opaco_min": 0.55})
-	var gp := Vector3(0.36, TABLE_Y, -0.36)
+	var gp := Vector3(1.45, 1.05, -3.15)
 	_cyl(0.034, 0.034, 0.17, gp + Vector3(0, 0.085, 0), ambar)
 	_cyl(0.012, 0.032, 0.07, gp + Vector3(0, 0.205, 0), ambar)
 	_cyl(0.012, 0.012, 0.04, gp + Vector3(0, 0.26, 0), ambar)
 	_cyl(0.0353, 0.0353, 0.075, gp + Vector3(0, 0.075, 0), _mat(Color(0.55, 0.47, 0.28), 0.6))
 	_cyl(0.0135, 0.0135, 0.008, gp + Vector3(0, 0.282, 0), _mat(Color(0.75, 0.7, 0.6), 0.3, 0.8))
-	var cp := Vector3(0.27, TABLE_Y, -0.39)
+	var cp := Vector3(1.32, 1.05, -3.2)
 	var cerveja := _mat(Color(0.85, 0.55, 0.1, 0.85), 0.1)
 	cerveja.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_cyl(0.027, 0.022, 0.065, cp + Vector3(0, 0.0345, 0), cerveja)
@@ -809,6 +812,8 @@ func _enfeites() -> void:
 func _animar_cenario(delta: float) -> void:
 	_t_cena += delta
 	var t := _t_cena
+	_milho_detectar()
+	_animar_graos_na_mao()
 	for i in _mariposas.size():
 		var mi: MeshInstance3D = _mariposas[i]
 		var ph := i * 2.1
@@ -1003,6 +1008,288 @@ func _cartaz() -> void:
 	add_child(l)
 	for sx in [-1, 1]:
 		_cyl(0.006, 0.006, 0.004, pos + Vector3(sx * 0.16, 0.23, 0.003), _mat(Color(0.6, 0.6, 0.6), 0.3, 0.9)).rotation.x = PI / 2
+
+
+# ------------------------------------------------------------ milho na mesa
+## Cada um tem um montinho de grãos no canto direito da mesa. Quem aposta pega o milho
+## e põe no meio da mesa; aí você (seu braço) junta e põe no prato. Quem ganha pega do prato.
+## Tudo é só visual: segue o milho de cada um e dos potes (funciona igual no online).
+
+const MILHO_MAX := 60
+const MILHO_CENTRO := Vector3(0.005, TABLE_Y, 0.0)
+const PRATO_POS := Vector3(-0.005, TABLE_Y, -0.175)
+const PRATO_FUNDO := 0.007
+var _milho_mm: Array = []          # 0..3 montes de cada cadeira, 4 = prato, 5 = meio da mesa
+var _milho_vis := [0, 0, 0, 0, 0, 0]
+var _milho_ult: Array = []
+var _milho_fila: Array = []
+var _milho_ocupado := false
+var _carregando: Array = []        # grãos indo na mão de alguém: [nós, Callable da mão]
+var braco: BracoJogador
+var _grao_mesh: SphereMesh
+var _grao_mat: StandardMaterial3D
+
+
+func _canto_milho(p: int) -> Vector3:
+	var d: Vector3 = SEAT_DIRS[p]
+	var side := Vector3(d.z, 0, -d.x)  # direita de quem está sentado
+	return d * 0.39 + side * 0.39 + Vector3(0, TABLE_Y, 0)
+
+
+func _milho_base(i: int) -> Vector3:
+	if i < 4:
+		return _canto_milho(i)
+	if i == 4:
+		return PRATO_POS + Vector3(0, PRATO_FUNDO, 0)
+	return MILHO_CENTRO
+
+
+## Onde fica o grão nº i de um montinho: camadas em espiral, formando um montinho.
+func _grao_local(i: int) -> Transform3D:
+	var camada := i / 18
+	var j := i % 18
+	var ang := j * 2.39996 + camada * 1.1
+	var r := 0.0082 * sqrt(j + 0.5) * (1.0 - camada * 0.2)
+	var pos := Vector3(cos(ang) * r, 0.0035 + camada * 0.0052, sin(ang) * r)
+	var h := float(hash(i * 7 + 3) % 1000) / 1000.0
+	var b := Basis.from_euler(Vector3(h * 2.0, h * 6.3, h * 1.3))
+	return Transform3D(b, pos)
+
+
+func _criar_milho() -> void:
+	_grao_mesh = SphereMesh.new()
+	_grao_mesh.radius = 0.0058
+	_grao_mesh.height = 0.0085
+	_grao_mesh.radial_segments = 8
+	_grao_mesh.rings = 4
+	_grao_mat = StandardMaterial3D.new()
+	_grao_mat.albedo_color = Color(0.98, 0.72, 0.14)
+	_grao_mat.roughness = 0.35
+	_grao_mat.vertex_color_use_as_albedo = true
+	for i in 6:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = _grao_mesh
+		mm.instance_count = MILHO_MAX
+		for k in MILHO_MAX:
+			mm.set_instance_transform(k, _grao_local(k).scaled_local(Vector3(1.0, 0.75, 0.85)))
+			var h := float(hash(k * 13 + i) % 1000) / 1000.0
+			mm.set_instance_color(k, Color(1.0, 0.86 + h * 0.14, 0.75 + h * 0.25))
+		mm.visible_instance_count = 0
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _grao_mat
+		mi.position = _milho_base(i)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_milho_mm.append(mm)
+	# prato de ágata (branco com a borda azul)
+	var agata := _mat(Color(0.93, 0.93, 0.9), 0.18)
+	agata.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_cyl(0.052, 0.052, 0.005, PRATO_POS + Vector3(0, 0.0025, 0), agata)
+	var parede := _cyl(0.085, 0.052, 0.022, PRATO_POS + Vector3(0, 0.011, 0), agata)
+	(parede.mesh as CylinderMesh).cap_top = false
+	(parede.mesh as CylinderMesh).cap_bottom = false
+	var aro := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.082
+	tm.outer_radius = 0.09
+	tm.rings = 32
+	aro.mesh = tm
+	aro.material_override = _mat(Color(0.12, 0.25, 0.6), 0.2)
+	aro.position = PRATO_POS + Vector3(0, 0.022, 0)
+	aro.scale = Vector3(1, 0.5, 1)
+	add_child(aro)
+	_sombra_chao_mesa(PRATO_POS, 0.2)
+	braco = BracoJogador.new()
+	add_child(braco)
+
+
+func _sombra_chao_mesa(pos: Vector3, tam: float) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(tam, tam)
+	mi.mesh = pm
+	mi.material_override = _sh("sombra", {"forca": 0.45})
+	mi.position = pos + Vector3(0, 0.0006, 0)
+	add_child(mi)
+
+
+func _milho_alvo() -> Array:
+	var a: Array = []
+	for i in 4:
+		a.append(mini(int(players[i].chips), MILHO_MAX))
+	a.append(mini(pot_bate + pot_preta + pot_four, MILHO_MAX))
+	a.append(0)
+	return a
+
+
+func _milho_mostrar() -> void:
+	for i in 6:
+		(_milho_mm[i] as MultiMesh).visible_instance_count = clampi(int(_milho_vis[i]), 0, MILHO_MAX)
+
+
+## Chamado todo quadro: vê quem pôs ou tirou milho e anima.
+func _milho_detectar() -> void:
+	if _milho_mm.is_empty() or players.size() < 4:
+		return
+	braco.montar(int(players[0].get("avatar", 0)))
+	var agora: Array = []
+	for i in 4:
+		agora.append(int(players[i].chips))
+	agora.append(pot_bate + pot_preta + pot_four)
+	if _milho_ult.is_empty() or phase == Phase.MENU:
+		_milho_ult = agora
+		if not _milho_ocupado:
+			_milho_vis = _milho_alvo()
+			_milho_mostrar()
+		return
+	if agora == _milho_ult:
+		return
+	var dpote: int = agora[4] - _milho_ult[4]
+	var apostas: Array = []
+	var ganhos: Array = []
+	for i in 4:
+		var d: int = agora[i] - _milho_ult[i]
+		if d < 0 and dpote > 0:
+			apostas.append([i, -d])
+		elif d > 0 and dpote < 0:
+			ganhos.append([i, d])
+	_milho_ult = agora
+	if not apostas.is_empty():
+		_milho_fila.append(["aposta", apostas])
+	if not ganhos.is_empty():
+		_milho_fila.append(["ganho", ganhos])
+	if not _milho_ocupado:
+		if _milho_fila.is_empty():
+			_milho_vis = _milho_alvo()
+			_milho_mostrar()
+		else:
+			_milho_rodar()
+
+
+func _milho_rodar() -> void:
+	_milho_ocupado = true
+	while not _milho_fila.is_empty():
+		var ev: Array = _milho_fila.pop_front()
+		if ev[0] == "aposta":
+			await _anim_apostas(ev[1])
+		else:
+			await _anim_ganhos(ev[1])
+	_milho_ocupado = false
+	_milho_vis = _milho_alvo()
+	_milho_mostrar()
+
+
+## A mão de quem está na cadeira p vai até um ponto da mesa.
+func _mao_ir(p: int, alvo: Vector3, dur: float, modo: String) -> void:
+	if p == 0:
+		braco.mao_alvo = alvo + Vector3(0, 0.025, 0.02)
+	elif pessoas[p] != null:
+		(pessoas[p] as Pessoa).gesto(alvo, dur, modo)
+
+
+func _mao_de(p: int) -> Vector3:
+	if p == 0:
+		return braco.mao()
+	if pessoas[p] != null:
+		return (pessoas[p] as Pessoa).mao_global()
+	return _canto_milho(p)
+
+
+## Tira k grãos de um montinho e põe na mão (eles vão junto com a mão).
+func _pegar_graos(origem: int, n: int, mao: Callable) -> Array:
+	var k := clampi(n, 1, 10)
+	var nos: Array = []
+	var base := _milho_base(origem)
+	var topo := clampi(int(_milho_vis[origem]), 0, MILHO_MAX)
+	for i in k:
+		var g := MeshInstance3D.new()
+		g.mesh = _grao_mesh
+		g.material_override = _grao_mat
+		add_child(g)
+		g.global_position = base + _grao_local(maxi(topo - 1 - i, 0)).origin
+		nos.append(g)
+	_milho_vis[origem] = maxi(int(_milho_vis[origem]) - n, 0)
+	_milho_mostrar()
+	_carregando.append([nos, mao])
+	return nos
+
+
+## Solta os grãos da mão num montinho.
+func _soltar_graos(nos: Array, destino: int, n: int) -> void:
+	for c in _carregando:
+		if c[0] == nos:
+			_carregando.erase(c)
+			break
+	var base := _milho_base(destino)
+	var tw := create_tween().set_parallel(true)
+	for i in nos.size():
+		var alvo := base + _grao_local(mini(int(_milho_vis[destino]) + i, MILHO_MAX - 1)).origin
+		tw.tween_property(nos[i], "global_position", alvo, 0.18 + i * 0.015).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	for g in nos:
+		(g as Node).queue_free()
+	_milho_vis[destino] = int(_milho_vis[destino]) + n
+	_milho_mostrar()
+	Som.tocar("milho", -6.0)
+
+
+func _animar_graos_na_mao() -> void:
+	for c in _carregando:
+		var mao: Vector3 = (c[1] as Callable).call()
+		var nos: Array = c[0]
+		for i in nos.size():
+			var ang := i * 2.4
+			var alvo := mao + Vector3(cos(ang) * 0.012, -0.012 + (i % 3) * 0.004, sin(ang) * 0.012)
+			var g: Node3D = nos[i]
+			g.global_position = g.global_position.lerp(alvo, 0.5)
+
+
+func _anim_por_no_meio(p: int, n: int) -> void:
+	var pilha := _canto_milho(p)
+	_mao_ir(p, pilha, 0.35, "pegar")
+	await wait(0.32)
+	var nos := _pegar_graos(p, n, _mao_de.bind(p))
+	_mao_ir(p, MILHO_CENTRO, 0.5, "por")
+	await wait(0.5)
+	await _soltar_graos(nos, 5, n)
+	if p == 0:
+		braco.mao_alvo = BracoJogador.DESCANSO
+
+
+func _anim_apostas(lista: Array) -> void:
+	for k in lista.size():
+		_anim_por_no_meio(int(lista[k][0]), int(lista[k][1]))
+		await wait(0.2)
+	await wait(1.15)
+	# você junta o milho do meio e põe no prato
+	braco.mao_alvo = MILHO_CENTRO + Vector3(0, 0.025, 0.03)
+	await wait(0.45)
+	var n: int = _milho_vis[5]
+	if n > 0:
+		var nos := _pegar_graos(5, n, braco.mao)
+		braco.mao_alvo = PRATO_POS + Vector3(0, 0.05, 0.01)
+		await wait(0.5)
+		await _soltar_graos(nos, 4, n)
+	braco.mao_alvo = BracoJogador.DESCANSO
+	await wait(0.3)
+
+
+func _anim_ganhos(lista: Array) -> void:
+	for item in lista:
+		var p: int = item[0]
+		var n: int = item[1]
+		_mao_ir(p, PRATO_POS, 0.4, "pegar")
+		await wait(0.38)
+		var nos := _pegar_graos(4, n, _mao_de.bind(p))
+		_mao_ir(p, _canto_milho(p), 0.5, "por")
+		await wait(0.55)
+		await _soltar_graos(nos, p, n)
+		if p == 0:
+			braco.mao_alvo = BracoJogador.DESCANSO
+		await wait(0.15)
 
 
 func _build_camera() -> void:
@@ -1305,7 +1592,7 @@ func _update_ui() -> void:
 	var has_preta := my_turn and preta_open and preta_bettors.has(0) and not Rules.best_preta(hand, players[0].from_trash).is_empty()
 	var has_four := my_turn and four_open and not _melhor_four(0).is_empty()
 	var can_bate := discard_now and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
-	var can_meld: bool = discard_now and not hunting and players[0].melds.size() < 3 and hand.size() > 3 \
+	var can_meld: bool = discard_now and players[0].melds.size() < 3 and hand.size() > 3 \
 			and not Rules.all_groups(hand).is_empty()
 	hud.set_enabled({
 		"deck": draw_now or deal_now,
@@ -2314,7 +2601,11 @@ func _begin_turn() -> void:
 		_bot_turn(current, token)
 	else:
 		phase = Phase.H_DRAW
-		_msg(vez, current, "Caça ao four! Compre e tente fazer o four." if hunting else "Sua vez! Compre do monte ou pegue do lixo.")
+		var dica := "Sua vez! Compre do monte ou pegue do lixo."
+		if hunting:
+			dica = "Caça ao four! Compre do monte (quem bateu não pega do lixo)." if current == round_winner \
+					else "Caça ao four! Compre do monte ou pegue do lixo e vá fazendo jogo."
+		_msg(vez, current, dica)
 		_update_ui()
 		if current == 0 and perfil.vibrar and online:
 			Input.vibrate_handheld(80)
@@ -2330,14 +2621,23 @@ func _end_turn() -> void:
 func _ensure_deck() -> bool:
 	if deck.size() > 0:
 		return true
-	if hunting or discard.size() <= 1:
+	if discard.size() <= 1:
 		return false
+	if hunting:
+		# Na caça o monte acabou: embaralha o lixo de novo e todo mundo continua atrás do four.
+		if caca_embaralhos >= CACA_MAX_EMBARALHOS:
+			return false
+		caca_embaralhos += 1
 	var top: int = discard.pop_back()
 	deck = Rules.embaralhar_fisico(discard, reshuffle_rng.randi())
 	discard = [top]
 	_update_deck_visual()
 	_update_trash_visual()
-	_toast("Embaralhando o lixo")
+	if hunting:
+		_toast("Monte acabou! Embaralhando de novo", Color(0.85, 0.5, 1.0))
+		_msg("O monte acabou na caça: o lixo foi embaralhado e virou monte. Todo mundo continua pedindo carta atrás do four!")
+	else:
+		_toast("Embaralhando o lixo")
 	return true
 
 
@@ -2520,7 +2820,7 @@ func human_bater(p := 0) -> void:
 
 ## Menu pra escolher qual jogo baixar na mesa (ou deixar escondido na mão).
 func _open_meld_menu() -> void:
-	if not _my_turn() or phase != Phase.H_DISCARD or hunting:
+	if not _my_turn() or phase != Phase.H_DISCARD:
 		return
 	meld_choices = Rules.meld_options(players[0].hand)
 	if meld_choices.is_empty():
@@ -2540,7 +2840,7 @@ func human_meld(cards: Array, p := 0) -> void:
 	if cliente:
 		_pedir("baixar", cards)
 		return
-	if phase != Phase.H_DISCARD or current != p or hunting:
+	if phase != Phase.H_DISCARD or current != p or (hunting and p == round_winner):
 		return
 	var hand: Array = players[p].hand
 	# Confere: as cartas estão na mão e formam um jogo de verdade
@@ -2560,7 +2860,14 @@ func human_meld(cards: Array, p := 0) -> void:
 	await _seat_meld(p, cards, tok)
 	if tok != token:
 		return
+	if hunting and not four_open:
+		_finish_hunt(p, cards)
+		return
 	phase = Phase.H_DISCARD
+	if hunting:
+		_msg_seat(p, "Escolha uma carta pra descartar.")
+		_update_ui()
+		return
 	if not Rules.can_bater(hand, _need_groups(p)).is_empty():
 		_msg_seat(p, "Você pode bater! Toque em BATI!")
 	else:
@@ -2673,6 +2980,29 @@ func _bot_turn(p: int, tok: int) -> void:
 				return
 
 	if hunting:
+		# Quem não bateu vai fazendo jogo na mesa (pode até sair o four baixando).
+		if p != round_winner:
+			var jogos: Array = []
+			for idx in Rules.max_cover(hand).groups:
+				jogos.append(Rules.idx_to_cards(hand, idx))
+			for g in jogos:
+				if players[p].melds.size() >= 3 or hand.size() - g.size() < 2:
+					break
+				await _seat_meld(p, g, tok)
+				if tok != token:
+					return
+				if not four_open:
+					_finish_hunt(p, g)
+					return
+			if four_open:
+				var b2 := _melhor_four(p)
+				if not b2.is_empty():
+					await _award_bet("four", [p], {p: b2.cards})
+					if tok != token:
+						return
+					_usar_four(p, b2)
+					_finish_hunt(p, b2.cards)
+					return
 		await _seat_throw(p, Rules.best_discard(hand, took))
 		if tok != token:
 			return
@@ -2756,7 +3086,7 @@ func _win_round(p: int, groups: Array) -> void:
 		hunting = true
 		phase = Phase.BUSY
 		_toast("CAÇA AO FOUR!", Color(0.85, 0.5, 1.0))
-		_msg("%s bateu, mas o four ainda não saiu! Todos continuam puxando (até quem bateu) até alguém fazer o four." % players[p].name)
+		_msg("%s bateu, mas o four ainda não saiu! Todos continuam puxando (até quem bateu) até alguém fazer o four. Quem não bateu pode pegar do lixo e ir fazendo jogo." % players[p].name)
 		_update_ui()
 		await wait(2.4)
 		if tok != token:
@@ -2920,6 +3250,7 @@ func _apresentar_resumo(d: Dictionary) -> void:
 
 func _reset_round_flags() -> void:
 	hunting = false
+	caca_embaralhos = 0
 	round_winner = -1
 	round_premio = 0
 	round_groups = []

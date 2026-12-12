@@ -349,6 +349,11 @@ func gesto(alvo_global: Vector3, dur: float, modo := "pegar") -> void:
 			_g_tw.tween_property(self, "_g_peso", 0.0, maxf(dur, 0.3) + 0.15).set_trans(Tween.TRANS_SINE)
 
 
+## Onde está a mão que faz o gesto (pra levar o milho junto).
+func mao_global() -> Vector3:
+	return global_transform * (_mao_atual[_g_lado] as Vector3)
+
+
 func falar(seg := 2.0) -> void:
 	_falar_ate = _t + seg
 

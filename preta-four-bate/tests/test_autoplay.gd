@@ -13,6 +13,10 @@ var _msg_antes := ""
 var _caca_antes := false
 var cartas_ok := true
 var four_quem_bateu := 0
+var caca_embaralhou := 0
+var caca_com_four := 0
+var caca_sem_four := 0
+var _emb_antes := 0
 
 func _initialize() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
@@ -32,6 +36,12 @@ func _process(_dt: float) -> bool:
 	if game.hunting and not _caca_antes:
 		cacas += 1
 		print("  >> caça ao four começou (", game.players[game.round_winner].name, " bateu)")
+	if game.hunting and not _caca_antes:
+		_emb_antes = 0
+	if game.caca_embaralhos > _emb_antes:
+		caca_embaralhou += 1
+		print("  >> monte acabou na caça: lixo embaralhado de novo (", game.caca_embaralhos, "ª vez)")
+	_emb_antes = game.caca_embaralhos
 	_caca_antes = game.hunting
 	if frames > 5 and game.phase == game.Phase.DEAL_WAIT:
 		game._on_action("deck")
@@ -57,9 +67,16 @@ func _process(_dt: float) -> bool:
 			cartas_ok = false
 		if game.four_text.begins_with(game.players[maxi(game.round_winner, 0)].name + " fez o four"):
 			four_quem_bateu += 1
-		if rodadas >= 12:
+		if _emb_antes > 0 or game.four_text.contains("fez o four"):
+			if game.four_text.contains("fez o four"):
+				caca_com_four += 1
+			else:
+				caca_sem_four += 1
+		if rodadas >= 20:
 			print("OK: ", rodadas, " rodadas, avanços=", avancos, " caças ao four=", cacas,
-				" four feito por quem bateu=", four_quem_bateu, " cartas sempre 104: ", cartas_ok)
+				" four feito por quem bateu=", four_quem_bateu, " caças que acabaram com four=", caca_com_four,
+				" embaralhou o lixo na caça=", caca_embaralhou, " caça sem four (trava)=", caca_sem_four,
+				" cartas sempre 104: ", cartas_ok)
 			return true
 		game._on_action("next_round")
 	if frames > 200000:

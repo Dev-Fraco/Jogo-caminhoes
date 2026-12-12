@@ -128,3 +128,9 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - pós-processamento: `pos` (vinheta e grão, sempre) e `cor` (correção de cor, só em Gráficos BONITO).
 - v2.1: relevo por derivadas de tela (madeira, sem custo de textura), cantos escurecidos (oclusão fingida), marcas de copo, arranhões e quinas gastas na mesa, sombra suave de cada carta na mesa (`card3d.gd`), halo nas lâmpadas (`brilho`), mariposas rodando a lâmpada, ventilador de teto girando, rede de dormir (`rede`), freezer, engradados e cartaz de forró.
 - v2.2: pessoas sentadas jogando (`pessoa.gd`, shaders `pele`, `tecido`, `palha`), montadas com formas simples conforme o avatar de cada um e animadas por código: respiram, piscam, olham pra quem joga, seguram o leque com as duas mãos e esticam o braço (IK de dois ossos) pra comprar, descartar, baixar e distribuir; falam quando usam o FALAR, comemoram quando batem. O gesto também vai pro online (campo `g` do evento `fly`). Na rede, ao lado da parede, um morador deitado se balança empurrando o pé na parede.
+
+## v2.3 — Milho na mesa e caça ao four sem fim de monte
+
+- **Milho de verdade**: cada jogador tem seu montinho de grãos de milho no canto direito da mesa. Quando alguém aposta, o personagem pega os grãos e coloca no centro; aí o seu braço (primeira pessoa) recolhe o milho e põe dentro de um prato de ágata. Quem ganha a rodada pega os grãos do prato e leva pro seu monte.
+- **Caça ao four**: se o monte acabar durante a caça, o lixo é embaralhado e vira monte de novo (limite de segurança de 8 vezes), e todo mundo continua pedindo carta atrás do four.
+- Na caça, quem **não** bateu pode pegar do lixo e ir baixando jogos. Quem bateu só compra do monte. O four continua valendo só com cartas novas.
