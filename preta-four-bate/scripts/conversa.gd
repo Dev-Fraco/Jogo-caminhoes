@@ -698,6 +698,109 @@ func fala(quem: String, m: String) -> Dictionary:
 	return {"quem": quem, "texto": visivel(m), "partes": partes(m, quem)}
 
 
+## Junim Danado com os outros: nome curto, "o Fulano", "do Fulano".
+const JUNIM_NOMES := {"Chico": ["Chico", "o Chico", "do Chico"], "Zé Bigode": ["Seu Zé", "o Seu Zé", "do Seu Zé"],
+	"Raimundo": ["Raimundo", "o Raimundo", "do Raimundo"]}
+## Falas do Junim ({nome}, {o_nome}, {O_nome}, {do_nome} = de quem ele fala; {naipe}, {valor}).
+const JUNIM := {
+	# do lado de um robô, na vez dele
+	"bot_lixo": ["Pega essa do lixo, {nome}!", "{nome}, essa do lixo serve pra tu, pega!"],
+	"bot_monte": ["Compra do monte, {nome}!", "Vai no monte, {nome}, essa do lixo não presta!"],
+	"bot_joga": ["Joga essa aí, {nome}, oh!", "Solta essa daqui, {nome}!"],
+	# entregando o jogo dos outros pra você
+	"quase": ["Ó, {o_nome} tá quase batendo, viu!", "Cuidado que {o_nome} tá quase batendo!"],
+	"naipe": ["{O_nome} tá cheio de {naipe}!", "Psiu, {o_nome} tá juntando {naipe}!"],
+	"par": ["{O_nome} tem um par de {valor}, viu!"],
+	# começo da rodada: de que lado ele fica
+	"chega": ["Agora eu vou ajudar {o_nome}!", "Essa rodada eu fico do lado {do_nome}!"],
+	"chega_voce": ["Essa rodada eu fico contigo, ⟦v:macho⟧!", "Cheguei, ⟦v:macho⟧! Bora ganhar essa!"],
+	# respostas quando você fala com ele
+	"r_peste": ["Oxe, tô indo, tô indo! Vou ajudar {o_nome} então!", "Égua, que ignorância! Vou pro lado {do_nome}!"],
+	"r_entrega": ["Vou mesmo, kkkk! Agora eu vou ajudar {o_nome}!", "Eu? Entregar? Tá bom, vou pro lado {do_nome}!"],
+	"r_xexelento": ["Xexelento é tu! Vou pro lado {do_nome}!", "Oxe, tá aperreado, é? Vou ajudar {o_nome}!"],
+	"r_desgraca": ["Kkkk, danado é tu, ⟦v:macho⟧!", "Oxe, eu sou é sabido! Tu que não me escuta!", "Desgraça é essa tua mão, kkkk!"],
+	"r_aquieta": ["Tá bom, tá bom... fico calado.", "Vixe, pronto! Não digo mais nada essa rodada."],
+	"r_cacar": ["Eu tô fazendo: tô te ensinando a jogar!", "O que fazer eu já tenho: te ajudar, kkkk!"],
+	"r_valeu": ["Eita, é nós, ⟦v:macho⟧! Tô contigo!", "Tu é o cara também! Agora bora ganhar!"],
+	"r_sai_sem_nome": ["Tô indo, tô indo! Que aperreio!"],
+}
+## O que dá pra dizer pro Junim: [id, texto do botão, palavras que ele reconhece na voz, o que ele faz].
+const JUNIM_RESPOSTAS := [
+	["peste", "Vai pra lá, peste!", "vai (pra|para) (la|ali)|\\bpeste\\b", "sai"],
+	["entrega", "Vai entregar o jogo de outro, abençoado!", "entreg|abencoad", "sai"],
+	["desgraca", "Ô menino danado da desgraça!", "danado|desgraca|diacho|cao chupando manga", "fica"],
+	["xexelento", "Sai daqui, xexelento!", "xexelento|sai daqui|arreda|some daqui|chispa", "sai"],
+	["aquieta", "Te aquieta, menino buliçoso!", "aquieta|bulicoso|cala a boca|fica quieto|fica calado|sossega", "cala"],
+	["cacar", "Vai caçar o que fazer, pirralho!", "cacar o que fazer|pirralho|moleque|fedelho|catota", "fica"],
+	["valeu", "Valeu, Junim! Tu é o cara!", "valeu|obrigad|brigad|tu e o cara|tu e bom", "fica"],
+]
+
+
+## Quem fala com o Junim: devolve o id da resposta ("" se a frase não é pra ele).
+static func junim_resposta(frase: String) -> String:
+	var t := " " + normalizar(frase) + " "
+	var r := RegEx.new()
+	for item in JUNIM_RESPOSTAS:
+		r.compile(str(item[2]))
+		if r.search(t):
+			return item[0]
+	if t.find("junim") >= 0 or t.find("junin") >= 0 or t.find("juninho") >= 0:
+		return "desgraca"
+	return ""
+
+
+static func _junim_subs(nome: String) -> Dictionary:
+	var n: Array = JUNIM_NOMES.get(nome, [])
+	if n.is_empty():
+		return {}
+	var o := str(n[1])
+	return {"{nome}": n[0], "{o_nome}": o, "{O_nome}": o.substr(0, 1).to_upper() + o.substr(1), "{do_nome}": n[2]}
+
+
+## Uma fala do Junim. nome = de quem ele fala (nome do jogador); extra: {"naipe": i, "valor": rank}.
+func junim(tipo: String, nome := "", extra := {}) -> Dictionary:
+	var lista: Array = JUNIM.get(tipo, [])
+	var subs := _junim_subs(nome)
+	if subs.is_empty():
+		lista = lista.filter(func(l): return str(l).find("nome}") < 0)
+	if lista.is_empty():
+		return {}
+	var l := _escolher("menino", {"menino": lista})
+	for k in subs:
+		l = l.replace(k, subs[k])
+	if extra.has("naipe"):
+		l = l.replace("{naipe}", NAIPE_FALA[int(extra.naipe)])
+	if extra.has("valor"):
+		l = l.replace("{valor}", VALOR_FALA.get(int(extra.valor), str(extra.valor)))
+	return fala("menino", _montar(l, "menino", {}))
+
+
+## Todas as variações das falas do Junim (pra gravar as vozes).
+static func _junim_todas() -> Array:
+	var out: Array = []
+	for tipo in JUNIM:
+		for l0 in JUNIM[tipo]:
+			var ls: Array = [str(l0)]
+			if str(l0).find("nome}") >= 0:
+				ls = []
+				for nome in JUNIM_NOMES:
+					var x := str(l0)
+					var subs := _junim_subs(nome)
+					for k in subs:
+						x = x.replace(k, subs[k])
+					ls.append(x)
+			for l in ls:
+				if l.find("{naipe}") >= 0:
+					for n in NAIPE_FALA:
+						out.append(l.replace("{naipe}", n))
+				elif l.find("{valor}") >= 0:
+					for v in range(2, 15):
+						out.append(l.replace("{valor}", VALOR_FALA[v]))
+				else:
+					out.append(l)
+	return out
+
+
 ## Pitaco do menino: tipo em PITACOS; carta = a carta que ele aponta (-1 se nenhuma).
 func pitaco(tipo: String, carta := -1, ctx := {}) -> Dictionary:
 	var lista: Array = PITACOS.get(tipo, [])
@@ -717,6 +820,9 @@ func todas_falas() -> Dictionary:
 		for l in PITACOS[tipo]:
 			for p in partes(_montar(str(l).replace("{carta}", "⟦c:0⟧"), "menino", {}), "menino"):
 				pm[p] = true
+	for l in _junim_todas():
+		for p in partes(_montar(l, "menino", {}), "menino"):
+			pm[p] = true
 	for c in 52:
 		pm[carta_texto(c)] = true
 	por["menino"] = pm.keys()

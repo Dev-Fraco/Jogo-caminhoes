@@ -419,17 +419,41 @@ func _mostrar_pergunta_preta() -> void:
 		["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
 
 
-## Transparência: mostra o baralho da rodada inteiro, na ordem em que foi sorteado,
-## e a semente + código. O código foi mostrado antes de dar as cartas: se fosse trocada
-## qualquer carta no meio da rodada, o código seria outro.
+## Sorteia uma carta do monte NA HORA: o monte não tem ordem pronta. Cada carta é escolhida
+## entre as que sobraram no momento em que alguém compra ou recebe, com números aleatórios
+## do sistema do aparelho (os mesmos usados em criptografia). Ninguém sabe antes qual vem:
+## nem o jogo, nem os robôs.
+func _tirar_do_monte() -> int:
+	var n := deck.size()
+	if n == 0:
+		return -1
+	var i := _aleatorio(n)
+	var id: int = deck[i]
+	deck.remove_at(i)
+	deck_order.append(id)
+	return id
+
+
+var _crypto := Crypto.new()
+
+
+## Número aleatório de 0 a n-1, sem viés (descarta o pedaço que não divide certinho).
+func _aleatorio(n: int) -> int:
+	var limite := (4294967296 / n) * n
+	while true:
+		var b := _crypto.generate_random_bytes(4)
+		var x := b.decode_u32(0)
+		if x < limite:
+			return x % n
+	return 0
+
+
+## Fim da rodada: as cartas na ordem em que foram sorteadas (cada uma na hora de sair).
 func _mostrar_baralho() -> void:
-	if deck_order.is_empty():
+	if deck_order.size() < 37:
 		return
-	var conf := Rules.deck_code(deck_seed, Rules.embaralhar_fisico(deck_antes, deck_seed))
-	var t := "[center]As 104 cartas são sempre as mesmas: nenhuma é criada na hora. Quem deu as cartas recolheu a mesa, traçou e embaralhou %d vezes.\nSemente do embaralho: [b]%d[/b]\nCódigo mostrado antes de dar as cartas: [b][color=#ffd24d]%s[/color][/b]\nRecolhendo as mesmas cartas e embaralhando igual: [b][color=#7CFC9A]%s[/color][/b] %s[/center]\n\n" % [
-		Rules.EMBARALHADAS, deck_seed, deck_codigo, conf, "✔ igual" if conf == deck_codigo else "✖ diferente"]
-	var ordem: Array = deck_order.duplicate()
-	ordem.reverse()  # as cartas saem de cima do monte
+	var ordem: Array = deck_order
+	var t := "[center]O monte não tem ordem pronta: cada carta foi sorteada na hora em que saiu, entre as que ainda estavam no monte. Ninguém sabia antes qual ia vir, nem o jogo nem os robôs.[/center]\n\n"
 	var maos := [[], [], [], []]
 	for k in 36:
 		maos[(deal_starter + k % 4) % 4].append(ordem[k])
@@ -438,12 +462,8 @@ func _mostrar_baralho() -> void:
 		var p: int = (deal_starter + j) % 4
 		t += "• %s: %s\n" % [players[p].name, _cards_text(maos[p])]
 	t += "\n[b]1ª carta do lixo:[/b] %s\n" % Rules.card_name(ordem[36])
-	var resto: Array = ordem.slice(37)
-	t += "\n[b]Monte, na ordem em que foi comprado:[/b]\n%s" % _cards_text(resto)
-	var antes: Array = deck_antes.duplicate()
-	antes.reverse()
-	t += "\n\n[b]Pilha recolhida da mesa, antes de traçar (de cima pra baixo):[/b]\n%s" % _cards_text(antes)
-	hud.show_overlay("Baralho da rodada", t, [["voltar_resumo", "VOLTAR", Color(0.15, 0.55, 0.28)]], 400.0)
+	t += "\n[b]Cartas compradas do monte, na ordem em que saíram:[/b]\n%s" % _cards_text(ordem.slice(37))
+	hud.show_overlay("Cartas da rodada", t, [["voltar_resumo", "VOLTAR", Color(0.15, 0.55, 0.28)]], 400.0)
 
 
 ## Fim da rodada: se a preta casada não saiu, o milho volta pra quem casou.
@@ -1715,11 +1735,20 @@ func _show_pause_menu() -> void:
 
 
 func _on_action(a: String) -> void:
+	if a.begins_with("junim_") and a != "junim_fechar":
+		hud.hide_overlay()
+		_responder_junim(a.substr(6))
+		return
 	match a:
 		"mic":
 			_apertou_mic()
 		"digitar":
 			hud.abrir_digitar()
+		"junim":
+			if not hud.overlay.visible:
+				_mostrar_respostas_junim()
+		"junim_fechar":
+			hud.hide_overlay()
 		"menu":
 			if phase != Phase.MENU:
 				_show_pause_menu()
@@ -2169,7 +2198,7 @@ func _draw_for_start(tok: int) -> int:
 	while true:
 		var pulled := {}
 		for p in contenders:
-			var id: int = deck.pop_back()
+			var id: int = _tirar_do_monte()
 			pulled[p] = id
 			_update_deck_visual()
 			await _fly_d(id, ["deck"], ["seat", p, 0.0, 0.26, 1.0], 0.35)
@@ -2297,8 +2326,8 @@ func start_round() -> void:
 	deck_antes = pilha
 	deck_seed = Rules.nova_semente()
 	deck = Rules.embaralhar_fisico(pilha, deck_seed)
-	deck_order = deck.duplicate()
-	deck_codigo = Rules.deck_code(deck_seed, deck_order)
+	deck_order = []  # vai anotando as cartas na ordem em que forem sorteadas
+	deck_codigo = ""
 	reshuffle_rng.seed = deck_seed + 1
 	discard = []
 	deck_origin = _dealer_spot(dealer)
@@ -2338,7 +2367,7 @@ func start_round() -> void:
 	await _shuffle_anim(dealer, tok)
 	if tok != token:
 		return
-	_msg("%s distribui 9 cartas pra cada um, uma por uma · Baralho nº %s" % [players[dealer].name, deck_codigo])
+	_msg("%s distribui 9 cartas pra cada um, uma por uma" % players[dealer].name)
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
@@ -2346,7 +2375,7 @@ func start_round() -> void:
 	for k in Rules.HAND_SIZE:
 		for j in 4:
 			var p: int = (starter + j) % 4
-			var id: int = deck.pop_back()
+			var id: int = _tirar_do_monte()
 			players[p].hand.append(id)
 			_update_deck_visual()
 			var n: int = players[p].hand.size()
@@ -2364,7 +2393,7 @@ func start_round() -> void:
 	if tok != token:
 		return
 	# Vira uma carta pro lixo
-	var first: int = deck.pop_back()
+	var first: int = _tirar_do_monte()
 	_update_deck_visual()
 	await _fly_d(first, ["deck"], ["trash", 1], 0.3)
 	discard.append(first)
@@ -2843,7 +2872,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 		if not _ensure_deck():
 			_round_draw()
 			return
-		id = deck.pop_back()
+		id = _tirar_do_monte()
 		players[p].ult_lixo = false
 		players[p].ult_carta = id
 		from = ["deck"]
@@ -3129,7 +3158,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		if not _ensure_deck():
 			_round_draw()
 			return
-		var id: int = deck.pop_back()
+		var id: int = _tirar_do_monte()
 		players[p].ult_lixo = false
 		players[p].ult_carta = id
 		_update_deck_visual()
@@ -3540,6 +3569,10 @@ func _ouvir_frase(texto: String) -> void:
 		return
 	if perfil.legendas:
 		hud.mostrar_legenda("Você: " + texto, Voz.duracao(texto) + 1.5)
+	var pro_junim := Conversa.junim_resposta(texto) if perfil.pitaco and menino != null else ""
+	if pro_junim != "":
+		_responder_junim(pro_junim)
+		return
 	var resp := conversa.responder(texto, _contexto_conversa())
 	for r in resp:
 		_personagem_diz(r.quem, r.texto, r.partes)
@@ -3564,7 +3597,7 @@ func _personagem_comecou(chave: String, texto: String, com_voz := false, dur := 
 				var pos := camera.unproject_position(cab) - Vector2(0, 60) if not camera.is_position_behind(cab) \
 						else Vector2(hud.root.size.x * 0.75, hud.root.size.y * 0.45)
 				pos.x = clampf(pos.x, 160.0, hud.root.size.x - 160.0)
-				hud.balao_em("menino", pos, "Menino: " + texto, dur)
+				hud.balao_em("menino", pos, "Junim: " + texto, dur)
 		return
 	if chave == "tonho":
 		if _na_rede != null:
@@ -3639,7 +3672,7 @@ func _apresentar_resumo(d: Dictionary) -> void:
 	_registrar_rodada()
 	_msg("")
 	hud.set_message("")
-	var opts: Array = [["ver_baralho", "VER BARALHO", Color(0.36, 0.3, 0.26)]]
+	var opts: Array = [["ver_baralho", "VER CARTAS", Color(0.36, 0.3, 0.26)]]
 	if cliente:
 		opts.append(["fechar_resumo", "OK (o anfitrião começa)", Color(0.15, 0.55, 0.28)])
 	else:
@@ -3649,10 +3682,10 @@ func _apresentar_resumo(d: Dictionary) -> void:
 	var footer := ("Próxima rodada começa com %s" % players[prox].name) if prox >= 0 else ""
 	if p >= 0:
 		hud.show_summary("Você bateu!" if p == 0 and not players[0].bot else "%s bateu!" % players[p].name,
-			"Levou %d grãos do Bate · Rodada %d · Baralho nº %s" % [d.premio, round_num, deck_codigo],
+			"Levou %d grãos do Bate · Rodada %d" % [d.premio, round_num],
 			d.groups, faixas, d.placar, footer, opts)
 	else:
-		hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d · Baralho nº %s" % [round_num, deck_codigo], [],
+		hud.show_summary("Ninguém bateu", "O monte acabou · Rodada %d" % round_num, [],
 			faixas, d.placar, footer, opts)
 
 
@@ -4400,6 +4433,15 @@ var menino: Pessoa
 var _ouve := {}  # Pessoa da plateia -> pra quem ela está olhando na conversa
 var _plateia_prox := [1.5, 3.0]  # quando cada grupo troca de assunto
 var _pitaco_chave := ""
+var junim_lugar := 0  # do lado de quem o Junim está nesta rodada
+var _junim_rodada := -1
+var _junim_rodada_ant := -1
+var _junim_calado := -1  # rodada em que mandaram ele se aquietar
+var _junim_andando := false
+var _junim_vez := ""
+var _junim_tam0 := 0
+var _junim_cur_ult := -1
+var _turnos := 0  # conta as vezes (muda quando passa a vez)
 var _pitaco_base := ""
 var _pitaco_decisao := {}
 var _pitaco_em := 0.0  # quando o menino fala o pitaco pendente
@@ -4471,20 +4513,26 @@ func _animar_plateia(delta: float) -> void:
 	_animar_menino(delta)
 
 
-## O menino olha suas cartas e diz (e aponta) o que ele faria.
+## Junim Danado: a cada rodada fica do lado de um jogador, olha as cartas dele e dá pitaco
+## (e aponta). Do lado de um robô, de vez em quando entrega o jogo do robô pra você.
 func _animar_menino(_delta: float) -> void:
 	if menino == null:
 		return
 	menino.visible = perfil.pitaco
+	hud.buttons["junim"].visible = perfil.pitaco and phase != Phase.MENU
 	var t := _t_cena
+	_junim_rodada_nova()
+	if current != _junim_cur_ult:
+		_junim_cur_ult = current
+		_turnos += 1
 	var chave := ""
-	var tipo := ""
-	var carta := -1
-	var alvo: Node3D = null
-	var alvo_pos := Vector3.INF
-	if perfil.pitaco and _my_turn() and not get_tree().paused and not table_view:
+	var dec := {}
+	var p := junim_lugar
+	var falando_ok := perfil.pitaco and not get_tree().paused and not table_view and _junim_calado != round_num \
+			and not _junim_andando
+	var top: int = discard[-1] if discard.size() > 0 else -1
+	if falando_ok and p == 0 and _my_turn():
 		var hand: Array = players[0].hand
-		var top: int = discard[-1] if discard.size() > 0 else -1
 		var ordenada := hand.duplicate()
 		ordenada.sort()
 		var base := "%d:%d:%s:%s%s" % [phase, top, str(ordenada), str(hud.buttons["bater"].disabled), str(hud.buttons["preta"].disabled)]
@@ -4507,41 +4555,73 @@ func _animar_menino(_delta: float) -> void:
 					_pitaco_decisao = {"tipo": "four", "carta": -1}
 				else:
 					_pitaco_decisao = {"tipo": "joga", "carta": hand[Rules.best_discard(hand, taken_from_trash)]}
-		if not _pitaco_decisao.is_empty():
-			tipo = _pitaco_decisao.tipo
-			carta = _pitaco_decisao.carta
-			match tipo:
-				"lixo":
-					alvo = trash_top
-				"monte":
-					alvo = deck_top
-					alvo_pos = deck_origin + Vector3(0, 0.05, 0)
-				"joga":
-					for n in hand_nodes:
-						if is_instance_valid(n) and (n as Card3D).card_id == carta:
-							alvo = n
-			chave = "%s:%d:%s" % [tipo, carta, base]
+		dec = _pitaco_decisao
+		if not dec.is_empty():
+			chave = "%s:%d:%s" % [dec.tipo, dec.carta, base]
+	elif falando_ok and p >= 1 and phase == Phase.BOT and current == p and _mao_conhecida(p):
+		# na vez do robô do lado dele
+		var hand: Array = players[p].hand
+		if _junim_vez != "%d:%d" % [round_num, _turnos]:
+			_junim_vez = "%d:%d" % [round_num, _turnos]
+			_junim_tam0 = hand.size()
+		var base := "bot:%s:%d" % [_junim_vez, hand.size() - _junim_tam0]
+		if base != _pitaco_base:
+			_pitaco_base = base
+			_pitaco_decisao = {}
+			if hand.size() == _junim_tam0:
+				var lixo := top >= 0 and not (hunting and round_winner == p) and Rules.should_take_discard(hand, top)
+				_pitaco_decisao = {"tipo": "bot_lixo" if lixo else "bot_monte", "carta": top if lixo else -1, "nome": players[p].name}
+			elif hand.size() == _junim_tam0 + 1:
+				_pitaco_decisao = {"tipo": "bot_joga", "carta": -1, "nome": players[p].name}
+		dec = _pitaco_decisao
+		if not dec.is_empty():
+			chave = "%s:%s" % [dec.tipo, base]
+	elif falando_ok and p >= 1 and _my_turn() and phase == Phase.H_DRAW and _mao_conhecida(p):
+		# sua vez e ele do lado de outro: às vezes entrega o jogo dele
+		var base := "leak:%d:%d" % [round_num, _turnos]
+		if base != _pitaco_base:
+			_pitaco_base = base
+			_pitaco_decisao = _junim_entrega(p) if randf() < 0.45 else {}
+		dec = _pitaco_decisao
+		if not dec.is_empty():
+			chave = "%s:%s" % [dec.tipo, base]
 	else:
 		_pitaco_base = ""
 	if chave != _pitaco_chave:
 		_pitaco_chave = chave
 		_pitaco_pend = {}
 		_apontar_ate = 0.0
-		if tipo != "":
-			_pitaco_pend = {"tipo": tipo, "carta": carta, "alvo": alvo, "pos": alvo_pos}
-			_pitaco_em = t + randf_range(0.6, 1.3)
+		if not dec.is_empty():
+			var alvo: Node3D = null
+			var alvo_pos := Vector3.INF
+			match str(dec.tipo):
+				"lixo", "bot_lixo":
+					alvo = trash_top
+				"monte", "bot_monte":
+					alvo = deck_top
+					alvo_pos = deck_origin + Vector3(0, 0.05, 0)
+				"joga":
+					for n in hand_nodes:
+						if is_instance_valid(n) and (n as Card3D).card_id == int(dec.carta):
+							alvo = n
+				_:
+					if p >= 1:
+						alvo = bot_roots[p]  # as cartas do robô
+			_pitaco_pend = {"dec": dec, "alvo": alvo, "pos": alvo_pos}
+			_pitaco_em = t + (randf_range(0.15, 0.4) if p >= 1 and phase == Phase.BOT else randf_range(0.6, 1.3))
 	if not _pitaco_pend.is_empty() and t >= _pitaco_em:
 		var pp := _pitaco_pend
 		_pitaco_pend = {}
 		_apontar_no = pp.alvo
 		_apontar_pos = pp.pos
-		_apontar_ate = t + 5.0
-		if perfil.voz_personagens and not voz.falando() and voz.liberar_microfone():
-			var f := conversa.pitaco(pp.tipo, pp.carta, _contexto_conversa())
-			if not f.is_empty():
-				_personagem_diz("menino", f.texto, f.partes)
+		_apontar_ate = t + (2.0 if p >= 1 and phase == Phase.BOT else 5.0)
+		var d: Dictionary = pp.dec
+		var f: Dictionary
+		if str(d.tipo).begins_with("bot_") or d.tipo in ["quase", "naipe", "par"]:
+			f = conversa.junim(d.tipo, str(d.get("nome", "")), d.get("extra", {}))
 		else:
-			menino.falar(1.5)
+			f = conversa.pitaco(d.tipo, d.carta, _contexto_conversa())
+		_junim_diz(f)
 	if t < _apontar_ate:
 		if _apontar_no != null and is_instance_valid(_apontar_no):
 			menino.apontar = _apontar_no.global_position
@@ -4551,9 +4631,162 @@ func _animar_menino(_delta: float) -> void:
 			menino.apontar = Vector3.INF
 	else:
 		menino.apontar = Vector3.INF
-	# sem pitaco ele fica de olho nas suas cartas ou em quem está jogando
-	menino.olhar_vez = Vector3(0, 0.95, 0.5) if current == 0 else Vector3(0, TABLE_Y, 0)
-	menino.olhar_mesa = Vector3(0, 0.9, 0.45)
+	# sem pitaco ele fica de olho nas cartas de quem ele ajuda
+	if p == 0:
+		menino.olhar_vez = Vector3(0, 0.95, 0.5) if current == 0 else Vector3(0, TABLE_Y, 0)
+		menino.olhar_mesa = Vector3(0, 0.9, 0.45)
+	else:
+		menino.olhar_vez = (bot_roots[p] as Node3D).global_position
+		menino.olhar_mesa = menino.olhar_vez
+
+
+func _junim_diz(f: Dictionary) -> void:
+	if f.is_empty():
+		return
+	if perfil.voz_personagens and not voz.falando() and voz.liberar_microfone():
+		_personagem_diz("menino", f.texto, f.partes)
+	else:
+		menino.falar(1.5)
+
+
+## As cartas desse lugar são conhecidas aqui? (no online o convidado não vê a mão dos outros)
+func _mao_conhecida(p: int) -> bool:
+	var h: Array = players[p].hand
+	return not h.is_empty() and h.all(func(c): return int(c) >= 0)
+
+
+## O que o Junim conta da mão do jogador p (o jogo que ele "entrega").
+func _junim_entrega(p: int) -> Dictionary:
+	var h: Array = players[p].hand
+	var nome: String = players[p].name
+	if not Conversa.JUNIM_NOMES.has(nome):
+		return {}
+	var opcoes: Array = []
+	if Rules.max_cover(h).cover >= 6:
+		opcoes.append({"tipo": "quase", "nome": nome})
+	var por_naipe := [0, 0, 0, 0]
+	var por_valor := {}
+	for c in h:
+		por_naipe[Rules.suit(c)] += 1
+		por_valor[Rules.rank(c)] = int(por_valor.get(Rules.rank(c), 0)) + 1
+	for n in 4:
+		if por_naipe[n] >= 4:
+			opcoes.append({"tipo": "naipe", "nome": nome, "extra": {"naipe": n}})
+	for v in por_valor:
+		if por_valor[v] >= 2:
+			opcoes.append({"tipo": "par", "nome": nome, "extra": {"valor": v}})
+	if opcoes.is_empty():
+		return {}
+	var o: Dictionary = opcoes[randi() % opcoes.size()]
+	o["carta"] = -1
+	return o
+
+
+## Onde o Junim fica do lado do jogador p (do lado mais longe da sua cadeira).
+func _junim_pos(p: int) -> Vector3:
+	if p == 0:
+		return MENINO_POS
+	var yaw := _yaw(p)
+	var a := Basis(Vector3.UP, yaw) * MENINO_POS
+	var b := Basis(Vector3.UP, yaw) * Vector3(-MENINO_POS.x, 0, MENINO_POS.z)
+	return a if a.distance_to(CAM_POS) > b.distance_to(CAM_POS) else b
+
+
+func _junim_olhar(p: int, pos: Vector3) -> float:
+	var alvo := Vector3(0.05, 0, 0.42) if p == 0 else (bot_roots[p] as Node3D).global_position
+	return atan2(pos.x - alvo.x, pos.z - alvo.z)
+
+
+## Começo de rodada: escolhe do lado de quem ele vai ficar.
+func _junim_rodada_nova() -> void:
+	if round_num == _junim_rodada or phase == Phase.MENU or players.size() < 4:
+		return
+	_junim_rodada = round_num
+	var opcoes: Array = [0, 1, 2, 3]
+	if _junim_rodada_ant >= 0:
+		opcoes.erase(junim_lugar)  # cada rodada do lado de um jogador diferente
+	_junim_rodada_ant = round_num
+	_junim_ir(opcoes[randi() % opcoes.size()], true)
+
+
+## O Junim anda até o lado do jogador p (dando a volta na mesa).
+func _junim_ir(p: int, anunciar := false) -> void:
+	if menino == null:
+		return
+	var de := menino.position
+	var para := _junim_pos(p)
+	junim_lugar = p
+	_pitaco_base = ""
+	_pitaco_pend = {}
+	var a0 := atan2(de.x, de.z)
+	var a1 := atan2(para.x, para.z)
+	var da := wrapf(a1 - a0, -PI, PI)
+	var r0 := Vector2(de.x, de.z).length()
+	var r1 := Vector2(para.x, para.z).length()
+	var dur := 0.6 + absf(da) * 0.7
+	_junim_andando = true
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		var ang := a0 + da * k
+		var r := lerpf(r0, r1, k) + 0.5 * sin(PI * k)  # dá a volta por fora das cadeiras
+		menino.position = Vector3(sin(ang) * r, absf(sin(k * PI * 2.0 * maxf(dur, 1.0) * 1.6)) * 0.03, cos(ang) * r)
+		var frente := Vector3(cos(ang), 0, -sin(ang)) * signf(da)
+		menino.rotation.y = lerp_angle(menino.rotation.y, atan2(-frente.x, -frente.z) if k < 0.9 else _junim_olhar(p, para), 0.25)
+		, 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		menino.position = para
+		menino.rotation.y = _junim_olhar(p, para)
+		_junim_andando = false
+		if anunciar and perfil.pitaco and _junim_calado != round_num:
+			if p == 0:
+				_junim_diz(conversa.junim("chega_voce"))
+			else:
+				_junim_diz(conversa.junim("chega", str(players[p].name))))
+
+
+## Você respondeu o Junim (pelo botão ou pela voz).
+func _responder_junim(id: String) -> void:
+	if menino == null or not perfil.pitaco:
+		return
+	var acao := ""
+	for item in Conversa.JUNIM_RESPOSTAS:
+		if item[0] == id:
+			acao = item[3]
+	if perfil.legendas:
+		for item in Conversa.JUNIM_RESPOSTAS:
+			if item[0] == id:
+				hud.mostrar_legenda("Você: " + str(item[1]), 2.5)
+	_pitaco_pend = {}
+	_apontar_ate = 0.0
+	match acao:
+		"sai":
+			var opcoes: Array = [1, 2, 3]
+			opcoes.erase(junim_lugar)
+			var nd: int = opcoes[randi() % opcoes.size()]
+			var f := conversa.junim("r_" + id, str(players[nd].name))
+			if f.is_empty():
+				f = conversa.junim("r_sai_sem_nome")
+			_junim_diz(f)
+			menino.lamentar()
+			var tok := token
+			get_tree().create_timer(1.2).timeout.connect(func():
+				if tok == token:
+					_junim_ir(nd))
+		"cala":
+			_junim_calado = round_num
+			_junim_diz(conversa.junim("r_" + id))
+		_:
+			if id == "desgraca" or id == "cacar":
+				menino.comemorar()
+			_junim_diz(conversa.junim("r_" + id))
+
+
+func _mostrar_respostas_junim() -> void:
+	var opts: Array = []
+	for item in Conversa.JUNIM_RESPOSTAS:
+		opts.append(["junim_" + str(item[0]), item[1], Color(0.45, 0.25, 0.1) if item[3] != "fica" or item[0] == "desgraca" else Color(0.2, 0.4, 0.25)])
+	opts.append(["junim_fechar", "DEIXA PRA LÁ", Color(0.3, 0.28, 0.26)])
+	hud.show_overlay("Responder o Junim Danado", "", opts, 10.0)
 
 
 ## Fim da rodada: a plateia vibra com quem ganhou; o menino comenta a sua.

@@ -69,13 +69,13 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Quem dá as cartas:[/b] quem ganhou a rodada recolhe as cartas, traça, embaralha e distribui uma por uma; começa quem está depois dele.
 
-[b]Jogo limpo:[/b] as 104 cartas são sempre as mesmas, nenhuma é criada na hora. No fim da rodada, quem vai dar as cartas recolhe tudo do jeito que ficou na mesa, traça e embaralha 7 vezes; a ordem que sai é a ordem do monte. Os robôs só enxergam as cartas deles, igual a você. Antes de dar as cartas aparece o código do baralho (Baralho nº ...). No fim da rodada, VER BARALHO mostra a semente, o mesmo código e a ordem completa das cartas: dá pra ver que nada foi trocado no meio da rodada.
+[b]Jogo limpo:[/b] as 104 cartas são sempre as mesmas, nenhuma é criada na hora. O monte não tem ordem pronta: cada carta é sorteada na hora em que alguém compra ou recebe, entre as que ainda estão no monte, com os números aleatórios do próprio celular. Ninguém sabe antes qual carta vai sair, nem o jogo, nem os robôs. Os robôs só enxergam as cartas deles, igual a você. No fim da rodada, VER CARTAS mostra as cartas na ordem em que saíram.
 
 [b]Online no Wi-Fi:[/b] em Começar Partida, escolha Online. Um celular abre a mesa (pública, que aparece pra quem está no mesmo Wi-Fi, ou privada, com código de 5 números) e os outros entram. Lugar vazio é robô. Quem abriu a mesa é o anfitrião: ele começa a partida e as próximas rodadas. Toque em FALAR pra mandar uma frase pra mesa.
 
 [b]Conversar com a mesa:[/b] toque uma vez no microfone (botão vermelho à esquerda) pra ligar a conversa e é só falar, sem apertar mais nada. Quando você termina a frase, Chico, Zé Bigode, Raimundo ou o Tonho da rede respondem em voz alta, e o microfone volta a ouvir sozinho. Toque de novo pra desligar. Chame pelo nome ("Chico, conta uma piada") ou olhe pra pessoa. Dá pra pedir dica ("qual carta eu descarto?"), perguntar quem está ganhando, de quem é a vez, as regras da preta e do four, pedir causo, piada, falar de futebol, forró, comida... Também dá pra digitar no botão ⌨. As vozes já vêm no jogo (funcionam sem internet); pra te ouvir, o celular usa o reconhecimento de voz dele. Em Configurações dá pra ligar as legendas ou desligar a voz deles.
 
-[b]A plateia e o menino:[/b] o pessoal do bar fica assistindo, uns em pé e outros sentados, conversando entre si e vibrando no fim da rodada. Do seu lado fica um menino dando pitaco: na sua vez ele diz se pega do lixo ou compra do monte e aponta com a mão a carta que ele jogaria. É só palpite, você joga como quiser. Dá pra desligar em Configurações ("Menino dando pitaco").
+[b]A plateia e o Junim Danado:[/b] o pessoal do bar fica assistindo, uns em pé e outros sentados, conversando entre si e vibrando no fim da rodada. O Junim Danado é o menino que a cada rodada fica do lado de um jogador dando pitaco: diz se pega do lixo ou compra do monte e aponta a carta que ele jogaria. Quando ele fica do lado de outro, de vez em quando entrega o jogo dele pra você ("O Chico tá cheio de copas!"). Toque em JUNIM (ou fale com ele no microfone) pra responder: "Vai pra lá, peste!", "Vai entregar o jogo de outro, abençoado!", "Te aquieta, menino buliçoso!"... Ele vai pro lado de outro jogador, fica calado ou responde. Dá pra desligar em Configurações ("Junim Danado").
 
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
@@ -901,6 +901,7 @@ func set_chat(on: bool) -> void:
 	var y := 160.0 if on else 88.0
 	buttons["mic"].position = Vector2(16, y)
 	buttons["digitar"].position = Vector2(88, y + 6)
+	buttons["junim"].position = Vector2(148, y + 6)
 
 
 # ------------------------------------------------------------------ conversa por voz
@@ -930,6 +931,12 @@ func _build_conversa() -> void:
 	dig.position = Vector2(88, 94)
 	game_ui.add_child(dig)
 	_ui_blockers.append(dig)
+	var jun := _button("junim", "JUNIM", Color(0.62, 0.45, 0.08), Vector2(104, 52), 19)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		(jun.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(26)
+	jun.position = Vector2(148, 94)
+	game_ui.add_child(jun)
+	_ui_blockers.append(jun)
 
 	legenda = PanelContainer.new()
 	var sb := _box(Color(0.07, 0.05, 0.04, 0.88), 16, Color(0.85, 0.3, 0.2), 2)

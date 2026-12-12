@@ -155,6 +155,621 @@
 		"t": "Tua vez, bora!"
 	},
 	{
+		"f": "assets/voz/menino/6f53683cb9c1ffb0.ogg",
+		"q": "menino",
+		"t": "Pega essa do lixo, Chico!"
+	},
+	{
+		"f": "assets/voz/menino/769150c7c50cb300.ogg",
+		"q": "menino",
+		"t": "Pega essa do lixo, Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/554a4fd3df0b03d6.ogg",
+		"q": "menino",
+		"t": "Pega essa do lixo, Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/2fe27c705a3b4c42.ogg",
+		"q": "menino",
+		"t": "Chico, essa do lixo serve pra tu, pega!"
+	},
+	{
+		"f": "assets/voz/menino/e7f857e8adc7af8a.ogg",
+		"q": "menino",
+		"t": "Seu Zé, essa do lixo serve pra tu, pega!"
+	},
+	{
+		"f": "assets/voz/menino/b31f85add06adc4e.ogg",
+		"q": "menino",
+		"t": "Raimundo, essa do lixo serve pra tu, pega!"
+	},
+	{
+		"f": "assets/voz/menino/128d2f2932859646.ogg",
+		"q": "menino",
+		"t": "Compra do monte, Chico!"
+	},
+	{
+		"f": "assets/voz/menino/5bead44f21ed4f4b.ogg",
+		"q": "menino",
+		"t": "Compra do monte, Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/b3000c54f8c71db4.ogg",
+		"q": "menino",
+		"t": "Compra do monte, Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/f3759fed79bca077.ogg",
+		"q": "menino",
+		"t": "Vai no monte, Chico, essa do lixo não presta!"
+	},
+	{
+		"f": "assets/voz/menino/8f131c8f58a5eb0b.ogg",
+		"q": "menino",
+		"t": "Vai no monte, Seu Zé, essa do lixo não presta!"
+	},
+	{
+		"f": "assets/voz/menino/6638f39868442b53.ogg",
+		"q": "menino",
+		"t": "Vai no monte, Raimundo, essa do lixo não presta!"
+	},
+	{
+		"f": "assets/voz/menino/9cfc2e1256e92f77.ogg",
+		"q": "menino",
+		"t": "Joga essa aí, Chico, oh!"
+	},
+	{
+		"f": "assets/voz/menino/70257a55f951ac3e.ogg",
+		"q": "menino",
+		"t": "Joga essa aí, Seu Zé, oh!"
+	},
+	{
+		"f": "assets/voz/menino/bfe5f366f4c20225.ogg",
+		"q": "menino",
+		"t": "Joga essa aí, Raimundo, oh!"
+	},
+	{
+		"f": "assets/voz/menino/96346dc8f81729cd.ogg",
+		"q": "menino",
+		"t": "Solta essa daqui, Chico!"
+	},
+	{
+		"f": "assets/voz/menino/550edde8b50e20ef.ogg",
+		"q": "menino",
+		"t": "Solta essa daqui, Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/ec30e92afbad4b82.ogg",
+		"q": "menino",
+		"t": "Solta essa daqui, Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/513ea204dd53751d.ogg",
+		"q": "menino",
+		"t": "Ó, o Chico tá quase batendo, viu!"
+	},
+	{
+		"f": "assets/voz/menino/e1b505932539dde0.ogg",
+		"q": "menino",
+		"t": "Ó, o Seu Zé tá quase batendo, viu!"
+	},
+	{
+		"f": "assets/voz/menino/c2cb06c6b290e11a.ogg",
+		"q": "menino",
+		"t": "Ó, o Raimundo tá quase batendo, viu!"
+	},
+	{
+		"f": "assets/voz/menino/a16fa5b55e8603e9.ogg",
+		"q": "menino",
+		"t": "Cuidado que o Chico tá quase batendo!"
+	},
+	{
+		"f": "assets/voz/menino/16e2df8f6c3dbbc4.ogg",
+		"q": "menino",
+		"t": "Cuidado que o Seu Zé tá quase batendo!"
+	},
+	{
+		"f": "assets/voz/menino/17eda099d96bb921.ogg",
+		"q": "menino",
+		"t": "Cuidado que o Raimundo tá quase batendo!"
+	},
+	{
+		"f": "assets/voz/menino/6fbca1d5de3fb886.ogg",
+		"q": "menino",
+		"t": "O Chico tá cheio de espadas!"
+	},
+	{
+		"f": "assets/voz/menino/aa973cd80fcaeddb.ogg",
+		"q": "menino",
+		"t": "O Chico tá cheio de copas!"
+	},
+	{
+		"f": "assets/voz/menino/87465ac8e6811e47.ogg",
+		"q": "menino",
+		"t": "O Chico tá cheio de ouros!"
+	},
+	{
+		"f": "assets/voz/menino/f620b4727e40e281.ogg",
+		"q": "menino",
+		"t": "O Chico tá cheio de paus!"
+	},
+	{
+		"f": "assets/voz/menino/47ee0e10b5f745a3.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tá cheio de espadas!"
+	},
+	{
+		"f": "assets/voz/menino/eea336db2ce0b166.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tá cheio de copas!"
+	},
+	{
+		"f": "assets/voz/menino/b388010117cf0efa.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tá cheio de ouros!"
+	},
+	{
+		"f": "assets/voz/menino/3528c2de2c2bd921.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tá cheio de paus!"
+	},
+	{
+		"f": "assets/voz/menino/4c623b6e77fc43a6.ogg",
+		"q": "menino",
+		"t": "O Raimundo tá cheio de espadas!"
+	},
+	{
+		"f": "assets/voz/menino/6fd334c142de1d85.ogg",
+		"q": "menino",
+		"t": "O Raimundo tá cheio de copas!"
+	},
+	{
+		"f": "assets/voz/menino/dc721d69a2858126.ogg",
+		"q": "menino",
+		"t": "O Raimundo tá cheio de ouros!"
+	},
+	{
+		"f": "assets/voz/menino/0371a48f2a1a7952.ogg",
+		"q": "menino",
+		"t": "O Raimundo tá cheio de paus!"
+	},
+	{
+		"f": "assets/voz/menino/b68bcdce5edf3cbd.ogg",
+		"q": "menino",
+		"t": "Psiu, o Chico tá juntando espadas!"
+	},
+	{
+		"f": "assets/voz/menino/ccddb2b65d9145ba.ogg",
+		"q": "menino",
+		"t": "Psiu, o Chico tá juntando copas!"
+	},
+	{
+		"f": "assets/voz/menino/8a2fa87b66a425b9.ogg",
+		"q": "menino",
+		"t": "Psiu, o Chico tá juntando ouros!"
+	},
+	{
+		"f": "assets/voz/menino/7b6e9d1c334079d9.ogg",
+		"q": "menino",
+		"t": "Psiu, o Chico tá juntando paus!"
+	},
+	{
+		"f": "assets/voz/menino/fb0970b3c7cc3a1b.ogg",
+		"q": "menino",
+		"t": "Psiu, o Seu Zé tá juntando espadas!"
+	},
+	{
+		"f": "assets/voz/menino/829a286726f6ef57.ogg",
+		"q": "menino",
+		"t": "Psiu, o Seu Zé tá juntando copas!"
+	},
+	{
+		"f": "assets/voz/menino/a82c5016efd0e347.ogg",
+		"q": "menino",
+		"t": "Psiu, o Seu Zé tá juntando ouros!"
+	},
+	{
+		"f": "assets/voz/menino/a940a553cf33e080.ogg",
+		"q": "menino",
+		"t": "Psiu, o Seu Zé tá juntando paus!"
+	},
+	{
+		"f": "assets/voz/menino/d45c7061fafe6532.ogg",
+		"q": "menino",
+		"t": "Psiu, o Raimundo tá juntando espadas!"
+	},
+	{
+		"f": "assets/voz/menino/be7b3727a43a4c5f.ogg",
+		"q": "menino",
+		"t": "Psiu, o Raimundo tá juntando copas!"
+	},
+	{
+		"f": "assets/voz/menino/133b831f4111e0a1.ogg",
+		"q": "menino",
+		"t": "Psiu, o Raimundo tá juntando ouros!"
+	},
+	{
+		"f": "assets/voz/menino/51467b9f9de5cb09.ogg",
+		"q": "menino",
+		"t": "Psiu, o Raimundo tá juntando paus!"
+	},
+	{
+		"f": "assets/voz/menino/845fda34dfbcce1c.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de dois, viu!"
+	},
+	{
+		"f": "assets/voz/menino/eebb9ab23d5b6578.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de três, viu!"
+	},
+	{
+		"f": "assets/voz/menino/0c94ad8bee97d28b.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de quatro, viu!"
+	},
+	{
+		"f": "assets/voz/menino/d3167f6d30b15f6f.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de cinco, viu!"
+	},
+	{
+		"f": "assets/voz/menino/c16640014b713fa5.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de seis, viu!"
+	},
+	{
+		"f": "assets/voz/menino/dfe51b5276cd2319.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de sete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/fb8d9d5918bf7175.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de oito, viu!"
+	},
+	{
+		"f": "assets/voz/menino/e5d04b45a397f767.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de nove, viu!"
+	},
+	{
+		"f": "assets/voz/menino/63e5310939308b4a.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de dez, viu!"
+	},
+	{
+		"f": "assets/voz/menino/3df6dc954fbda3f4.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de valete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/6d2d8b837438af6b.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de dama, viu!"
+	},
+	{
+		"f": "assets/voz/menino/7b9314e8714bbbe8.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de rei, viu!"
+	},
+	{
+		"f": "assets/voz/menino/335e35823afad9b0.ogg",
+		"q": "menino",
+		"t": "O Chico tem um par de ás, viu!"
+	},
+	{
+		"f": "assets/voz/menino/bb31ff9d6bfd4f99.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de dois, viu!"
+	},
+	{
+		"f": "assets/voz/menino/eff218e6e5855ad6.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de três, viu!"
+	},
+	{
+		"f": "assets/voz/menino/cc9cc40bc0273b59.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de quatro, viu!"
+	},
+	{
+		"f": "assets/voz/menino/f104db645aca50fe.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de cinco, viu!"
+	},
+	{
+		"f": "assets/voz/menino/2f07124fe6a76686.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de seis, viu!"
+	},
+	{
+		"f": "assets/voz/menino/889167e542d83f0f.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de sete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/1bdefe397e5fe435.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de oito, viu!"
+	},
+	{
+		"f": "assets/voz/menino/9f1db873bab5c26f.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de nove, viu!"
+	},
+	{
+		"f": "assets/voz/menino/ec08344dbab5049a.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de dez, viu!"
+	},
+	{
+		"f": "assets/voz/menino/05e5eb6c4212cd11.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de valete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/33398918e0ed41b6.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de dama, viu!"
+	},
+	{
+		"f": "assets/voz/menino/62022d6688aaf4f4.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de rei, viu!"
+	},
+	{
+		"f": "assets/voz/menino/26cdae5cdd58cd55.ogg",
+		"q": "menino",
+		"t": "O Seu Zé tem um par de ás, viu!"
+	},
+	{
+		"f": "assets/voz/menino/bff96391b93b3b6e.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de dois, viu!"
+	},
+	{
+		"f": "assets/voz/menino/c5c408c71325b129.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de três, viu!"
+	},
+	{
+		"f": "assets/voz/menino/a77a4d0e445a24ad.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de quatro, viu!"
+	},
+	{
+		"f": "assets/voz/menino/96285ee74adf7081.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de cinco, viu!"
+	},
+	{
+		"f": "assets/voz/menino/aa335cb273a1fdf0.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de seis, viu!"
+	},
+	{
+		"f": "assets/voz/menino/9a12a47320625d70.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de sete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/298dd73c9ec438f7.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de oito, viu!"
+	},
+	{
+		"f": "assets/voz/menino/92a3312c1a76c1d5.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de nove, viu!"
+	},
+	{
+		"f": "assets/voz/menino/12bd3aeaeedff3e1.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de dez, viu!"
+	},
+	{
+		"f": "assets/voz/menino/551354d90d7c1079.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de valete, viu!"
+	},
+	{
+		"f": "assets/voz/menino/0b79693ca682d744.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de dama, viu!"
+	},
+	{
+		"f": "assets/voz/menino/6e1d2dcb6ce770d0.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de rei, viu!"
+	},
+	{
+		"f": "assets/voz/menino/d852b192ad47f7bb.ogg",
+		"q": "menino",
+		"t": "O Raimundo tem um par de ás, viu!"
+	},
+	{
+		"f": "assets/voz/menino/47adbc14c45b7d34.ogg",
+		"q": "menino",
+		"t": "Agora eu vou ajudar o Chico!"
+	},
+	{
+		"f": "assets/voz/menino/0f319375a2a494e5.ogg",
+		"q": "menino",
+		"t": "Agora eu vou ajudar o Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/912098ba16b300e1.ogg",
+		"q": "menino",
+		"t": "Agora eu vou ajudar o Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/2092b8429f69c4af.ogg",
+		"q": "menino",
+		"t": "Essa rodada eu fico do lado do Chico!"
+	},
+	{
+		"f": "assets/voz/menino/76f65c147bf151b4.ogg",
+		"q": "menino",
+		"t": "Essa rodada eu fico do lado do Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/897d75db9dd4a500.ogg",
+		"q": "menino",
+		"t": "Essa rodada eu fico do lado do Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/df38b2e1dd8b0843.ogg",
+		"q": "menino",
+		"t": "Essa rodada eu fico contigo, macho!"
+	},
+	{
+		"f": "assets/voz/menino/b3cee74509047abe.ogg",
+		"q": "menino",
+		"t": "Cheguei, macho! Bora ganhar essa!"
+	},
+	{
+		"f": "assets/voz/menino/cceff6f7e7ac1fc4.ogg",
+		"q": "menino",
+		"t": "Oxe, tô indo, tô indo! Vou ajudar o Chico então!"
+	},
+	{
+		"f": "assets/voz/menino/cff66a0d740b258d.ogg",
+		"q": "menino",
+		"t": "Oxe, tô indo, tô indo! Vou ajudar o Seu Zé então!"
+	},
+	{
+		"f": "assets/voz/menino/3046719cd9bf3c01.ogg",
+		"q": "menino",
+		"t": "Oxe, tô indo, tô indo! Vou ajudar o Raimundo então!"
+	},
+	{
+		"f": "assets/voz/menino/4a8c22daf72f0edc.ogg",
+		"q": "menino",
+		"t": "Égua, que ignorância! Vou pro lado do Chico!"
+	},
+	{
+		"f": "assets/voz/menino/b7d3d385b4e91735.ogg",
+		"q": "menino",
+		"t": "Égua, que ignorância! Vou pro lado do Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/7e129e9ca65e7d52.ogg",
+		"q": "menino",
+		"t": "Égua, que ignorância! Vou pro lado do Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/9f7f7b0f616bddf5.ogg",
+		"q": "menino",
+		"t": "Vou mesmo, kkkk! Agora eu vou ajudar o Chico!"
+	},
+	{
+		"f": "assets/voz/menino/48f18e330992b6c6.ogg",
+		"q": "menino",
+		"t": "Vou mesmo, kkkk! Agora eu vou ajudar o Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/6cec5c946867d29b.ogg",
+		"q": "menino",
+		"t": "Vou mesmo, kkkk! Agora eu vou ajudar o Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/a54f1db92622e3be.ogg",
+		"q": "menino",
+		"t": "Eu? Entregar? Tá bom, vou pro lado do Chico!"
+	},
+	{
+		"f": "assets/voz/menino/24c2287b32b69595.ogg",
+		"q": "menino",
+		"t": "Eu? Entregar? Tá bom, vou pro lado do Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/1705866ffaed837a.ogg",
+		"q": "menino",
+		"t": "Eu? Entregar? Tá bom, vou pro lado do Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/2c20fe4e6fe7ae87.ogg",
+		"q": "menino",
+		"t": "Xexelento é tu! Vou pro lado do Chico!"
+	},
+	{
+		"f": "assets/voz/menino/7461659ec567c0cb.ogg",
+		"q": "menino",
+		"t": "Xexelento é tu! Vou pro lado do Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/d39276198ed74c96.ogg",
+		"q": "menino",
+		"t": "Xexelento é tu! Vou pro lado do Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/3519854e462354fe.ogg",
+		"q": "menino",
+		"t": "Oxe, tá aperreado, é? Vou ajudar o Chico!"
+	},
+	{
+		"f": "assets/voz/menino/c1346ce53e52c3a2.ogg",
+		"q": "menino",
+		"t": "Oxe, tá aperreado, é? Vou ajudar o Seu Zé!"
+	},
+	{
+		"f": "assets/voz/menino/98e9cdb1283df1bd.ogg",
+		"q": "menino",
+		"t": "Oxe, tá aperreado, é? Vou ajudar o Raimundo!"
+	},
+	{
+		"f": "assets/voz/menino/bc7f0ab734bba773.ogg",
+		"q": "menino",
+		"t": "Kkkk, danado é tu, macho!"
+	},
+	{
+		"f": "assets/voz/menino/3b946440fee05a0a.ogg",
+		"q": "menino",
+		"t": "Oxe, eu sou é sabido! Tu que não me escuta!"
+	},
+	{
+		"f": "assets/voz/menino/9419553f29e9954d.ogg",
+		"q": "menino",
+		"t": "Desgraça é essa tua mão, kkkk!"
+	},
+	{
+		"f": "assets/voz/menino/c045656b8766c8b4.ogg",
+		"q": "menino",
+		"t": "Tá bom, tá bom... fico calado."
+	},
+	{
+		"f": "assets/voz/menino/a4fa5953704f0266.ogg",
+		"q": "menino",
+		"t": "Vixe, pronto! Não digo mais nada essa rodada."
+	},
+	{
+		"f": "assets/voz/menino/7a1cd0c4b6a76405.ogg",
+		"q": "menino",
+		"t": "Eu tô fazendo: tô te ensinando a jogar!"
+	},
+	{
+		"f": "assets/voz/menino/daa4202dd130f04f.ogg",
+		"q": "menino",
+		"t": "O que fazer eu já tenho: te ajudar, kkkk!"
+	},
+	{
+		"f": "assets/voz/menino/e2ed83b505895fd1.ogg",
+		"q": "menino",
+		"t": "Eita, é nós, macho! Tô contigo!"
+	},
+	{
+		"f": "assets/voz/menino/bc34ba9c1b2fe406.ogg",
+		"q": "menino",
+		"t": "Tu é o cara também! Agora bora ganhar!"
+	},
+	{
+		"f": "assets/voz/menino/342f9b95eb1b034f.ogg",
+		"q": "menino",
+		"t": "Tô indo, tô indo! Que aperreio!"
+	},
+	{
 		"f": "assets/voz/menino/f00c3ee52eeea51d.ogg",
 		"q": "menino",
 		"t": "três de espadas"

@@ -185,3 +185,15 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - **Radinho de pilha** em cima do balcão tocando a música do jogador sem parar (o som sai do rádio, com timbre de radinho). Abaixa sozinho quando o pessoal fala ou o microfone está ouvindo. Opção "Rádio tocando" em Configurações.
   - A música (`assets/musica/radio.mp3`) não vai pro repositório (está no `.gitignore`, é gravação de rádio com direitos autorais); ela entra só no APK. Pra gerar o APK em outra máquina, coloque o arquivo nesse caminho.
 - Teste: `tests/test_menino.gd`.
+
+## v3.0 — Junim Danado
+
+- O menino agora se chama **Junim Danado**. A cada rodada ele fica do lado de um jogador diferente (anda em volta da mesa) e anuncia: "Essa rodada eu fico do lado do Chico!".
+- Do seu lado: pitaco com voz e apontando a carta (como antes).
+- Do lado de um robô: dá pitaco pra ele na vez dele ("Pega essa do lixo, Chico!", "Solta essa daqui, Seu Zé!") e, na sua vez, às vezes **entrega o jogo** do robô pra você: "Ó, o Raimundo tá quase batendo, viu!", "O Chico tá cheio de copas!", "O Seu Zé tem um par de rei, viu!" (é verdade: ele olhou as cartas).
+- **Responder o Junim**: botão JUNIM (ao lado do microfone) ou falando no microfone:
+  - "Vai pra lá, peste!", "Vai entregar o jogo de outro, abençoado!", "Sai daqui, xexelento!" → ele vai pro lado de outro jogador.
+  - "Te aquieta, menino buliçoso!" → fica calado o resto da rodada.
+  - "Ô menino danado da desgraça!", "Vai caçar o que fazer, pirralho!", "Valeu, Junim!" → ele responde.
+- Opção "Junim Danado" em Configurações.
+- **Sorteio na hora**: o monte não tem mais ordem pronta. Cada carta (na distribuição, na primeira do lixo e em cada compra) é sorteada no momento em que sai, entre as que ainda estão no monte, com os números aleatórios do sistema (`Crypto.generate_random_bytes`, sem viés). Ninguém sabe antes qual carta vem: nem o jogo, nem os robôs. Saiu o "Baralho nº" e a semente; no fim da rodada, VER CARTAS mostra as cartas na ordem em que saíram. Teste: `tests/test_sorteio.gd`.

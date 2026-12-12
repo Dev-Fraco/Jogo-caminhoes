@@ -19,13 +19,13 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "2.9"
+const VERSAO := "3.0"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
 		"texto": "Que bom ter você no bar! Tome aqui uns grãos de milho pra começar a casar umas pretas."},
 	{"id": "jogo_limpo", "titulo": "Jogo limpo, sem trapaça", "presente": 0,
-		"texto": "O baralho é sorteado de forma justa e os robôs só enxergam as cartas deles. Antes de dar as cartas aparece o código do baralho; no fim da rodada, VER BARALHO mostra a ordem completa das cartas pra você conferir."},
+		"texto": "Cada carta é sorteada na hora em que sai do monte: ninguém sabe antes qual vem, nem o jogo nem os robôs. Os robôs só enxergam as cartas deles."},
 	{"id": "novidades_18", "titulo": "Novidade: jogo online!", "presente": 15,
 		"texto": "Agora dá pra jogar com os amigos no mesmo Wi-Fi: Começar Partida → Online no Wi-Fi. Abra uma mesa pública ou uma sala privada com código. Lugar vazio vira robô, e tem frases prontas pra falar na mesa."},
 	{"id": "novidades_17", "titulo": "Novidades da versão 1.7", "presente": 10,
@@ -808,7 +808,7 @@ func _tela_config() -> void:
 	_opcao(c, "Legendas da conversa", "Mostra em balão o que você e o pessoal falam.",
 		["NÃO", "SIM"], 1 if perfil.legendas else 0, func(k):
 			perfil.legendas = k == 1)
-	_opcao(c, "Menino dando pitaco", "O menino do seu lado fala e aponta a carta que ele acha que você deve pegar ou jogar.",
+	_opcao(c, "Junim Danado", "O menino que fica do lado de um jogador a cada rodada, dando pitaco e apontando as cartas.",
 		["NÃO", "SIM"], 1 if perfil.pitaco else 0, func(k):
 			perfil.pitaco = k == 1)
 	_opcao(c, "Rádio tocando", "O radinho em cima do balcão toca música (abaixa sozinho quando o pessoal fala).",
