@@ -1635,8 +1635,6 @@ func _on_action(a: String) -> void:
 		"mic":
 			_apertou_mic()
 		"digitar":
-			voz.cancelar()
-			hud.mic_estado(false)
 			hud.abrir_digitar()
 		"menu":
 			if phase != Phase.MENU:
@@ -3219,15 +3217,14 @@ func _criar_conversa() -> void:
 	voz = Voz.new()
 	voz.falar_ligado = perfil.voz_personagens
 	add_child(voz)
-	voz.ouvindo.connect(func(n, t): hud.mic_estado(true, n, t))
-	voz.entendeu.connect(func(t):
-		hud.mic_estado(false)
-		hud.esconder_legenda()
-		_ouvir_frase(t))
+	voz.ouvindo.connect(func(n, _t): hud.mic_estado(true, n))
+	voz.entendeu.connect(_ouvir_frase)
 	voz.falhou.connect(func(m):
-		hud.mic_estado(false)
-		hud.mostrar_legenda(m, 3.0))
+		hud.mic_estado(voz.conversa_ligada)
+		hud.mostrar_legenda(m, 3.5))
+	voz.conversa_mudou.connect(func(on): hud.mic_estado(on))
 	voz.comecou_fala.connect(_personagem_comecou)
+	voz.posicao = _cabeca_de
 	hud.frase.connect(_ouvir_frase)
 	hud.buttons["mic"].visible = true
 	if not voz.pode_ouvir():
@@ -3235,16 +3232,32 @@ func _criar_conversa() -> void:
 
 
 func _apertou_mic() -> void:
-	if voz.ativo:
-		voz.parar()
-		hud.mostrar_legenda("Entendendo...")
-		return
 	if not voz.pode_ouvir():
-		hud.mostrar_legenda("No celular, toque no microfone e fale. Aqui, digite a frase.", 3.0)
+		hud.mostrar_legenda("No celular, toque no microfone e converse. Aqui, digite a frase.", 3.0)
 		hud.abrir_digitar()
 		return
-	hud.mic_estado(true)
-	voz.ouvir()
+	if voz.conversa_ligada:
+		voz.desligar_conversa()
+		hud.toast("Conversa desligada", Color(0.85, 0.75, 0.6))
+	else:
+		voz.ligar_conversa()
+		hud.toast("Conversa ligada: é só falar", Color(1.0, 0.55, 0.45))
+
+
+func _process_conversa() -> void:
+	# o microfone não ouve com menu ou janela aberta
+	voz.pausar(phase == Phase.MENU or hud.overlay.visible or hud.menu_aberto or hud.caixa_texto.visible)
+	if voz.conversa_ligada and not voz.ativo:
+		hud.mic_estado(true, 0.0)
+
+
+func _cabeca_de(chave: String) -> Vector3:
+	if chave == "tonho" and _na_rede != null:
+		return _na_rede.global_position + Vector3(0, 0.7, 0)
+	var p := _lugar_da_chave(chave)
+	if p >= 1 and pessoas[p] != null:
+		return (pessoas[p] as Node3D).global_position + Vector3(0, 1.15, 0)
+	return camera.global_position
 
 
 ## Chave do personagem sentado no lugar p ("" se for gente de verdade).
@@ -3299,33 +3312,21 @@ func _nome_falado(p: int) -> String:
 	return "você" if p == 0 else str(players[p].name)
 
 
-const NOMES_VALOR := {1: "ás", 11: "valete", 12: "dama", 13: "rei", 14: "ás", 2: "dois", 3: "três", 4: "quatro",
-	5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove", 10: "dez"}
-
-
-static func carta_falada(c: int) -> String:
-	return "%s de %s" % [NOMES_VALOR.get(Rules.rank(c), str(Rules.rank(c))), Rules.SUIT_NAMES[Rules.suit(c)]]
-
-
-## Dica de verdade, com a mesma conta que os robôs fazem.
+## Dica de verdade, com a mesma conta que os robôs fazem (frase marcada do Conversa).
 func _dica() -> String:
 	var mao: Array = players[0].hand
 	if phase == Phase.MENU or mao.is_empty():
-		return "Começa a partida primeiro, que aí eu te ajudo."
+		return Conversa.montar_dica("menu")
 	var cobre: int = Rules.max_cover(mao).cover
-	var base := ""
-	if cobre >= 3:
-		base = " Tu já tem %d cartas formando jogo." % cobre
 	if current != 0:
-		return "Agora é a vez de %s. Fica de olho no lixo pra ver se alguém joga carta que te serve.%s" % [_nome_falado(current), base]
+		return Conversa.montar_dica("espera", _nome_falado(current), -1, cobre)
 	if hunting and round_winner == 0:
-		return "Tu já bateu! Agora compra do monte e torce pra sair o four."
+		return Conversa.montar_dica("bateu")
 	if mao.size() >= 10:
-		var i := Rules.best_discard(mao)
-		return "Eu descartava o %s.%s" % [carta_falada(mao[i]), base]
-	if not discard.is_empty() and Rules.should_take_discard(mao, discard[-1]) and not (hunting and round_winner == 0):
-		return "Pega o %s do lixo, que ele encaixa no teu jogo.%s" % [carta_falada(discard[-1]), base]
-	return "Compra do monte, que o lixo não te serve agora.%s" % base
+		return Conversa.montar_dica("descartar", "", mao[Rules.best_discard(mao)], cobre)
+	if not discard.is_empty() and Rules.should_take_discard(mao, discard[-1]):
+		return Conversa.montar_dica("lixo", "", discard[-1], cobre)
+	return Conversa.montar_dica("monte", "", -1, cobre)
 
 
 func _contexto_conversa() -> Dictionary:
@@ -3349,7 +3350,7 @@ func _contexto_conversa() -> Dictionary:
 		"milho": milho, "cartas": cartas, "meu_milho": int(players[0].chips),
 		"lider": _nome_falado(lider), "lider_milho": int(players[lider].chips), "pato": _nome_falado(pato),
 		"vez": _nome_falado(current), "dica": _dica(),
-		"horas": "%d e %02d" % [t.hour, t.minute],
+		"horas": "%d:%d" % [t.hour, t.minute],
 	}
 
 
@@ -3357,34 +3358,39 @@ func _ouvir_frase(texto: String) -> void:
 	texto = texto.strip_edges()
 	if texto == "":
 		return
-	hud.mostrar_legenda("Você: " + texto, Voz.duracao(texto) + 1.5)
+	if perfil.legendas:
+		hud.mostrar_legenda("Você: " + texto, Voz.duracao(texto) + 1.5)
 	var resp := conversa.responder(texto, _contexto_conversa())
 	for r in resp:
-		_personagem_diz(r.quem, r.texto)
+		_personagem_diz(r.quem, r.texto, r.partes)
 
 
-func _personagem_diz(chave: String, texto: String) -> void:
+func _personagem_diz(chave: String, texto: String, partes: Array = []) -> void:
 	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"tom": 1.0, "ritmo": 1.0})
-	voz.falar(chave, texto, float(pp.tom), float(pp.ritmo))
+	voz.falar(chave, texto, float(pp.tom), float(pp.ritmo), partes)
 
 
 ## A fala começou: balão + boca mexendo.
-func _personagem_comecou(chave: String, texto: String) -> void:
+func _personagem_comecou(chave: String, texto: String, com_voz := false, dur := 0.0) -> void:
 	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"ritmo": 1.0})
-	var dur := Voz.duracao(texto, float(pp.ritmo))
+	if dur <= 0.0:
+		dur = Voz.duracao(texto, float(pp.ritmo))
+	var balao := perfil.legendas or not com_voz  # sem voz no aparelho, o balão é o único jeito de ouvir
 	if chave == "tonho":
 		if _na_rede != null:
 			_na_rede.falar(dur)
-			var cab := _na_rede.global_position + Vector3(0, 0.75, 0)
-			if not camera.is_position_behind(cab):
-				hud.balao_em("tonho", camera.unproject_position(cab) - Vector2(0, 90), "Tonho: " + texto, dur)
-			else:
-				hud.balao_em("tonho", Vector2(hud.root.size.x * 0.5, 150), "Tonho (na rede): " + texto, dur)
+			if balao:
+				var cab := _na_rede.global_position + Vector3(0, 0.75, 0)
+				if not camera.is_position_behind(cab):
+					hud.balao_em("tonho", camera.unproject_position(cab) - Vector2(0, 90), "Tonho: " + texto, dur)
+				else:
+					hud.balao_em("tonho", Vector2(hud.root.size.x * 0.5, 150), "Tonho (na rede): " + texto, dur)
 		return
 	var p := _lugar_da_chave(chave)
 	if p < 0:
 		return
-	hud.balao(p, texto, dur)
+	if balao:
+		hud.balao(p, texto, dur)
 	if pessoas[p] != null:
 		(pessoas[p] as Pessoa).falar(dur)
 
@@ -3392,11 +3398,11 @@ func _personagem_comecou(chave: String, texto: String) -> void:
 ## Comentário espontâneo de um robô (fim de rodada, caça ao four...).
 func _comentar(evento: String, p: int) -> void:
 	var c := _chave_lugar(p)
-	if c == "" or voz.falando() or voz.ativo:
+	if c == "" or voz.falando() or not voz.liberar_microfone():
 		return
-	var t := conversa.comentario(evento, c, _contexto_conversa())
-	if t != "":
-		_personagem_diz(c, t)
+	var f := conversa.comentario(evento, c, _contexto_conversa())
+	if not f.is_empty():
+		_personagem_diz(c, f.texto, f.partes)
 
 
 func _pessoa_fala(p: int) -> void:
@@ -3707,6 +3713,7 @@ func _marcar() -> void:
 
 func _process(_delta: float) -> void:
 	_animar_cenario(_delta)
+	_process_conversa()
 	if _sujo:
 		_flush()
 

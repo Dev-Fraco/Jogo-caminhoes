@@ -83,7 +83,7 @@ const INTENCOES := [
 ## {meu_milho}, {milho} milho de quem fala, {cartas}, {vez}, {pato}.
 const R := {
 	"saudacao": {
-		"chico": ["Opa, {eu}! Seja bem-vindo ao meu bar, macho.", "Eita, {eu}! Chegue, chegue, a mesa é sua.", "Boa noite, {eu}! Quer uma cajuína geladinha?"],
+		"chico": ["Opa, {eu}! Seja bem-vindo ao meu bar.", "Eita, {eu}! Chegue, chegue, a mesa é sua.", "Boa noite, {eu}! Quer uma cajuína geladinha?"],
 		"ze": ["Boa noite, meu filho.", "Hum. Oi, {eu}. Senta direito nessa cadeira.", "Oi, oi. Fala baixo que eu tô contando as cartas."],
 		"raimundo": ["E aí, {eu}! Bora perder milho hoje?", "Fala, {eu}! Chegou o pato da noite, foi?", "Oxe, {eu}! Tava com saudade de ganhar de tu."],
 		"tonho": ["Hmm... oi... quem me acordou?", "Ôpa... boa noite... vou só fechar o olho de novo."],
@@ -296,12 +296,12 @@ const R := {
 		"tonho": ["Hehe... zzz..."],
 	},
 	"meu_nome_e": {
-		"*": ["Prazer, {eu}! Agora não esqueço mais.", "Ah, então é {eu}! Tá bom, vou lembrar."],
-		"ze": ["Prazer, {eu}. Na minha idade eu esqueço, mas vou tentar lembrar."],
+		"*": ["Prazer! Agora não esqueço mais teu nome.", "Nome bonito! Tá bom, vou lembrar."],
+		"ze": ["Prazer, meu filho. Na minha idade eu esqueço, mas vou tentar lembrar."],
 	},
 	"qual_meu_nome": {
-		"*": ["Tu é {eu}, ora!", "{eu}, claro! Acha que eu esqueço?"],
-		"ze": ["Hum... {eu}! Viu? A cabeça ainda funciona."],
+		"*": ["Tu é {eu_x}, ora!", "{eu_x}, claro! Acha que eu esqueço?"],
+		"ze": ["Hum... {eu_x}! Viu? A cabeça ainda funciona."],
 	},
 	"repete": {
 		"*": ["Eu disse: {ultima}"],
@@ -316,7 +316,7 @@ const R := {
 
 ## Ofertas que esperam um sim ou não.
 const OFERTAS := {
-	"bebida_chico": {"sim": ["Saindo uma cajuína geladinha pra {eu}! Por conta da casa.", "Boa! Uma cachacinha pra esquentar o jogo!"],
+	"bebida_chico": {"sim": ["Saindo uma cajuína geladinha! Por conta da casa.", "Boa! Uma cachacinha pra esquentar o jogo!"],
 		"nao": ["Tá bom, mas se mudar de ideia é só falar."]},
 	"piada": {"sim": [], "nao": ["Tá bom, então vamos jogar."]},
 	"comida_chico": {"sim": ["Vou pedir pra Dona Socorro caprichar no tira-gosto!"], "nao": ["Então depois tu prova."]},
@@ -339,7 +339,7 @@ const COMENTARIOS := {
 		"raimundo": ["Oxe! Roubaram!", "Não acredito, tava quase!", "Essa não valeu, vamo de novo!"],
 	},
 	"voce_ganhou": {
-		"chico": ["Parabéns, {eu}! Tu tá com tudo hoje.", "Rapaz, {eu} tá impossível!"],
+		"chico": ["Parabéns, {eu}! Tu tá com tudo hoje.", "Rapaz, tu tá impossível hoje!"],
 		"ze": ["Bem jogado, {eu}. Tô de olho em tu.", "Essa foi bonita, meu filho."],
 		"raimundo": ["Sorte, isso foi sorte!", "Tá bom, {eu}, essa foi tua. A próxima é minha!"],
 	},
@@ -348,6 +348,18 @@ const COMENTARIOS := {
 		"ze": ["Calma que o four vem.", "Caça ao four, todo mundo atento!"],
 		"raimundo": ["O four é meu, ninguém pega!", "Bora, bora, quero esse four!"],
 	},
+}
+
+## Outro personagem se metendo na conversa ({n} = quem falou antes).
+const APARTES := {
+	"piada": {"chico": ["Kkkk, essa é velha, {n}!", "Rapaz, essa foi boa!"], "ze": ["Hum. Já ouvi melhores.", "Essa eu contava em mil novecentos e setenta."],
+		"raimundo": ["Kkkkkk, essa foi demais!", "Que piada ruim, {n}! Kkkk."]},
+	"causo": {"chico": ["É verdade, eu tava lá!", "Esse causo cresce toda vez que conta, {n}."], "ze": ["Mentira tem perna curta, {n}.", "Hum, quando eu contei esse era diferente."],
+		"raimundo": ["De novo esse causo, {n}?", "Essa eu vi, é verdade!"]},
+	"provocar": {"chico": ["Ih, o clima esquentou na mesa!"], "ze": ["Deixa de conversa e joga, menino."], "raimundo": ["Bota pra ele, {n}!", "Ui, essa doeu!"]},
+	"futebol": {"chico": ["Vozão! Vozão!", "Ceará é o maior, {n} que não entende!"], "ze": ["Futebol de hoje é tudo comprado."], "raimundo": ["Leão! Fortaleza é o maior do Nordeste!", "Coitado do {n}, não sabe nada de bola."]},
+	"robo": {"chico": ["Robô aqui só o ventilador."], "ze": ["Robô? Esse menino assiste muito filme."], "raimundo": ["Se fosse robô, ganhava sempre. Não é o caso do {n}!"]},
+	"elogio": {"chico": ["Eita, tá puxando o saco!"], "ze": ["Elogio não ganha rodada."], "raimundo": ["E eu? Ninguém me elogia?"]},
 }
 
 var nome_jogador := "Você"
@@ -430,9 +442,9 @@ func responder(frase: String, ctx: Dictionary) -> Array:
 		var quem: String = _oferta.quem
 		_oferta = {}
 		var lista: Array = o[nome]
-		if lista.is_empty():
-			return [{"quem": quem, "texto": _montar(_escolher(quem, R.piada), quem, ctx)}]
-		return [{"quem": quem, "texto": _montar(lista[randi() % lista.size()], quem, ctx)}]
+		var m := _montar(_escolher(quem, R.piada), quem, ctx) if lista.is_empty() else _montar(lista[randi() % lista.size()], quem, ctx)
+		_ultima[quem] = m
+		return [fala(quem, m)]
 	if nome == "sim" or nome == "nao":
 		nome = "desconhecido" if nome == "nao" else "rindo"
 
@@ -486,30 +498,21 @@ func responder(frase: String, ctx: Dictionary) -> Array:
 				out.append({"quem": o, "texto": extra})
 	_ultimo_quem = out[-1].quem if out.size() == 1 else out[0].quem
 	_ultimo_tempo = agora
-	return out
+	return out.map(func(x): return fala(x.quem, x.texto))
 
 
-func comentario(evento: String, quem: String, ctx: Dictionary) -> String:
+## Comentário espontâneo: {"quem", "texto", "partes"} (vazio se não tiver).
+func comentario(evento: String, quem: String, ctx: Dictionary) -> Dictionary:
 	if not COMENTARIOS.has(evento) or not COMENTARIOS[evento].has(quem):
-		return ""
-	return _montar(_escolher(quem, COMENTARIOS[evento]), quem, ctx)
+		return {}
+	return fala(quem, _montar(_escolher(quem, COMENTARIOS[evento]), quem, ctx))
 
 
 func _aparte(nome: String, quem: String, de: String) -> String:
 	var n: String = PERSONAGENS[de].nome
-	var falas := {
-		"piada": {"chico": ["Kkkk, essa é velha, {n}!", "Rapaz, essa foi boa!"], "ze": ["Hum. Já ouvi melhores.", "Essa eu contava em mil novecentos e setenta."],
-			"raimundo": ["Kkkkkk, essa foi demais!", "Que piada ruim, {n}! Kkkk."]},
-		"causo": {"chico": ["É verdade, eu tava lá!", "Esse causo cresce toda vez que conta, {n}."], "ze": ["Mentira tem perna curta, {n}.", "Hum, quando eu contei esse era diferente."],
-			"raimundo": ["De novo esse causo, {n}?", "Essa eu vi, é verdade!"]},
-		"provocar": {"chico": ["Ih, o clima esquentou na mesa!"], "ze": ["Deixa de conversa e joga, menino."], "raimundo": ["Bota pra ele, {n}!", "Ui, essa doeu!"]},
-		"futebol": {"chico": ["Vozão! Vozão!", "Ceará é o maior, {n} que não entende!"], "ze": ["Futebol de hoje é tudo comprado."], "raimundo": ["Leão! Fortaleza é o maior do Nordeste!", "Coitado do {n}, não sabe nada de bola."]},
-		"robo": {"chico": ["Robô aqui só o ventilador."], "ze": ["Robô? Esse menino assiste muito filme."], "raimundo": ["Se fosse robô, ganhava sempre. Não é o caso do {n}!"]},
-		"elogio": {"chico": ["Eita, tá puxando o saco!"], "ze": ["Elogio não ganha rodada."], "raimundo": ["E eu? Ninguém me elogia?"]},
-	}
-	if not falas.has(nome) or not falas[nome].has(quem):
+	if not APARTES.has(nome) or not APARTES[nome].has(quem):
 		return ""
-	var l: Array = falas[nome][quem]
+	var l: Array = APARTES[nome][quem]
 	return str(l[randi() % l.size()]).replace("{n}", n)
 
 
@@ -533,19 +536,23 @@ func _escolher(quem: String, tabela: Dictionary) -> String:
 	return f
 
 
+## Monta a frase "marcada": números, cartas e nomes do jogador ficam entre ⟦ ⟧
+## pra virar texto na tela (visivel) e pedaços de áudio gravados (partes).
 func _montar(t: String, quem: String, ctx: Dictionary) -> String:
+	var t_h := str(ctx.get("horas", "0:0")).split(":")
 	var subs := {
-		"{eu}": str(ctx.get("eu", nome_jogador)),
+		"{eu_x}": "⟦x:%s⟧" % str(ctx.get("eu", nome_jogador)),
+		"{eu}": "⟦v:%s⟧" % str(ctx.get("eu", nome_jogador)),
 		"{quem}": str(PERSONAGENS.get(quem, {"nome": quem}).nome),
 		"{lider}": str(ctx.get("lider", "ninguém")),
-		"{lider_milho}": str(ctx.get("lider_milho", 0)),
+		"{lider_milho}": "⟦n:%d⟧" % int(ctx.get("lider_milho", 0)),
 		"{pato}": str(ctx.get("pato", "ninguém")),
-		"{meu_milho}": str(ctx.get("meu_milho", 0)),
-		"{milho}": str(ctx.get("milho", {}).get(quem, 0)),
-		"{cartas}": str(ctx.get("cartas", {}).get(quem, 9)),
+		"{meu_milho}": "⟦n:%d⟧" % int(ctx.get("meu_milho", 0)),
+		"{milho}": "⟦n:%d⟧" % int(ctx.get("milho", {}).get(quem, 0)),
+		"{cartas}": "⟦n:%d⟧" % int(ctx.get("cartas", {}).get(quem, 9)),
 		"{vez}": str(ctx.get("vez", "ninguém")),
-		"{dica}": str(ctx.get("dica", "Joga com calma e presta atenção no lixo.")),
-		"{horas}": str(ctx.get("horas", "")),
+		"{dica}": str(ctx.get("dica", DICA.calma)),
+		"{horas}": "⟦n:%d⟧ e ⟦n:%d⟧" % [int(t_h[0]), int(t_h[1]) if t_h.size() > 1 else 0],
 		"{ultima}": str(_ultima.get(quem, "nada")),
 	}
 	if quem == "tonho" and t.find("{cartas}") >= 0:
@@ -553,3 +560,181 @@ func _montar(t: String, quem: String, ctx: Dictionary) -> String:
 	for k in subs:
 		t = t.replace(k, subs[k])
 	return t
+
+
+# ------------------------------------------------------------------ voz gravada
+
+## Como cada um chama o jogador na fala gravada (o nome dele não dá pra gravar antes).
+const VOCATIVO := {"chico": "macho", "ze": "meu filho", "raimundo": "rapaz", "tonho": "homem"}
+const NOMES_FALA := ["você", "Chico", "Zé Bigode", "Raimundo", "ninguém"]
+const DICA := {
+	"calma": "Joga com calma e presta atenção no lixo.",
+	"menu": "Começa a partida primeiro, que aí eu te ajudo.",
+	"espera": "Agora é a vez de {vez}. Fica de olho no lixo pra ver se alguém joga carta que te serve.",
+	"bateu": "Tu já bateu! Agora compra do monte e torce pra sair o four.",
+	"descartar": "Eu descartava o {carta}.",
+	"lixo": "Pega o {carta} do lixo, que ele encaixa no teu jogo.",
+	"monte": "Compra do monte, que o lixo não te serve agora.",
+	"base": " Tu já tem {cobre} cartas formando jogo.",
+}
+const VALOR_FALA := {1: "ás", 11: "valete", 12: "dama", 13: "rei", 14: "ás", 2: "dois", 3: "três", 4: "quatro",
+	5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove", 10: "dez"}
+const NAIPE_FALA := ["espadas", "copas", "ouros", "paus"]
+const UNIDADES := ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze",
+	"doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+const DEZENAS := ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+const CENTENAS := ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+	"oitocentos", "novecentos"]
+
+
+static func montar_dica(tipo: String, vez := "", carta := -1, cobre := 0) -> String:
+	var t: String = DICA.get(tipo, DICA.calma)
+	if cobre >= 3:
+		t += DICA.base
+	return t.replace("{vez}", vez).replace("{carta}", "⟦c:%d⟧" % carta).replace("{cobre}", "⟦n:%d⟧" % cobre)
+
+
+static func carta_texto(c: int) -> String:
+	return "%s de %s" % [VALOR_FALA.get(Rules.rank(c), str(Rules.rank(c))), NAIPE_FALA[Rules.suit(c)]]
+
+
+static func _ate_99(n: int) -> String:
+	if n < 20:
+		return UNIDADES[n]
+	return DEZENAS[n / 10] + ("" if n % 10 == 0 else " e " + UNIDADES[n % 10])
+
+
+## Número falado em pedaços que a gente grava: 289 -> ["duzentos", "e", "oitenta e nove"].
+static func numero_palavras(n: int) -> Array:
+	n = clampi(n, 0, 9999)
+	if n < 100:
+		return [_ate_99(n)]
+	if n < 1000:
+		if n == 100:
+			return ["cem"]
+		var r := n % 100
+		var h: String = CENTENAS[n / 100]
+		return [h] if r == 0 else [h, "e", _ate_99(r)]
+	var mil: Array = [] if n / 1000 == 1 else numero_palavras(n / 1000)
+	mil.append("mil")
+	var resto := n % 1000
+	if resto == 0:
+		return mil
+	if resto < 100 or resto % 100 == 0:
+		mil.append("e")
+	mil.append_array(numero_palavras(resto))
+	return mil
+
+
+static func visivel(m: String) -> String:
+	var r := RegEx.new()
+	r.compile("⟦(\\w):([^⟧]*)⟧")
+	var out := m
+	for mm in r.search_all(m):
+		var v := mm.get_string(2)
+		if mm.get_string(1) == "c":
+			v = carta_texto(int(v))
+		out = out.replace(mm.get_string(0), v)
+	return out
+
+
+## Pedaços de áudio da frase (cada um é um arquivo gravado). Vazio = usar a voz do celular.
+static func partes(m: String, quem: String) -> Array:
+	if m.find("⟦x:") >= 0:
+		return []
+	var r := RegEx.new()
+	r.compile("⟦v:[^⟧]*⟧")
+	m = r.sub(m, VOCATIVO.get(quem, "macho"), true)
+	r.compile("⟦(n|c):([^⟧]*)⟧")
+	var out := []
+	var pos := 0
+	for mm in r.search_all(m):
+		_juntar(out, m.substr(pos, mm.get_start() - pos))
+		if mm.get_string(1) == "n":
+			out.append_array(numero_palavras(int(mm.get_string(2))))
+		else:
+			out.append(carta_texto(int(mm.get_string(2))))
+		pos = mm.get_end()
+	_juntar(out, m.substr(pos))
+	return out
+
+
+static func _juntar(out: Array, t: String) -> void:
+	t = t.strip_edges()
+	while t != "" and t[0] in ",.;:!?":
+		t = t.substr(1).strip_edges()
+	var r := RegEx.new()
+	r.compile("[A-Za-zÀ-ú]")
+	if r.search(t):
+		out.append(t)
+
+
+static func arquivo(quem: String, parte: String) -> String:
+	return "res://assets/voz/%s/%s.ogg" % [quem, parte.md5_text().substr(0, 16)]
+
+
+func fala(quem: String, m: String) -> Dictionary:
+	return {"quem": quem, "texto": visivel(m), "partes": partes(m, quem)}
+
+
+## Tudo que cada personagem pode falar, em pedaços (pra gerar as vozes: tools/gerar_falas.gd).
+func todas_falas() -> Dictionary:
+	var por := {}
+	for quem in PERSONAGENS:
+		var linhas := []
+		for it in R:
+			var tab: Dictionary = R[it]
+			linhas.append_array(tab.get(quem, []))
+			linhas.append_array(tab.get("*", []))
+		for ev in COMENTARIOS:
+			linhas.append_array(COMENTARIOS[ev].get(quem, []))
+		for o in OFERTAS:
+			linhas.append_array(OFERTAS[o].sim)
+			linhas.append_array(OFERTAS[o].nao)
+		for it in APARTES:
+			for l in APARTES[it].get(quem, []):
+				for outro in PERSONAGENS:
+					if outro != quem:
+						linhas.append(str(l).replace("{n}", PERSONAGENS[outro].nome))
+		linhas.append_array(["Eu não disse nada ainda!", "Eu nem tô jogando, homem."])
+		var pedacos := {}
+		for l in linhas:
+			if l.find("{ultima}") >= 0 or l.find("{dica}") >= 0:
+				continue
+			for ctx in _combinacoes(l):
+				for p in partes(_montar(l, quem, ctx), quem):
+					pedacos[p] = true
+		for tipo in DICA:
+			if tipo == "base":
+				continue
+			for nome in NOMES_FALA:
+				for cobre in [0, 3]:
+					for p in partes(montar_dica(tipo, nome, 2, cobre), quem):
+						pedacos[p] = true
+		# vocabulário: números e cartas
+		for n in range(0, 100):
+			pedacos[_ate_99(n)] = true
+		for w in CENTENAS + ["cem", "mil", "e"]:
+			if w != "":
+				pedacos[w] = true
+		for c in 52:
+			pedacos[carta_texto(c)] = true
+		por[quem] = pedacos.keys()
+	return por
+
+
+func _combinacoes(l: String) -> Array:
+	var slots := []
+	for k in ["lider", "pato", "vez"]:
+		if l.find("{%s}" % k) >= 0:
+			slots.append(k)
+	var lista := [{"horas": "1:1"}]
+	for k in slots:
+		var nova := []
+		for c in lista:
+			for nome in NOMES_FALA:
+				var d: Dictionary = c.duplicate()
+				d[k] = nome
+				nova.append(d)
+		lista = nova
+	return lista

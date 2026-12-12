@@ -2,6 +2,7 @@ package com.flexonix.voz;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,7 +48,42 @@ public class Fala {
         }
     }
 
+    private static boolean mudo = false;
+
+    /**
+     * Modo conversa: o reconhecimento liga e desliga toda hora, e muitos celulares
+     * tocam um "bip" a cada vez. Silencia os sons de sistema/notificação enquanto
+     * a conversa estiver ligada (a música e as vozes do jogo continuam).
+     */
+    public static String silenciar(final boolean sim) {
+        final Context c = ctx();
+        if (c == null || sim == mudo) return "ok";
+        mudo = sim;
+        handler().post(new Runnable() {
+            public void run() {
+                try {
+                    AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                    int dir = sim ? -100 : 100; // ADJUST_MUTE / ADJUST_UNMUTE (API 23+)
+                    int[] fluxos = {AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
+                    for (int f : fluxos) {
+                        try {
+                            am.adjustStreamVolume(f, dir, 0);
+                        } catch (Throwable t) {
+                        }
+                    }
+                } catch (Throwable t) {
+                }
+            }
+        });
+        return "ok";
+    }
+
     public static String ouvir(final String lingua) {
+        return ouvirModo(lingua, false);
+    }
+
+    /** offline: prefere o reconhecimento dentro do celular (mais rápido, se o pacote existir). */
+    public static String ouvirModo(final String lingua, final boolean offline) {
         final Context c = ctx();
         if (c == null) return "sem_contexto";
         estado = "iniciando";
@@ -67,6 +103,11 @@ public class Fala {
                     it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                     it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
                     it.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, c.getPackageName());
+                    // responde logo que a pessoa para de falar
+                    it.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 700L);
+                    it.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 500L);
+                    it.putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 300L);
+                    if (offline) it.putExtra("android.speech.extra.PREFER_OFFLINE", true);
                     rec.startListening(it);
                 } catch (Throwable t) {
                     estado = "erro:" + t.getClass().getSimpleName();

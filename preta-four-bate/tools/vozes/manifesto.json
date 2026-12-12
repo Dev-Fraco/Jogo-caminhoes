@@ -1,0 +1,6232 @@
+[
+	{
+		"f": "assets/voz/chico/1880e0211ab81db8.ogg",
+		"q": "chico",
+		"t": "Opa, macho! Seja bem-vindo ao meu bar."
+	},
+	{
+		"f": "assets/voz/chico/e4192bf38c0acb27.ogg",
+		"q": "chico",
+		"t": "Eita, macho! Chegue, chegue, a mesa é sua."
+	},
+	{
+		"f": "assets/voz/chico/842b56cd121d6124.ogg",
+		"q": "chico",
+		"t": "Boa noite, macho! Quer uma cajuína geladinha?"
+	},
+	{
+		"f": "assets/voz/chico/8d7b423fc2765377.ogg",
+		"q": "chico",
+		"t": "Tudo na paz, graças a Deus. O bar cheio e o freezer gelando!"
+	},
+	{
+		"f": "assets/voz/chico/bf632d3108861112.ogg",
+		"q": "chico",
+		"t": "Tô bem, macho! Melhor ainda se tu perder um milhinho pra mim."
+	},
+	{
+		"f": "assets/voz/chico/cc47ad1946edc6d4.ogg",
+		"q": "chico",
+		"t": "Rapaz, tô arretado de bem. E tu?"
+	},
+	{
+		"f": "assets/voz/chico/e4533d81498bf9f1.ogg",
+		"q": "chico",
+		"t": "Eu sou o Chico, o dono desse bar aqui. Francisco de Assis, mas ninguém me chama assim."
+	},
+	{
+		"f": "assets/voz/chico/fef07b319d9d451d.ogg",
+		"q": "chico",
+		"t": "Chico, macho! Tá escrito lá na placa: Bar do Chico."
+	},
+	{
+		"f": "assets/voz/chico/72987406d8f1d8e3.ogg",
+		"q": "chico",
+		"t": "Tenho cinquenta e dois, mas o coração é de vinte!"
+	},
+	{
+		"f": "assets/voz/chico/26516f4d6e069adb.ogg",
+		"q": "chico",
+		"t": "Cinquenta e dois anos, trinta deles atrás desse balcão."
+	},
+	{
+		"f": "assets/voz/chico/76c7133a7c9243ad.ogg",
+		"q": "chico",
+		"t": "Sou de Quixadá, terra das pedras bonitas. Vim pra cá novinho e abri o bar."
+	},
+	{
+		"f": "assets/voz/chico/dc739c8ee6faec0d.ogg",
+		"q": "chico",
+		"t": "Quixadá, macho! Lá onde as pedras parecem gente."
+	},
+	{
+		"f": "assets/voz/chico/f02d7029cf26f7e1.ogg",
+		"q": "chico",
+		"t": "Eu cuido do bar, ora! Sirvo cachaça, conto causo e ganho no baralho."
+	},
+	{
+		"f": "assets/voz/chico/f67337d39c0a91a4.ogg",
+		"q": "chico",
+		"t": "Sou comerciante. Esse bar é minha vida e meu sustento."
+	},
+	{
+		"f": "assets/voz/chico/b9e63b0cea1a04e3.ogg",
+		"q": "chico",
+		"t": "Sou casado com a Dona Socorro faz vinte e cinco anos. Ela que faz o tira-gosto."
+	},
+	{
+		"f": "assets/voz/chico/b2cbdb2ac5d9fb61.ogg",
+		"q": "chico",
+		"t": "Tenho três filhos, todos crescidos. Nenhum quis cuidar do bar."
+	},
+	{
+		"f": "assets/voz/chico/9356a84ff18d37c1.ogg",
+		"q": "chico",
+		"t": "Olha ali, você tá com"
+	},
+	{
+		"f": "assets/voz/chico/d02c4c4cde7ae762.ogg",
+		"q": "chico",
+		"t": "zero"
+	},
+	{
+		"f": "assets/voz/chico/47f3004c7acba276.ogg",
+		"q": "chico",
+		"t": "grãos. Mas a noite é longa, macho!"
+	},
+	{
+		"f": "assets/voz/chico/df13b312610ee532.ogg",
+		"q": "chico",
+		"t": "Olha ali, Chico tá com"
+	},
+	{
+		"f": "assets/voz/chico/8eaf5cef6ac74bbb.ogg",
+		"q": "chico",
+		"t": "Olha ali, Zé Bigode tá com"
+	},
+	{
+		"f": "assets/voz/chico/187e064577f0b856.ogg",
+		"q": "chico",
+		"t": "Olha ali, Raimundo tá com"
+	},
+	{
+		"f": "assets/voz/chico/673e531e674b042a.ogg",
+		"q": "chico",
+		"t": "Olha ali, ninguém tá com"
+	},
+	{
+		"f": "assets/voz/chico/964a6def07ad2064.ogg",
+		"q": "chico",
+		"t": "Quem tá na frente é você, com"
+	},
+	{
+		"f": "assets/voz/chico/fd3d8b92a58a6779.ogg",
+		"q": "chico",
+		"t": "grãos."
+	},
+	{
+		"f": "assets/voz/chico/01316af8da9c6b4a.ogg",
+		"q": "chico",
+		"t": "Quem tá na frente é Chico, com"
+	},
+	{
+		"f": "assets/voz/chico/5532d34a5189d6cb.ogg",
+		"q": "chico",
+		"t": "Quem tá na frente é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/chico/63c74e27ee447694.ogg",
+		"q": "chico",
+		"t": "Quem tá na frente é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/chico/5b97422feae7b4d7.ogg",
+		"q": "chico",
+		"t": "Quem tá na frente é ninguém, com"
+	},
+	{
+		"f": "assets/voz/chico/024ac66c2b979611.ogg",
+		"q": "chico",
+		"t": "Agora quem manda é você, com"
+	},
+	{
+		"f": "assets/voz/chico/f6b4eafd30fb5cab.ogg",
+		"q": "chico",
+		"t": "de milho. E o pato da mesa é você."
+	},
+	{
+		"f": "assets/voz/chico/b7db00a0ddfaa26f.ogg",
+		"q": "chico",
+		"t": "de milho. E o pato da mesa é Chico."
+	},
+	{
+		"f": "assets/voz/chico/918ed4fde64d40b9.ogg",
+		"q": "chico",
+		"t": "de milho. E o pato da mesa é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/chico/a6107a64b8661f52.ogg",
+		"q": "chico",
+		"t": "de milho. E o pato da mesa é Raimundo."
+	},
+	{
+		"f": "assets/voz/chico/ae8e0cbda29ecba8.ogg",
+		"q": "chico",
+		"t": "de milho. E o pato da mesa é ninguém."
+	},
+	{
+		"f": "assets/voz/chico/0fca4072ed201bb5.ogg",
+		"q": "chico",
+		"t": "Agora quem manda é Chico, com"
+	},
+	{
+		"f": "assets/voz/chico/97371e3a5f8cbc96.ogg",
+		"q": "chico",
+		"t": "Agora quem manda é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/chico/38b45d2f1cb74a66.ogg",
+		"q": "chico",
+		"t": "Agora quem manda é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/chico/54813830fe93e99f.ogg",
+		"q": "chico",
+		"t": "Agora quem manda é ninguém, com"
+	},
+	{
+		"f": "assets/voz/chico/7de3e7538d66f95f.ogg",
+		"q": "chico",
+		"t": "Tu tem"
+	},
+	{
+		"f": "assets/voz/chico/a932462b2287d00d.ogg",
+		"q": "chico",
+		"t": "grãos de milho, macho."
+	},
+	{
+		"f": "assets/voz/chico/e62f1756233ddc0d.ogg",
+		"q": "chico",
+		"t": "Teu monte tá com"
+	},
+	{
+		"f": "assets/voz/chico/c61241e123adbd83.ogg",
+		"q": "chico",
+		"t": "Tô com"
+	},
+	{
+		"f": "assets/voz/chico/7a2f31e678b431e8.ogg",
+		"q": "chico",
+		"t": "nove"
+	},
+	{
+		"f": "assets/voz/chico/41871c38a071fe42.ogg",
+		"q": "chico",
+		"t": "cartas, mas minha cara não entrega nada, macho!"
+	},
+	{
+		"f": "assets/voz/chico/998b7af326bd7890.ogg",
+		"q": "chico",
+		"t": "Hum, tá querendo saber demais, né? Olha teu jogo!"
+	},
+	{
+		"f": "assets/voz/chico/4fa9e5d9354c4430.ogg",
+		"q": "chico",
+		"t": "Quem joga agora é você."
+	},
+	{
+		"f": "assets/voz/chico/3fe01395dc3840e7.ogg",
+		"q": "chico",
+		"t": "Quem joga agora é Chico."
+	},
+	{
+		"f": "assets/voz/chico/c9b2a95fbf47b03e.ogg",
+		"q": "chico",
+		"t": "Quem joga agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/chico/eb8062e5e86cafe4.ogg",
+		"q": "chico",
+		"t": "Quem joga agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/chico/c7a759a63f78fdcc.ogg",
+		"q": "chico",
+		"t": "Quem joga agora é ninguém."
+	},
+	{
+		"f": "assets/voz/chico/977ab8e967c71a37.ogg",
+		"q": "chico",
+		"t": "Agora é você."
+	},
+	{
+		"f": "assets/voz/chico/ef8edd4a1e103091.ogg",
+		"q": "chico",
+		"t": "Agora é Chico."
+	},
+	{
+		"f": "assets/voz/chico/96c982493e593862.ogg",
+		"q": "chico",
+		"t": "Agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/chico/20409337d0dfa406.ogg",
+		"q": "chico",
+		"t": "Agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/chico/7dddedaca17f2164.ogg",
+		"q": "chico",
+		"t": "Agora é ninguém."
+	},
+	{
+		"f": "assets/voz/chico/b1687e9e0f4f80ff.ogg",
+		"q": "chico",
+		"t": "Preta é uma sequência só de cartas pretas, de espadas ou de paus. Quando alguém tem preta na mão e aposta, ganha milho de todo mundo!"
+	},
+	{
+		"f": "assets/voz/chico/f594499e3e008eda.ogg",
+		"q": "chico",
+		"t": "Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"
+	},
+	{
+		"f": "assets/voz/chico/a9566878bc62bf25.ogg",
+		"q": "chico",
+		"t": "É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"
+	},
+	{
+		"f": "assets/voz/chico/9d778951b9bcfa6e.ogg",
+		"q": "chico",
+		"t": "Aqui a gente aposta em milho, que é pra ninguém sair liso de verdade!"
+	},
+	{
+		"f": "assets/voz/chico/98ac6083157951d3.ogg",
+		"q": "chico",
+		"t": "Aposta de preta e de four, macho. Quem tem jogo bom, aposta!"
+	},
+	{
+		"f": "assets/voz/chico/b895afb998ed33af.ogg",
+		"q": "chico",
+		"t": "Ganhar de mim? No meu próprio bar? Só se for em sonho, macho!"
+	},
+	{
+		"f": "assets/voz/chico/a55977d3c2b596c3.ogg",
+		"q": "chico",
+		"t": "Rapaz, conversa é bom, mas carta na mesa é melhor."
+	},
+	{
+		"f": "assets/voz/chico/4b1de53aa8d72db4.ogg",
+		"q": "chico",
+		"t": "Obrigado, macho! Volte sempre ao Bar do Chico."
+	},
+	{
+		"f": "assets/voz/chico/18922f0240ec28a3.ogg",
+		"q": "chico",
+		"t": "Assim tu me deixa encabulado!"
+	},
+	{
+		"f": "assets/voz/chico/bb1b60914b22a4fb.ogg",
+		"q": "chico",
+		"t": "Ei, ei, aqui é bar de família! Respeito na mesa, macho."
+	},
+	{
+		"f": "assets/voz/chico/e42c18d7e2284f30.ogg",
+		"q": "chico",
+		"t": "Calma, rapaz. Toma uma água e esfria a cabeça."
+	},
+	{
+		"f": "assets/voz/chico/5bb861a28df20631.ogg",
+		"q": "chico",
+		"t": "Robô? Eu? Rapaz, eu sou feito de cachaça e café!"
+	},
+	{
+		"f": "assets/voz/chico/b10a57c82cabaf82.ogg",
+		"q": "chico",
+		"t": "Se eu fosse robô, já tinha consertado esse ventilador velho."
+	},
+	{
+		"f": "assets/voz/chico/0be3a67609550471.ogg",
+		"q": "chico",
+		"t": "O cearense chegou no médico e disse: doutor, eu tô com uma dor aqui, outra ali, outra acolá. O médico disse: macho, tu tá é com o dedo quebrado!"
+	},
+	{
+		"f": "assets/voz/chico/34559cbf810de955.ogg",
+		"q": "chico",
+		"t": "Sabe por que o baralho nunca vai pra praia? Porque tem medo de perder o naipe de copas no mar!"
+	},
+	{
+		"f": "assets/voz/chico/1876d6b440045172.ogg",
+		"q": "chico",
+		"t": "Um bebo entrou aqui e pediu: Chico, me dá uma que não faz mal. Eu dei um copo d'água. Ele nunca mais voltou!"
+	},
+	{
+		"f": "assets/voz/chico/602447b8065d9f6f.ogg",
+		"q": "chico",
+		"t": "Uma vez entrou aqui um homem dizendo que era o melhor jogador do Ceará. Perdeu até o chapéu! Tá ali pendurado até hoje."
+	},
+	{
+		"f": "assets/voz/chico/a3a2cac5c5c956e3.ogg",
+		"q": "chico",
+		"t": "Teve uma noite que faltou luz e a gente jogou preta na luz de vela até de manhã. Foi a melhor noite do bar."
+	},
+	{
+		"f": "assets/voz/chico/4b373e2eefb29d5b.ogg",
+		"q": "chico",
+		"t": "Tem cajuína, cerveja gelada e uma cachacinha de Viçosa que é uma beleza. Quer uma?"
+	},
+	{
+		"f": "assets/voz/chico/3ffad705e3ae529c.ogg",
+		"q": "chico",
+		"t": "Pra quem tá ganhando, a primeira é por conta da casa! Quer?"
+	},
+	{
+		"f": "assets/voz/chico/0dc957e33542ac07.ogg",
+		"q": "chico",
+		"t": "A Dona Socorro fez uma panelada hoje que tá de lamber os dedos."
+	},
+	{
+		"f": "assets/voz/chico/bbcb1a7ef8c48fa9.ogg",
+		"q": "chico",
+		"t": "Tem tira-gosto de carne de sol com macaxeira. Bora?"
+	},
+	{
+		"f": "assets/voz/chico/888d58eb1171d299.ogg",
+		"q": "chico",
+		"t": "Aqui é Vozão, macho! Ceará até morrer!"
+	},
+	{
+		"f": "assets/voz/chico/adbdb8094704832b.ogg",
+		"q": "chico",
+		"t": "O Ceará vai ganhar o clássico, pode escrever. O Raimundo que se prepare."
+	},
+	{
+		"f": "assets/voz/chico/60dbd8103107a00d.ogg",
+		"q": "chico",
+		"t": "Aqui no bar só toca forró pé de serra! Sanfona, zabumba e triângulo."
+	},
+	{
+		"f": "assets/voz/chico/2c78ad5051bd0815.ogg",
+		"q": "chico",
+		"t": "Quando a mesa termina, a gente bota um xote e dança até cansar."
+	},
+	{
+		"f": "assets/voz/chico/133ebf094ee43b0a.ogg",
+		"q": "chico",
+		"t": "Esse calor tá de lascar! Por isso que eu liguei o ventilador."
+	},
+	{
+		"f": "assets/voz/chico/243b26bd2dc040c1.ogg",
+		"q": "chico",
+		"t": "Se chover esse ano, eu faço festa no bar de graça!"
+	},
+	{
+		"f": "assets/voz/chico/1fe1bf48ec450684.ogg",
+		"q": "chico",
+		"t": "Aquele ali é o Tonho. Vem todo dia, não joga e não consome. Só balança!"
+	},
+	{
+		"f": "assets/voz/chico/8bf7c0d58bcac739.ogg",
+		"q": "chico",
+		"t": "O Tonho? Deixa ele. A rede é dele mais que minha."
+	},
+	{
+		"f": "assets/voz/chico/06c26ad6d5731aa5.ogg",
+		"q": "chico",
+		"t": "Esse bar tem trinta anos, macho. Já passou muita gente boa por aqui."
+	},
+	{
+		"f": "assets/voz/chico/3c03fb812d576526.ogg",
+		"q": "chico",
+		"t": "Bar do Chico: cachaça boa, baralho honesto e causo de graça!"
+	},
+	{
+		"f": "assets/voz/chico/06aa35c54d80cf84.ogg",
+		"q": "chico",
+		"t": "Sorte no jogo, azar no amor! Por isso que eu tô sempre perdendo."
+	},
+	{
+		"f": "assets/voz/chico/74e4ac912b49c7d5.ogg",
+		"q": "chico",
+		"t": "Eu tenho uma ferradura atrás da porta. Funciona às vezes."
+	},
+	{
+		"f": "assets/voz/chico/546f8273b2b56d4e.ogg",
+		"q": "chico",
+		"t": "São"
+	},
+	{
+		"f": "assets/voz/chico/0dd00e33b6fc67b8.ogg",
+		"q": "chico",
+		"t": "um"
+	},
+	{
+		"f": "assets/voz/chico/e1671797c52e15f7.ogg",
+		"q": "chico",
+		"t": "e"
+	},
+	{
+		"f": "assets/voz/chico/9cc9122fe7ad8e57.ogg",
+		"q": "chico",
+		"t": "O bar só fecha quando o último sair!"
+	},
+	{
+		"f": "assets/voz/chico/d919f895586d3081.ogg",
+		"q": "chico",
+		"t": "Agora são"
+	},
+	{
+		"f": "assets/voz/chico/69fe1553f8c22e7b.ogg",
+		"q": "chico",
+		"t": "Olha lá no relógio:"
+	},
+	{
+		"f": "assets/voz/chico/ecb04367058d98a3.ogg",
+		"q": "chico",
+		"t": "Por nada, macho! Aqui é tudo família."
+	},
+	{
+		"f": "assets/voz/chico/542864e8fe74fa80.ogg",
+		"q": "chico",
+		"t": "Disponha!"
+	},
+	{
+		"f": "assets/voz/chico/89942656bb9279a8.ogg",
+		"q": "chico",
+		"t": "Já vai? Volte sempre ao Bar do Chico!"
+	},
+	{
+		"f": "assets/voz/chico/a66ea2016689d3a6.ogg",
+		"q": "chico",
+		"t": "Vá com Deus, macho! Amanhã tem mais."
+	},
+	{
+		"f": "assets/voz/chico/ecb63288bba268ab.ogg",
+		"q": "chico",
+		"t": "Kkkk, tu é danado!"
+	},
+	{
+		"f": "assets/voz/chico/5e0b325c791b9010.ogg",
+		"q": "chico",
+		"t": "Rapaz, tu ri à toa!"
+	},
+	{
+		"f": "assets/voz/chico/014e6df8d3e2d25f.ogg",
+		"q": "chico",
+		"t": "Prazer! Agora não esqueço mais teu nome."
+	},
+	{
+		"f": "assets/voz/chico/8404a8bca28e3248.ogg",
+		"q": "chico",
+		"t": "Nome bonito! Tá bom, vou lembrar."
+	},
+	{
+		"f": "assets/voz/chico/7cfb52d545d9ae29.ogg",
+		"q": "chico",
+		"t": "Hein? Fala de novo, macho, que o ventilador tá barulhento."
+	},
+	{
+		"f": "assets/voz/chico/3c9528bd214fb9c3.ogg",
+		"q": "chico",
+		"t": "Rapaz, não entendi foi nada. Mas joga aí!"
+	},
+	{
+		"f": "assets/voz/chico/fe5724e9450c094a.ogg",
+		"q": "chico",
+		"t": "Hum, interessante. Mas vamos focar no jogo?"
+	},
+	{
+		"f": "assets/voz/chico/00819c5528faab2c.ogg",
+		"q": "chico",
+		"t": "Pergunta isso pro Zé, que ele sabe de tudo."
+	},
+	{
+		"f": "assets/voz/chico/7643f2e89211d702.ogg",
+		"q": "chico",
+		"t": "Bati, macho! Passa o milho!"
+	},
+	{
+		"f": "assets/voz/chico/0417f2fbbd079df3.ogg",
+		"q": "chico",
+		"t": "Eita que essa foi bonita!"
+	},
+	{
+		"f": "assets/voz/chico/75b99ca42f38df68.ogg",
+		"q": "chico",
+		"t": "Na minha casa é assim!"
+	},
+	{
+		"f": "assets/voz/chico/5c3eb574a23d3100.ogg",
+		"q": "chico",
+		"t": "Eita, lascou!"
+	},
+	{
+		"f": "assets/voz/chico/cba9dd65ac5239ed.ogg",
+		"q": "chico",
+		"t": "Rapaz, que mão ruim."
+	},
+	{
+		"f": "assets/voz/chico/93d32e39d769f8f5.ogg",
+		"q": "chico",
+		"t": "Na próxima eu pego vocês."
+	},
+	{
+		"f": "assets/voz/chico/7fcc29950ab30678.ogg",
+		"q": "chico",
+		"t": "Parabéns, macho! Tu tá com tudo hoje."
+	},
+	{
+		"f": "assets/voz/chico/af7298f569d43b42.ogg",
+		"q": "chico",
+		"t": "Rapaz, tu tá impossível hoje!"
+	},
+	{
+		"f": "assets/voz/chico/09dd3d6b9b7fa45e.ogg",
+		"q": "chico",
+		"t": "Bora atrás do four!"
+	},
+	{
+		"f": "assets/voz/chico/e1bd56605cb25fd7.ogg",
+		"q": "chico",
+		"t": "Agora é caça ao four, macho!"
+	},
+	{
+		"f": "assets/voz/chico/e11ae9f62ea4642c.ogg",
+		"q": "chico",
+		"t": "Saindo uma cajuína geladinha! Por conta da casa."
+	},
+	{
+		"f": "assets/voz/chico/62ead90534dc5b68.ogg",
+		"q": "chico",
+		"t": "Boa! Uma cachacinha pra esquentar o jogo!"
+	},
+	{
+		"f": "assets/voz/chico/a94091e52a71cc54.ogg",
+		"q": "chico",
+		"t": "Tá bom, mas se mudar de ideia é só falar."
+	},
+	{
+		"f": "assets/voz/chico/c0da79b479c39ce3.ogg",
+		"q": "chico",
+		"t": "Tá bom, então vamos jogar."
+	},
+	{
+		"f": "assets/voz/chico/c73bf2c3bc2d275d.ogg",
+		"q": "chico",
+		"t": "Vou pedir pra Dona Socorro caprichar no tira-gosto!"
+	},
+	{
+		"f": "assets/voz/chico/7fd305fcb969476c.ogg",
+		"q": "chico",
+		"t": "Então depois tu prova."
+	},
+	{
+		"f": "assets/voz/chico/d0df6be9c6edac19.ogg",
+		"q": "chico",
+		"t": "Kkkk, essa é velha, Zé Bigode!"
+	},
+	{
+		"f": "assets/voz/chico/984afed71c45e481.ogg",
+		"q": "chico",
+		"t": "Kkkk, essa é velha, Raimundo!"
+	},
+	{
+		"f": "assets/voz/chico/f8e4785d9f74100e.ogg",
+		"q": "chico",
+		"t": "Kkkk, essa é velha, Tonho!"
+	},
+	{
+		"f": "assets/voz/chico/7e41e899e68f5304.ogg",
+		"q": "chico",
+		"t": "Rapaz, essa foi boa!"
+	},
+	{
+		"f": "assets/voz/chico/f71dc821c1af1656.ogg",
+		"q": "chico",
+		"t": "É verdade, eu tava lá!"
+	},
+	{
+		"f": "assets/voz/chico/a38a48ddcab84c88.ogg",
+		"q": "chico",
+		"t": "Esse causo cresce toda vez que conta, Zé Bigode."
+	},
+	{
+		"f": "assets/voz/chico/d548356d68d7e3b1.ogg",
+		"q": "chico",
+		"t": "Esse causo cresce toda vez que conta, Raimundo."
+	},
+	{
+		"f": "assets/voz/chico/cfad6b9c609c303e.ogg",
+		"q": "chico",
+		"t": "Esse causo cresce toda vez que conta, Tonho."
+	},
+	{
+		"f": "assets/voz/chico/2ca817dc8b8786e4.ogg",
+		"q": "chico",
+		"t": "Ih, o clima esquentou na mesa!"
+	},
+	{
+		"f": "assets/voz/chico/0da3111f0ef24b96.ogg",
+		"q": "chico",
+		"t": "Vozão! Vozão!"
+	},
+	{
+		"f": "assets/voz/chico/344733a927c2c348.ogg",
+		"q": "chico",
+		"t": "Ceará é o maior, Zé Bigode que não entende!"
+	},
+	{
+		"f": "assets/voz/chico/51b6bf8537a2534f.ogg",
+		"q": "chico",
+		"t": "Ceará é o maior, Raimundo que não entende!"
+	},
+	{
+		"f": "assets/voz/chico/e1086eedcf8f8526.ogg",
+		"q": "chico",
+		"t": "Ceará é o maior, Tonho que não entende!"
+	},
+	{
+		"f": "assets/voz/chico/d8df20bb63081882.ogg",
+		"q": "chico",
+		"t": "Robô aqui só o ventilador."
+	},
+	{
+		"f": "assets/voz/chico/ec98f08564205c01.ogg",
+		"q": "chico",
+		"t": "Eita, tá puxando o saco!"
+	},
+	{
+		"f": "assets/voz/chico/c31c0887e8f9a338.ogg",
+		"q": "chico",
+		"t": "Eu não disse nada ainda!"
+	},
+	{
+		"f": "assets/voz/chico/20a38d0d67c7442f.ogg",
+		"q": "chico",
+		"t": "Eu nem tô jogando, homem."
+	},
+	{
+		"f": "assets/voz/chico/f6c9cab8bc4bdd91.ogg",
+		"q": "chico",
+		"t": "Joga com calma e presta atenção no lixo."
+	},
+	{
+		"f": "assets/voz/chico/79f7a1ef46d19bf3.ogg",
+		"q": "chico",
+		"t": "Joga com calma e presta atenção no lixo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/d0c77a5d051720c8.ogg",
+		"q": "chico",
+		"t": "três"
+	},
+	{
+		"f": "assets/voz/chico/c023b14d96f432be.ogg",
+		"q": "chico",
+		"t": "cartas formando jogo."
+	},
+	{
+		"f": "assets/voz/chico/40c9cb42732eaa53.ogg",
+		"q": "chico",
+		"t": "Começa a partida primeiro, que aí eu te ajudo."
+	},
+	{
+		"f": "assets/voz/chico/017d098a33f0a31a.ogg",
+		"q": "chico",
+		"t": "Começa a partida primeiro, que aí eu te ajudo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/d7f58c217cd8ec90.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/chico/964edeaf58b9666f.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/e65324da61604b8f.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/chico/a4c4817962ebd4a4.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/983ccbc8f7f758ba.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/chico/5494815b6b76447f.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/568883508c89a81d.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/chico/d3cf2ea004b83126.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/e2e69d05ed18fccf.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/chico/2097a9c26d5a62f3.ogg",
+		"q": "chico",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/b451e86fa91533b1.ogg",
+		"q": "chico",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four."
+	},
+	{
+		"f": "assets/voz/chico/541bbdee2cd76522.ogg",
+		"q": "chico",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/1e4df0b1be41cb26.ogg",
+		"q": "chico",
+		"t": "Eu descartava o"
+	},
+	{
+		"f": "assets/voz/chico/49f5ee6eaf38f4b3.ogg",
+		"q": "chico",
+		"t": "quatro de espadas"
+	},
+	{
+		"f": "assets/voz/chico/e470c97631a0ad7e.ogg",
+		"q": "chico",
+		"t": "Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/9aff646f8351e6a4.ogg",
+		"q": "chico",
+		"t": "Pega o"
+	},
+	{
+		"f": "assets/voz/chico/96fed3a4ea07332e.ogg",
+		"q": "chico",
+		"t": "do lixo, que ele encaixa no teu jogo."
+	},
+	{
+		"f": "assets/voz/chico/773959254ca0b06a.ogg",
+		"q": "chico",
+		"t": "do lixo, que ele encaixa no teu jogo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/bc36bf9b1958e870.ogg",
+		"q": "chico",
+		"t": "Compra do monte, que o lixo não te serve agora."
+	},
+	{
+		"f": "assets/voz/chico/fdca1dc19f8911f4.ogg",
+		"q": "chico",
+		"t": "Compra do monte, que o lixo não te serve agora. Tu já tem"
+	},
+	{
+		"f": "assets/voz/chico/cdfb25b863a7124f.ogg",
+		"q": "chico",
+		"t": "dois"
+	},
+	{
+		"f": "assets/voz/chico/f524f42cedce18ab.ogg",
+		"q": "chico",
+		"t": "quatro"
+	},
+	{
+		"f": "assets/voz/chico/64e38e70efb84f92.ogg",
+		"q": "chico",
+		"t": "cinco"
+	},
+	{
+		"f": "assets/voz/chico/73e8e81b99c35fc5.ogg",
+		"q": "chico",
+		"t": "seis"
+	},
+	{
+		"f": "assets/voz/chico/a7222f153e5c1450.ogg",
+		"q": "chico",
+		"t": "sete"
+	},
+	{
+		"f": "assets/voz/chico/27c2c40bb6de0c0e.ogg",
+		"q": "chico",
+		"t": "oito"
+	},
+	{
+		"f": "assets/voz/chico/d9c17e41e22390f8.ogg",
+		"q": "chico",
+		"t": "dez"
+	},
+	{
+		"f": "assets/voz/chico/0a077f7a16c69ecf.ogg",
+		"q": "chico",
+		"t": "onze"
+	},
+	{
+		"f": "assets/voz/chico/d3dca8023415f4a0.ogg",
+		"q": "chico",
+		"t": "doze"
+	},
+	{
+		"f": "assets/voz/chico/5f6a51f4dcbb0aab.ogg",
+		"q": "chico",
+		"t": "treze"
+	},
+	{
+		"f": "assets/voz/chico/6cf540e97bb9c79b.ogg",
+		"q": "chico",
+		"t": "quatorze"
+	},
+	{
+		"f": "assets/voz/chico/c5614809ec8efc8b.ogg",
+		"q": "chico",
+		"t": "quinze"
+	},
+	{
+		"f": "assets/voz/chico/7a677f4fef4ffad8.ogg",
+		"q": "chico",
+		"t": "dezesseis"
+	},
+	{
+		"f": "assets/voz/chico/595527f01c7d1998.ogg",
+		"q": "chico",
+		"t": "dezessete"
+	},
+	{
+		"f": "assets/voz/chico/c29197faa36642f7.ogg",
+		"q": "chico",
+		"t": "dezoito"
+	},
+	{
+		"f": "assets/voz/chico/12a20b8eb382811a.ogg",
+		"q": "chico",
+		"t": "dezenove"
+	},
+	{
+		"f": "assets/voz/chico/7a40eb4d2a88c61b.ogg",
+		"q": "chico",
+		"t": "vinte"
+	},
+	{
+		"f": "assets/voz/chico/c7d1ff9e12afe34c.ogg",
+		"q": "chico",
+		"t": "vinte e um"
+	},
+	{
+		"f": "assets/voz/chico/a5d06d4c1443cf6f.ogg",
+		"q": "chico",
+		"t": "vinte e dois"
+	},
+	{
+		"f": "assets/voz/chico/9b88a9ba2a825c0f.ogg",
+		"q": "chico",
+		"t": "vinte e três"
+	},
+	{
+		"f": "assets/voz/chico/9ee893486729fafd.ogg",
+		"q": "chico",
+		"t": "vinte e quatro"
+	},
+	{
+		"f": "assets/voz/chico/3be0186c97506726.ogg",
+		"q": "chico",
+		"t": "vinte e cinco"
+	},
+	{
+		"f": "assets/voz/chico/3651ec0f349f2691.ogg",
+		"q": "chico",
+		"t": "vinte e seis"
+	},
+	{
+		"f": "assets/voz/chico/e3ae093c345bce55.ogg",
+		"q": "chico",
+		"t": "vinte e sete"
+	},
+	{
+		"f": "assets/voz/chico/eb07532071819c9a.ogg",
+		"q": "chico",
+		"t": "vinte e oito"
+	},
+	{
+		"f": "assets/voz/chico/65dd598141af12ae.ogg",
+		"q": "chico",
+		"t": "vinte e nove"
+	},
+	{
+		"f": "assets/voz/chico/64860788b87d9967.ogg",
+		"q": "chico",
+		"t": "trinta"
+	},
+	{
+		"f": "assets/voz/chico/5c165edb3a8a07c1.ogg",
+		"q": "chico",
+		"t": "trinta e um"
+	},
+	{
+		"f": "assets/voz/chico/cd6893c7f4bacd36.ogg",
+		"q": "chico",
+		"t": "trinta e dois"
+	},
+	{
+		"f": "assets/voz/chico/4693d41a86fac92e.ogg",
+		"q": "chico",
+		"t": "trinta e três"
+	},
+	{
+		"f": "assets/voz/chico/ea0e9ade40dca4a5.ogg",
+		"q": "chico",
+		"t": "trinta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/5624183f48df31fe.ogg",
+		"q": "chico",
+		"t": "trinta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/e2077a7615c98a2f.ogg",
+		"q": "chico",
+		"t": "trinta e seis"
+	},
+	{
+		"f": "assets/voz/chico/1c0dd47bfa835711.ogg",
+		"q": "chico",
+		"t": "trinta e sete"
+	},
+	{
+		"f": "assets/voz/chico/e74e142d2580fe16.ogg",
+		"q": "chico",
+		"t": "trinta e oito"
+	},
+	{
+		"f": "assets/voz/chico/dd47cf2842150a02.ogg",
+		"q": "chico",
+		"t": "trinta e nove"
+	},
+	{
+		"f": "assets/voz/chico/7b8c6a00a6e09983.ogg",
+		"q": "chico",
+		"t": "quarenta"
+	},
+	{
+		"f": "assets/voz/chico/334697ac8145b55d.ogg",
+		"q": "chico",
+		"t": "quarenta e um"
+	},
+	{
+		"f": "assets/voz/chico/5b6c24f4503f6b19.ogg",
+		"q": "chico",
+		"t": "quarenta e dois"
+	},
+	{
+		"f": "assets/voz/chico/3f1109906321d9e5.ogg",
+		"q": "chico",
+		"t": "quarenta e três"
+	},
+	{
+		"f": "assets/voz/chico/49744b6a88ce8175.ogg",
+		"q": "chico",
+		"t": "quarenta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/a7701fb1912fc4f3.ogg",
+		"q": "chico",
+		"t": "quarenta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/d8287b012ebfbc31.ogg",
+		"q": "chico",
+		"t": "quarenta e seis"
+	},
+	{
+		"f": "assets/voz/chico/810a8efe070aaf79.ogg",
+		"q": "chico",
+		"t": "quarenta e sete"
+	},
+	{
+		"f": "assets/voz/chico/47ab3b60ee9817ae.ogg",
+		"q": "chico",
+		"t": "quarenta e oito"
+	},
+	{
+		"f": "assets/voz/chico/4ce4afaa44c05eb4.ogg",
+		"q": "chico",
+		"t": "quarenta e nove"
+	},
+	{
+		"f": "assets/voz/chico/208fddc32a23601f.ogg",
+		"q": "chico",
+		"t": "cinquenta"
+	},
+	{
+		"f": "assets/voz/chico/437823576326f708.ogg",
+		"q": "chico",
+		"t": "cinquenta e um"
+	},
+	{
+		"f": "assets/voz/chico/6b55b47ec0673ed1.ogg",
+		"q": "chico",
+		"t": "cinquenta e dois"
+	},
+	{
+		"f": "assets/voz/chico/d7222444c5497dff.ogg",
+		"q": "chico",
+		"t": "cinquenta e três"
+	},
+	{
+		"f": "assets/voz/chico/9947d126098cf41f.ogg",
+		"q": "chico",
+		"t": "cinquenta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/7f7f72743e2ac4d8.ogg",
+		"q": "chico",
+		"t": "cinquenta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/cbb4bddf668d9a1c.ogg",
+		"q": "chico",
+		"t": "cinquenta e seis"
+	},
+	{
+		"f": "assets/voz/chico/6acb706d85d73bde.ogg",
+		"q": "chico",
+		"t": "cinquenta e sete"
+	},
+	{
+		"f": "assets/voz/chico/ee7407e086e55cbf.ogg",
+		"q": "chico",
+		"t": "cinquenta e oito"
+	},
+	{
+		"f": "assets/voz/chico/de8a1071068936e6.ogg",
+		"q": "chico",
+		"t": "cinquenta e nove"
+	},
+	{
+		"f": "assets/voz/chico/79d0d389c3f9cc7e.ogg",
+		"q": "chico",
+		"t": "sessenta"
+	},
+	{
+		"f": "assets/voz/chico/29403c11e990d153.ogg",
+		"q": "chico",
+		"t": "sessenta e um"
+	},
+	{
+		"f": "assets/voz/chico/a88df0bca54d5d63.ogg",
+		"q": "chico",
+		"t": "sessenta e dois"
+	},
+	{
+		"f": "assets/voz/chico/1f0f20fc9ea2e738.ogg",
+		"q": "chico",
+		"t": "sessenta e três"
+	},
+	{
+		"f": "assets/voz/chico/98427449eee5a758.ogg",
+		"q": "chico",
+		"t": "sessenta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/ae1ef02f903e68e6.ogg",
+		"q": "chico",
+		"t": "sessenta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/eda8e5d3b612aabd.ogg",
+		"q": "chico",
+		"t": "sessenta e seis"
+	},
+	{
+		"f": "assets/voz/chico/3d6ecd0e33605fe3.ogg",
+		"q": "chico",
+		"t": "sessenta e sete"
+	},
+	{
+		"f": "assets/voz/chico/1e5a2cb7b3646102.ogg",
+		"q": "chico",
+		"t": "sessenta e oito"
+	},
+	{
+		"f": "assets/voz/chico/c2a033312b187988.ogg",
+		"q": "chico",
+		"t": "sessenta e nove"
+	},
+	{
+		"f": "assets/voz/chico/bb697af28dc7c852.ogg",
+		"q": "chico",
+		"t": "setenta"
+	},
+	{
+		"f": "assets/voz/chico/8c567e5246a2feb4.ogg",
+		"q": "chico",
+		"t": "setenta e um"
+	},
+	{
+		"f": "assets/voz/chico/b850410e61308904.ogg",
+		"q": "chico",
+		"t": "setenta e dois"
+	},
+	{
+		"f": "assets/voz/chico/02216929a721d0d7.ogg",
+		"q": "chico",
+		"t": "setenta e três"
+	},
+	{
+		"f": "assets/voz/chico/1207f0fd89034335.ogg",
+		"q": "chico",
+		"t": "setenta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/b9a87e46445ce191.ogg",
+		"q": "chico",
+		"t": "setenta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/be35f78a72413bbe.ogg",
+		"q": "chico",
+		"t": "setenta e seis"
+	},
+	{
+		"f": "assets/voz/chico/2eab08bf8fb29e9a.ogg",
+		"q": "chico",
+		"t": "setenta e sete"
+	},
+	{
+		"f": "assets/voz/chico/d105d4feea9cb3f7.ogg",
+		"q": "chico",
+		"t": "setenta e oito"
+	},
+	{
+		"f": "assets/voz/chico/1e4db59b6218ac0b.ogg",
+		"q": "chico",
+		"t": "setenta e nove"
+	},
+	{
+		"f": "assets/voz/chico/3a9cffe54fb17ce0.ogg",
+		"q": "chico",
+		"t": "oitenta"
+	},
+	{
+		"f": "assets/voz/chico/19b62c3a141be282.ogg",
+		"q": "chico",
+		"t": "oitenta e um"
+	},
+	{
+		"f": "assets/voz/chico/9fa634714f85bd43.ogg",
+		"q": "chico",
+		"t": "oitenta e dois"
+	},
+	{
+		"f": "assets/voz/chico/85a4aae88145164d.ogg",
+		"q": "chico",
+		"t": "oitenta e três"
+	},
+	{
+		"f": "assets/voz/chico/5883c611f9c0976d.ogg",
+		"q": "chico",
+		"t": "oitenta e quatro"
+	},
+	{
+		"f": "assets/voz/chico/26dabb80eaf14dfc.ogg",
+		"q": "chico",
+		"t": "oitenta e cinco"
+	},
+	{
+		"f": "assets/voz/chico/85a78ed846e2b63e.ogg",
+		"q": "chico",
+		"t": "oitenta e seis"
+	},
+	{
+		"f": "assets/voz/chico/47884fff855cbe20.ogg",
+		"q": "chico",
+		"t": "oitenta e sete"
+	},
+	{
+		"f": "assets/voz/chico/9c3a71d1101cb5fe.ogg",
+		"q": "chico",
+		"t": "oitenta e oito"
+	},
+	{
+		"f": "assets/voz/chico/ddfb99dec68164bb.ogg",
+		"q": "chico",
+		"t": "oitenta e nove"
+	},
+	{
+		"f": "assets/voz/chico/f0b197c37084f90e.ogg",
+		"q": "chico",
+		"t": "noventa"
+	},
+	{
+		"f": "assets/voz/chico/fc1a8836d740cc09.ogg",
+		"q": "chico",
+		"t": "noventa e um"
+	},
+	{
+		"f": "assets/voz/chico/cc0645513e58e7d3.ogg",
+		"q": "chico",
+		"t": "noventa e dois"
+	},
+	{
+		"f": "assets/voz/chico/069b639697ae626c.ogg",
+		"q": "chico",
+		"t": "noventa e três"
+	},
+	{
+		"f": "assets/voz/chico/32d92e70a311023e.ogg",
+		"q": "chico",
+		"t": "noventa e quatro"
+	},
+	{
+		"f": "assets/voz/chico/da6d6af0f5e75429.ogg",
+		"q": "chico",
+		"t": "noventa e cinco"
+	},
+	{
+		"f": "assets/voz/chico/a200046b9d31bd8b.ogg",
+		"q": "chico",
+		"t": "noventa e seis"
+	},
+	{
+		"f": "assets/voz/chico/5568323be9547195.ogg",
+		"q": "chico",
+		"t": "noventa e sete"
+	},
+	{
+		"f": "assets/voz/chico/24d7dcdf145e559e.ogg",
+		"q": "chico",
+		"t": "noventa e oito"
+	},
+	{
+		"f": "assets/voz/chico/5109d480cafb6995.ogg",
+		"q": "chico",
+		"t": "noventa e nove"
+	},
+	{
+		"f": "assets/voz/chico/d46a7647d73ec84e.ogg",
+		"q": "chico",
+		"t": "cento"
+	},
+	{
+		"f": "assets/voz/chico/4c6fcc082c58691b.ogg",
+		"q": "chico",
+		"t": "duzentos"
+	},
+	{
+		"f": "assets/voz/chico/2ed182bfc71c82cb.ogg",
+		"q": "chico",
+		"t": "trezentos"
+	},
+	{
+		"f": "assets/voz/chico/1f977d6c9103d1f0.ogg",
+		"q": "chico",
+		"t": "quatrocentos"
+	},
+	{
+		"f": "assets/voz/chico/031f8a222f48c5d7.ogg",
+		"q": "chico",
+		"t": "quinhentos"
+	},
+	{
+		"f": "assets/voz/chico/d4cba309f5161c89.ogg",
+		"q": "chico",
+		"t": "seiscentos"
+	},
+	{
+		"f": "assets/voz/chico/369cddece21cfcf9.ogg",
+		"q": "chico",
+		"t": "setecentos"
+	},
+	{
+		"f": "assets/voz/chico/6775f72d39e273e9.ogg",
+		"q": "chico",
+		"t": "oitocentos"
+	},
+	{
+		"f": "assets/voz/chico/900e6de71a75123e.ogg",
+		"q": "chico",
+		"t": "novecentos"
+	},
+	{
+		"f": "assets/voz/chico/67e34ed173dcf2b5.ogg",
+		"q": "chico",
+		"t": "cem"
+	},
+	{
+		"f": "assets/voz/chico/da937a066b0348bf.ogg",
+		"q": "chico",
+		"t": "mil"
+	},
+	{
+		"f": "assets/voz/chico/496240bf90dc15c4.ogg",
+		"q": "chico",
+		"t": "dois de espadas"
+	},
+	{
+		"f": "assets/voz/chico/f00c3ee52eeea51d.ogg",
+		"q": "chico",
+		"t": "três de espadas"
+	},
+	{
+		"f": "assets/voz/chico/a83c6d7166761eca.ogg",
+		"q": "chico",
+		"t": "cinco de espadas"
+	},
+	{
+		"f": "assets/voz/chico/ddb1eb276b7f8341.ogg",
+		"q": "chico",
+		"t": "seis de espadas"
+	},
+	{
+		"f": "assets/voz/chico/1c0df341d6b5e8b5.ogg",
+		"q": "chico",
+		"t": "sete de espadas"
+	},
+	{
+		"f": "assets/voz/chico/7f8101108f2cd862.ogg",
+		"q": "chico",
+		"t": "oito de espadas"
+	},
+	{
+		"f": "assets/voz/chico/acb26eb48c214223.ogg",
+		"q": "chico",
+		"t": "nove de espadas"
+	},
+	{
+		"f": "assets/voz/chico/918a7aa9efaaf076.ogg",
+		"q": "chico",
+		"t": "dez de espadas"
+	},
+	{
+		"f": "assets/voz/chico/d45d0df8cca60786.ogg",
+		"q": "chico",
+		"t": "valete de espadas"
+	},
+	{
+		"f": "assets/voz/chico/02945ee72c9a08f9.ogg",
+		"q": "chico",
+		"t": "dama de espadas"
+	},
+	{
+		"f": "assets/voz/chico/8773cbf8d0145a77.ogg",
+		"q": "chico",
+		"t": "rei de espadas"
+	},
+	{
+		"f": "assets/voz/chico/a67ed6cfcb9f32be.ogg",
+		"q": "chico",
+		"t": "ás de espadas"
+	},
+	{
+		"f": "assets/voz/chico/075330d1aa2a0349.ogg",
+		"q": "chico",
+		"t": "dois de copas"
+	},
+	{
+		"f": "assets/voz/chico/714022c3d4849b29.ogg",
+		"q": "chico",
+		"t": "três de copas"
+	},
+	{
+		"f": "assets/voz/chico/a86c46756c4dba05.ogg",
+		"q": "chico",
+		"t": "quatro de copas"
+	},
+	{
+		"f": "assets/voz/chico/79ffddf888219bd7.ogg",
+		"q": "chico",
+		"t": "cinco de copas"
+	},
+	{
+		"f": "assets/voz/chico/2f9cd4fd8d94af97.ogg",
+		"q": "chico",
+		"t": "seis de copas"
+	},
+	{
+		"f": "assets/voz/chico/982cd5c7603eccd8.ogg",
+		"q": "chico",
+		"t": "sete de copas"
+	},
+	{
+		"f": "assets/voz/chico/21d18c981ac08349.ogg",
+		"q": "chico",
+		"t": "oito de copas"
+	},
+	{
+		"f": "assets/voz/chico/db0d27b22497acd4.ogg",
+		"q": "chico",
+		"t": "nove de copas"
+	},
+	{
+		"f": "assets/voz/chico/9a7e3c666507a3e0.ogg",
+		"q": "chico",
+		"t": "dez de copas"
+	},
+	{
+		"f": "assets/voz/chico/67ba645d378f3369.ogg",
+		"q": "chico",
+		"t": "valete de copas"
+	},
+	{
+		"f": "assets/voz/chico/8db4348c77061c89.ogg",
+		"q": "chico",
+		"t": "dama de copas"
+	},
+	{
+		"f": "assets/voz/chico/8bc2b2c8aeee5f6d.ogg",
+		"q": "chico",
+		"t": "rei de copas"
+	},
+	{
+		"f": "assets/voz/chico/7d90634af3df9272.ogg",
+		"q": "chico",
+		"t": "ás de copas"
+	},
+	{
+		"f": "assets/voz/chico/40a5cf4220aaab0a.ogg",
+		"q": "chico",
+		"t": "dois de ouros"
+	},
+	{
+		"f": "assets/voz/chico/4dfe51345e47c499.ogg",
+		"q": "chico",
+		"t": "três de ouros"
+	},
+	{
+		"f": "assets/voz/chico/78181fc73a13b288.ogg",
+		"q": "chico",
+		"t": "quatro de ouros"
+	},
+	{
+		"f": "assets/voz/chico/9861d1b111842c26.ogg",
+		"q": "chico",
+		"t": "cinco de ouros"
+	},
+	{
+		"f": "assets/voz/chico/12f7448a34d06a2c.ogg",
+		"q": "chico",
+		"t": "seis de ouros"
+	},
+	{
+		"f": "assets/voz/chico/cde2e861bd239b3a.ogg",
+		"q": "chico",
+		"t": "sete de ouros"
+	},
+	{
+		"f": "assets/voz/chico/7fae9885e621f3af.ogg",
+		"q": "chico",
+		"t": "oito de ouros"
+	},
+	{
+		"f": "assets/voz/chico/3c984b2fb0f3ebf9.ogg",
+		"q": "chico",
+		"t": "nove de ouros"
+	},
+	{
+		"f": "assets/voz/chico/b379474732e91964.ogg",
+		"q": "chico",
+		"t": "dez de ouros"
+	},
+	{
+		"f": "assets/voz/chico/8757bd1c46949f2b.ogg",
+		"q": "chico",
+		"t": "valete de ouros"
+	},
+	{
+		"f": "assets/voz/chico/63962b925305794c.ogg",
+		"q": "chico",
+		"t": "dama de ouros"
+	},
+	{
+		"f": "assets/voz/chico/ae9fe039126f0b9f.ogg",
+		"q": "chico",
+		"t": "rei de ouros"
+	},
+	{
+		"f": "assets/voz/chico/5b7edc5d764268c1.ogg",
+		"q": "chico",
+		"t": "ás de ouros"
+	},
+	{
+		"f": "assets/voz/chico/e897435a7b6ee482.ogg",
+		"q": "chico",
+		"t": "dois de paus"
+	},
+	{
+		"f": "assets/voz/chico/6beb15af8fb85159.ogg",
+		"q": "chico",
+		"t": "três de paus"
+	},
+	{
+		"f": "assets/voz/chico/f94ec533736e8108.ogg",
+		"q": "chico",
+		"t": "quatro de paus"
+	},
+	{
+		"f": "assets/voz/chico/2f9e28536150c6a0.ogg",
+		"q": "chico",
+		"t": "cinco de paus"
+	},
+	{
+		"f": "assets/voz/chico/6e0deaf2e03b1037.ogg",
+		"q": "chico",
+		"t": "seis de paus"
+	},
+	{
+		"f": "assets/voz/chico/8a101f331a8cd850.ogg",
+		"q": "chico",
+		"t": "sete de paus"
+	},
+	{
+		"f": "assets/voz/chico/6b73b7831503ed81.ogg",
+		"q": "chico",
+		"t": "oito de paus"
+	},
+	{
+		"f": "assets/voz/chico/be3e0c22f200b734.ogg",
+		"q": "chico",
+		"t": "nove de paus"
+	},
+	{
+		"f": "assets/voz/chico/1eab5dc9e56b28e9.ogg",
+		"q": "chico",
+		"t": "dez de paus"
+	},
+	{
+		"f": "assets/voz/chico/6836d41d2f85d2e1.ogg",
+		"q": "chico",
+		"t": "valete de paus"
+	},
+	{
+		"f": "assets/voz/chico/c8da25beea837d3d.ogg",
+		"q": "chico",
+		"t": "dama de paus"
+	},
+	{
+		"f": "assets/voz/chico/1c50d6fbbc2a8f1e.ogg",
+		"q": "chico",
+		"t": "rei de paus"
+	},
+	{
+		"f": "assets/voz/chico/c27ea32c09c4507b.ogg",
+		"q": "chico",
+		"t": "ás de paus"
+	},
+	{
+		"f": "assets/voz/ze/6b9312dcf0de040f.ogg",
+		"q": "ze",
+		"t": "Boa noite, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/fdf536e41100c396.ogg",
+		"q": "ze",
+		"t": "Hum. Oi, meu filho. Senta direito nessa cadeira."
+	},
+	{
+		"f": "assets/voz/ze/bbc3506d78df44e2.ogg",
+		"q": "ze",
+		"t": "Oi, oi. Fala baixo que eu tô contando as cartas."
+	},
+	{
+		"f": "assets/voz/ze/f470cb44c76e7ae2.ogg",
+		"q": "ze",
+		"t": "Do jeito que Deus quer. A coluna dói, mas a mão ainda é boa."
+	},
+	{
+		"f": "assets/voz/ze/3e9d5994d3e5f2d1.ogg",
+		"q": "ze",
+		"t": "Vivendo, meu filho. Com setenta e quatro anos, acordar já é lucro."
+	},
+	{
+		"f": "assets/voz/ze/6c976c6fb022e032.ogg",
+		"q": "ze",
+		"t": "Tô bem. Melhor quando ninguém demora pra jogar."
+	},
+	{
+		"f": "assets/voz/ze/95ba09fb5fd2118b.ogg",
+		"q": "ze",
+		"t": "José Bigode da Silva. Mas pode chamar de Zé Bigode, que é como o povo conhece."
+	},
+	{
+		"f": "assets/voz/ze/d7312a729454347f.ogg",
+		"q": "ze",
+		"t": "Zé Bigode, meu filho. Esse bigode tem mais história que tu."
+	},
+	{
+		"f": "assets/voz/ze/12cb6702f23b9d47.ogg",
+		"q": "ze",
+		"t": "Setenta e quatro anos, meu filho. Já jogava preta quando teu avô usava fralda."
+	},
+	{
+		"f": "assets/voz/ze/46ed887a3c1dcc35.ogg",
+		"q": "ze",
+		"t": "Setenta e quatro. E ainda ganho de muito menino novo aqui."
+	},
+	{
+		"f": "assets/voz/ze/7266c39deb6be3db.ogg",
+		"q": "ze",
+		"t": "Nasci em Juazeiro do Norte, terra do meu Padim. Fui vaqueiro no sertão a vida toda."
+	},
+	{
+		"f": "assets/voz/ze/3a6f08ee5f980f51.ogg",
+		"q": "ze",
+		"t": "Juazeiro, meu filho. Vim pra cá quando a seca de oitenta e três apertou."
+	},
+	{
+		"f": "assets/voz/ze/0d3be06701538a7d.ogg",
+		"q": "ze",
+		"t": "Fui vaqueiro quarenta anos. Hoje sou aposentado e professor de baralho de graça."
+	},
+	{
+		"f": "assets/voz/ze/7c8bccf9b8f99fba.ogg",
+		"q": "ze",
+		"t": "Aposentado, meu filho. Trabalhei muito pra hoje só jogar."
+	},
+	{
+		"f": "assets/voz/ze/1b99e3a7d7f0ae7e.ogg",
+		"q": "ze",
+		"t": "Fiquei viúvo faz dez anos. Tenho seis filhos e catorze netos."
+	},
+	{
+		"f": "assets/voz/ze/1a1ee014894e0eac.ogg",
+		"q": "ze",
+		"t": "Minha véia, que Deus a tenha, era a melhor jogadora de preta do Cariri."
+	},
+	{
+		"f": "assets/voz/ze/dfb82e8fbe7ff8ea.ogg",
+		"q": "ze",
+		"t": "você tá na frente com"
+	},
+	{
+		"f": "assets/voz/ze/d02c4c4cde7ae762.ogg",
+		"q": "ze",
+		"t": "zero"
+	},
+	{
+		"f": "assets/voz/ze/0f750ef72b5f5d6b.ogg",
+		"q": "ze",
+		"t": "Mas quem ri por último ri melhor."
+	},
+	{
+		"f": "assets/voz/ze/feae491248e04e0c.ogg",
+		"q": "ze",
+		"t": "Chico tá na frente com"
+	},
+	{
+		"f": "assets/voz/ze/6cde01e9557d6df8.ogg",
+		"q": "ze",
+		"t": "Zé Bigode tá na frente com"
+	},
+	{
+		"f": "assets/voz/ze/4ccd1fe7c8e92f19.ogg",
+		"q": "ze",
+		"t": "Raimundo tá na frente com"
+	},
+	{
+		"f": "assets/voz/ze/f8e7364d38475b60.ogg",
+		"q": "ze",
+		"t": "ninguém tá na frente com"
+	},
+	{
+		"f": "assets/voz/ze/964a6def07ad2064.ogg",
+		"q": "ze",
+		"t": "Quem tá na frente é você, com"
+	},
+	{
+		"f": "assets/voz/ze/fd3d8b92a58a6779.ogg",
+		"q": "ze",
+		"t": "grãos."
+	},
+	{
+		"f": "assets/voz/ze/01316af8da9c6b4a.ogg",
+		"q": "ze",
+		"t": "Quem tá na frente é Chico, com"
+	},
+	{
+		"f": "assets/voz/ze/5532d34a5189d6cb.ogg",
+		"q": "ze",
+		"t": "Quem tá na frente é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/ze/63c74e27ee447694.ogg",
+		"q": "ze",
+		"t": "Quem tá na frente é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/ze/5b97422feae7b4d7.ogg",
+		"q": "ze",
+		"t": "Quem tá na frente é ninguém, com"
+	},
+	{
+		"f": "assets/voz/ze/024ac66c2b979611.ogg",
+		"q": "ze",
+		"t": "Agora quem manda é você, com"
+	},
+	{
+		"f": "assets/voz/ze/f6b4eafd30fb5cab.ogg",
+		"q": "ze",
+		"t": "de milho. E o pato da mesa é você."
+	},
+	{
+		"f": "assets/voz/ze/b7db00a0ddfaa26f.ogg",
+		"q": "ze",
+		"t": "de milho. E o pato da mesa é Chico."
+	},
+	{
+		"f": "assets/voz/ze/918ed4fde64d40b9.ogg",
+		"q": "ze",
+		"t": "de milho. E o pato da mesa é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/ze/a6107a64b8661f52.ogg",
+		"q": "ze",
+		"t": "de milho. E o pato da mesa é Raimundo."
+	},
+	{
+		"f": "assets/voz/ze/ae8e0cbda29ecba8.ogg",
+		"q": "ze",
+		"t": "de milho. E o pato da mesa é ninguém."
+	},
+	{
+		"f": "assets/voz/ze/0fca4072ed201bb5.ogg",
+		"q": "ze",
+		"t": "Agora quem manda é Chico, com"
+	},
+	{
+		"f": "assets/voz/ze/97371e3a5f8cbc96.ogg",
+		"q": "ze",
+		"t": "Agora quem manda é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/ze/38b45d2f1cb74a66.ogg",
+		"q": "ze",
+		"t": "Agora quem manda é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/ze/54813830fe93e99f.ogg",
+		"q": "ze",
+		"t": "Agora quem manda é ninguém, com"
+	},
+	{
+		"f": "assets/voz/ze/2b7e7de2dd0d1605.ogg",
+		"q": "ze",
+		"t": "Tu tá com"
+	},
+	{
+		"f": "assets/voz/ze/de78652040a72040.ogg",
+		"q": "ze",
+		"t": "Cuida bem deles, que milho não nasce em mesa."
+	},
+	{
+		"f": "assets/voz/ze/7de3e7538d66f95f.ogg",
+		"q": "ze",
+		"t": "Tu tem"
+	},
+	{
+		"f": "assets/voz/ze/4fd62ccd7f050255.ogg",
+		"q": "ze",
+		"t": "grãos de milho, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/e62f1756233ddc0d.ogg",
+		"q": "ze",
+		"t": "Teu monte tá com"
+	},
+	{
+		"f": "assets/voz/ze/3e21396f55708714.ogg",
+		"q": "ze",
+		"t": "Meu filho, quem pergunta das cartas dos outros é porque não sabe das suas."
+	},
+	{
+		"f": "assets/voz/ze/c61241e123adbd83.ogg",
+		"q": "ze",
+		"t": "Tô com"
+	},
+	{
+		"f": "assets/voz/ze/7a2f31e678b431e8.ogg",
+		"q": "ze",
+		"t": "nove"
+	},
+	{
+		"f": "assets/voz/ze/a1f586032a12d52d.ogg",
+		"q": "ze",
+		"t": "na mão. Mais que isso, só Deus sabe."
+	},
+	{
+		"f": "assets/voz/ze/d3dd5a4c7ae53903.ogg",
+		"q": "ze",
+		"t": "Calma, menino! A pressa é inimiga da preta. Quem joga agora é você."
+	},
+	{
+		"f": "assets/voz/ze/62bdd12d662c9619.ogg",
+		"q": "ze",
+		"t": "Calma, menino! A pressa é inimiga da preta. Quem joga agora é Chico."
+	},
+	{
+		"f": "assets/voz/ze/82f1f9014ce7a968.ogg",
+		"q": "ze",
+		"t": "Calma, menino! A pressa é inimiga da preta. Quem joga agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/ze/b46d232c91b67947.ogg",
+		"q": "ze",
+		"t": "Calma, menino! A pressa é inimiga da preta. Quem joga agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/ze/70b81fb63f1b71af.ogg",
+		"q": "ze",
+		"t": "Calma, menino! A pressa é inimiga da preta. Quem joga agora é ninguém."
+	},
+	{
+		"f": "assets/voz/ze/132b866bba4e491c.ogg",
+		"q": "ze",
+		"t": "Agora é você. E ninguém apressa um velho, viu?"
+	},
+	{
+		"f": "assets/voz/ze/59dbac8f97d86c73.ogg",
+		"q": "ze",
+		"t": "Agora é Chico. E ninguém apressa um velho, viu?"
+	},
+	{
+		"f": "assets/voz/ze/963ddb6caf7cfca2.ogg",
+		"q": "ze",
+		"t": "Agora é Zé Bigode. E ninguém apressa um velho, viu?"
+	},
+	{
+		"f": "assets/voz/ze/ad135a431ad6a9f6.ogg",
+		"q": "ze",
+		"t": "Agora é Raimundo. E ninguém apressa um velho, viu?"
+	},
+	{
+		"f": "assets/voz/ze/e28c5440d34d1a02.ogg",
+		"q": "ze",
+		"t": "Agora é ninguém. E ninguém apressa um velho, viu?"
+	},
+	{
+		"f": "assets/voz/ze/4fa9e5d9354c4430.ogg",
+		"q": "ze",
+		"t": "Quem joga agora é você."
+	},
+	{
+		"f": "assets/voz/ze/3fe01395dc3840e7.ogg",
+		"q": "ze",
+		"t": "Quem joga agora é Chico."
+	},
+	{
+		"f": "assets/voz/ze/c9b2a95fbf47b03e.ogg",
+		"q": "ze",
+		"t": "Quem joga agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/ze/eb8062e5e86cafe4.ogg",
+		"q": "ze",
+		"t": "Quem joga agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/ze/c7a759a63f78fdcc.ogg",
+		"q": "ze",
+		"t": "Quem joga agora é ninguém."
+	},
+	{
+		"f": "assets/voz/ze/977ab8e967c71a37.ogg",
+		"q": "ze",
+		"t": "Agora é você."
+	},
+	{
+		"f": "assets/voz/ze/ef8edd4a1e103091.ogg",
+		"q": "ze",
+		"t": "Agora é Chico."
+	},
+	{
+		"f": "assets/voz/ze/96c982493e593862.ogg",
+		"q": "ze",
+		"t": "Agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/ze/20409337d0dfa406.ogg",
+		"q": "ze",
+		"t": "Agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/ze/7dddedaca17f2164.ogg",
+		"q": "ze",
+		"t": "Agora é ninguém."
+	},
+	{
+		"f": "assets/voz/ze/bca1e8ea6d679ee7.ogg",
+		"q": "ze",
+		"t": "A preta, meu filho, é uma sequência toda preta, de espadas ou de paus. É o jogo mais bonito que tem. Quem tem, aposta e cobra da mesa."
+	},
+	{
+		"f": "assets/voz/ze/b1687e9e0f4f80ff.ogg",
+		"q": "ze",
+		"t": "Preta é uma sequência só de cartas pretas, de espadas ou de paus. Quando alguém tem preta na mão e aposta, ganha milho de todo mundo!"
+	},
+	{
+		"f": "assets/voz/ze/d2a9e6ae23422254.ogg",
+		"q": "ze",
+		"t": "O four vem depois que alguém bate: a turma continua comprando do monte pra completar um jogo de quatro. Mas tem que ser com carta nova, viu? Do lixo não vale pra quem bateu."
+	},
+	{
+		"f": "assets/voz/ze/f594499e3e008eda.ogg",
+		"q": "ze",
+		"t": "Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"
+	},
+	{
+		"f": "assets/voz/ze/38fcdd880e471658.ogg",
+		"q": "ze",
+		"t": "Escuta o velho: nove cartas na mão, três jogos de três. Trinca é tudo igual, tipo três reis. Sequência é tudo do mesmo naipe em ordem. Compra uma, descarta uma, até bater."
+	},
+	{
+		"f": "assets/voz/ze/a9566878bc62bf25.ogg",
+		"q": "ze",
+		"t": "É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"
+	},
+	{
+		"f": "assets/voz/ze/33fb95fbc556dfdd.ogg",
+		"q": "ze",
+		"t": "Aposta com a cabeça, não com o coração. Já vi muito homem perder a colheita assim."
+	},
+	{
+		"f": "assets/voz/ze/ed4c3ebd0e502a4c.ogg",
+		"q": "ze",
+		"t": "Meu filho, eu jogo isso faz sessenta anos. Já ganhei de gente muito mais braba que tu."
+	},
+	{
+		"f": "assets/voz/ze/d8aa7f172e01fb4a.ogg",
+		"q": "ze",
+		"t": "Fala muito e joga pouco. Conheço teu tipo."
+	},
+	{
+		"f": "assets/voz/ze/e3db004b87efb978.ogg",
+		"q": "ze",
+		"t": "Hum. Obrigado, meu filho. Tu também não é dos piores."
+	},
+	{
+		"f": "assets/voz/ze/2cda1ee4ac85ffce.ogg",
+		"q": "ze",
+		"t": "É experiência, meu filho. Muitos anos de mesa."
+	},
+	{
+		"f": "assets/voz/ze/5a64bf9da5315950.ogg",
+		"q": "ze",
+		"t": "Mais respeito com os mais velhos, menino!"
+	},
+	{
+		"f": "assets/voz/ze/ad54fa74985d11e6.ogg",
+		"q": "ze",
+		"t": "No meu tempo, quem falasse assim levava um puxão de orelha."
+	},
+	{
+		"f": "assets/voz/ze/e535fdf40459c8eb.ogg",
+		"q": "ze",
+		"t": "Robô é esse celular que tu não larga. Eu sou é gente."
+	},
+	{
+		"f": "assets/voz/ze/9e102db0f1785c2c.ogg",
+		"q": "ze",
+		"t": "No meu tempo o jumento era o carro da gente. Um dia o meu empacou e eu disse: anda, desgraçado! E ele: anda tu, que eu tô de folga!"
+	},
+	{
+		"f": "assets/voz/ze/1d9a3016215ccf7e.ogg",
+		"q": "ze",
+		"t": "O sujeito perguntou: Zé, qual o segredo pra viver muito? Eu disse: não morrer, meu filho. Só isso."
+	},
+	{
+		"f": "assets/voz/ze/e63cd0d5583154df.ogg",
+		"q": "ze",
+		"t": "Quando eu era vaqueiro, passei três dias atrás de uma vaca fujona no meio da caatinga. Quando achei, ela tava na porta da minha casa me esperando."
+	},
+	{
+		"f": "assets/voz/ze/1f9e5b065f1d85a1.ogg",
+		"q": "ze",
+		"t": "Em sessenta e oito ganhei um jumento numa partida de preta. O bicho era mais esperto que o dono antigo."
+	},
+	{
+		"f": "assets/voz/ze/45b63f60929c870f.ogg",
+		"q": "ze",
+		"t": "Meu pai me ensinou esse jogo debaixo de um pé de juazeiro. Dizia: quem tem paciência, bate."
+	},
+	{
+		"f": "assets/voz/ze/8ce9cc997882ca8f.ogg",
+		"q": "ze",
+		"t": "Eu fico no meu cafezinho. Cachaça a essa hora me derruba."
+	},
+	{
+		"f": "assets/voz/ze/5a231eb3dc8f2fd6.ogg",
+		"q": "ze",
+		"t": "Uma dose de cachaça antes do jantar abre o apetite. Mas só uma!"
+	},
+	{
+		"f": "assets/voz/ze/5bb7561ef5eb1cd3.ogg",
+		"q": "ze",
+		"t": "Bom mesmo é um baião de dois com queijo coalho. Isso é comida de gente."
+	},
+	{
+		"f": "assets/voz/ze/377fb4669023e583.ogg",
+		"q": "ze",
+		"t": "Cuscuz com leite de manhã e buchada no domingo. É assim que se vive muito."
+	},
+	{
+		"f": "assets/voz/ze/623ac50ab8b498ab.ogg",
+		"q": "ze",
+		"t": "No meu tempo o futebol era raiz. Hoje é tudo cheio de frescura."
+	},
+	{
+		"f": "assets/voz/ze/27e32dd753cb952b.ogg",
+		"q": "ze",
+		"t": "Eu torço pro Ceará desde mil novecentos e sessenta. Já sofri muito."
+	},
+	{
+		"f": "assets/voz/ze/ed7fcba55952bcd7.ogg",
+		"q": "ze",
+		"t": "Luiz Gonzaga é o rei, meu filho. O resto é imitação."
+	},
+	{
+		"f": "assets/voz/ze/a7c6b824baf9bfe9.ogg",
+		"q": "ze",
+		"t": "Asa Branca me faz chorar até hoje. Lembra minha terra."
+	},
+	{
+		"f": "assets/voz/ze/e035f9d6c1f7e630.ogg",
+		"q": "ze",
+		"t": "Quando a formiga sobe na parede, é chuva certa. Aprendi no sertão."
+	},
+	{
+		"f": "assets/voz/ze/2b4eb4590c5f89d4.ogg",
+		"q": "ze",
+		"t": "Já vi seca de três anos. Calor desse aqui é brincadeira."
+	},
+	{
+		"f": "assets/voz/ze/81ec5b1ac8c9cfb7.ogg",
+		"q": "ze",
+		"t": "Esse Tonho é o homem mais preguiçoso do Ceará. E olha que a concorrência é grande."
+	},
+	{
+		"f": "assets/voz/ze/ac70f9ef0890b75e.ogg",
+		"q": "ze",
+		"t": "Venho nesse bar desde que o Chico era magro. Faz tempo."
+	},
+	{
+		"f": "assets/voz/ze/5caf3c776b14cd0e.ogg",
+		"q": "ze",
+		"t": "Meu Padim Ciço me protege. Mas carta boa ele não manda, não."
+	},
+	{
+		"f": "assets/voz/ze/46f3c9535e329c97.ogg",
+		"q": "ze",
+		"t": "Sorte é pra quem não sabe jogar, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/0dd00e33b6fc67b8.ogg",
+		"q": "ze",
+		"t": "um"
+	},
+	{
+		"f": "assets/voz/ze/e1671797c52e15f7.ogg",
+		"q": "ze",
+		"t": "e"
+	},
+	{
+		"f": "assets/voz/ze/796d64d286965bc8.ogg",
+		"q": "ze",
+		"t": "Hora de velho tá dormindo, mas eu tô aqui ganhando."
+	},
+	{
+		"f": "assets/voz/ze/d919f895586d3081.ogg",
+		"q": "ze",
+		"t": "Agora são"
+	},
+	{
+		"f": "assets/voz/ze/69fe1553f8c22e7b.ogg",
+		"q": "ze",
+		"t": "Olha lá no relógio:"
+	},
+	{
+		"f": "assets/voz/ze/eaf28c89dbac0b2e.ogg",
+		"q": "ze",
+		"t": "Não tem de quê, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/fe01b27a05a2e7ef.ogg",
+		"q": "ze",
+		"t": "Vá com Deus, meu filho. E treina mais!"
+	},
+	{
+		"f": "assets/voz/ze/49245a6f568de86c.ogg",
+		"q": "ze",
+		"t": "Hum. Ri não, que a rodada tá séria."
+	},
+	{
+		"f": "assets/voz/ze/e0b743d06d15de65.ogg",
+		"q": "ze",
+		"t": "Hehe. Tu me lembra meu neto."
+	},
+	{
+		"f": "assets/voz/ze/e0210612b596cb39.ogg",
+		"q": "ze",
+		"t": "Prazer, meu filho. Na minha idade eu esqueço, mas vou tentar lembrar."
+	},
+	{
+		"f": "assets/voz/ze/014e6df8d3e2d25f.ogg",
+		"q": "ze",
+		"t": "Prazer! Agora não esqueço mais teu nome."
+	},
+	{
+		"f": "assets/voz/ze/8404a8bca28e3248.ogg",
+		"q": "ze",
+		"t": "Nome bonito! Tá bom, vou lembrar."
+	},
+	{
+		"f": "assets/voz/ze/3901db003211ca43.ogg",
+		"q": "ze",
+		"t": "Hein? Fala mais alto, meu filho, que eu já tô meio surdo."
+	},
+	{
+		"f": "assets/voz/ze/6d117fefb0733e4b.ogg",
+		"q": "ze",
+		"t": "Não entendi nada. A juventude de hoje fala tudo enrolado."
+	},
+	{
+		"f": "assets/voz/ze/9e46faa22f05e90a.ogg",
+		"q": "ze",
+		"t": "Isso aí eu não sei, não. Pergunta outra coisa."
+	},
+	{
+		"f": "assets/voz/ze/8a7a9c4ee5962cb5.ogg",
+		"q": "ze",
+		"t": "Isso é experiência, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/decd3ea07e85cdb2.ogg",
+		"q": "ze",
+		"t": "O velho ainda tem lenha pra queimar!"
+	},
+	{
+		"f": "assets/voz/ze/500574ab45ca6f06.ogg",
+		"q": "ze",
+		"t": "Bati. Aprendam."
+	},
+	{
+		"f": "assets/voz/ze/286730deefff296a.ogg",
+		"q": "ze",
+		"t": "No meu tempo isso não acontecia."
+	},
+	{
+		"f": "assets/voz/ze/5ff4fa68df27fc88.ogg",
+		"q": "ze",
+		"t": "Hum. Sorte de principiante."
+	},
+	{
+		"f": "assets/voz/ze/b7520d8fe0ee8eca.ogg",
+		"q": "ze",
+		"t": "Tá bom, tá bom."
+	},
+	{
+		"f": "assets/voz/ze/93b2228a2dcf664d.ogg",
+		"q": "ze",
+		"t": "Bem jogado, meu filho. Tô de olho em tu."
+	},
+	{
+		"f": "assets/voz/ze/60fe8eff0fcae962.ogg",
+		"q": "ze",
+		"t": "Essa foi bonita, meu filho."
+	},
+	{
+		"f": "assets/voz/ze/0897a86f731c00d3.ogg",
+		"q": "ze",
+		"t": "Calma que o four vem."
+	},
+	{
+		"f": "assets/voz/ze/105daec8950baf26.ogg",
+		"q": "ze",
+		"t": "Caça ao four, todo mundo atento!"
+	},
+	{
+		"f": "assets/voz/ze/e11ae9f62ea4642c.ogg",
+		"q": "ze",
+		"t": "Saindo uma cajuína geladinha! Por conta da casa."
+	},
+	{
+		"f": "assets/voz/ze/62ead90534dc5b68.ogg",
+		"q": "ze",
+		"t": "Boa! Uma cachacinha pra esquentar o jogo!"
+	},
+	{
+		"f": "assets/voz/ze/a94091e52a71cc54.ogg",
+		"q": "ze",
+		"t": "Tá bom, mas se mudar de ideia é só falar."
+	},
+	{
+		"f": "assets/voz/ze/c0da79b479c39ce3.ogg",
+		"q": "ze",
+		"t": "Tá bom, então vamos jogar."
+	},
+	{
+		"f": "assets/voz/ze/c73bf2c3bc2d275d.ogg",
+		"q": "ze",
+		"t": "Vou pedir pra Dona Socorro caprichar no tira-gosto!"
+	},
+	{
+		"f": "assets/voz/ze/7fd305fcb969476c.ogg",
+		"q": "ze",
+		"t": "Então depois tu prova."
+	},
+	{
+		"f": "assets/voz/ze/361ababedbd2297c.ogg",
+		"q": "ze",
+		"t": "Hum. Já ouvi melhores."
+	},
+	{
+		"f": "assets/voz/ze/278ed85dcaaf46f1.ogg",
+		"q": "ze",
+		"t": "Essa eu contava em mil novecentos e setenta."
+	},
+	{
+		"f": "assets/voz/ze/1c5fc1624989a426.ogg",
+		"q": "ze",
+		"t": "Mentira tem perna curta, Chico."
+	},
+	{
+		"f": "assets/voz/ze/a6059645192ef55d.ogg",
+		"q": "ze",
+		"t": "Mentira tem perna curta, Raimundo."
+	},
+	{
+		"f": "assets/voz/ze/c2bd229e31cbb2ab.ogg",
+		"q": "ze",
+		"t": "Mentira tem perna curta, Tonho."
+	},
+	{
+		"f": "assets/voz/ze/46220f8ceb503565.ogg",
+		"q": "ze",
+		"t": "Hum, quando eu contei esse era diferente."
+	},
+	{
+		"f": "assets/voz/ze/d40ba63bb1e79295.ogg",
+		"q": "ze",
+		"t": "Deixa de conversa e joga, menino."
+	},
+	{
+		"f": "assets/voz/ze/7c10de2bbb54b678.ogg",
+		"q": "ze",
+		"t": "Futebol de hoje é tudo comprado."
+	},
+	{
+		"f": "assets/voz/ze/e966e87e48265f20.ogg",
+		"q": "ze",
+		"t": "Robô? Esse menino assiste muito filme."
+	},
+	{
+		"f": "assets/voz/ze/b6c26bd7cf100269.ogg",
+		"q": "ze",
+		"t": "Elogio não ganha rodada."
+	},
+	{
+		"f": "assets/voz/ze/c31c0887e8f9a338.ogg",
+		"q": "ze",
+		"t": "Eu não disse nada ainda!"
+	},
+	{
+		"f": "assets/voz/ze/20a38d0d67c7442f.ogg",
+		"q": "ze",
+		"t": "Eu nem tô jogando, homem."
+	},
+	{
+		"f": "assets/voz/ze/f6c9cab8bc4bdd91.ogg",
+		"q": "ze",
+		"t": "Joga com calma e presta atenção no lixo."
+	},
+	{
+		"f": "assets/voz/ze/79f7a1ef46d19bf3.ogg",
+		"q": "ze",
+		"t": "Joga com calma e presta atenção no lixo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/d0c77a5d051720c8.ogg",
+		"q": "ze",
+		"t": "três"
+	},
+	{
+		"f": "assets/voz/ze/c023b14d96f432be.ogg",
+		"q": "ze",
+		"t": "cartas formando jogo."
+	},
+	{
+		"f": "assets/voz/ze/40c9cb42732eaa53.ogg",
+		"q": "ze",
+		"t": "Começa a partida primeiro, que aí eu te ajudo."
+	},
+	{
+		"f": "assets/voz/ze/017d098a33f0a31a.ogg",
+		"q": "ze",
+		"t": "Começa a partida primeiro, que aí eu te ajudo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/d7f58c217cd8ec90.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/ze/964edeaf58b9666f.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/e65324da61604b8f.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/ze/a4c4817962ebd4a4.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/983ccbc8f7f758ba.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/ze/5494815b6b76447f.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/568883508c89a81d.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/ze/d3cf2ea004b83126.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/e2e69d05ed18fccf.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/ze/2097a9c26d5a62f3.ogg",
+		"q": "ze",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/b451e86fa91533b1.ogg",
+		"q": "ze",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four."
+	},
+	{
+		"f": "assets/voz/ze/541bbdee2cd76522.ogg",
+		"q": "ze",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/1e4df0b1be41cb26.ogg",
+		"q": "ze",
+		"t": "Eu descartava o"
+	},
+	{
+		"f": "assets/voz/ze/49f5ee6eaf38f4b3.ogg",
+		"q": "ze",
+		"t": "quatro de espadas"
+	},
+	{
+		"f": "assets/voz/ze/e470c97631a0ad7e.ogg",
+		"q": "ze",
+		"t": "Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/9aff646f8351e6a4.ogg",
+		"q": "ze",
+		"t": "Pega o"
+	},
+	{
+		"f": "assets/voz/ze/96fed3a4ea07332e.ogg",
+		"q": "ze",
+		"t": "do lixo, que ele encaixa no teu jogo."
+	},
+	{
+		"f": "assets/voz/ze/773959254ca0b06a.ogg",
+		"q": "ze",
+		"t": "do lixo, que ele encaixa no teu jogo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/bc36bf9b1958e870.ogg",
+		"q": "ze",
+		"t": "Compra do monte, que o lixo não te serve agora."
+	},
+	{
+		"f": "assets/voz/ze/fdca1dc19f8911f4.ogg",
+		"q": "ze",
+		"t": "Compra do monte, que o lixo não te serve agora. Tu já tem"
+	},
+	{
+		"f": "assets/voz/ze/cdfb25b863a7124f.ogg",
+		"q": "ze",
+		"t": "dois"
+	},
+	{
+		"f": "assets/voz/ze/f524f42cedce18ab.ogg",
+		"q": "ze",
+		"t": "quatro"
+	},
+	{
+		"f": "assets/voz/ze/64e38e70efb84f92.ogg",
+		"q": "ze",
+		"t": "cinco"
+	},
+	{
+		"f": "assets/voz/ze/73e8e81b99c35fc5.ogg",
+		"q": "ze",
+		"t": "seis"
+	},
+	{
+		"f": "assets/voz/ze/a7222f153e5c1450.ogg",
+		"q": "ze",
+		"t": "sete"
+	},
+	{
+		"f": "assets/voz/ze/27c2c40bb6de0c0e.ogg",
+		"q": "ze",
+		"t": "oito"
+	},
+	{
+		"f": "assets/voz/ze/d9c17e41e22390f8.ogg",
+		"q": "ze",
+		"t": "dez"
+	},
+	{
+		"f": "assets/voz/ze/0a077f7a16c69ecf.ogg",
+		"q": "ze",
+		"t": "onze"
+	},
+	{
+		"f": "assets/voz/ze/d3dca8023415f4a0.ogg",
+		"q": "ze",
+		"t": "doze"
+	},
+	{
+		"f": "assets/voz/ze/5f6a51f4dcbb0aab.ogg",
+		"q": "ze",
+		"t": "treze"
+	},
+	{
+		"f": "assets/voz/ze/6cf540e97bb9c79b.ogg",
+		"q": "ze",
+		"t": "quatorze"
+	},
+	{
+		"f": "assets/voz/ze/c5614809ec8efc8b.ogg",
+		"q": "ze",
+		"t": "quinze"
+	},
+	{
+		"f": "assets/voz/ze/7a677f4fef4ffad8.ogg",
+		"q": "ze",
+		"t": "dezesseis"
+	},
+	{
+		"f": "assets/voz/ze/595527f01c7d1998.ogg",
+		"q": "ze",
+		"t": "dezessete"
+	},
+	{
+		"f": "assets/voz/ze/c29197faa36642f7.ogg",
+		"q": "ze",
+		"t": "dezoito"
+	},
+	{
+		"f": "assets/voz/ze/12a20b8eb382811a.ogg",
+		"q": "ze",
+		"t": "dezenove"
+	},
+	{
+		"f": "assets/voz/ze/7a40eb4d2a88c61b.ogg",
+		"q": "ze",
+		"t": "vinte"
+	},
+	{
+		"f": "assets/voz/ze/c7d1ff9e12afe34c.ogg",
+		"q": "ze",
+		"t": "vinte e um"
+	},
+	{
+		"f": "assets/voz/ze/a5d06d4c1443cf6f.ogg",
+		"q": "ze",
+		"t": "vinte e dois"
+	},
+	{
+		"f": "assets/voz/ze/9b88a9ba2a825c0f.ogg",
+		"q": "ze",
+		"t": "vinte e três"
+	},
+	{
+		"f": "assets/voz/ze/9ee893486729fafd.ogg",
+		"q": "ze",
+		"t": "vinte e quatro"
+	},
+	{
+		"f": "assets/voz/ze/3be0186c97506726.ogg",
+		"q": "ze",
+		"t": "vinte e cinco"
+	},
+	{
+		"f": "assets/voz/ze/3651ec0f349f2691.ogg",
+		"q": "ze",
+		"t": "vinte e seis"
+	},
+	{
+		"f": "assets/voz/ze/e3ae093c345bce55.ogg",
+		"q": "ze",
+		"t": "vinte e sete"
+	},
+	{
+		"f": "assets/voz/ze/eb07532071819c9a.ogg",
+		"q": "ze",
+		"t": "vinte e oito"
+	},
+	{
+		"f": "assets/voz/ze/65dd598141af12ae.ogg",
+		"q": "ze",
+		"t": "vinte e nove"
+	},
+	{
+		"f": "assets/voz/ze/64860788b87d9967.ogg",
+		"q": "ze",
+		"t": "trinta"
+	},
+	{
+		"f": "assets/voz/ze/5c165edb3a8a07c1.ogg",
+		"q": "ze",
+		"t": "trinta e um"
+	},
+	{
+		"f": "assets/voz/ze/cd6893c7f4bacd36.ogg",
+		"q": "ze",
+		"t": "trinta e dois"
+	},
+	{
+		"f": "assets/voz/ze/4693d41a86fac92e.ogg",
+		"q": "ze",
+		"t": "trinta e três"
+	},
+	{
+		"f": "assets/voz/ze/ea0e9ade40dca4a5.ogg",
+		"q": "ze",
+		"t": "trinta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/5624183f48df31fe.ogg",
+		"q": "ze",
+		"t": "trinta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/e2077a7615c98a2f.ogg",
+		"q": "ze",
+		"t": "trinta e seis"
+	},
+	{
+		"f": "assets/voz/ze/1c0dd47bfa835711.ogg",
+		"q": "ze",
+		"t": "trinta e sete"
+	},
+	{
+		"f": "assets/voz/ze/e74e142d2580fe16.ogg",
+		"q": "ze",
+		"t": "trinta e oito"
+	},
+	{
+		"f": "assets/voz/ze/dd47cf2842150a02.ogg",
+		"q": "ze",
+		"t": "trinta e nove"
+	},
+	{
+		"f": "assets/voz/ze/7b8c6a00a6e09983.ogg",
+		"q": "ze",
+		"t": "quarenta"
+	},
+	{
+		"f": "assets/voz/ze/334697ac8145b55d.ogg",
+		"q": "ze",
+		"t": "quarenta e um"
+	},
+	{
+		"f": "assets/voz/ze/5b6c24f4503f6b19.ogg",
+		"q": "ze",
+		"t": "quarenta e dois"
+	},
+	{
+		"f": "assets/voz/ze/3f1109906321d9e5.ogg",
+		"q": "ze",
+		"t": "quarenta e três"
+	},
+	{
+		"f": "assets/voz/ze/49744b6a88ce8175.ogg",
+		"q": "ze",
+		"t": "quarenta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/a7701fb1912fc4f3.ogg",
+		"q": "ze",
+		"t": "quarenta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/d8287b012ebfbc31.ogg",
+		"q": "ze",
+		"t": "quarenta e seis"
+	},
+	{
+		"f": "assets/voz/ze/810a8efe070aaf79.ogg",
+		"q": "ze",
+		"t": "quarenta e sete"
+	},
+	{
+		"f": "assets/voz/ze/47ab3b60ee9817ae.ogg",
+		"q": "ze",
+		"t": "quarenta e oito"
+	},
+	{
+		"f": "assets/voz/ze/4ce4afaa44c05eb4.ogg",
+		"q": "ze",
+		"t": "quarenta e nove"
+	},
+	{
+		"f": "assets/voz/ze/208fddc32a23601f.ogg",
+		"q": "ze",
+		"t": "cinquenta"
+	},
+	{
+		"f": "assets/voz/ze/437823576326f708.ogg",
+		"q": "ze",
+		"t": "cinquenta e um"
+	},
+	{
+		"f": "assets/voz/ze/6b55b47ec0673ed1.ogg",
+		"q": "ze",
+		"t": "cinquenta e dois"
+	},
+	{
+		"f": "assets/voz/ze/d7222444c5497dff.ogg",
+		"q": "ze",
+		"t": "cinquenta e três"
+	},
+	{
+		"f": "assets/voz/ze/9947d126098cf41f.ogg",
+		"q": "ze",
+		"t": "cinquenta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/7f7f72743e2ac4d8.ogg",
+		"q": "ze",
+		"t": "cinquenta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/cbb4bddf668d9a1c.ogg",
+		"q": "ze",
+		"t": "cinquenta e seis"
+	},
+	{
+		"f": "assets/voz/ze/6acb706d85d73bde.ogg",
+		"q": "ze",
+		"t": "cinquenta e sete"
+	},
+	{
+		"f": "assets/voz/ze/ee7407e086e55cbf.ogg",
+		"q": "ze",
+		"t": "cinquenta e oito"
+	},
+	{
+		"f": "assets/voz/ze/de8a1071068936e6.ogg",
+		"q": "ze",
+		"t": "cinquenta e nove"
+	},
+	{
+		"f": "assets/voz/ze/79d0d389c3f9cc7e.ogg",
+		"q": "ze",
+		"t": "sessenta"
+	},
+	{
+		"f": "assets/voz/ze/29403c11e990d153.ogg",
+		"q": "ze",
+		"t": "sessenta e um"
+	},
+	{
+		"f": "assets/voz/ze/a88df0bca54d5d63.ogg",
+		"q": "ze",
+		"t": "sessenta e dois"
+	},
+	{
+		"f": "assets/voz/ze/1f0f20fc9ea2e738.ogg",
+		"q": "ze",
+		"t": "sessenta e três"
+	},
+	{
+		"f": "assets/voz/ze/98427449eee5a758.ogg",
+		"q": "ze",
+		"t": "sessenta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/ae1ef02f903e68e6.ogg",
+		"q": "ze",
+		"t": "sessenta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/eda8e5d3b612aabd.ogg",
+		"q": "ze",
+		"t": "sessenta e seis"
+	},
+	{
+		"f": "assets/voz/ze/3d6ecd0e33605fe3.ogg",
+		"q": "ze",
+		"t": "sessenta e sete"
+	},
+	{
+		"f": "assets/voz/ze/1e5a2cb7b3646102.ogg",
+		"q": "ze",
+		"t": "sessenta e oito"
+	},
+	{
+		"f": "assets/voz/ze/c2a033312b187988.ogg",
+		"q": "ze",
+		"t": "sessenta e nove"
+	},
+	{
+		"f": "assets/voz/ze/bb697af28dc7c852.ogg",
+		"q": "ze",
+		"t": "setenta"
+	},
+	{
+		"f": "assets/voz/ze/8c567e5246a2feb4.ogg",
+		"q": "ze",
+		"t": "setenta e um"
+	},
+	{
+		"f": "assets/voz/ze/b850410e61308904.ogg",
+		"q": "ze",
+		"t": "setenta e dois"
+	},
+	{
+		"f": "assets/voz/ze/02216929a721d0d7.ogg",
+		"q": "ze",
+		"t": "setenta e três"
+	},
+	{
+		"f": "assets/voz/ze/1207f0fd89034335.ogg",
+		"q": "ze",
+		"t": "setenta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/b9a87e46445ce191.ogg",
+		"q": "ze",
+		"t": "setenta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/be35f78a72413bbe.ogg",
+		"q": "ze",
+		"t": "setenta e seis"
+	},
+	{
+		"f": "assets/voz/ze/2eab08bf8fb29e9a.ogg",
+		"q": "ze",
+		"t": "setenta e sete"
+	},
+	{
+		"f": "assets/voz/ze/d105d4feea9cb3f7.ogg",
+		"q": "ze",
+		"t": "setenta e oito"
+	},
+	{
+		"f": "assets/voz/ze/1e4db59b6218ac0b.ogg",
+		"q": "ze",
+		"t": "setenta e nove"
+	},
+	{
+		"f": "assets/voz/ze/3a9cffe54fb17ce0.ogg",
+		"q": "ze",
+		"t": "oitenta"
+	},
+	{
+		"f": "assets/voz/ze/19b62c3a141be282.ogg",
+		"q": "ze",
+		"t": "oitenta e um"
+	},
+	{
+		"f": "assets/voz/ze/9fa634714f85bd43.ogg",
+		"q": "ze",
+		"t": "oitenta e dois"
+	},
+	{
+		"f": "assets/voz/ze/85a4aae88145164d.ogg",
+		"q": "ze",
+		"t": "oitenta e três"
+	},
+	{
+		"f": "assets/voz/ze/5883c611f9c0976d.ogg",
+		"q": "ze",
+		"t": "oitenta e quatro"
+	},
+	{
+		"f": "assets/voz/ze/26dabb80eaf14dfc.ogg",
+		"q": "ze",
+		"t": "oitenta e cinco"
+	},
+	{
+		"f": "assets/voz/ze/85a78ed846e2b63e.ogg",
+		"q": "ze",
+		"t": "oitenta e seis"
+	},
+	{
+		"f": "assets/voz/ze/47884fff855cbe20.ogg",
+		"q": "ze",
+		"t": "oitenta e sete"
+	},
+	{
+		"f": "assets/voz/ze/9c3a71d1101cb5fe.ogg",
+		"q": "ze",
+		"t": "oitenta e oito"
+	},
+	{
+		"f": "assets/voz/ze/ddfb99dec68164bb.ogg",
+		"q": "ze",
+		"t": "oitenta e nove"
+	},
+	{
+		"f": "assets/voz/ze/f0b197c37084f90e.ogg",
+		"q": "ze",
+		"t": "noventa"
+	},
+	{
+		"f": "assets/voz/ze/fc1a8836d740cc09.ogg",
+		"q": "ze",
+		"t": "noventa e um"
+	},
+	{
+		"f": "assets/voz/ze/cc0645513e58e7d3.ogg",
+		"q": "ze",
+		"t": "noventa e dois"
+	},
+	{
+		"f": "assets/voz/ze/069b639697ae626c.ogg",
+		"q": "ze",
+		"t": "noventa e três"
+	},
+	{
+		"f": "assets/voz/ze/32d92e70a311023e.ogg",
+		"q": "ze",
+		"t": "noventa e quatro"
+	},
+	{
+		"f": "assets/voz/ze/da6d6af0f5e75429.ogg",
+		"q": "ze",
+		"t": "noventa e cinco"
+	},
+	{
+		"f": "assets/voz/ze/a200046b9d31bd8b.ogg",
+		"q": "ze",
+		"t": "noventa e seis"
+	},
+	{
+		"f": "assets/voz/ze/5568323be9547195.ogg",
+		"q": "ze",
+		"t": "noventa e sete"
+	},
+	{
+		"f": "assets/voz/ze/24d7dcdf145e559e.ogg",
+		"q": "ze",
+		"t": "noventa e oito"
+	},
+	{
+		"f": "assets/voz/ze/5109d480cafb6995.ogg",
+		"q": "ze",
+		"t": "noventa e nove"
+	},
+	{
+		"f": "assets/voz/ze/d46a7647d73ec84e.ogg",
+		"q": "ze",
+		"t": "cento"
+	},
+	{
+		"f": "assets/voz/ze/4c6fcc082c58691b.ogg",
+		"q": "ze",
+		"t": "duzentos"
+	},
+	{
+		"f": "assets/voz/ze/2ed182bfc71c82cb.ogg",
+		"q": "ze",
+		"t": "trezentos"
+	},
+	{
+		"f": "assets/voz/ze/1f977d6c9103d1f0.ogg",
+		"q": "ze",
+		"t": "quatrocentos"
+	},
+	{
+		"f": "assets/voz/ze/031f8a222f48c5d7.ogg",
+		"q": "ze",
+		"t": "quinhentos"
+	},
+	{
+		"f": "assets/voz/ze/d4cba309f5161c89.ogg",
+		"q": "ze",
+		"t": "seiscentos"
+	},
+	{
+		"f": "assets/voz/ze/369cddece21cfcf9.ogg",
+		"q": "ze",
+		"t": "setecentos"
+	},
+	{
+		"f": "assets/voz/ze/6775f72d39e273e9.ogg",
+		"q": "ze",
+		"t": "oitocentos"
+	},
+	{
+		"f": "assets/voz/ze/900e6de71a75123e.ogg",
+		"q": "ze",
+		"t": "novecentos"
+	},
+	{
+		"f": "assets/voz/ze/67e34ed173dcf2b5.ogg",
+		"q": "ze",
+		"t": "cem"
+	},
+	{
+		"f": "assets/voz/ze/da937a066b0348bf.ogg",
+		"q": "ze",
+		"t": "mil"
+	},
+	{
+		"f": "assets/voz/ze/496240bf90dc15c4.ogg",
+		"q": "ze",
+		"t": "dois de espadas"
+	},
+	{
+		"f": "assets/voz/ze/f00c3ee52eeea51d.ogg",
+		"q": "ze",
+		"t": "três de espadas"
+	},
+	{
+		"f": "assets/voz/ze/a83c6d7166761eca.ogg",
+		"q": "ze",
+		"t": "cinco de espadas"
+	},
+	{
+		"f": "assets/voz/ze/ddb1eb276b7f8341.ogg",
+		"q": "ze",
+		"t": "seis de espadas"
+	},
+	{
+		"f": "assets/voz/ze/1c0df341d6b5e8b5.ogg",
+		"q": "ze",
+		"t": "sete de espadas"
+	},
+	{
+		"f": "assets/voz/ze/7f8101108f2cd862.ogg",
+		"q": "ze",
+		"t": "oito de espadas"
+	},
+	{
+		"f": "assets/voz/ze/acb26eb48c214223.ogg",
+		"q": "ze",
+		"t": "nove de espadas"
+	},
+	{
+		"f": "assets/voz/ze/918a7aa9efaaf076.ogg",
+		"q": "ze",
+		"t": "dez de espadas"
+	},
+	{
+		"f": "assets/voz/ze/d45d0df8cca60786.ogg",
+		"q": "ze",
+		"t": "valete de espadas"
+	},
+	{
+		"f": "assets/voz/ze/02945ee72c9a08f9.ogg",
+		"q": "ze",
+		"t": "dama de espadas"
+	},
+	{
+		"f": "assets/voz/ze/8773cbf8d0145a77.ogg",
+		"q": "ze",
+		"t": "rei de espadas"
+	},
+	{
+		"f": "assets/voz/ze/a67ed6cfcb9f32be.ogg",
+		"q": "ze",
+		"t": "ás de espadas"
+	},
+	{
+		"f": "assets/voz/ze/075330d1aa2a0349.ogg",
+		"q": "ze",
+		"t": "dois de copas"
+	},
+	{
+		"f": "assets/voz/ze/714022c3d4849b29.ogg",
+		"q": "ze",
+		"t": "três de copas"
+	},
+	{
+		"f": "assets/voz/ze/a86c46756c4dba05.ogg",
+		"q": "ze",
+		"t": "quatro de copas"
+	},
+	{
+		"f": "assets/voz/ze/79ffddf888219bd7.ogg",
+		"q": "ze",
+		"t": "cinco de copas"
+	},
+	{
+		"f": "assets/voz/ze/2f9cd4fd8d94af97.ogg",
+		"q": "ze",
+		"t": "seis de copas"
+	},
+	{
+		"f": "assets/voz/ze/982cd5c7603eccd8.ogg",
+		"q": "ze",
+		"t": "sete de copas"
+	},
+	{
+		"f": "assets/voz/ze/21d18c981ac08349.ogg",
+		"q": "ze",
+		"t": "oito de copas"
+	},
+	{
+		"f": "assets/voz/ze/db0d27b22497acd4.ogg",
+		"q": "ze",
+		"t": "nove de copas"
+	},
+	{
+		"f": "assets/voz/ze/9a7e3c666507a3e0.ogg",
+		"q": "ze",
+		"t": "dez de copas"
+	},
+	{
+		"f": "assets/voz/ze/67ba645d378f3369.ogg",
+		"q": "ze",
+		"t": "valete de copas"
+	},
+	{
+		"f": "assets/voz/ze/8db4348c77061c89.ogg",
+		"q": "ze",
+		"t": "dama de copas"
+	},
+	{
+		"f": "assets/voz/ze/8bc2b2c8aeee5f6d.ogg",
+		"q": "ze",
+		"t": "rei de copas"
+	},
+	{
+		"f": "assets/voz/ze/7d90634af3df9272.ogg",
+		"q": "ze",
+		"t": "ás de copas"
+	},
+	{
+		"f": "assets/voz/ze/40a5cf4220aaab0a.ogg",
+		"q": "ze",
+		"t": "dois de ouros"
+	},
+	{
+		"f": "assets/voz/ze/4dfe51345e47c499.ogg",
+		"q": "ze",
+		"t": "três de ouros"
+	},
+	{
+		"f": "assets/voz/ze/78181fc73a13b288.ogg",
+		"q": "ze",
+		"t": "quatro de ouros"
+	},
+	{
+		"f": "assets/voz/ze/9861d1b111842c26.ogg",
+		"q": "ze",
+		"t": "cinco de ouros"
+	},
+	{
+		"f": "assets/voz/ze/12f7448a34d06a2c.ogg",
+		"q": "ze",
+		"t": "seis de ouros"
+	},
+	{
+		"f": "assets/voz/ze/cde2e861bd239b3a.ogg",
+		"q": "ze",
+		"t": "sete de ouros"
+	},
+	{
+		"f": "assets/voz/ze/7fae9885e621f3af.ogg",
+		"q": "ze",
+		"t": "oito de ouros"
+	},
+	{
+		"f": "assets/voz/ze/3c984b2fb0f3ebf9.ogg",
+		"q": "ze",
+		"t": "nove de ouros"
+	},
+	{
+		"f": "assets/voz/ze/b379474732e91964.ogg",
+		"q": "ze",
+		"t": "dez de ouros"
+	},
+	{
+		"f": "assets/voz/ze/8757bd1c46949f2b.ogg",
+		"q": "ze",
+		"t": "valete de ouros"
+	},
+	{
+		"f": "assets/voz/ze/63962b925305794c.ogg",
+		"q": "ze",
+		"t": "dama de ouros"
+	},
+	{
+		"f": "assets/voz/ze/ae9fe039126f0b9f.ogg",
+		"q": "ze",
+		"t": "rei de ouros"
+	},
+	{
+		"f": "assets/voz/ze/5b7edc5d764268c1.ogg",
+		"q": "ze",
+		"t": "ás de ouros"
+	},
+	{
+		"f": "assets/voz/ze/e897435a7b6ee482.ogg",
+		"q": "ze",
+		"t": "dois de paus"
+	},
+	{
+		"f": "assets/voz/ze/6beb15af8fb85159.ogg",
+		"q": "ze",
+		"t": "três de paus"
+	},
+	{
+		"f": "assets/voz/ze/f94ec533736e8108.ogg",
+		"q": "ze",
+		"t": "quatro de paus"
+	},
+	{
+		"f": "assets/voz/ze/2f9e28536150c6a0.ogg",
+		"q": "ze",
+		"t": "cinco de paus"
+	},
+	{
+		"f": "assets/voz/ze/6e0deaf2e03b1037.ogg",
+		"q": "ze",
+		"t": "seis de paus"
+	},
+	{
+		"f": "assets/voz/ze/8a101f331a8cd850.ogg",
+		"q": "ze",
+		"t": "sete de paus"
+	},
+	{
+		"f": "assets/voz/ze/6b73b7831503ed81.ogg",
+		"q": "ze",
+		"t": "oito de paus"
+	},
+	{
+		"f": "assets/voz/ze/be3e0c22f200b734.ogg",
+		"q": "ze",
+		"t": "nove de paus"
+	},
+	{
+		"f": "assets/voz/ze/1eab5dc9e56b28e9.ogg",
+		"q": "ze",
+		"t": "dez de paus"
+	},
+	{
+		"f": "assets/voz/ze/6836d41d2f85d2e1.ogg",
+		"q": "ze",
+		"t": "valete de paus"
+	},
+	{
+		"f": "assets/voz/ze/c8da25beea837d3d.ogg",
+		"q": "ze",
+		"t": "dama de paus"
+	},
+	{
+		"f": "assets/voz/ze/1c50d6fbbc2a8f1e.ogg",
+		"q": "ze",
+		"t": "rei de paus"
+	},
+	{
+		"f": "assets/voz/ze/c27ea32c09c4507b.ogg",
+		"q": "ze",
+		"t": "ás de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/893a0c3baa5c80ba.ogg",
+		"q": "raimundo",
+		"t": "E aí, rapaz! Bora perder milho hoje?"
+	},
+	{
+		"f": "assets/voz/raimundo/f92410acc3591b5e.ogg",
+		"q": "raimundo",
+		"t": "Fala, rapaz! Chegou o pato da noite, foi?"
+	},
+	{
+		"f": "assets/voz/raimundo/cb096ec6e55b22cd.ogg",
+		"q": "raimundo",
+		"t": "Oxe, rapaz! Tava com saudade de ganhar de tu."
+	},
+	{
+		"f": "assets/voz/raimundo/26f039d08d772188.ogg",
+		"q": "raimundo",
+		"t": "Tô ótimo! E vou ficar melhor quando bater essa rodada."
+	},
+	{
+		"f": "assets/voz/raimundo/2a27e8f63a647081.ogg",
+		"q": "raimundo",
+		"t": "De boa, visse! Só a moto que tá dando trabalho."
+	},
+	{
+		"f": "assets/voz/raimundo/4655781a3fe2ed00.ogg",
+		"q": "raimundo",
+		"t": "Tô na melhor fase da vida, rapaz. Sente o cheiro da vitória?"
+	},
+	{
+		"f": "assets/voz/raimundo/a72928c1a535385d.ogg",
+		"q": "raimundo",
+		"t": "Raimundo Nonato, mas os amigos chamam de Mundinho. Os inimigos também."
+	},
+	{
+		"f": "assets/voz/raimundo/a2532941e7aacfbe.ogg",
+		"q": "raimundo",
+		"t": "Sou o Raimundo, o mototáxi mais rápido do bairro!"
+	},
+	{
+		"f": "assets/voz/raimundo/99ec79ba2439b8ec.ogg",
+		"q": "raimundo",
+		"t": "Trinta e um, no auge! Jovem, bonito e bom de carta."
+	},
+	{
+		"f": "assets/voz/raimundo/ece436587df45fa1.ogg",
+		"q": "raimundo",
+		"t": "Tenho trinta e um, mas jogo como quem tem cem de experiência."
+	},
+	{
+		"f": "assets/voz/raimundo/ed412a325f94f66a.ogg",
+		"q": "raimundo",
+		"t": "Sou daqui mesmo, nascido e criado no bairro. Conheço cada buraco dessas ruas."
+	},
+	{
+		"f": "assets/voz/raimundo/23a2d3c29a59cc63.ogg",
+		"q": "raimundo",
+		"t": "Daqui, rapaz! Nunca saí nem quero sair."
+	},
+	{
+		"f": "assets/voz/raimundo/ef6af207cd600869.ogg",
+		"q": "raimundo",
+		"t": "Sou mototaxista! Se precisar de corrida, é só chamar. Pago a gasolina com teu milho."
+	},
+	{
+		"f": "assets/voz/raimundo/2b815808dd6c8417.ogg",
+		"q": "raimundo",
+		"t": "Piloto a moto o dia todo e de noite piloto o baralho."
+	},
+	{
+		"f": "assets/voz/raimundo/ccc04a5ecc4cdd39.ogg",
+		"q": "raimundo",
+		"t": "Solteiro e disponível! Mas só caso com quem ganhar de mim no baralho."
+	},
+	{
+		"f": "assets/voz/raimundo/eebb62ad814a519d.ogg",
+		"q": "raimundo",
+		"t": "Tenho uma namorada, mas ela diz que eu gosto mais do baralho que dela."
+	},
+	{
+		"f": "assets/voz/raimundo/00e2bd30a9ab343b.ogg",
+		"q": "raimundo",
+		"t": "você tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/d02c4c4cde7ae762.ogg",
+		"q": "raimundo",
+		"t": "zero"
+	},
+	{
+		"f": "assets/voz/raimundo/32fdaa08e79a30eb.ogg",
+		"q": "raimundo",
+		"t": "Por enquanto, né?"
+	},
+	{
+		"f": "assets/voz/raimundo/9a1f1da6c6a4d43a.ogg",
+		"q": "raimundo",
+		"t": "Chico tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/8040ca68c0bf4c22.ogg",
+		"q": "raimundo",
+		"t": "Zé Bigode tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/a8cfdd8299a4d276.ogg",
+		"q": "raimundo",
+		"t": "Raimundo tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/32d5c166b3949090.ogg",
+		"q": "raimundo",
+		"t": "ninguém tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/964a6def07ad2064.ogg",
+		"q": "raimundo",
+		"t": "Quem tá na frente é você, com"
+	},
+	{
+		"f": "assets/voz/raimundo/fd3d8b92a58a6779.ogg",
+		"q": "raimundo",
+		"t": "grãos."
+	},
+	{
+		"f": "assets/voz/raimundo/01316af8da9c6b4a.ogg",
+		"q": "raimundo",
+		"t": "Quem tá na frente é Chico, com"
+	},
+	{
+		"f": "assets/voz/raimundo/5532d34a5189d6cb.ogg",
+		"q": "raimundo",
+		"t": "Quem tá na frente é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/raimundo/63c74e27ee447694.ogg",
+		"q": "raimundo",
+		"t": "Quem tá na frente é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/raimundo/5b97422feae7b4d7.ogg",
+		"q": "raimundo",
+		"t": "Quem tá na frente é ninguém, com"
+	},
+	{
+		"f": "assets/voz/raimundo/024ac66c2b979611.ogg",
+		"q": "raimundo",
+		"t": "Agora quem manda é você, com"
+	},
+	{
+		"f": "assets/voz/raimundo/f6b4eafd30fb5cab.ogg",
+		"q": "raimundo",
+		"t": "de milho. E o pato da mesa é você."
+	},
+	{
+		"f": "assets/voz/raimundo/b7db00a0ddfaa26f.ogg",
+		"q": "raimundo",
+		"t": "de milho. E o pato da mesa é Chico."
+	},
+	{
+		"f": "assets/voz/raimundo/918ed4fde64d40b9.ogg",
+		"q": "raimundo",
+		"t": "de milho. E o pato da mesa é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/raimundo/a6107a64b8661f52.ogg",
+		"q": "raimundo",
+		"t": "de milho. E o pato da mesa é Raimundo."
+	},
+	{
+		"f": "assets/voz/raimundo/ae8e0cbda29ecba8.ogg",
+		"q": "raimundo",
+		"t": "de milho. E o pato da mesa é ninguém."
+	},
+	{
+		"f": "assets/voz/raimundo/0fca4072ed201bb5.ogg",
+		"q": "raimundo",
+		"t": "Agora quem manda é Chico, com"
+	},
+	{
+		"f": "assets/voz/raimundo/97371e3a5f8cbc96.ogg",
+		"q": "raimundo",
+		"t": "Agora quem manda é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/raimundo/38b45d2f1cb74a66.ogg",
+		"q": "raimundo",
+		"t": "Agora quem manda é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/raimundo/54813830fe93e99f.ogg",
+		"q": "raimundo",
+		"t": "Agora quem manda é ninguém, com"
+	},
+	{
+		"f": "assets/voz/raimundo/7de3e7538d66f95f.ogg",
+		"q": "raimundo",
+		"t": "Tu tem"
+	},
+	{
+		"f": "assets/voz/raimundo/a1fb0fd773d673a0.ogg",
+		"q": "raimundo",
+		"t": "grãos. Daqui a pouco vem tudo pra mim!"
+	},
+	{
+		"f": "assets/voz/raimundo/2020538119cfb2c8.ogg",
+		"q": "raimundo",
+		"t": "grãos de milho, rapaz."
+	},
+	{
+		"f": "assets/voz/raimundo/e62f1756233ddc0d.ogg",
+		"q": "raimundo",
+		"t": "Teu monte tá com"
+	},
+	{
+		"f": "assets/voz/raimundo/82a38d7755d1c7d9.ogg",
+		"q": "raimundo",
+		"t": "Tô armadinho, visse? Daqui a pouco eu bato!"
+	},
+	{
+		"f": "assets/voz/raimundo/7cadaceb91bbc768.ogg",
+		"q": "raimundo",
+		"t": "Minha mão tá linda, rapaz. Vai se preparando."
+	},
+	{
+		"f": "assets/voz/raimundo/3e28775c3beb1bcf.ogg",
+		"q": "raimundo",
+		"t": "Agora é você! Anda logo que eu tenho corrida amanhã cedo!"
+	},
+	{
+		"f": "assets/voz/raimundo/d371204450b4e1b7.ogg",
+		"q": "raimundo",
+		"t": "Agora é Chico! Anda logo que eu tenho corrida amanhã cedo!"
+	},
+	{
+		"f": "assets/voz/raimundo/b2e4675f2bb9f7cb.ogg",
+		"q": "raimundo",
+		"t": "Agora é Zé Bigode! Anda logo que eu tenho corrida amanhã cedo!"
+	},
+	{
+		"f": "assets/voz/raimundo/b6324d0fb8743f90.ogg",
+		"q": "raimundo",
+		"t": "Agora é Raimundo! Anda logo que eu tenho corrida amanhã cedo!"
+	},
+	{
+		"f": "assets/voz/raimundo/18e8ae4ac6987e43.ogg",
+		"q": "raimundo",
+		"t": "Agora é ninguém! Anda logo que eu tenho corrida amanhã cedo!"
+	},
+	{
+		"f": "assets/voz/raimundo/4fa9e5d9354c4430.ogg",
+		"q": "raimundo",
+		"t": "Quem joga agora é você."
+	},
+	{
+		"f": "assets/voz/raimundo/3fe01395dc3840e7.ogg",
+		"q": "raimundo",
+		"t": "Quem joga agora é Chico."
+	},
+	{
+		"f": "assets/voz/raimundo/c9b2a95fbf47b03e.ogg",
+		"q": "raimundo",
+		"t": "Quem joga agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/raimundo/eb8062e5e86cafe4.ogg",
+		"q": "raimundo",
+		"t": "Quem joga agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/raimundo/c7a759a63f78fdcc.ogg",
+		"q": "raimundo",
+		"t": "Quem joga agora é ninguém."
+	},
+	{
+		"f": "assets/voz/raimundo/977ab8e967c71a37.ogg",
+		"q": "raimundo",
+		"t": "Agora é você."
+	},
+	{
+		"f": "assets/voz/raimundo/ef8edd4a1e103091.ogg",
+		"q": "raimundo",
+		"t": "Agora é Chico."
+	},
+	{
+		"f": "assets/voz/raimundo/96c982493e593862.ogg",
+		"q": "raimundo",
+		"t": "Agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/raimundo/20409337d0dfa406.ogg",
+		"q": "raimundo",
+		"t": "Agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/raimundo/7dddedaca17f2164.ogg",
+		"q": "raimundo",
+		"t": "Agora é ninguém."
+	},
+	{
+		"f": "assets/voz/raimundo/b1687e9e0f4f80ff.ogg",
+		"q": "raimundo",
+		"t": "Preta é uma sequência só de cartas pretas, de espadas ou de paus. Quando alguém tem preta na mão e aposta, ganha milho de todo mundo!"
+	},
+	{
+		"f": "assets/voz/raimundo/f594499e3e008eda.ogg",
+		"q": "raimundo",
+		"t": "Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"
+	},
+	{
+		"f": "assets/voz/raimundo/6f30597e86b87d5e.ogg",
+		"q": "raimundo",
+		"t": "Monta três jogos com as nove cartas: trinca ou sequência do mesmo naipe. Fácil! Difícil é ganhar de mim."
+	},
+	{
+		"f": "assets/voz/raimundo/a9566878bc62bf25.ogg",
+		"q": "raimundo",
+		"t": "É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"
+	},
+	{
+		"f": "assets/voz/raimundo/3a3845db66c3d40f.ogg",
+		"q": "raimundo",
+		"t": "Eu aposto tudo! Quem não arrisca não petisca."
+	},
+	{
+		"f": "assets/voz/raimundo/476e58ae16c31494.ogg",
+		"q": "raimundo",
+		"t": "Oxe, tá se achando, é? Vamo ver no fim da rodada quem chora!"
+	},
+	{
+		"f": "assets/voz/raimundo/46962412463cf634.ogg",
+		"q": "raimundo",
+		"t": "Ganhar de mim? Te conheço, tu treme quando pega carta boa!"
+	},
+	{
+		"f": "assets/voz/raimundo/bec45a5a1186247e.ogg",
+		"q": "raimundo",
+		"t": "Tô morrendo de medo. Olha eu tremendo aqui. Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/873cbd2affc238d5.ogg",
+		"q": "raimundo",
+		"t": "Eu sei, eu sei! Sou bom mesmo."
+	},
+	{
+		"f": "assets/voz/raimundo/9943657d99c16fa0.ogg",
+		"q": "raimundo",
+		"t": "Valeu! Mas não vou pegar leve contigo por causa disso, não!"
+	},
+	{
+		"f": "assets/voz/raimundo/c723e0ca41f0a462.ogg",
+		"q": "raimundo",
+		"t": "Oxe, tá nervoso porque tá perdendo, é?"
+	},
+	{
+		"f": "assets/voz/raimundo/dd02293edfab07bd.ogg",
+		"q": "raimundo",
+		"t": "Pode xingar, que milho no meu monte não sai por causa disso."
+	},
+	{
+		"f": "assets/voz/raimundo/d2668ac045bc7b05.ogg",
+		"q": "raimundo",
+		"t": "Robô nada, rapaz! Robô não erra, e eu erro de vez em quando. Só de vez em quando."
+	},
+	{
+		"f": "assets/voz/raimundo/c92ff1860ae37e07.ogg",
+		"q": "raimundo",
+		"t": "O passageiro subiu na minha moto e disse: vai devagar que eu tenho medo. Eu disse: e eu, que tenho que pagar a prestação?"
+	},
+	{
+		"f": "assets/voz/raimundo/efe2dbc364ece95e.ogg",
+		"q": "raimundo",
+		"t": "Sabe qual a diferença entre tu e um pato? O pato pelo menos sabe nadar! Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/fbdc0815216392b3.ogg",
+		"q": "raimundo",
+		"t": "Um cara disse que ia me ganhar no baralho. Até hoje tá procurando o milho dele."
+	},
+	{
+		"f": "assets/voz/raimundo/059fe41c0952ab75.ogg",
+		"q": "raimundo",
+		"t": "Semana passada levei uma senhora com duas galinhas na garupa. No meio do caminho, uma fugiu e eu passei meia hora correndo atrás da galinha!"
+	},
+	{
+		"f": "assets/voz/raimundo/6aa88b665f513bb3.ogg",
+		"q": "raimundo",
+		"t": "Uma vez fiz preta, four e bati na mesma rodada. Ninguém acredita, mas o Chico viu!"
+	},
+	{
+		"f": "assets/voz/raimundo/329a99025d11f385.ogg",
+		"q": "raimundo",
+		"t": "Eu não bebo, que amanhã tem corrida cedo. Mas uma cajuína eu aceito!"
+	},
+	{
+		"f": "assets/voz/raimundo/7039aad1529e6715.ogg",
+		"q": "raimundo",
+		"t": "Chico, desce uma gelada aí pra comemorar minha vitória!"
+	},
+	{
+		"f": "assets/voz/raimundo/8e556c230c4fbcea.ogg",
+		"q": "raimundo",
+		"t": "Tô com uma fome... Chico, tem tapioca aí?"
+	},
+	{
+		"f": "assets/voz/raimundo/648bda9ecabd761c.ogg",
+		"q": "raimundo",
+		"t": "Depois daqui vou comer um espetinho na praça. Quem perder paga!"
+	},
+	{
+		"f": "assets/voz/raimundo/a3887698c46a28f0.ogg",
+		"q": "raimundo",
+		"t": "Aqui é Leão do Pici! Fortaleza é o maior do Nordeste!"
+	},
+	{
+		"f": "assets/voz/raimundo/5e4c60a6259fa1fe.ogg",
+		"q": "raimundo",
+		"t": "O Chico torce pro Ceará, coitado. Sofre no bar e sofre no estádio."
+	},
+	{
+		"f": "assets/voz/raimundo/79119dad80eafacc.ogg",
+		"q": "raimundo",
+		"t": "Eu curto um forró das antigas, mas também gosto de um piseiro."
+	},
+	{
+		"f": "assets/voz/raimundo/50298974bfa08fea.ogg",
+		"q": "raimundo",
+		"t": "Já fui em vaquejada só pra ver o forró depois."
+	},
+	{
+		"f": "assets/voz/raimundo/0a04f54bb35e1089.ogg",
+		"q": "raimundo",
+		"t": "Calor bom pra tomar uma cajuína gelada!"
+	},
+	{
+		"f": "assets/voz/raimundo/37404e6e79869f2d.ogg",
+		"q": "raimundo",
+		"t": "Andar de moto nesse sol é sofrimento, rapaz."
+	},
+	{
+		"f": "assets/voz/raimundo/b133211449502f45.ogg",
+		"q": "raimundo",
+		"t": "Ô Tonho, acorda! Vem perder milho com a gente!"
+	},
+	{
+		"f": "assets/voz/raimundo/82cac5decad3c14b.ogg",
+		"q": "raimundo",
+		"t": "O Tonho só levanta dessa rede quando o Chico serve comida de graça."
+	},
+	{
+		"f": "assets/voz/raimundo/6538536c1aea2ba2.ogg",
+		"q": "raimundo",
+		"t": "Melhor bar do bairro! O Chico só é ruim de baralho."
+	},
+	{
+		"f": "assets/voz/raimundo/60fb55cb98a7b6f7.ogg",
+		"q": "raimundo",
+		"t": "Eu não preciso de sorte, eu tenho talento!"
+	},
+	{
+		"f": "assets/voz/raimundo/2a2e41da56f2f4a0.ogg",
+		"q": "raimundo",
+		"t": "Beijei a carta antes de pegar. Agora vai!"
+	},
+	{
+		"f": "assets/voz/raimundo/d919f895586d3081.ogg",
+		"q": "raimundo",
+		"t": "Agora são"
+	},
+	{
+		"f": "assets/voz/raimundo/0dd00e33b6fc67b8.ogg",
+		"q": "raimundo",
+		"t": "um"
+	},
+	{
+		"f": "assets/voz/raimundo/e1671797c52e15f7.ogg",
+		"q": "raimundo",
+		"t": "e"
+	},
+	{
+		"f": "assets/voz/raimundo/69fe1553f8c22e7b.ogg",
+		"q": "raimundo",
+		"t": "Olha lá no relógio:"
+	},
+	{
+		"f": "assets/voz/raimundo/cafc31e3ce803bdd.ogg",
+		"q": "raimundo",
+		"t": "De nada! Mas não espera ajuda na rodada."
+	},
+	{
+		"f": "assets/voz/raimundo/bb5c486ca1ca3a70.ogg",
+		"q": "raimundo",
+		"t": "Vai fugir com medo de perder, é? Kkkk. Até mais!"
+	},
+	{
+		"f": "assets/voz/raimundo/c0d15f696a2f865e.ogg",
+		"q": "raimundo",
+		"t": "Kkkk, essa foi boa!"
+	},
+	{
+		"f": "assets/voz/raimundo/47009e13cf563130.ogg",
+		"q": "raimundo",
+		"t": "Ri agora, que depois tu chora!"
+	},
+	{
+		"f": "assets/voz/raimundo/014e6df8d3e2d25f.ogg",
+		"q": "raimundo",
+		"t": "Prazer! Agora não esqueço mais teu nome."
+	},
+	{
+		"f": "assets/voz/raimundo/8404a8bca28e3248.ogg",
+		"q": "raimundo",
+		"t": "Nome bonito! Tá bom, vou lembrar."
+	},
+	{
+		"f": "assets/voz/raimundo/f4d168a6b9f578df.ogg",
+		"q": "raimundo",
+		"t": "Oxe, que conversa é essa? Joga aí!"
+	},
+	{
+		"f": "assets/voz/raimundo/91ea2f4590dc7060.ogg",
+		"q": "raimundo",
+		"t": "Não entendi, mas concordo! Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/5767801eeff02319.ogg",
+		"q": "raimundo",
+		"t": "Fala direito, homem, que eu não tô entendendo nada."
+	},
+	{
+		"f": "assets/voz/raimundo/6eb658a384a10a04.ogg",
+		"q": "raimundo",
+		"t": "Bati, bati, bati! Chora não!"
+	},
+	{
+		"f": "assets/voz/raimundo/468250cf0226f800.ogg",
+		"q": "raimundo",
+		"t": "Falei que ia ganhar! Falei!"
+	},
+	{
+		"f": "assets/voz/raimundo/8c1502788b4e1299.ogg",
+		"q": "raimundo",
+		"t": "Mais uma pro Mundinho!"
+	},
+	{
+		"f": "assets/voz/raimundo/b48fb44da0606106.ogg",
+		"q": "raimundo",
+		"t": "Oxe! Roubaram!"
+	},
+	{
+		"f": "assets/voz/raimundo/b6902693c18e5ea3.ogg",
+		"q": "raimundo",
+		"t": "Não acredito, tava quase!"
+	},
+	{
+		"f": "assets/voz/raimundo/c6c04b15ae7a1737.ogg",
+		"q": "raimundo",
+		"t": "Essa não valeu, vamo de novo!"
+	},
+	{
+		"f": "assets/voz/raimundo/a9f317ef73332a68.ogg",
+		"q": "raimundo",
+		"t": "Sorte, isso foi sorte!"
+	},
+	{
+		"f": "assets/voz/raimundo/258e1559056ea21f.ogg",
+		"q": "raimundo",
+		"t": "Tá bom, rapaz, essa foi tua. A próxima é minha!"
+	},
+	{
+		"f": "assets/voz/raimundo/e6145eeec36fe8d6.ogg",
+		"q": "raimundo",
+		"t": "O four é meu, ninguém pega!"
+	},
+	{
+		"f": "assets/voz/raimundo/dbf07fc5f9f29f98.ogg",
+		"q": "raimundo",
+		"t": "Bora, bora, quero esse four!"
+	},
+	{
+		"f": "assets/voz/raimundo/e11ae9f62ea4642c.ogg",
+		"q": "raimundo",
+		"t": "Saindo uma cajuína geladinha! Por conta da casa."
+	},
+	{
+		"f": "assets/voz/raimundo/62ead90534dc5b68.ogg",
+		"q": "raimundo",
+		"t": "Boa! Uma cachacinha pra esquentar o jogo!"
+	},
+	{
+		"f": "assets/voz/raimundo/a94091e52a71cc54.ogg",
+		"q": "raimundo",
+		"t": "Tá bom, mas se mudar de ideia é só falar."
+	},
+	{
+		"f": "assets/voz/raimundo/c0da79b479c39ce3.ogg",
+		"q": "raimundo",
+		"t": "Tá bom, então vamos jogar."
+	},
+	{
+		"f": "assets/voz/raimundo/c73bf2c3bc2d275d.ogg",
+		"q": "raimundo",
+		"t": "Vou pedir pra Dona Socorro caprichar no tira-gosto!"
+	},
+	{
+		"f": "assets/voz/raimundo/7fd305fcb969476c.ogg",
+		"q": "raimundo",
+		"t": "Então depois tu prova."
+	},
+	{
+		"f": "assets/voz/raimundo/07cfaa5ef6398c4c.ogg",
+		"q": "raimundo",
+		"t": "Kkkkkk, essa foi demais!"
+	},
+	{
+		"f": "assets/voz/raimundo/3dc31e6cc751c871.ogg",
+		"q": "raimundo",
+		"t": "Que piada ruim, Chico! Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/29bc19597403065e.ogg",
+		"q": "raimundo",
+		"t": "Que piada ruim, Zé Bigode! Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/76cf4d8c68d5ae39.ogg",
+		"q": "raimundo",
+		"t": "Que piada ruim, Tonho! Kkkk."
+	},
+	{
+		"f": "assets/voz/raimundo/b70f27107ed53fd1.ogg",
+		"q": "raimundo",
+		"t": "De novo esse causo, Chico?"
+	},
+	{
+		"f": "assets/voz/raimundo/78404ddb0e30747a.ogg",
+		"q": "raimundo",
+		"t": "De novo esse causo, Zé Bigode?"
+	},
+	{
+		"f": "assets/voz/raimundo/4314cc5faf40f835.ogg",
+		"q": "raimundo",
+		"t": "De novo esse causo, Tonho?"
+	},
+	{
+		"f": "assets/voz/raimundo/8d2311d59fca9810.ogg",
+		"q": "raimundo",
+		"t": "Essa eu vi, é verdade!"
+	},
+	{
+		"f": "assets/voz/raimundo/cfe42674aaf37a8d.ogg",
+		"q": "raimundo",
+		"t": "Bota pra ele, Chico!"
+	},
+	{
+		"f": "assets/voz/raimundo/0679fb0ae9fd7e89.ogg",
+		"q": "raimundo",
+		"t": "Bota pra ele, Zé Bigode!"
+	},
+	{
+		"f": "assets/voz/raimundo/481d4394b84fd8f4.ogg",
+		"q": "raimundo",
+		"t": "Bota pra ele, Tonho!"
+	},
+	{
+		"f": "assets/voz/raimundo/5e8a5c836db1b48a.ogg",
+		"q": "raimundo",
+		"t": "Ui, essa doeu!"
+	},
+	{
+		"f": "assets/voz/raimundo/406c8e7897d91f67.ogg",
+		"q": "raimundo",
+		"t": "Leão! Fortaleza é o maior do Nordeste!"
+	},
+	{
+		"f": "assets/voz/raimundo/02aea3fa31d17a8b.ogg",
+		"q": "raimundo",
+		"t": "Coitado do Chico, não sabe nada de bola."
+	},
+	{
+		"f": "assets/voz/raimundo/6353cee76f51a812.ogg",
+		"q": "raimundo",
+		"t": "Coitado do Zé Bigode, não sabe nada de bola."
+	},
+	{
+		"f": "assets/voz/raimundo/bc4b2d58f7bb26b8.ogg",
+		"q": "raimundo",
+		"t": "Coitado do Tonho, não sabe nada de bola."
+	},
+	{
+		"f": "assets/voz/raimundo/e6249b9fab8b2ad0.ogg",
+		"q": "raimundo",
+		"t": "Se fosse robô, ganhava sempre. Não é o caso do Chico!"
+	},
+	{
+		"f": "assets/voz/raimundo/8ed037ef28a8c8cf.ogg",
+		"q": "raimundo",
+		"t": "Se fosse robô, ganhava sempre. Não é o caso do Zé Bigode!"
+	},
+	{
+		"f": "assets/voz/raimundo/0fd4370f7680b6b0.ogg",
+		"q": "raimundo",
+		"t": "Se fosse robô, ganhava sempre. Não é o caso do Tonho!"
+	},
+	{
+		"f": "assets/voz/raimundo/975b64582149ba93.ogg",
+		"q": "raimundo",
+		"t": "E eu? Ninguém me elogia?"
+	},
+	{
+		"f": "assets/voz/raimundo/c31c0887e8f9a338.ogg",
+		"q": "raimundo",
+		"t": "Eu não disse nada ainda!"
+	},
+	{
+		"f": "assets/voz/raimundo/20a38d0d67c7442f.ogg",
+		"q": "raimundo",
+		"t": "Eu nem tô jogando, homem."
+	},
+	{
+		"f": "assets/voz/raimundo/f6c9cab8bc4bdd91.ogg",
+		"q": "raimundo",
+		"t": "Joga com calma e presta atenção no lixo."
+	},
+	{
+		"f": "assets/voz/raimundo/79f7a1ef46d19bf3.ogg",
+		"q": "raimundo",
+		"t": "Joga com calma e presta atenção no lixo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/d0c77a5d051720c8.ogg",
+		"q": "raimundo",
+		"t": "três"
+	},
+	{
+		"f": "assets/voz/raimundo/c023b14d96f432be.ogg",
+		"q": "raimundo",
+		"t": "cartas formando jogo."
+	},
+	{
+		"f": "assets/voz/raimundo/40c9cb42732eaa53.ogg",
+		"q": "raimundo",
+		"t": "Começa a partida primeiro, que aí eu te ajudo."
+	},
+	{
+		"f": "assets/voz/raimundo/017d098a33f0a31a.ogg",
+		"q": "raimundo",
+		"t": "Começa a partida primeiro, que aí eu te ajudo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/d7f58c217cd8ec90.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/raimundo/964edeaf58b9666f.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/e65324da61604b8f.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/raimundo/a4c4817962ebd4a4.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/983ccbc8f7f758ba.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/raimundo/5494815b6b76447f.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/568883508c89a81d.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/raimundo/d3cf2ea004b83126.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/e2e69d05ed18fccf.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/raimundo/2097a9c26d5a62f3.ogg",
+		"q": "raimundo",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/b451e86fa91533b1.ogg",
+		"q": "raimundo",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four."
+	},
+	{
+		"f": "assets/voz/raimundo/541bbdee2cd76522.ogg",
+		"q": "raimundo",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/1e4df0b1be41cb26.ogg",
+		"q": "raimundo",
+		"t": "Eu descartava o"
+	},
+	{
+		"f": "assets/voz/raimundo/49f5ee6eaf38f4b3.ogg",
+		"q": "raimundo",
+		"t": "quatro de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/e470c97631a0ad7e.ogg",
+		"q": "raimundo",
+		"t": "Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/9aff646f8351e6a4.ogg",
+		"q": "raimundo",
+		"t": "Pega o"
+	},
+	{
+		"f": "assets/voz/raimundo/96fed3a4ea07332e.ogg",
+		"q": "raimundo",
+		"t": "do lixo, que ele encaixa no teu jogo."
+	},
+	{
+		"f": "assets/voz/raimundo/773959254ca0b06a.ogg",
+		"q": "raimundo",
+		"t": "do lixo, que ele encaixa no teu jogo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/bc36bf9b1958e870.ogg",
+		"q": "raimundo",
+		"t": "Compra do monte, que o lixo não te serve agora."
+	},
+	{
+		"f": "assets/voz/raimundo/fdca1dc19f8911f4.ogg",
+		"q": "raimundo",
+		"t": "Compra do monte, que o lixo não te serve agora. Tu já tem"
+	},
+	{
+		"f": "assets/voz/raimundo/cdfb25b863a7124f.ogg",
+		"q": "raimundo",
+		"t": "dois"
+	},
+	{
+		"f": "assets/voz/raimundo/f524f42cedce18ab.ogg",
+		"q": "raimundo",
+		"t": "quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/64e38e70efb84f92.ogg",
+		"q": "raimundo",
+		"t": "cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/73e8e81b99c35fc5.ogg",
+		"q": "raimundo",
+		"t": "seis"
+	},
+	{
+		"f": "assets/voz/raimundo/a7222f153e5c1450.ogg",
+		"q": "raimundo",
+		"t": "sete"
+	},
+	{
+		"f": "assets/voz/raimundo/27c2c40bb6de0c0e.ogg",
+		"q": "raimundo",
+		"t": "oito"
+	},
+	{
+		"f": "assets/voz/raimundo/7a2f31e678b431e8.ogg",
+		"q": "raimundo",
+		"t": "nove"
+	},
+	{
+		"f": "assets/voz/raimundo/d9c17e41e22390f8.ogg",
+		"q": "raimundo",
+		"t": "dez"
+	},
+	{
+		"f": "assets/voz/raimundo/0a077f7a16c69ecf.ogg",
+		"q": "raimundo",
+		"t": "onze"
+	},
+	{
+		"f": "assets/voz/raimundo/d3dca8023415f4a0.ogg",
+		"q": "raimundo",
+		"t": "doze"
+	},
+	{
+		"f": "assets/voz/raimundo/5f6a51f4dcbb0aab.ogg",
+		"q": "raimundo",
+		"t": "treze"
+	},
+	{
+		"f": "assets/voz/raimundo/6cf540e97bb9c79b.ogg",
+		"q": "raimundo",
+		"t": "quatorze"
+	},
+	{
+		"f": "assets/voz/raimundo/c5614809ec8efc8b.ogg",
+		"q": "raimundo",
+		"t": "quinze"
+	},
+	{
+		"f": "assets/voz/raimundo/7a677f4fef4ffad8.ogg",
+		"q": "raimundo",
+		"t": "dezesseis"
+	},
+	{
+		"f": "assets/voz/raimundo/595527f01c7d1998.ogg",
+		"q": "raimundo",
+		"t": "dezessete"
+	},
+	{
+		"f": "assets/voz/raimundo/c29197faa36642f7.ogg",
+		"q": "raimundo",
+		"t": "dezoito"
+	},
+	{
+		"f": "assets/voz/raimundo/12a20b8eb382811a.ogg",
+		"q": "raimundo",
+		"t": "dezenove"
+	},
+	{
+		"f": "assets/voz/raimundo/7a40eb4d2a88c61b.ogg",
+		"q": "raimundo",
+		"t": "vinte"
+	},
+	{
+		"f": "assets/voz/raimundo/c7d1ff9e12afe34c.ogg",
+		"q": "raimundo",
+		"t": "vinte e um"
+	},
+	{
+		"f": "assets/voz/raimundo/a5d06d4c1443cf6f.ogg",
+		"q": "raimundo",
+		"t": "vinte e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/9b88a9ba2a825c0f.ogg",
+		"q": "raimundo",
+		"t": "vinte e três"
+	},
+	{
+		"f": "assets/voz/raimundo/9ee893486729fafd.ogg",
+		"q": "raimundo",
+		"t": "vinte e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/3be0186c97506726.ogg",
+		"q": "raimundo",
+		"t": "vinte e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/3651ec0f349f2691.ogg",
+		"q": "raimundo",
+		"t": "vinte e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/e3ae093c345bce55.ogg",
+		"q": "raimundo",
+		"t": "vinte e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/eb07532071819c9a.ogg",
+		"q": "raimundo",
+		"t": "vinte e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/65dd598141af12ae.ogg",
+		"q": "raimundo",
+		"t": "vinte e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/64860788b87d9967.ogg",
+		"q": "raimundo",
+		"t": "trinta"
+	},
+	{
+		"f": "assets/voz/raimundo/5c165edb3a8a07c1.ogg",
+		"q": "raimundo",
+		"t": "trinta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/cd6893c7f4bacd36.ogg",
+		"q": "raimundo",
+		"t": "trinta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/4693d41a86fac92e.ogg",
+		"q": "raimundo",
+		"t": "trinta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/ea0e9ade40dca4a5.ogg",
+		"q": "raimundo",
+		"t": "trinta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/5624183f48df31fe.ogg",
+		"q": "raimundo",
+		"t": "trinta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/e2077a7615c98a2f.ogg",
+		"q": "raimundo",
+		"t": "trinta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/1c0dd47bfa835711.ogg",
+		"q": "raimundo",
+		"t": "trinta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/e74e142d2580fe16.ogg",
+		"q": "raimundo",
+		"t": "trinta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/dd47cf2842150a02.ogg",
+		"q": "raimundo",
+		"t": "trinta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/7b8c6a00a6e09983.ogg",
+		"q": "raimundo",
+		"t": "quarenta"
+	},
+	{
+		"f": "assets/voz/raimundo/334697ac8145b55d.ogg",
+		"q": "raimundo",
+		"t": "quarenta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/5b6c24f4503f6b19.ogg",
+		"q": "raimundo",
+		"t": "quarenta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/3f1109906321d9e5.ogg",
+		"q": "raimundo",
+		"t": "quarenta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/49744b6a88ce8175.ogg",
+		"q": "raimundo",
+		"t": "quarenta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/a7701fb1912fc4f3.ogg",
+		"q": "raimundo",
+		"t": "quarenta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/d8287b012ebfbc31.ogg",
+		"q": "raimundo",
+		"t": "quarenta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/810a8efe070aaf79.ogg",
+		"q": "raimundo",
+		"t": "quarenta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/47ab3b60ee9817ae.ogg",
+		"q": "raimundo",
+		"t": "quarenta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/4ce4afaa44c05eb4.ogg",
+		"q": "raimundo",
+		"t": "quarenta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/208fddc32a23601f.ogg",
+		"q": "raimundo",
+		"t": "cinquenta"
+	},
+	{
+		"f": "assets/voz/raimundo/437823576326f708.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/6b55b47ec0673ed1.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/d7222444c5497dff.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/9947d126098cf41f.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/7f7f72743e2ac4d8.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/cbb4bddf668d9a1c.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/6acb706d85d73bde.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/ee7407e086e55cbf.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/de8a1071068936e6.ogg",
+		"q": "raimundo",
+		"t": "cinquenta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/79d0d389c3f9cc7e.ogg",
+		"q": "raimundo",
+		"t": "sessenta"
+	},
+	{
+		"f": "assets/voz/raimundo/29403c11e990d153.ogg",
+		"q": "raimundo",
+		"t": "sessenta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/a88df0bca54d5d63.ogg",
+		"q": "raimundo",
+		"t": "sessenta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/1f0f20fc9ea2e738.ogg",
+		"q": "raimundo",
+		"t": "sessenta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/98427449eee5a758.ogg",
+		"q": "raimundo",
+		"t": "sessenta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/ae1ef02f903e68e6.ogg",
+		"q": "raimundo",
+		"t": "sessenta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/eda8e5d3b612aabd.ogg",
+		"q": "raimundo",
+		"t": "sessenta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/3d6ecd0e33605fe3.ogg",
+		"q": "raimundo",
+		"t": "sessenta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/1e5a2cb7b3646102.ogg",
+		"q": "raimundo",
+		"t": "sessenta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/c2a033312b187988.ogg",
+		"q": "raimundo",
+		"t": "sessenta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/bb697af28dc7c852.ogg",
+		"q": "raimundo",
+		"t": "setenta"
+	},
+	{
+		"f": "assets/voz/raimundo/8c567e5246a2feb4.ogg",
+		"q": "raimundo",
+		"t": "setenta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/b850410e61308904.ogg",
+		"q": "raimundo",
+		"t": "setenta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/02216929a721d0d7.ogg",
+		"q": "raimundo",
+		"t": "setenta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/1207f0fd89034335.ogg",
+		"q": "raimundo",
+		"t": "setenta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/b9a87e46445ce191.ogg",
+		"q": "raimundo",
+		"t": "setenta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/be35f78a72413bbe.ogg",
+		"q": "raimundo",
+		"t": "setenta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/2eab08bf8fb29e9a.ogg",
+		"q": "raimundo",
+		"t": "setenta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/d105d4feea9cb3f7.ogg",
+		"q": "raimundo",
+		"t": "setenta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/1e4db59b6218ac0b.ogg",
+		"q": "raimundo",
+		"t": "setenta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/3a9cffe54fb17ce0.ogg",
+		"q": "raimundo",
+		"t": "oitenta"
+	},
+	{
+		"f": "assets/voz/raimundo/19b62c3a141be282.ogg",
+		"q": "raimundo",
+		"t": "oitenta e um"
+	},
+	{
+		"f": "assets/voz/raimundo/9fa634714f85bd43.ogg",
+		"q": "raimundo",
+		"t": "oitenta e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/85a4aae88145164d.ogg",
+		"q": "raimundo",
+		"t": "oitenta e três"
+	},
+	{
+		"f": "assets/voz/raimundo/5883c611f9c0976d.ogg",
+		"q": "raimundo",
+		"t": "oitenta e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/26dabb80eaf14dfc.ogg",
+		"q": "raimundo",
+		"t": "oitenta e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/85a78ed846e2b63e.ogg",
+		"q": "raimundo",
+		"t": "oitenta e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/47884fff855cbe20.ogg",
+		"q": "raimundo",
+		"t": "oitenta e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/9c3a71d1101cb5fe.ogg",
+		"q": "raimundo",
+		"t": "oitenta e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/ddfb99dec68164bb.ogg",
+		"q": "raimundo",
+		"t": "oitenta e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/f0b197c37084f90e.ogg",
+		"q": "raimundo",
+		"t": "noventa"
+	},
+	{
+		"f": "assets/voz/raimundo/fc1a8836d740cc09.ogg",
+		"q": "raimundo",
+		"t": "noventa e um"
+	},
+	{
+		"f": "assets/voz/raimundo/cc0645513e58e7d3.ogg",
+		"q": "raimundo",
+		"t": "noventa e dois"
+	},
+	{
+		"f": "assets/voz/raimundo/069b639697ae626c.ogg",
+		"q": "raimundo",
+		"t": "noventa e três"
+	},
+	{
+		"f": "assets/voz/raimundo/32d92e70a311023e.ogg",
+		"q": "raimundo",
+		"t": "noventa e quatro"
+	},
+	{
+		"f": "assets/voz/raimundo/da6d6af0f5e75429.ogg",
+		"q": "raimundo",
+		"t": "noventa e cinco"
+	},
+	{
+		"f": "assets/voz/raimundo/a200046b9d31bd8b.ogg",
+		"q": "raimundo",
+		"t": "noventa e seis"
+	},
+	{
+		"f": "assets/voz/raimundo/5568323be9547195.ogg",
+		"q": "raimundo",
+		"t": "noventa e sete"
+	},
+	{
+		"f": "assets/voz/raimundo/24d7dcdf145e559e.ogg",
+		"q": "raimundo",
+		"t": "noventa e oito"
+	},
+	{
+		"f": "assets/voz/raimundo/5109d480cafb6995.ogg",
+		"q": "raimundo",
+		"t": "noventa e nove"
+	},
+	{
+		"f": "assets/voz/raimundo/d46a7647d73ec84e.ogg",
+		"q": "raimundo",
+		"t": "cento"
+	},
+	{
+		"f": "assets/voz/raimundo/4c6fcc082c58691b.ogg",
+		"q": "raimundo",
+		"t": "duzentos"
+	},
+	{
+		"f": "assets/voz/raimundo/2ed182bfc71c82cb.ogg",
+		"q": "raimundo",
+		"t": "trezentos"
+	},
+	{
+		"f": "assets/voz/raimundo/1f977d6c9103d1f0.ogg",
+		"q": "raimundo",
+		"t": "quatrocentos"
+	},
+	{
+		"f": "assets/voz/raimundo/031f8a222f48c5d7.ogg",
+		"q": "raimundo",
+		"t": "quinhentos"
+	},
+	{
+		"f": "assets/voz/raimundo/d4cba309f5161c89.ogg",
+		"q": "raimundo",
+		"t": "seiscentos"
+	},
+	{
+		"f": "assets/voz/raimundo/369cddece21cfcf9.ogg",
+		"q": "raimundo",
+		"t": "setecentos"
+	},
+	{
+		"f": "assets/voz/raimundo/6775f72d39e273e9.ogg",
+		"q": "raimundo",
+		"t": "oitocentos"
+	},
+	{
+		"f": "assets/voz/raimundo/900e6de71a75123e.ogg",
+		"q": "raimundo",
+		"t": "novecentos"
+	},
+	{
+		"f": "assets/voz/raimundo/67e34ed173dcf2b5.ogg",
+		"q": "raimundo",
+		"t": "cem"
+	},
+	{
+		"f": "assets/voz/raimundo/da937a066b0348bf.ogg",
+		"q": "raimundo",
+		"t": "mil"
+	},
+	{
+		"f": "assets/voz/raimundo/496240bf90dc15c4.ogg",
+		"q": "raimundo",
+		"t": "dois de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/f00c3ee52eeea51d.ogg",
+		"q": "raimundo",
+		"t": "três de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/a83c6d7166761eca.ogg",
+		"q": "raimundo",
+		"t": "cinco de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/ddb1eb276b7f8341.ogg",
+		"q": "raimundo",
+		"t": "seis de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/1c0df341d6b5e8b5.ogg",
+		"q": "raimundo",
+		"t": "sete de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/7f8101108f2cd862.ogg",
+		"q": "raimundo",
+		"t": "oito de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/acb26eb48c214223.ogg",
+		"q": "raimundo",
+		"t": "nove de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/918a7aa9efaaf076.ogg",
+		"q": "raimundo",
+		"t": "dez de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/d45d0df8cca60786.ogg",
+		"q": "raimundo",
+		"t": "valete de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/02945ee72c9a08f9.ogg",
+		"q": "raimundo",
+		"t": "dama de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/8773cbf8d0145a77.ogg",
+		"q": "raimundo",
+		"t": "rei de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/a67ed6cfcb9f32be.ogg",
+		"q": "raimundo",
+		"t": "ás de espadas"
+	},
+	{
+		"f": "assets/voz/raimundo/075330d1aa2a0349.ogg",
+		"q": "raimundo",
+		"t": "dois de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/714022c3d4849b29.ogg",
+		"q": "raimundo",
+		"t": "três de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/a86c46756c4dba05.ogg",
+		"q": "raimundo",
+		"t": "quatro de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/79ffddf888219bd7.ogg",
+		"q": "raimundo",
+		"t": "cinco de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/2f9cd4fd8d94af97.ogg",
+		"q": "raimundo",
+		"t": "seis de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/982cd5c7603eccd8.ogg",
+		"q": "raimundo",
+		"t": "sete de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/21d18c981ac08349.ogg",
+		"q": "raimundo",
+		"t": "oito de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/db0d27b22497acd4.ogg",
+		"q": "raimundo",
+		"t": "nove de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/9a7e3c666507a3e0.ogg",
+		"q": "raimundo",
+		"t": "dez de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/67ba645d378f3369.ogg",
+		"q": "raimundo",
+		"t": "valete de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/8db4348c77061c89.ogg",
+		"q": "raimundo",
+		"t": "dama de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/8bc2b2c8aeee5f6d.ogg",
+		"q": "raimundo",
+		"t": "rei de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/7d90634af3df9272.ogg",
+		"q": "raimundo",
+		"t": "ás de copas"
+	},
+	{
+		"f": "assets/voz/raimundo/40a5cf4220aaab0a.ogg",
+		"q": "raimundo",
+		"t": "dois de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/4dfe51345e47c499.ogg",
+		"q": "raimundo",
+		"t": "três de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/78181fc73a13b288.ogg",
+		"q": "raimundo",
+		"t": "quatro de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/9861d1b111842c26.ogg",
+		"q": "raimundo",
+		"t": "cinco de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/12f7448a34d06a2c.ogg",
+		"q": "raimundo",
+		"t": "seis de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/cde2e861bd239b3a.ogg",
+		"q": "raimundo",
+		"t": "sete de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/7fae9885e621f3af.ogg",
+		"q": "raimundo",
+		"t": "oito de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/3c984b2fb0f3ebf9.ogg",
+		"q": "raimundo",
+		"t": "nove de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/b379474732e91964.ogg",
+		"q": "raimundo",
+		"t": "dez de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/8757bd1c46949f2b.ogg",
+		"q": "raimundo",
+		"t": "valete de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/63962b925305794c.ogg",
+		"q": "raimundo",
+		"t": "dama de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/ae9fe039126f0b9f.ogg",
+		"q": "raimundo",
+		"t": "rei de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/5b7edc5d764268c1.ogg",
+		"q": "raimundo",
+		"t": "ás de ouros"
+	},
+	{
+		"f": "assets/voz/raimundo/e897435a7b6ee482.ogg",
+		"q": "raimundo",
+		"t": "dois de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/6beb15af8fb85159.ogg",
+		"q": "raimundo",
+		"t": "três de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/f94ec533736e8108.ogg",
+		"q": "raimundo",
+		"t": "quatro de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/2f9e28536150c6a0.ogg",
+		"q": "raimundo",
+		"t": "cinco de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/6e0deaf2e03b1037.ogg",
+		"q": "raimundo",
+		"t": "seis de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/8a101f331a8cd850.ogg",
+		"q": "raimundo",
+		"t": "sete de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/6b73b7831503ed81.ogg",
+		"q": "raimundo",
+		"t": "oito de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/be3e0c22f200b734.ogg",
+		"q": "raimundo",
+		"t": "nove de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/1eab5dc9e56b28e9.ogg",
+		"q": "raimundo",
+		"t": "dez de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/6836d41d2f85d2e1.ogg",
+		"q": "raimundo",
+		"t": "valete de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/c8da25beea837d3d.ogg",
+		"q": "raimundo",
+		"t": "dama de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/1c50d6fbbc2a8f1e.ogg",
+		"q": "raimundo",
+		"t": "rei de paus"
+	},
+	{
+		"f": "assets/voz/raimundo/c27ea32c09c4507b.ogg",
+		"q": "raimundo",
+		"t": "ás de paus"
+	},
+	{
+		"f": "assets/voz/tonho/cdafd6f91cd4eae3.ogg",
+		"q": "tonho",
+		"t": "Hmm... oi... quem me acordou?"
+	},
+	{
+		"f": "assets/voz/tonho/de1288a1ef6b84e0.ogg",
+		"q": "tonho",
+		"t": "Ôpa... boa noite... vou só fechar o olho de novo."
+	},
+	{
+		"f": "assets/voz/tonho/79a4b3e4fd03cd6c.ogg",
+		"q": "tonho",
+		"t": "Tô bem... a rede tá boa... o vento tá bom..."
+	},
+	{
+		"f": "assets/voz/tonho/5c2ab1eaeaf09246.ogg",
+		"q": "tonho",
+		"t": "Cansado... balançar cansa, sabia?"
+	},
+	{
+		"f": "assets/voz/tonho/b9abff8e90d4b3f4.ogg",
+		"q": "tonho",
+		"t": "Tonho... Antônio... sei lá, chama de Tonho."
+	},
+	{
+		"f": "assets/voz/tonho/d1a962ea9f729cd3.ogg",
+		"q": "tonho",
+		"t": "Me chamam de Tonho da Rede. Adivinha por quê."
+	},
+	{
+		"f": "assets/voz/tonho/be76bc263fced919.ogg",
+		"q": "tonho",
+		"t": "Sei não... uns quarenta? Perdi a conta cochilando."
+	},
+	{
+		"f": "assets/voz/tonho/9223f125709ae060.ogg",
+		"q": "tonho",
+		"t": "Do sertão... lá onde a rede é mais fresca."
+	},
+	{
+		"f": "assets/voz/tonho/a8dc721df5a4ab8a.ogg",
+		"q": "tonho",
+		"t": "Trabalho? Hmm... eu testo a qualidade das redes."
+	},
+	{
+		"f": "assets/voz/tonho/d8f8ee4ca54eb88b.ogg",
+		"q": "tonho",
+		"t": "Já trabalhei muito... semana passada... acho."
+	},
+	{
+		"f": "assets/voz/tonho/3d3f0044aaf69fd5.ogg",
+		"q": "tonho",
+		"t": "A rede é minha companheira fiel."
+	},
+	{
+		"f": "assets/voz/tonho/964a6def07ad2064.ogg",
+		"q": "tonho",
+		"t": "Quem tá na frente é você, com"
+	},
+	{
+		"f": "assets/voz/tonho/d02c4c4cde7ae762.ogg",
+		"q": "tonho",
+		"t": "zero"
+	},
+	{
+		"f": "assets/voz/tonho/fd3d8b92a58a6779.ogg",
+		"q": "tonho",
+		"t": "grãos."
+	},
+	{
+		"f": "assets/voz/tonho/01316af8da9c6b4a.ogg",
+		"q": "tonho",
+		"t": "Quem tá na frente é Chico, com"
+	},
+	{
+		"f": "assets/voz/tonho/5532d34a5189d6cb.ogg",
+		"q": "tonho",
+		"t": "Quem tá na frente é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/tonho/63c74e27ee447694.ogg",
+		"q": "tonho",
+		"t": "Quem tá na frente é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/tonho/5b97422feae7b4d7.ogg",
+		"q": "tonho",
+		"t": "Quem tá na frente é ninguém, com"
+	},
+	{
+		"f": "assets/voz/tonho/024ac66c2b979611.ogg",
+		"q": "tonho",
+		"t": "Agora quem manda é você, com"
+	},
+	{
+		"f": "assets/voz/tonho/f6b4eafd30fb5cab.ogg",
+		"q": "tonho",
+		"t": "de milho. E o pato da mesa é você."
+	},
+	{
+		"f": "assets/voz/tonho/b7db00a0ddfaa26f.ogg",
+		"q": "tonho",
+		"t": "de milho. E o pato da mesa é Chico."
+	},
+	{
+		"f": "assets/voz/tonho/918ed4fde64d40b9.ogg",
+		"q": "tonho",
+		"t": "de milho. E o pato da mesa é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/tonho/a6107a64b8661f52.ogg",
+		"q": "tonho",
+		"t": "de milho. E o pato da mesa é Raimundo."
+	},
+	{
+		"f": "assets/voz/tonho/ae8e0cbda29ecba8.ogg",
+		"q": "tonho",
+		"t": "de milho. E o pato da mesa é ninguém."
+	},
+	{
+		"f": "assets/voz/tonho/0fca4072ed201bb5.ogg",
+		"q": "tonho",
+		"t": "Agora quem manda é Chico, com"
+	},
+	{
+		"f": "assets/voz/tonho/97371e3a5f8cbc96.ogg",
+		"q": "tonho",
+		"t": "Agora quem manda é Zé Bigode, com"
+	},
+	{
+		"f": "assets/voz/tonho/38b45d2f1cb74a66.ogg",
+		"q": "tonho",
+		"t": "Agora quem manda é Raimundo, com"
+	},
+	{
+		"f": "assets/voz/tonho/54813830fe93e99f.ogg",
+		"q": "tonho",
+		"t": "Agora quem manda é ninguém, com"
+	},
+	{
+		"f": "assets/voz/tonho/7de3e7538d66f95f.ogg",
+		"q": "tonho",
+		"t": "Tu tem"
+	},
+	{
+		"f": "assets/voz/tonho/bd65ee638fb57f8b.ogg",
+		"q": "tonho",
+		"t": "grãos de milho, homem."
+	},
+	{
+		"f": "assets/voz/tonho/e62f1756233ddc0d.ogg",
+		"q": "tonho",
+		"t": "Teu monte tá com"
+	},
+	{
+		"f": "assets/voz/tonho/6097fa7d1a7cce4f.ogg",
+		"q": "tonho",
+		"t": "Eu nem tô jogando, homem... deixa eu dormir."
+	},
+	{
+		"f": "assets/voz/tonho/4fa9e5d9354c4430.ogg",
+		"q": "tonho",
+		"t": "Quem joga agora é você."
+	},
+	{
+		"f": "assets/voz/tonho/3fe01395dc3840e7.ogg",
+		"q": "tonho",
+		"t": "Quem joga agora é Chico."
+	},
+	{
+		"f": "assets/voz/tonho/c9b2a95fbf47b03e.ogg",
+		"q": "tonho",
+		"t": "Quem joga agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/tonho/eb8062e5e86cafe4.ogg",
+		"q": "tonho",
+		"t": "Quem joga agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/tonho/c7a759a63f78fdcc.ogg",
+		"q": "tonho",
+		"t": "Quem joga agora é ninguém."
+	},
+	{
+		"f": "assets/voz/tonho/977ab8e967c71a37.ogg",
+		"q": "tonho",
+		"t": "Agora é você."
+	},
+	{
+		"f": "assets/voz/tonho/ef8edd4a1e103091.ogg",
+		"q": "tonho",
+		"t": "Agora é Chico."
+	},
+	{
+		"f": "assets/voz/tonho/96c982493e593862.ogg",
+		"q": "tonho",
+		"t": "Agora é Zé Bigode."
+	},
+	{
+		"f": "assets/voz/tonho/20409337d0dfa406.ogg",
+		"q": "tonho",
+		"t": "Agora é Raimundo."
+	},
+	{
+		"f": "assets/voz/tonho/7dddedaca17f2164.ogg",
+		"q": "tonho",
+		"t": "Agora é ninguém."
+	},
+	{
+		"f": "assets/voz/tonho/b1687e9e0f4f80ff.ogg",
+		"q": "tonho",
+		"t": "Preta é uma sequência só de cartas pretas, de espadas ou de paus. Quando alguém tem preta na mão e aposta, ganha milho de todo mundo!"
+	},
+	{
+		"f": "assets/voz/tonho/f594499e3e008eda.ogg",
+		"q": "tonho",
+		"t": "Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"
+	},
+	{
+		"f": "assets/voz/tonho/a9566878bc62bf25.ogg",
+		"q": "tonho",
+		"t": "É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"
+	},
+	{
+		"f": "assets/voz/tonho/dd41c88878214a53.ogg",
+		"q": "tonho",
+		"t": "Briga não... deixa o povo dormir."
+	},
+	{
+		"f": "assets/voz/tonho/ac9ab8743245d55c.ogg",
+		"q": "tonho",
+		"t": "Obrigado... acho... o que foi que eu fiz?"
+	},
+	{
+		"f": "assets/voz/tonho/bf8637ef095be219.ogg",
+		"q": "tonho",
+		"t": "Shhh... grito não..."
+	},
+	{
+		"f": "assets/voz/tonho/6df1c884047c7b07.ogg",
+		"q": "tonho",
+		"t": "Robô cochila? Então não sou."
+	},
+	{
+		"f": "assets/voz/tonho/31e932303c068ee3.ogg",
+		"q": "tonho",
+		"t": "Sabe o que o preguiçoso falou pra rede? Nada... ele tava com preguiça de falar."
+	},
+	{
+		"f": "assets/voz/tonho/f991d4ffa103a024.ogg",
+		"q": "tonho",
+		"t": "Uma vez dormi tanto nessa rede que acordei na festa de São João... do ano seguinte."
+	},
+	{
+		"f": "assets/voz/tonho/68dbf2769c1315e1.ogg",
+		"q": "tonho",
+		"t": "Traz uma água de coco aqui pra rede, alguém..."
+	},
+	{
+		"f": "assets/voz/tonho/16cedfc1b84ed3cf.ogg",
+		"q": "tonho",
+		"t": "Comer dá sono... quer dizer, mais sono..."
+	},
+	{
+		"f": "assets/voz/tonho/b4f1a99365fe945a.ogg",
+		"q": "tonho",
+		"t": "Futebol eu assisto... de olho fechado."
+	},
+	{
+		"f": "assets/voz/tonho/ab8f4cd571653e63.ogg",
+		"q": "tonho",
+		"t": "Uma musiquinha de ninar agora ia bem..."
+	},
+	{
+		"f": "assets/voz/tonho/6dc32a62adfa4a53.ogg",
+		"q": "tonho",
+		"t": "O ventinho da rede resolve qualquer calor."
+	},
+	{
+		"f": "assets/voz/tonho/a1ff63888d251cc8.ogg",
+		"q": "tonho",
+		"t": "Tô acordado... só tô descansando os olhos."
+	},
+	{
+		"f": "assets/voz/tonho/436d0e18d4f8ceab.ogg",
+		"q": "tonho",
+		"t": "Vou jogar não... a rede tá balançando sozinha, é só empurrar o pé na parede."
+	},
+	{
+		"f": "assets/voz/tonho/2f918aeb26398d49.ogg",
+		"q": "tonho",
+		"t": "Melhor rede da cidade fica nesse bar."
+	},
+	{
+		"f": "assets/voz/tonho/2661b97e0c220f20.ogg",
+		"q": "tonho",
+		"t": "Sorte é ter uma rede boa..."
+	},
+	{
+		"f": "assets/voz/tonho/d919f895586d3081.ogg",
+		"q": "tonho",
+		"t": "Agora são"
+	},
+	{
+		"f": "assets/voz/tonho/0dd00e33b6fc67b8.ogg",
+		"q": "tonho",
+		"t": "um"
+	},
+	{
+		"f": "assets/voz/tonho/e1671797c52e15f7.ogg",
+		"q": "tonho",
+		"t": "e"
+	},
+	{
+		"f": "assets/voz/tonho/69fe1553f8c22e7b.ogg",
+		"q": "tonho",
+		"t": "Olha lá no relógio:"
+	},
+	{
+		"f": "assets/voz/tonho/40af62ca6452b11f.ogg",
+		"q": "tonho",
+		"t": "Hmm... de nada..."
+	},
+	{
+		"f": "assets/voz/tonho/3a1784bad138c83d.ogg",
+		"q": "tonho",
+		"t": "Tchau... fecha a porta devagar..."
+	},
+	{
+		"f": "assets/voz/tonho/7def8269dccd48d6.ogg",
+		"q": "tonho",
+		"t": "Hehe... zzz..."
+	},
+	{
+		"f": "assets/voz/tonho/014e6df8d3e2d25f.ogg",
+		"q": "tonho",
+		"t": "Prazer! Agora não esqueço mais teu nome."
+	},
+	{
+		"f": "assets/voz/tonho/8404a8bca28e3248.ogg",
+		"q": "tonho",
+		"t": "Nome bonito! Tá bom, vou lembrar."
+	},
+	{
+		"f": "assets/voz/tonho/a89b286f1d4b6d94.ogg",
+		"q": "tonho",
+		"t": "Hmm? Hã? O quê?"
+	},
+	{
+		"f": "assets/voz/tonho/eb77dc5d4fa13faf.ogg",
+		"q": "tonho",
+		"t": "Zzz... hum... depois tu me conta."
+	},
+	{
+		"f": "assets/voz/tonho/e11ae9f62ea4642c.ogg",
+		"q": "tonho",
+		"t": "Saindo uma cajuína geladinha! Por conta da casa."
+	},
+	{
+		"f": "assets/voz/tonho/62ead90534dc5b68.ogg",
+		"q": "tonho",
+		"t": "Boa! Uma cachacinha pra esquentar o jogo!"
+	},
+	{
+		"f": "assets/voz/tonho/a94091e52a71cc54.ogg",
+		"q": "tonho",
+		"t": "Tá bom, mas se mudar de ideia é só falar."
+	},
+	{
+		"f": "assets/voz/tonho/c0da79b479c39ce3.ogg",
+		"q": "tonho",
+		"t": "Tá bom, então vamos jogar."
+	},
+	{
+		"f": "assets/voz/tonho/c73bf2c3bc2d275d.ogg",
+		"q": "tonho",
+		"t": "Vou pedir pra Dona Socorro caprichar no tira-gosto!"
+	},
+	{
+		"f": "assets/voz/tonho/7fd305fcb969476c.ogg",
+		"q": "tonho",
+		"t": "Então depois tu prova."
+	},
+	{
+		"f": "assets/voz/tonho/c31c0887e8f9a338.ogg",
+		"q": "tonho",
+		"t": "Eu não disse nada ainda!"
+	},
+	{
+		"f": "assets/voz/tonho/20a38d0d67c7442f.ogg",
+		"q": "tonho",
+		"t": "Eu nem tô jogando, homem."
+	},
+	{
+		"f": "assets/voz/tonho/f6c9cab8bc4bdd91.ogg",
+		"q": "tonho",
+		"t": "Joga com calma e presta atenção no lixo."
+	},
+	{
+		"f": "assets/voz/tonho/79f7a1ef46d19bf3.ogg",
+		"q": "tonho",
+		"t": "Joga com calma e presta atenção no lixo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/d0c77a5d051720c8.ogg",
+		"q": "tonho",
+		"t": "três"
+	},
+	{
+		"f": "assets/voz/tonho/c023b14d96f432be.ogg",
+		"q": "tonho",
+		"t": "cartas formando jogo."
+	},
+	{
+		"f": "assets/voz/tonho/40c9cb42732eaa53.ogg",
+		"q": "tonho",
+		"t": "Começa a partida primeiro, que aí eu te ajudo."
+	},
+	{
+		"f": "assets/voz/tonho/017d098a33f0a31a.ogg",
+		"q": "tonho",
+		"t": "Começa a partida primeiro, que aí eu te ajudo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/d7f58c217cd8ec90.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/tonho/964edeaf58b9666f.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de você. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/e65324da61604b8f.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/tonho/a4c4817962ebd4a4.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Chico. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/983ccbc8f7f758ba.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/tonho/5494815b6b76447f.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Zé Bigode. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/568883508c89a81d.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/tonho/d3cf2ea004b83126.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de Raimundo. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/e2e69d05ed18fccf.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve."
+	},
+	{
+		"f": "assets/voz/tonho/2097a9c26d5a62f3.ogg",
+		"q": "tonho",
+		"t": "Agora é a vez de ninguém. Fica de olho no lixo pra ver se alguém joga carta que te serve. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/b451e86fa91533b1.ogg",
+		"q": "tonho",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four."
+	},
+	{
+		"f": "assets/voz/tonho/541bbdee2cd76522.ogg",
+		"q": "tonho",
+		"t": "Tu já bateu! Agora compra do monte e torce pra sair o four. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/1e4df0b1be41cb26.ogg",
+		"q": "tonho",
+		"t": "Eu descartava o"
+	},
+	{
+		"f": "assets/voz/tonho/49f5ee6eaf38f4b3.ogg",
+		"q": "tonho",
+		"t": "quatro de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/e470c97631a0ad7e.ogg",
+		"q": "tonho",
+		"t": "Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/9aff646f8351e6a4.ogg",
+		"q": "tonho",
+		"t": "Pega o"
+	},
+	{
+		"f": "assets/voz/tonho/96fed3a4ea07332e.ogg",
+		"q": "tonho",
+		"t": "do lixo, que ele encaixa no teu jogo."
+	},
+	{
+		"f": "assets/voz/tonho/773959254ca0b06a.ogg",
+		"q": "tonho",
+		"t": "do lixo, que ele encaixa no teu jogo. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/bc36bf9b1958e870.ogg",
+		"q": "tonho",
+		"t": "Compra do monte, que o lixo não te serve agora."
+	},
+	{
+		"f": "assets/voz/tonho/fdca1dc19f8911f4.ogg",
+		"q": "tonho",
+		"t": "Compra do monte, que o lixo não te serve agora. Tu já tem"
+	},
+	{
+		"f": "assets/voz/tonho/cdfb25b863a7124f.ogg",
+		"q": "tonho",
+		"t": "dois"
+	},
+	{
+		"f": "assets/voz/tonho/f524f42cedce18ab.ogg",
+		"q": "tonho",
+		"t": "quatro"
+	},
+	{
+		"f": "assets/voz/tonho/64e38e70efb84f92.ogg",
+		"q": "tonho",
+		"t": "cinco"
+	},
+	{
+		"f": "assets/voz/tonho/73e8e81b99c35fc5.ogg",
+		"q": "tonho",
+		"t": "seis"
+	},
+	{
+		"f": "assets/voz/tonho/a7222f153e5c1450.ogg",
+		"q": "tonho",
+		"t": "sete"
+	},
+	{
+		"f": "assets/voz/tonho/27c2c40bb6de0c0e.ogg",
+		"q": "tonho",
+		"t": "oito"
+	},
+	{
+		"f": "assets/voz/tonho/7a2f31e678b431e8.ogg",
+		"q": "tonho",
+		"t": "nove"
+	},
+	{
+		"f": "assets/voz/tonho/d9c17e41e22390f8.ogg",
+		"q": "tonho",
+		"t": "dez"
+	},
+	{
+		"f": "assets/voz/tonho/0a077f7a16c69ecf.ogg",
+		"q": "tonho",
+		"t": "onze"
+	},
+	{
+		"f": "assets/voz/tonho/d3dca8023415f4a0.ogg",
+		"q": "tonho",
+		"t": "doze"
+	},
+	{
+		"f": "assets/voz/tonho/5f6a51f4dcbb0aab.ogg",
+		"q": "tonho",
+		"t": "treze"
+	},
+	{
+		"f": "assets/voz/tonho/6cf540e97bb9c79b.ogg",
+		"q": "tonho",
+		"t": "quatorze"
+	},
+	{
+		"f": "assets/voz/tonho/c5614809ec8efc8b.ogg",
+		"q": "tonho",
+		"t": "quinze"
+	},
+	{
+		"f": "assets/voz/tonho/7a677f4fef4ffad8.ogg",
+		"q": "tonho",
+		"t": "dezesseis"
+	},
+	{
+		"f": "assets/voz/tonho/595527f01c7d1998.ogg",
+		"q": "tonho",
+		"t": "dezessete"
+	},
+	{
+		"f": "assets/voz/tonho/c29197faa36642f7.ogg",
+		"q": "tonho",
+		"t": "dezoito"
+	},
+	{
+		"f": "assets/voz/tonho/12a20b8eb382811a.ogg",
+		"q": "tonho",
+		"t": "dezenove"
+	},
+	{
+		"f": "assets/voz/tonho/7a40eb4d2a88c61b.ogg",
+		"q": "tonho",
+		"t": "vinte"
+	},
+	{
+		"f": "assets/voz/tonho/c7d1ff9e12afe34c.ogg",
+		"q": "tonho",
+		"t": "vinte e um"
+	},
+	{
+		"f": "assets/voz/tonho/a5d06d4c1443cf6f.ogg",
+		"q": "tonho",
+		"t": "vinte e dois"
+	},
+	{
+		"f": "assets/voz/tonho/9b88a9ba2a825c0f.ogg",
+		"q": "tonho",
+		"t": "vinte e três"
+	},
+	{
+		"f": "assets/voz/tonho/9ee893486729fafd.ogg",
+		"q": "tonho",
+		"t": "vinte e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/3be0186c97506726.ogg",
+		"q": "tonho",
+		"t": "vinte e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/3651ec0f349f2691.ogg",
+		"q": "tonho",
+		"t": "vinte e seis"
+	},
+	{
+		"f": "assets/voz/tonho/e3ae093c345bce55.ogg",
+		"q": "tonho",
+		"t": "vinte e sete"
+	},
+	{
+		"f": "assets/voz/tonho/eb07532071819c9a.ogg",
+		"q": "tonho",
+		"t": "vinte e oito"
+	},
+	{
+		"f": "assets/voz/tonho/65dd598141af12ae.ogg",
+		"q": "tonho",
+		"t": "vinte e nove"
+	},
+	{
+		"f": "assets/voz/tonho/64860788b87d9967.ogg",
+		"q": "tonho",
+		"t": "trinta"
+	},
+	{
+		"f": "assets/voz/tonho/5c165edb3a8a07c1.ogg",
+		"q": "tonho",
+		"t": "trinta e um"
+	},
+	{
+		"f": "assets/voz/tonho/cd6893c7f4bacd36.ogg",
+		"q": "tonho",
+		"t": "trinta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/4693d41a86fac92e.ogg",
+		"q": "tonho",
+		"t": "trinta e três"
+	},
+	{
+		"f": "assets/voz/tonho/ea0e9ade40dca4a5.ogg",
+		"q": "tonho",
+		"t": "trinta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/5624183f48df31fe.ogg",
+		"q": "tonho",
+		"t": "trinta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/e2077a7615c98a2f.ogg",
+		"q": "tonho",
+		"t": "trinta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/1c0dd47bfa835711.ogg",
+		"q": "tonho",
+		"t": "trinta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/e74e142d2580fe16.ogg",
+		"q": "tonho",
+		"t": "trinta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/dd47cf2842150a02.ogg",
+		"q": "tonho",
+		"t": "trinta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/7b8c6a00a6e09983.ogg",
+		"q": "tonho",
+		"t": "quarenta"
+	},
+	{
+		"f": "assets/voz/tonho/334697ac8145b55d.ogg",
+		"q": "tonho",
+		"t": "quarenta e um"
+	},
+	{
+		"f": "assets/voz/tonho/5b6c24f4503f6b19.ogg",
+		"q": "tonho",
+		"t": "quarenta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/3f1109906321d9e5.ogg",
+		"q": "tonho",
+		"t": "quarenta e três"
+	},
+	{
+		"f": "assets/voz/tonho/49744b6a88ce8175.ogg",
+		"q": "tonho",
+		"t": "quarenta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/a7701fb1912fc4f3.ogg",
+		"q": "tonho",
+		"t": "quarenta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/d8287b012ebfbc31.ogg",
+		"q": "tonho",
+		"t": "quarenta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/810a8efe070aaf79.ogg",
+		"q": "tonho",
+		"t": "quarenta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/47ab3b60ee9817ae.ogg",
+		"q": "tonho",
+		"t": "quarenta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/4ce4afaa44c05eb4.ogg",
+		"q": "tonho",
+		"t": "quarenta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/208fddc32a23601f.ogg",
+		"q": "tonho",
+		"t": "cinquenta"
+	},
+	{
+		"f": "assets/voz/tonho/437823576326f708.ogg",
+		"q": "tonho",
+		"t": "cinquenta e um"
+	},
+	{
+		"f": "assets/voz/tonho/6b55b47ec0673ed1.ogg",
+		"q": "tonho",
+		"t": "cinquenta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/d7222444c5497dff.ogg",
+		"q": "tonho",
+		"t": "cinquenta e três"
+	},
+	{
+		"f": "assets/voz/tonho/9947d126098cf41f.ogg",
+		"q": "tonho",
+		"t": "cinquenta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/7f7f72743e2ac4d8.ogg",
+		"q": "tonho",
+		"t": "cinquenta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/cbb4bddf668d9a1c.ogg",
+		"q": "tonho",
+		"t": "cinquenta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/6acb706d85d73bde.ogg",
+		"q": "tonho",
+		"t": "cinquenta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/ee7407e086e55cbf.ogg",
+		"q": "tonho",
+		"t": "cinquenta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/de8a1071068936e6.ogg",
+		"q": "tonho",
+		"t": "cinquenta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/79d0d389c3f9cc7e.ogg",
+		"q": "tonho",
+		"t": "sessenta"
+	},
+	{
+		"f": "assets/voz/tonho/29403c11e990d153.ogg",
+		"q": "tonho",
+		"t": "sessenta e um"
+	},
+	{
+		"f": "assets/voz/tonho/a88df0bca54d5d63.ogg",
+		"q": "tonho",
+		"t": "sessenta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/1f0f20fc9ea2e738.ogg",
+		"q": "tonho",
+		"t": "sessenta e três"
+	},
+	{
+		"f": "assets/voz/tonho/98427449eee5a758.ogg",
+		"q": "tonho",
+		"t": "sessenta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/ae1ef02f903e68e6.ogg",
+		"q": "tonho",
+		"t": "sessenta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/eda8e5d3b612aabd.ogg",
+		"q": "tonho",
+		"t": "sessenta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/3d6ecd0e33605fe3.ogg",
+		"q": "tonho",
+		"t": "sessenta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/1e5a2cb7b3646102.ogg",
+		"q": "tonho",
+		"t": "sessenta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/c2a033312b187988.ogg",
+		"q": "tonho",
+		"t": "sessenta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/bb697af28dc7c852.ogg",
+		"q": "tonho",
+		"t": "setenta"
+	},
+	{
+		"f": "assets/voz/tonho/8c567e5246a2feb4.ogg",
+		"q": "tonho",
+		"t": "setenta e um"
+	},
+	{
+		"f": "assets/voz/tonho/b850410e61308904.ogg",
+		"q": "tonho",
+		"t": "setenta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/02216929a721d0d7.ogg",
+		"q": "tonho",
+		"t": "setenta e três"
+	},
+	{
+		"f": "assets/voz/tonho/1207f0fd89034335.ogg",
+		"q": "tonho",
+		"t": "setenta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/b9a87e46445ce191.ogg",
+		"q": "tonho",
+		"t": "setenta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/be35f78a72413bbe.ogg",
+		"q": "tonho",
+		"t": "setenta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/2eab08bf8fb29e9a.ogg",
+		"q": "tonho",
+		"t": "setenta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/d105d4feea9cb3f7.ogg",
+		"q": "tonho",
+		"t": "setenta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/1e4db59b6218ac0b.ogg",
+		"q": "tonho",
+		"t": "setenta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/3a9cffe54fb17ce0.ogg",
+		"q": "tonho",
+		"t": "oitenta"
+	},
+	{
+		"f": "assets/voz/tonho/19b62c3a141be282.ogg",
+		"q": "tonho",
+		"t": "oitenta e um"
+	},
+	{
+		"f": "assets/voz/tonho/9fa634714f85bd43.ogg",
+		"q": "tonho",
+		"t": "oitenta e dois"
+	},
+	{
+		"f": "assets/voz/tonho/85a4aae88145164d.ogg",
+		"q": "tonho",
+		"t": "oitenta e três"
+	},
+	{
+		"f": "assets/voz/tonho/5883c611f9c0976d.ogg",
+		"q": "tonho",
+		"t": "oitenta e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/26dabb80eaf14dfc.ogg",
+		"q": "tonho",
+		"t": "oitenta e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/85a78ed846e2b63e.ogg",
+		"q": "tonho",
+		"t": "oitenta e seis"
+	},
+	{
+		"f": "assets/voz/tonho/47884fff855cbe20.ogg",
+		"q": "tonho",
+		"t": "oitenta e sete"
+	},
+	{
+		"f": "assets/voz/tonho/9c3a71d1101cb5fe.ogg",
+		"q": "tonho",
+		"t": "oitenta e oito"
+	},
+	{
+		"f": "assets/voz/tonho/ddfb99dec68164bb.ogg",
+		"q": "tonho",
+		"t": "oitenta e nove"
+	},
+	{
+		"f": "assets/voz/tonho/f0b197c37084f90e.ogg",
+		"q": "tonho",
+		"t": "noventa"
+	},
+	{
+		"f": "assets/voz/tonho/fc1a8836d740cc09.ogg",
+		"q": "tonho",
+		"t": "noventa e um"
+	},
+	{
+		"f": "assets/voz/tonho/cc0645513e58e7d3.ogg",
+		"q": "tonho",
+		"t": "noventa e dois"
+	},
+	{
+		"f": "assets/voz/tonho/069b639697ae626c.ogg",
+		"q": "tonho",
+		"t": "noventa e três"
+	},
+	{
+		"f": "assets/voz/tonho/32d92e70a311023e.ogg",
+		"q": "tonho",
+		"t": "noventa e quatro"
+	},
+	{
+		"f": "assets/voz/tonho/da6d6af0f5e75429.ogg",
+		"q": "tonho",
+		"t": "noventa e cinco"
+	},
+	{
+		"f": "assets/voz/tonho/a200046b9d31bd8b.ogg",
+		"q": "tonho",
+		"t": "noventa e seis"
+	},
+	{
+		"f": "assets/voz/tonho/5568323be9547195.ogg",
+		"q": "tonho",
+		"t": "noventa e sete"
+	},
+	{
+		"f": "assets/voz/tonho/24d7dcdf145e559e.ogg",
+		"q": "tonho",
+		"t": "noventa e oito"
+	},
+	{
+		"f": "assets/voz/tonho/5109d480cafb6995.ogg",
+		"q": "tonho",
+		"t": "noventa e nove"
+	},
+	{
+		"f": "assets/voz/tonho/d46a7647d73ec84e.ogg",
+		"q": "tonho",
+		"t": "cento"
+	},
+	{
+		"f": "assets/voz/tonho/4c6fcc082c58691b.ogg",
+		"q": "tonho",
+		"t": "duzentos"
+	},
+	{
+		"f": "assets/voz/tonho/2ed182bfc71c82cb.ogg",
+		"q": "tonho",
+		"t": "trezentos"
+	},
+	{
+		"f": "assets/voz/tonho/1f977d6c9103d1f0.ogg",
+		"q": "tonho",
+		"t": "quatrocentos"
+	},
+	{
+		"f": "assets/voz/tonho/031f8a222f48c5d7.ogg",
+		"q": "tonho",
+		"t": "quinhentos"
+	},
+	{
+		"f": "assets/voz/tonho/d4cba309f5161c89.ogg",
+		"q": "tonho",
+		"t": "seiscentos"
+	},
+	{
+		"f": "assets/voz/tonho/369cddece21cfcf9.ogg",
+		"q": "tonho",
+		"t": "setecentos"
+	},
+	{
+		"f": "assets/voz/tonho/6775f72d39e273e9.ogg",
+		"q": "tonho",
+		"t": "oitocentos"
+	},
+	{
+		"f": "assets/voz/tonho/900e6de71a75123e.ogg",
+		"q": "tonho",
+		"t": "novecentos"
+	},
+	{
+		"f": "assets/voz/tonho/67e34ed173dcf2b5.ogg",
+		"q": "tonho",
+		"t": "cem"
+	},
+	{
+		"f": "assets/voz/tonho/da937a066b0348bf.ogg",
+		"q": "tonho",
+		"t": "mil"
+	},
+	{
+		"f": "assets/voz/tonho/496240bf90dc15c4.ogg",
+		"q": "tonho",
+		"t": "dois de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/f00c3ee52eeea51d.ogg",
+		"q": "tonho",
+		"t": "três de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/a83c6d7166761eca.ogg",
+		"q": "tonho",
+		"t": "cinco de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/ddb1eb276b7f8341.ogg",
+		"q": "tonho",
+		"t": "seis de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/1c0df341d6b5e8b5.ogg",
+		"q": "tonho",
+		"t": "sete de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/7f8101108f2cd862.ogg",
+		"q": "tonho",
+		"t": "oito de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/acb26eb48c214223.ogg",
+		"q": "tonho",
+		"t": "nove de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/918a7aa9efaaf076.ogg",
+		"q": "tonho",
+		"t": "dez de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/d45d0df8cca60786.ogg",
+		"q": "tonho",
+		"t": "valete de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/02945ee72c9a08f9.ogg",
+		"q": "tonho",
+		"t": "dama de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/8773cbf8d0145a77.ogg",
+		"q": "tonho",
+		"t": "rei de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/a67ed6cfcb9f32be.ogg",
+		"q": "tonho",
+		"t": "ás de espadas"
+	},
+	{
+		"f": "assets/voz/tonho/075330d1aa2a0349.ogg",
+		"q": "tonho",
+		"t": "dois de copas"
+	},
+	{
+		"f": "assets/voz/tonho/714022c3d4849b29.ogg",
+		"q": "tonho",
+		"t": "três de copas"
+	},
+	{
+		"f": "assets/voz/tonho/a86c46756c4dba05.ogg",
+		"q": "tonho",
+		"t": "quatro de copas"
+	},
+	{
+		"f": "assets/voz/tonho/79ffddf888219bd7.ogg",
+		"q": "tonho",
+		"t": "cinco de copas"
+	},
+	{
+		"f": "assets/voz/tonho/2f9cd4fd8d94af97.ogg",
+		"q": "tonho",
+		"t": "seis de copas"
+	},
+	{
+		"f": "assets/voz/tonho/982cd5c7603eccd8.ogg",
+		"q": "tonho",
+		"t": "sete de copas"
+	},
+	{
+		"f": "assets/voz/tonho/21d18c981ac08349.ogg",
+		"q": "tonho",
+		"t": "oito de copas"
+	},
+	{
+		"f": "assets/voz/tonho/db0d27b22497acd4.ogg",
+		"q": "tonho",
+		"t": "nove de copas"
+	},
+	{
+		"f": "assets/voz/tonho/9a7e3c666507a3e0.ogg",
+		"q": "tonho",
+		"t": "dez de copas"
+	},
+	{
+		"f": "assets/voz/tonho/67ba645d378f3369.ogg",
+		"q": "tonho",
+		"t": "valete de copas"
+	},
+	{
+		"f": "assets/voz/tonho/8db4348c77061c89.ogg",
+		"q": "tonho",
+		"t": "dama de copas"
+	},
+	{
+		"f": "assets/voz/tonho/8bc2b2c8aeee5f6d.ogg",
+		"q": "tonho",
+		"t": "rei de copas"
+	},
+	{
+		"f": "assets/voz/tonho/7d90634af3df9272.ogg",
+		"q": "tonho",
+		"t": "ás de copas"
+	},
+	{
+		"f": "assets/voz/tonho/40a5cf4220aaab0a.ogg",
+		"q": "tonho",
+		"t": "dois de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/4dfe51345e47c499.ogg",
+		"q": "tonho",
+		"t": "três de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/78181fc73a13b288.ogg",
+		"q": "tonho",
+		"t": "quatro de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/9861d1b111842c26.ogg",
+		"q": "tonho",
+		"t": "cinco de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/12f7448a34d06a2c.ogg",
+		"q": "tonho",
+		"t": "seis de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/cde2e861bd239b3a.ogg",
+		"q": "tonho",
+		"t": "sete de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/7fae9885e621f3af.ogg",
+		"q": "tonho",
+		"t": "oito de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/3c984b2fb0f3ebf9.ogg",
+		"q": "tonho",
+		"t": "nove de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/b379474732e91964.ogg",
+		"q": "tonho",
+		"t": "dez de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/8757bd1c46949f2b.ogg",
+		"q": "tonho",
+		"t": "valete de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/63962b925305794c.ogg",
+		"q": "tonho",
+		"t": "dama de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/ae9fe039126f0b9f.ogg",
+		"q": "tonho",
+		"t": "rei de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/5b7edc5d764268c1.ogg",
+		"q": "tonho",
+		"t": "ás de ouros"
+	},
+	{
+		"f": "assets/voz/tonho/e897435a7b6ee482.ogg",
+		"q": "tonho",
+		"t": "dois de paus"
+	},
+	{
+		"f": "assets/voz/tonho/6beb15af8fb85159.ogg",
+		"q": "tonho",
+		"t": "três de paus"
+	},
+	{
+		"f": "assets/voz/tonho/f94ec533736e8108.ogg",
+		"q": "tonho",
+		"t": "quatro de paus"
+	},
+	{
+		"f": "assets/voz/tonho/2f9e28536150c6a0.ogg",
+		"q": "tonho",
+		"t": "cinco de paus"
+	},
+	{
+		"f": "assets/voz/tonho/6e0deaf2e03b1037.ogg",
+		"q": "tonho",
+		"t": "seis de paus"
+	},
+	{
+		"f": "assets/voz/tonho/8a101f331a8cd850.ogg",
+		"q": "tonho",
+		"t": "sete de paus"
+	},
+	{
+		"f": "assets/voz/tonho/6b73b7831503ed81.ogg",
+		"q": "tonho",
+		"t": "oito de paus"
+	},
+	{
+		"f": "assets/voz/tonho/be3e0c22f200b734.ogg",
+		"q": "tonho",
+		"t": "nove de paus"
+	},
+	{
+		"f": "assets/voz/tonho/1eab5dc9e56b28e9.ogg",
+		"q": "tonho",
+		"t": "dez de paus"
+	},
+	{
+		"f": "assets/voz/tonho/6836d41d2f85d2e1.ogg",
+		"q": "tonho",
+		"t": "valete de paus"
+	},
+	{
+		"f": "assets/voz/tonho/c8da25beea837d3d.ogg",
+		"q": "tonho",
+		"t": "dama de paus"
+	},
+	{
+		"f": "assets/voz/tonho/1c50d6fbbc2a8f1e.ogg",
+		"q": "tonho",
+		"t": "rei de paus"
+	},
+	{
+		"f": "assets/voz/tonho/c27ea32c09c4507b.ogg",
+		"q": "tonho",
+		"t": "ás de paus"
+	}
+]

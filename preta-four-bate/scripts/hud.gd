@@ -72,7 +72,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Online no Wi-Fi:[/b] em Começar Partida, escolha Online. Um celular abre a mesa (pública, que aparece pra quem está no mesmo Wi-Fi, ou privada, com código de 5 números) e os outros entram. Lugar vazio é robô. Quem abriu a mesa é o anfitrião: ele começa a partida e as próximas rodadas. Toque em FALAR pra mandar uma frase pra mesa.
 
-[b]Conversar com a mesa:[/b] toque no microfone (botão vermelho à esquerda) e fale. Chico, Zé Bigode, Raimundo e o Tonho da rede respondem em voz alta. Chame pelo nome ("Chico, conta uma piada") ou olhe pra pessoa. Dá pra pedir dica ("qual carta eu descarto?"), perguntar quem está ganhando, de quem é a vez, as regras da preta e do four, pedir causo, piada, falar de futebol, forró, comida... Também dá pra digitar no botão ⌨. Usa o reconhecimento de voz e o leitor de texto do próprio celular, de graça. Em Configurações dá pra desligar a voz deles.
+[b]Conversar com a mesa:[/b] toque uma vez no microfone (botão vermelho à esquerda) pra ligar a conversa e é só falar, sem apertar mais nada. Quando você termina a frase, Chico, Zé Bigode, Raimundo ou o Tonho da rede respondem em voz alta, e o microfone volta a ouvir sozinho. Toque de novo pra desligar. Chame pelo nome ("Chico, conta uma piada") ou olhe pra pessoa. Dá pra pedir dica ("qual carta eu descarto?"), perguntar quem está ganhando, de quem é a vez, as regras da preta e do four, pedir causo, piada, falar de futebol, forró, comida... Também dá pra digitar no botão ⌨. As vozes já vêm no jogo (funcionam sem internet); pra te ouvir, o celular usa o reconhecimento de voz dele. Em Configurações dá pra ligar as legendas ou desligar a voz deles.
 
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
@@ -998,7 +998,8 @@ func _enviar_texto() -> void:
 
 
 ## Microfone ligado: o botão fica vermelho e pulsa com a voz.
-func mic_estado(ligado: bool, nivel := 0.0, texto := "") -> void:
+## Microfone: vermelho pulsando enquanto ouve; laranja quando o pessoal está falando.
+func mic_estado(ligado: bool, nivel := 0.0, _texto := "") -> void:
 	var b: Button = buttons["mic"]
 	if ligado != _mic_ativo:
 		_mic_ativo = ligado
@@ -1007,8 +1008,6 @@ func mic_estado(ligado: bool, nivel := 0.0, texto := "") -> void:
 			(b.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(32)
 	b.pivot_offset = b.size * 0.5
 	b.scale = Vector2.ONE * (1.0 + 0.25 * clampf(nivel, 0.0, 1.0)) if ligado else Vector2.ONE
-	if ligado:
-		mostrar_legenda(("Ouvindo: " + texto) if texto != "" else "Ouvindo... fala com a mesa")
 
 
 func mostrar_legenda(t: String, segundos := 0.0) -> void:

@@ -25,6 +25,7 @@ var bot_rapido := false
 var vibrar := true
 var tela_acesa := true
 var sons := true
+var legendas := false  # balão com o texto da conversa
 var voz_personagens := true  # os personagens falam em voz alta (leitor de voz do celular)
 var graficos_bonitos := not OS.has_feature("mobile")  # celular: leve (sem sombra e sem MSAA) pra não dar tela preta
 
@@ -57,6 +58,7 @@ static func carregar() -> Perfil:
 		p.tela_acesa = cfg.get_value("config", "tela_acesa", true)
 		p.sons = cfg.get_value("config", "sons", true)
 		p.voz_personagens = cfg.get_value("config", "voz_personagens", true)
+		p.legendas = cfg.get_value("config", "legendas", false)
 		p.graficos_bonitos = cfg.get_value("config", "graficos_bonitos2", p.graficos_bonitos)
 	if p.id == "":
 		p.id = novo_id()
@@ -87,6 +89,7 @@ func salvar() -> void:
 	cfg.set_value("config", "tela_acesa", tela_acesa)
 	cfg.set_value("config", "sons", sons)
 	cfg.set_value("config", "voz_personagens", voz_personagens)
+	cfg.set_value("config", "legendas", legendas)
 	cfg.set_value("config", "graficos_bonitos2", graficos_bonitos)
 	cfg.save(PATH)
 

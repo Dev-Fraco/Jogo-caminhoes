@@ -144,3 +144,14 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
   - **falar**: o leitor de texto do celular (`scripts/voz.gd`), com tom e ritmo diferentes pra cada personagem.
 - Os robôs também comentam sozinhos no fim da rodada e na caça ao four.
 - Exportar o APK agora é pelo `android_voz/exportar.sh` (exporta pelo Godot, embute o dex e as `<queries>` do Android 11+ no manifesto, alinha e assina).
+
+## v2.5 — Vozes neurais e conversa contínua
+
+- **Conversa contínua**: toque uma vez no microfone e é só falar. Quando você termina, o pessoal responde e o microfone volta a ouvir sozinho (toque de novo pra desligar). O "bip" do reconhecimento é silenciado enquanto a conversa está ligada.
+- **Sem legenda**: por padrão não aparece texto nenhum, só a voz e a boca mexendo (dá pra ligar em Configurações > Legendas da conversa).
+- **Vozes neurais grátis (Piper, pt_BR)**, gravadas dentro do jogo (`assets/voz/`, funcionam sem internet), uma pra cada personagem: Chico (faber), Zé Bigode (cadu, mais grave e devagar), Raimundo (jeff, mais rápido) e Tonho (edresson, arrastado). A voz sai da cadeira de quem fala, com um eco curto de bar.
+  - Números e cartas são emendados de pedaços gravados ("duzentos" + "e" + "oitenta e nove").
+  - O nome do jogador não dá pra gravar antes: na fala, cada um te chama do seu jeito ("macho", "meu filho", "rapaz", "homem"). Só a resposta de "qual é o meu nome?" usa a voz do celular.
+- Pra regravar as vozes depois de mudar as falas em `scripts/conversa.gd`:
+  1. `godot --headless -s tools/vozes/gerar_falas.gd` (lista as falas em `tools/vozes/manifesto.json`);
+  2. `python3 tools/vozes/sintetizar.py PASTA_DOS_MODELOS` (gera só o que mudou; precisa de `pip install piper-tts soundfile scipy` e das vozes `pt_BR-faber-medium`, `pt_BR-cadu-medium`, `pt_BR-jeff-medium` e `pt_BR-edresson-low` do rhasspy/piper-voices).

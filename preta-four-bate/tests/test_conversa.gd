@@ -52,14 +52,41 @@ func _process(_d: float) -> bool:
 			for x in r:
 				if str(x.texto).find("{") >= 0:
 					ok = false
+			for x in r:
+				if (x.partes as Array).is_empty():
+					print("     (sem áudio gravado: voz do celular) ", x.texto)
+				elif game.voz._clipes(x.quem, x.partes).is_empty():
+					ok = false
+					print("     FALTA ÁUDIO: ", x.quem, " ", x.partes)
 			if not ok:
 				falhas += 1
 			print("%s [%s] %s" % ["OK " if ok else "XX ", it.nome, par[0]])
 			for x in r:
 				print("     %s: %s" % [x.quem, x.texto])
+		# cobertura: muitas respostas e comentários, com números e cartas variados
+		var faltas := 0
+		var ctx: Dictionary = game._contexto_conversa()
+		for i in 400:
+			ctx.meu_milho = randi() % 3000
+			ctx.lider_milho = randi() % 1200
+			ctx.horas = "%d:%d" % [randi() % 24, randi() % 60]
+			ctx.dica = Conversa.montar_dica(["descartar", "lixo", "monte", "espera", "bateu", "menu"][i % 6], "Raimundo", randi() % 52, [0, 3, 6][i % 3])
+			var fr: String = FRASES[i % FRASES.size()][0]
+			for x in game.conversa.responder(fr, ctx):
+				if not (x.partes as Array).is_empty() and game.voz._clipes(x.quem, x.partes).is_empty():
+					faltas += 1
+					print("     FALTA: ", x.quem, " ", x.partes)
+			for ev in ["ganhei", "perdi", "voce_ganhou", "caca"]:
+				for q in ["chico", "ze", "raimundo"]:
+					var c: Dictionary = game.conversa.comentario(ev, q, ctx)
+					if not c.is_empty() and game.voz._clipes(q, c.partes).is_empty():
+						faltas += 1
+		print("faltas de áudio: ", faltas)
+		falhas += faltas
+		print("     ", Conversa.numero_palavras(289), Conversa.numero_palavras(1005), Conversa.numero_palavras(2340), Conversa.numero_palavras(100))
 		# sim/não depois de oferta
 		var r1: Array = game.conversa.responder("Chico, tem cachaça?", game._contexto_conversa())
-		print("     ", r1)
+		print("     ", r1.map(func(x): return x.texto))
 		print("     sim -> ", game.conversa.responder("quero sim", game._contexto_conversa()))
 		# fluxo completo pela tela (balão + fala sem leitor de voz)
 		game._ouvir_frase("Chico, conta uma piada")
