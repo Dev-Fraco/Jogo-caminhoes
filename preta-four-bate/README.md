@@ -120,3 +120,9 @@ ponto de acesso do celular de alguém).
   ignorar, o material é trocado pelo atlas no código.
 - `tests/` — `godot --headless --path . -s tests/test_rules.gd` (regras) e `-s tests/test_autoplay.gd`
   (partida automática só com robôs).
+
+## Cenário realista (v2.0)
+O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (sem texturas baixadas):
+- `piso` (lajota de barro com rejunte e desgaste), `parede` (reboco caiado com barra pintada descascando, umidade e fuligem), `telha` (telha-canal vista por baixo), `madeira` (veio, tábuas, verniz gasto: mesa, cadeiras, balcão, porta e janela);
+- `vidro` (garrafas e copo), `ceu` (noite do sertão com lua, serra e mandacaru vista pela janela), `cone_luz` (facho da lâmpada) e poeira no ar, `sombra` (sombra de contato dos móveis), `monte` (bordas das cartas empilhadas);
+- pós-processamento: `pos` (vinheta e grão, sempre) e `cor` (correção de cor, só em Gráficos BONITO).

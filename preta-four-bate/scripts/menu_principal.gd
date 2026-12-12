@@ -19,7 +19,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "1.9"
+const VERSAO := "2.0"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,

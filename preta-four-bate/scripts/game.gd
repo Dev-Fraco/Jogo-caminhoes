@@ -140,6 +140,8 @@ func aplicar_graficos() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_2X if bonito else Viewport.MSAA_DISABLED
 	if lamp_luz:
 		lamp_luz.shadow_enabled = bonito
+	if pos_cor:
+		pos_cor.visible = bonito
 
 
 func _notification(what: int) -> void:
@@ -394,108 +396,356 @@ func _cyl(top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material, par
 	return mi
 
 
+const SH := "res://assets/shaders/"
+var pos_cor: ColorRect
+
+
+func _sh(nome: String, params := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(SH + nome + ".gdshader")
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	return m
+
+
+func _madeira(eixo: int, tabua := 0.0, semente := 0.0, clara := Color(0.52, 0.32, 0.17),
+		escura := Color(0.26, 0.14, 0.06), verniz := 0.4) -> ShaderMaterial:
+	return _sh("madeira", {"eixo": eixo, "tabua": tabua, "semente": semente,
+		"cor_clara": clara, "cor_escura": escura, "verniz": verniz})
+
+
+## Sombra de contato no chão (os móveis "assentam" no piso mesmo sem sombra de verdade).
+func _sombra_chao(pos: Vector3, tam: Vector2, forca := 0.6, quadrada := false, yaw := 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = tam
+	mi.mesh = pm
+	mi.material_override = _sh("sombra", {"forca": forca, "quadrada": quadrada})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3(0, 0.003, 0)
+	mi.rotation.y = yaw
+	add_child(mi)
+
+
+func _quad(size: Vector2, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	add_child(mi)
+	return mi
+
+
 func _build_world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.05, 0.04, 0.03)
+	env.background_color = Color(0.02, 0.02, 0.03)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.45, 0.36)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.46, 0.38, 0.31)
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.10, 0.075, 0.05)
+	env.fog_density = 0.045
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	# Lâmpada pendurada em cima da mesa
+	# ---- Luz: lâmpada incandescente com prato de ágata em cima da mesa
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, 1.5, 0)
-	lamp.light_color = Color(1.0, 0.86, 0.62)
-	lamp.light_energy = 1.35
-	lamp.omni_range = 5.0
-	lamp.omni_attenuation = 0.8
+	lamp.position = Vector3(0, 1.47, 0)
+	lamp.light_color = Color(1.0, 0.82, 0.56)
+	lamp.light_energy = 1.55
+	lamp.omni_range = 5.5
+	lamp.omni_attenuation = 1.0
 	lamp.shadow_enabled = false  # ligada em aplicar_graficos() se o aparelho aguenta
 	lamp_luz = lamp
 	add_child(lamp)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 2.2, -2.8)
-	fill.light_color = Color(1.0, 0.75, 0.5)
-	fill.light_energy = 1.2
-	fill.omni_range = 4.0
-	add_child(fill)
-	_cyl(0.004, 0.004, 1.2, Vector3(0, 2.2, 0), _mat(Color(0.05, 0.05, 0.05)))
-	_cyl(0.05, 0.2, 0.14, Vector3(0, 1.6, 0), _mat(Color(0.12, 0.35, 0.2), 0.4, 0.5))
+	# lâmpada do balcão
+	var bar := OmniLight3D.new()
+	bar.position = Vector3(0.3, 2.25, -3.0)
+	bar.light_color = Color(1.0, 0.72, 0.42)
+	bar.light_energy = 0.55
+	bar.omni_range = 3.2
+	add_child(bar)
+	# luar entrando pela janela
+	var lua := OmniLight3D.new()
+	lua.position = Vector3(-2.7, 1.6, -3.5)
+	lua.light_color = Color(0.45, 0.55, 0.9)
+	lua.light_energy = 0.35
+	lua.omni_range = 2.2
+	add_child(lua)
+
+	var fio := _mat(Color(0.04, 0.04, 0.04), 0.6)
+	_cyl(0.003, 0.003, 1.25, Vector3(0, 2.22, 0), fio)
+	var prato := _mat(Color(0.10, 0.27, 0.18), 0.25, 0.2)
+	var prato_m := _cyl(0.025, 0.21, 0.1, Vector3(0, 1.585, 0), prato)
+	(prato_m.mesh as CylinderMesh).cap_bottom = false
+	var dentro := _mat(Color(0.95, 0.93, 0.86), 0.3)
+	dentro.cull_mode = BaseMaterial3D.CULL_FRONT
+	dentro.emission_enabled = true
+	dentro.emission = Color(1.0, 0.85, 0.6)
+	dentro.emission_energy_multiplier = 0.6
+	var dm := _cyl(0.024, 0.205, 0.098, Vector3(0, 1.585, 0), dentro)
+	(dm.mesh as CylinderMesh).cap_bottom = false
+	(dm.mesh as CylinderMesh).cap_top = false
+	_cyl(0.02, 0.02, 0.04, Vector3(0, 1.545, 0), _mat(Color(0.15, 0.12, 0.08), 0.4, 0.6))
 	var bulb_mat := _mat(Color(1, 0.95, 0.8))
 	bulb_mat.emission_enabled = true
-	bulb_mat.emission = Color(1, 0.9, 0.6)
-	bulb_mat.emission_energy_multiplier = 3.0
-	var bulb := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.035
-	sm.height = 0.07
-	bulb.mesh = sm
-	bulb.material_override = bulb_mat
-	bulb.position = Vector3(0, 1.52, 0)
-	add_child(bulb)
+	bulb_mat.emission = Color(1, 0.88, 0.6)
+	bulb_mat.emission_energy_multiplier = 4.0
+	for b in [[Vector3(0, 1.505, 0), 0.03], [Vector3(0.3, 2.3, -3.0), 0.025]]:
+		var bulb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = b[1]
+		sm.height = b[1] * 2.4
+		bulb.mesh = sm
+		bulb.material_override = bulb_mat
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bulb.position = b[0]
+		add_child(bulb)
+	_cyl(0.003, 0.003, 0.5, Vector3(0.3, 2.58, -3.0), fio)
+	# facho de luz e poeira no ar
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.17
+	cm.bottom_radius = 0.62
+	cm.height = 0.66
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cm.radial_segments = 32
+	cone.mesh = cm
+	cone.material_override = _sh("cone_luz", {"altura": 0.66})
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cone.position = Vector3(0, 1.21, 0)
+	add_child(cone)
+	_poeira()
 
-	# Salão do bar: piso de lajota, paredes com azulejo verde embaixo
-	var floor_mat := _tri_mat(_tile_tex(Color(0.55, 0.22, 0.14), Color(0.48, 0.18, 0.11), false), 1.0, 0.8)
-	_box(Vector3(8, 0.02, 8), Vector3(0, -0.01, 0), floor_mat)
-	var tile_mat := _tri_mat(_tile_tex(Color(0.35, 0.6, 0.5), Color(0.85, 0.88, 0.85), true), 3.0, 0.3)
-	var paint := _mat(Color(0.86, 0.8, 0.62), 0.9)
-	for w in [[Vector3(8, 0, 0.1), Vector3(0, 0, -4)], [Vector3(8, 0, 0.1), Vector3(0, 0, 4)],
-			[Vector3(0.1, 0, 8), Vector3(-4, 0, 0)], [Vector3(0.1, 0, 8), Vector3(4, 0, 0)]]:
-		var sz: Vector3 = w[0]
-		var p: Vector3 = w[1]
-		_box(Vector3(sz.x, 1.2, sz.z), p + Vector3(0, 0.6, 0), tile_mat)
-		_box(Vector3(sz.x, 1.6, sz.z), p + Vector3(0, 2.0, 0), paint)
-	_box(Vector3(8, 0.05, 8), Vector3(0, 2.82, 0), _mat(Color(0.3, 0.25, 0.2)))
+	# ---- Piso de lajota, paredes de reboco com barra pintada, telhado de telha-canal
+	_box(Vector3(8, 0.02, 8), Vector3(0, -0.01, 0), _sh("piso"))
+	var parede := _sh("parede")
+	const H := 2.85
+	const T := 0.12
+	# janela na parede do fundo: x de -3.2 a -2.2, y de 1.0 a 2.1
+	_box(Vector3(0.8, H, T), Vector3(-3.6, H / 2, -4), parede)
+	_box(Vector3(6.2, H, T), Vector3(0.9, H / 2, -4), parede)
+	_box(Vector3(1.0, 1.0, T), Vector3(-2.7, 0.5, -4), parede)
+	_box(Vector3(1.0, H - 2.1, T), Vector3(-2.7, (H + 2.1) / 2, -4), parede)
+	_box(Vector3(8, H, T), Vector3(0, H / 2, 4), parede)
+	_box(Vector3(T, H, 8), Vector3(-4, H / 2, 0), parede)
+	_box(Vector3(T, H, 8), Vector3(4, H / 2, 0), parede)
+	_box(Vector3(8, 0.05, 8), Vector3(0, H + 0.025, 0), _sh("telha"))
+	var caibro := _madeira(2, 0.0, 1.0, Color(0.22, 0.14, 0.08), Color(0.09, 0.06, 0.04), 0.8)
+	for i in 14:
+		_box(Vector3(0.06, 0.07, 8), Vector3(-3.9 + i * 0.6, H - 0.035, 0), caibro)
+	var viga := _madeira(0, 0.0, 2.0, Color(0.25, 0.16, 0.09), Color(0.1, 0.06, 0.035), 0.8)
+	for z in [-1.6, 1.6]:
+		_box(Vector3(8, 0.16, 0.13), Vector3(0, H - 0.15, z), viga)
+	_janela()
+	_porta()
 
-	# Balcão e prateleira com garrafas ao fundo
-	var wood := _mat(Color(0.35, 0.2, 0.1), 0.6)
-	_box(Vector3(3.2, 1.05, 0.6), Vector3(0.3, 0.525, -3.3), wood)
-	_box(Vector3(3.4, 0.05, 0.7), Vector3(0.3, 1.075, -3.3), _mat(Color(0.25, 0.25, 0.27), 0.3, 0.6))
+	# ---- Balcão de madeira e prateleira com garrafas
+	var frente := _madeira(1, 0.11, 3.0, Color(0.45, 0.27, 0.13), Color(0.2, 0.1, 0.05), 0.55)
+	_box(Vector3(3.2, 1.0, 0.6), Vector3(0.3, 0.5, -3.3), frente)
+	_box(Vector3(3.4, 0.05, 0.72), Vector3(0.3, 1.025, -3.3), _madeira(0, 0.0, 4.0, Color(0.4, 0.22, 0.1), Color(0.16, 0.08, 0.04), 0.22))
+	_sombra_chao(Vector3(0.3, 0, -3.25), Vector2(3.8, 1.1), 0.7, true)
+	var prat := _madeira(0, 0.0, 5.0)
 	for sh in [1.45, 1.85]:
-		_box(Vector3(3.0, 0.04, 0.25), Vector3(0.3, sh, -3.85), wood)
-	var cores := [Color(0.3, 0.15, 0.05, 1), Color(0.1, 0.35, 0.1, 1), Color(0.9, 0.9, 0.95, 1), Color(0.55, 0.3, 0.05, 1)]
+		_box(Vector3(3.0, 0.035, 0.24), Vector3(0.3, sh, -3.82), prat)
+	var vidros := [
+		_sh("vidro", {"cor": Color(0.32, 0.14, 0.03, 1.0)}),
+		_sh("vidro", {"cor": Color(0.08, 0.28, 0.08, 1.0)}),
+		_sh("vidro", {"cor": Color(0.85, 0.88, 0.9, 0.7), "opaco_min": 0.15}),
+		_sh("vidro", {"cor": Color(0.55, 0.3, 0.05, 1.0)}),
+	]
+	var rotulo := _mat(Color(0.62, 0.55, 0.4), 0.8)
 	for i in 22:
 		var sh: float = 1.45 if i < 11 else 1.85
-		var x := -1.0 + (i % 11) * 0.26
-		var gm := _mat(cores[i % cores.size()], 0.15, 0.1)
-		_cyl(0.035, 0.035, 0.22, Vector3(x, sh + 0.13, -3.85), gm)
-		_cyl(0.012, 0.03, 0.08, Vector3(x, sh + 0.28, -3.85), gm)
+		var x := -1.0 + (i % 11) * 0.26 + (hash(i) % 7) * 0.006
+		var gm: Material = vidros[(i * 7 + i / 3) % vidros.size()]
+		_cyl(0.034, 0.034, 0.2, Vector3(x, sh + 0.12, -3.85), gm)
+		_cyl(0.012, 0.03, 0.08, Vector3(x, sh + 0.26, -3.85), gm)
+		if i % 3 != 1:
+			_cyl(0.0355, 0.0355, 0.07, Vector3(x, sh + 0.1, -3.85), rotulo)
 	var placa := Label3D.new()
 	placa.text = "BAR DO CHICO"
 	placa.font = font
-	placa.font_size = 160
+	placa.font_size = 150
 	placa.pixel_size = 0.0025
-	placa.modulate = Color(1.0, 0.85, 0.3)
-	placa.outline_size = 24
-	placa.outline_modulate = Color(0.4, 0.05, 0.05)
-	placa.position = Vector3(0.3, 2.35, -3.94)
+	placa.modulate = Color(0.42, 0.1, 0.07)
+	placa.outline_size = 0
+	placa.shaded = true
+	placa.double_sided = false
+	placa.position = Vector3(0.3, 2.35, -3.935)
 	add_child(placa)
+	_relogio(Vector3(2.6, 2.2, -3.935))
+	for p in range(1, 4):
+		_cadeira(p)
+
+	# ---- Pós-processamento: vinheta + grão (sempre) e correção de cor (modo BONITO)
+	var pl := CanvasLayer.new()
+	pl.layer = 1
+	add_child(pl)
+	pos_cor = ColorRect.new()
+	pos_cor.material = _sh("cor")
+	pos_cor.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pos_cor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pos_cor.visible = false
+	pl.add_child(pos_cor)
+	var vin := ColorRect.new()
+	vin.material = _sh("pos")
+	vin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pl.add_child(vin)
+
+
+func _poeira() -> void:
+	var pd := CPUParticles3D.new()
+	pd.amount = 60
+	pd.lifetime = 16.0
+	pd.preprocess = 16.0
+	pd.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	pd.emission_box_extents = Vector3(0.4, 0.3, 0.4)
+	pd.position = Vector3(0, 1.15, 0)
+	pd.direction = Vector3(0, 1, 0)
+	pd.spread = 180.0
+	pd.initial_velocity_min = 0.004
+	pd.initial_velocity_max = 0.014
+	pd.gravity = Vector3(0, -0.0015, 0)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.3, Color(1, 1, 1, 1))
+	g.add_point(0.7, Color(1, 1, 1, 1))
+	pd.color_ramp = g
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.0025, 0.0025)
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mm.vertex_color_use_as_albedo = true
+	mm.albedo_color = Color(1.0, 0.85, 0.6, 0.45)
+	qm.material = mm
+	pd.mesh = qm
+	pd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pd)
+
+
+func _janela() -> void:
+	var mad := _madeira(1, 0.0, 6.0, Color(0.3, 0.33, 0.3), Color(0.14, 0.17, 0.15), 0.7)
+	var cx := -2.7
+	var z := -4.0
+	# marco
+	_box(Vector3(1.1, 0.06, 0.16), Vector3(cx, 2.13, z), mad)
+	_box(Vector3(1.16, 0.05, 0.24), Vector3(cx, 0.985, z + 0.03), mad)
+	for sx in [-1, 1]:
+		_box(Vector3(0.06, 1.16, 0.16), Vector3(cx + sx * 0.53, 1.55, z), mad)
+	# grade de ferro
+	var ferro := _mat(Color(0.06, 0.06, 0.06), 0.5, 0.7)
+	for i in 5:
+		_cyl(0.008, 0.008, 1.1, Vector3(cx - 0.4 + i * 0.2, 1.55, z - 0.03), ferro)
+	_box(Vector3(1.0, 0.02, 0.012), Vector3(cx, 1.55, z - 0.03), ferro)
+	# folhas abertas pra dentro
+	var folha := _madeira(1, 0.1, 7.0, Color(0.22, 0.42, 0.38), Color(0.12, 0.25, 0.22), 0.75)
+	for sx in [-1, 1]:
+		var piv := Node3D.new()
+		piv.position = Vector3(cx + sx * 0.5, 1.55, z + 0.08)
+		piv.rotation.y = sx * deg_to_rad(-105)
+		add_child(piv)
+		_box(Vector3(0.5, 1.08, 0.03), Vector3(-sx * 0.25, 0, 0), folha, piv)
+	# lá fora: noite no sertão
+	_quad(Vector2(2.6, 2.2), Vector3(cx, 1.6, -4.9), _sh("ceu"))
+
+
+func _porta() -> void:
+	var tab := _madeira(1, 0.13, 8.0, Color(0.42, 0.24, 0.12), Color(0.18, 0.09, 0.04), 0.7)
+	_box(Vector3(0.05, 2.05, 0.92), Vector3(-3.95, 1.025, -1.4), tab)
+	var marco := _madeira(1, 0.0, 9.0)
+	_box(Vector3(0.08, 2.12, 0.07), Vector3(-3.93, 1.06, -1.89), marco)
+	_box(Vector3(0.08, 2.12, 0.07), Vector3(-3.93, 1.06, -0.91), marco)
+	_box(Vector3(0.08, 0.07, 1.05), Vector3(-3.93, 2.1, -1.4), marco)
+	_cyl(0.012, 0.012, 0.04, Vector3(-3.91, 1.0, -1.05), _mat(Color(0.3, 0.25, 0.15), 0.35, 0.8)).rotation.z = PI / 2
+
+
+func _relogio(pos: Vector3) -> void:
+	var aro := _cyl(0.16, 0.16, 0.03, pos, _mat(Color(0.08, 0.08, 0.08), 0.4, 0.3))
+	aro.rotation.x = PI / 2
+	var face := _cyl(0.145, 0.145, 0.032, pos + Vector3(0, 0, 0.001), _mat(Color(0.92, 0.9, 0.82), 0.6))
+	face.rotation.x = PI / 2
+	var preto := _mat(Color(0.05, 0.05, 0.05), 0.5)
+	for i in 12:
+		var a := i * TAU / 12.0
+		var m := _box(Vector3(0.006, 0.02, 0.004), pos + Vector3(sin(a) * 0.125, cos(a) * 0.125, 0.018), preto)
+		m.rotation.z = -a
+	var h := Time.get_time_dict_from_system()
+	for p in [[0.065, 0.009, (h.hour % 12 + h.minute / 60.0) / 12.0], [0.1, 0.006, h.minute / 60.0]]:
+		var a: float = p[2] * TAU
+		var m := _box(Vector3(p[1], p[0], 0.004), pos + Vector3(sin(a) * p[0] * 0.45, cos(a) * p[0] * 0.45, 0.022), preto)
+		m.rotation.z = -a
+
+
+## Cadeira de madeira vazia no lugar de cada adversário.
+func _cadeira(p: int) -> void:
+	var r := Node3D.new()
+	r.position = SEAT_DIRS[p] * 0.8
+	r.rotation.y = _yaw(p)
+	add_child(r)
+	var assento := _madeira(0, 0.1, 10.0 + p, Color(0.36, 0.21, 0.11), Color(0.15, 0.08, 0.035), 0.5)
+	var pe := _madeira(1, 0.0, 11.0 + p, Color(0.34, 0.2, 0.1), Color(0.14, 0.075, 0.035), 0.5)
+	_box(Vector3(0.42, 0.035, 0.4), Vector3(0, 0.46, 0), assento, r)
+	for sx in [-1, 1]:
+		_box(Vector3(0.035, 0.45, 0.035), Vector3(sx * 0.18, 0.225, -0.17), pe, r)
+		_box(Vector3(0.035, 0.97, 0.035), Vector3(sx * 0.18, 0.485, 0.18), pe, r)
+		_box(Vector3(0.02, 0.025, 0.34), Vector3(sx * 0.18, 0.16, 0.0), pe, r)
+	for y in [0.72, 0.88]:
+		_box(Vector3(0.36, 0.07, 0.02), Vector3(0, y, 0.185), assento, r)
+	var g := r.global_transform.origin
+	_sombra_chao(Vector3(g.x, 0, g.z), Vector2(0.62, 0.62), 0.5, true, _yaw(p))
 
 
 func _build_table() -> void:
-	# Mesa de bar de plástico, vermelha
-	var red := _mat(Color(0.26, 0.035, 0.03), 0.95)
-	_box(Vector3(TABLE_HALF * 2, 0.025, TABLE_HALF * 2), Vector3(0, TABLE_Y - 0.0125, 0), red)
-	_box(Vector3(TABLE_HALF * 2 - 0.04, 0.07, TABLE_HALF * 2 - 0.04), Vector3(0, TABLE_Y - 0.06, 0), _mat(Color(0.5, 0.05, 0.04), 0.6))
+	# Mesa de madeira de tábuas, envernizada e gasta pelo uso
+	var tampo := _madeira(0, 0.15, 0.0, Color(0.34, 0.2, 0.1), Color(0.13, 0.07, 0.035), 0.42)
+	_box(Vector3(TABLE_HALF * 2, 0.035, TABLE_HALF * 2), Vector3(0, TABLE_Y - 0.0175, 0), tampo)
+	var pe := _madeira(1, 0.0, 12.0, Color(0.42, 0.25, 0.12), Color(0.18, 0.09, 0.04), 0.45)
+	var saia := _madeira(0, 0.0, 13.0, Color(0.42, 0.25, 0.12), Color(0.18, 0.09, 0.04), 0.45)
+	var lado := TABLE_HALF * 2 - 0.1
+	_box(Vector3(lado, 0.09, 0.025), Vector3(0, TABLE_Y - 0.08, TABLE_HALF - 0.05), saia)
+	_box(Vector3(lado, 0.09, 0.025), Vector3(0, TABLE_Y - 0.08, -TABLE_HALF + 0.05), saia)
+	var saia_z := _box(Vector3(lado, 0.09, 0.025), Vector3(TABLE_HALF - 0.05, TABLE_Y - 0.08, 0), saia)
+	saia_z.rotation.y = PI / 2
+	saia_z = _box(Vector3(lado, 0.09, 0.025), Vector3(-TABLE_HALF + 0.05, TABLE_Y - 0.08, 0), saia)
+	saia_z.rotation.y = PI / 2
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
-			var leg := _cyl(0.022, 0.03, TABLE_Y - 0.05, Vector3(sx * 0.37, (TABLE_Y - 0.05) * 0.5, sz * 0.37), red)
-			leg.rotation = Vector3(sz * 0.06, 0, -sx * 0.06)
-	# Garrafa e copo americano no canto (ambiente de bar)
-	var amber := _mat(Color(0.35, 0.16, 0.03), 0.15, 0.1)
-	_cyl(0.035, 0.035, 0.17, Vector3(0.36, TABLE_Y + 0.085, -0.36), amber)
-	_cyl(0.013, 0.033, 0.09, Vector3(0.36, TABLE_Y + 0.215, -0.36), amber)
-	var glass := _mat(Color(0.95, 0.8, 0.3, 0.75), 0.1)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_cyl(0.032, 0.026, 0.09, Vector3(0.28, TABLE_Y + 0.045, -0.38), glass)
+			_box(Vector3(0.055, TABLE_Y - 0.035, 0.055), Vector3(sx * (TABLE_HALF - 0.06), (TABLE_Y - 0.035) * 0.5, sz * (TABLE_HALF - 0.06)), pe)
+	_sombra_chao(Vector3.ZERO, Vector2(1.5, 1.5), 0.65, true)
+	# Garrafa de cerveja e copo americano no canto
+	var ambar := _sh("vidro", {"cor": Color(0.36, 0.15, 0.02, 1.0), "opaco_min": 0.55})
+	var gp := Vector3(0.36, TABLE_Y, -0.36)
+	_cyl(0.034, 0.034, 0.17, gp + Vector3(0, 0.085, 0), ambar)
+	_cyl(0.012, 0.032, 0.07, gp + Vector3(0, 0.205, 0), ambar)
+	_cyl(0.012, 0.012, 0.04, gp + Vector3(0, 0.26, 0), ambar)
+	_cyl(0.0353, 0.0353, 0.075, gp + Vector3(0, 0.075, 0), _mat(Color(0.55, 0.47, 0.28), 0.6))
+	_cyl(0.0135, 0.0135, 0.008, gp + Vector3(0, 0.282, 0), _mat(Color(0.75, 0.7, 0.6), 0.3, 0.8))
+	var cp := Vector3(0.27, TABLE_Y, -0.39)
+	var cerveja := _mat(Color(0.85, 0.55, 0.1, 0.85), 0.1)
+	cerveja.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cyl(0.027, 0.022, 0.065, cp + Vector3(0, 0.0345, 0), cerveja)
+	_cyl(0.0285, 0.0275, 0.012, cp + Vector3(0, 0.073, 0), _mat(Color(0.97, 0.95, 0.88), 0.9))
+	_cyl(0.031, 0.025, 0.09, cp + Vector3(0, 0.045, 0), _sh("vidro", {"cor": Color(0.9, 0.93, 0.95, 0.6), "opaco_min": 0.12}))
 
 	# Monte (pilha) e lixo
 	deck_stack = MeshInstance3D.new()
 	deck_stack.mesh = BoxMesh.new()
-	deck_stack.material_override = _mat(Color(0.92, 0.9, 0.85), 0.8)
+	deck_stack.material_override = _sh("monte")
 	add_child(deck_stack)
 	deck_top = Card3D.new(-1)
 	add_child(deck_top)
