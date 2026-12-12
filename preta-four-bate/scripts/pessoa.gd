@@ -55,9 +55,23 @@ var _pe_atual := [Vector3.ZERO, Vector3.ZERO]
 const QUADRIL := [Vector3(-0.095, 0.53, 0.04), Vector3(0.095, 0.53, 0.04)]
 
 
-func _init(av: int, rede := false) -> void:
+## Plateia: quem está só assistindo (em pé ou sentado num banco, longe da mesa).
+var plateia := false
+var em_pe := false
+var crianca := false
+var pose := 0  # em pé: 0 braços soltos, 1 braços cruzados, 2 mão na cintura
+var apontar := Vector3.INF  # (global) a mão direita aponta pra cá; INF = não aponta
+var _alt := 0.0  # quanto o quadril sobe quando a pessoa está em pé
+
+
+func _init(av: int, rede := false, modo := "") -> void:
 	avatar = av
 	na_rede = rede
+	plateia = modo != ""
+	em_pe = modo in ["em_pe", "crianca"]
+	crianca = modo == "crianca"
+	if em_pe:
+		_alt = 0.4
 
 
 func _ready() -> void:
@@ -161,6 +175,25 @@ func _visual() -> Dictionary:
 			return {"pele": Color(0.55, 0.38, 0.28), "camisa": Color(0.82, 0.8, 0.74), "calca": Color(0.28, 0.33, 0.22),
 				"cabelo": Color(0.06, 0.05, 0.04), "bigode": Color(0.06, 0.05, 0.04), "regata": true,
 				"bermuda": true, "manga_curta": true}
+		6:  # o menino: camisa amarela, bermuda, cabelo preto curtinho
+			return {"pele": Color(0.5, 0.34, 0.24), "camisa": Color(0.95, 0.78, 0.12), "calca": Color(0.15, 0.3, 0.62),
+				"cabelo": Color(0.05, 0.04, 0.03), "bermuda": true, "manga_curta": true}
+		7:  # senhora de cabelo grisalho, blusa verde
+			return {"pele": Color(0.62, 0.45, 0.35), "camisa": Color(0.2, 0.5, 0.35), "calca": Color(0.25, 0.2, 0.3),
+				"cabelo": Color(0.62, 0.6, 0.58), "cachos": true, "mulher": true, "manga_curta": true}
+		8:  # vaqueiro de chapéu, camisa xadrez marrom
+			return {"pele": Color(0.47, 0.31, 0.22), "camisa": Color(0.82, 0.78, 0.66), "calca": Color(0.16, 0.18, 0.26),
+				"cabelo": Color(0.06, 0.05, 0.04), "chapeu": true, "bigode": Color(0.06, 0.05, 0.04)}
+		9:  # rapaz com a camisa preta do time
+			return {"pele": Color(0.36, 0.24, 0.17), "camisa": Color(0.08, 0.08, 0.09), "calca": Color(0.3, 0.32, 0.36),
+				"cabelo": Color(0.04, 0.03, 0.03), "bermuda": true, "manga_curta": true}
+		10:  # moça de blusa rosa, cabelo preto
+			return {"pele": Color(0.8, 0.6, 0.48), "camisa": Color(0.88, 0.42, 0.58), "calca": Color(0.18, 0.22, 0.38),
+				"cabelo": Color(0.05, 0.04, 0.04), "mulher": true, "manga_curta": true}
+		11:  # senhor de regata, careca, bigode branco
+			return {"pele": Color(0.7, 0.52, 0.4), "camisa": Color(0.92, 0.92, 0.88), "calca": Color(0.3, 0.26, 0.2),
+				"cabelo": Color(0.85, 0.84, 0.8), "careca": true, "bigode": Color(0.85, 0.84, 0.8), "regata": true,
+				"manga_curta": true}
 		_:  # rapaz de cabelo castanho, camisa azul clara
 			return {"pele": Color(0.87, 0.7, 0.6), "camisa": Color(0.45, 0.62, 0.82), "calca": Color(0.18, 0.22, 0.32),
 				"cabelo": Color(0.3, 0.17, 0.08), "manga_curta": false}
@@ -187,18 +220,27 @@ func _montar() -> void:
 			_caixa(Vector3(0.09, 0.015, 0.25), Vector3(0, -0.035, -0.07), chinelo, pe)
 			_cap(0.035, 0.2, Vector3(0, 0, -0.06), Vector3(PI / 2, 0, 0), _pele, pe, Vector3(1.2, 1, 0.8))
 			_pernas.append([cx, cn, pe])
-	for sx in ([] if na_rede else [-1, 1]):
+	if em_pe:
+		var canela_mat: Material = _pele if v.get("bermuda", false) else calca
+		for sx in [-1, 1]:
+			var quadril := Vector3(sx * 0.095, 0.93, 0.04)
+			var joelho := Vector3(sx * 0.105, 0.5, 0.0)
+			var tornozelo := Vector3(sx * 0.11, 0.09, 0.03)
+			_osso(_cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), quadril, joelho, 0.072)
+			_osso(_cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, canela_mat, self), joelho, tornozelo, 0.058)
+			_caixa(Vector3(0.095, 0.07, 0.24), Vector3(sx * 0.11, 0.035, -0.04), sapato, self)
+	for sx in ([] if na_rede or em_pe else [-1, 1]):
 		var quadril := Vector3(sx * 0.095, 0.53, 0.04)
 		var joelho := Vector3(sx * 0.11, 0.54, -0.36)
 		var tornozelo := Vector3(sx * 0.12, 0.09, -0.4)
 		_osso(_cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), quadril, joelho, 0.072)
 		_osso(_cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), joelho, tornozelo, 0.058)
 		_caixa(Vector3(0.095, 0.07, 0.24), Vector3(sx * 0.12, 0.035, -0.46), sapato, self)
-	_cap(0.12, 0.34, Vector3(0, 0.55, 0.04), Vector3(0, 0, PI / 2), calca, self, Vector3(1, 1, 0.85))
+	_cap(0.12, 0.34, Vector3(0, 0.55 + _alt, 0.04), Vector3(0, 0, PI / 2), calca, self, Vector3(1, 1, 0.85))
 
 	# ---- tronco (gira, inclina e respira)
 	_tronco = Node3D.new()
-	_tronco.position = Vector3(0, 0.55, 0.05)
+	_tronco.position = Vector3(0, 0.55 + _alt, 0.05)
 	add_child(_tronco)
 	var larg := 0.88 if mulher else 1.0
 	_cap(0.15, 0.5, Vector3(0, 0.2, 0), Vector3.ZERO, camisa, _tronco, Vector3(larg, 1, 0.68))
@@ -218,6 +260,8 @@ func _montar() -> void:
 	_cabeca = Node3D.new()
 	_cabeca.position = Vector3(0, 0.52, -0.03)
 	_tronco.add_child(_cabeca)
+	if crianca:
+		_cabeca.scale = Vector3.ONE * 1.3  # criança tem a cabeça grande pro corpo
 	var c := Vector3(0, 0.1, 0)
 	_esf(0.1, c, Vector3(0.86, 1.08, 0.95), rosto, _cabeca)
 	_esf(0.07, c + Vector3(0, -0.055, -0.025), Vector3(1.0, 0.8, 0.95), rosto, _cabeca)  # queixo/mandíbula
@@ -322,6 +366,15 @@ func _osso(mi: MeshInstance3D, a: Vector3, b: Vector3, r: float) -> void:
 ## A mão (0 esquerda, 1 direita) parada: segurando o leque ou apoiada na mesa.
 func _mao_descanso(i: int) -> Vector3:
 	var sx := -1.0 if i == 0 else 1.0
+	if plateia:
+		if not em_pe:
+			return Vector3(sx * 0.13, 0.62, -0.28)  # mãos nas coxas
+		match pose:
+			1:
+				return Vector3(-sx * 0.07, 0.82 + _alt, -0.17)  # braços cruzados
+			2:
+				return Vector3(sx * 0.2, 0.58 + _alt, 0.0)  # mão na cintura
+		return Vector3(sx * 0.21, 0.4 + _alt, 0.02)  # braços soltos
 	if n_cartas > 0:
 		return LEQUE + Vector3(sx * 0.032, -0.05, 0.032)
 	return Vector3(sx * 0.15, 0.765, -0.3)
@@ -377,6 +430,10 @@ func _process(delta: float) -> void:
 	if _g_peso > 0.0:
 		alcance = clampf((-_g_alvo.z - 0.3) / 0.45, 0.0, 1.0) * _g_peso
 	var inclina_alvo := 0.12 + alcance * 0.42 + (0.06 if minha_vez else 0.0) + (0.15 if triste else 0.0)
+	if em_pe:
+		inclina_alvo -= 0.1
+	if apontar != Vector3.INF:
+		inclina_alvo = 0.3
 	if festa:
 		inclina_alvo = -0.08
 	if na_rede:
@@ -386,22 +443,26 @@ func _process(delta: float) -> void:
 	_tronco.rotation = Vector3(-_inclina + resp * 0.008, sin(t * 0.37) * 0.03 + _cabeca.rotation.y * 0.15, 0)
 	_tronco.scale = Vector3(1.0 + resp * 0.006, 1.0 + resp * 0.004, 1.0 + resp * 0.012)
 	if festa:
-		_tronco.position.y = 0.55 + absf(sin(t * 9.0)) * 0.025
+		_tronco.position.y = 0.55 + _alt + absf(sin(t * 9.0)) * 0.025
 	else:
-		_tronco.position.y = 0.55
+		_tronco.position.y = 0.55 + _alt
 
 	# pra onde olhar
 	if t > _prox_olhada:
 		_prox_olhada = t + randf_range(2.0, 5.5)
 		_olhada_ate = t + randf_range(0.6, 1.4)
 		var escolhas := [olhar_mesa, global_transform * (LEQUE + Vector3(0, -0.02, 0))]
+		if plateia:
+			escolhas = [olhar_mesa, olhar_vez]
 		if na_rede:
 			escolhas = [olhar_mesa, global_transform * Vector3(0.6, 1.4, -0.9), global_transform * Vector3(0, 1.6, 0.8)]
 		if not minha_vez:
 			escolhas.append(global_transform * Vector3(randf_range(-0.6, 0.6), 1.2, -1.2))
 		_olhar_extra = escolhas[randi() % escolhas.size()]
 	var alvo: Vector3
-	if _g_peso > 0.05:
+	if apontar != Vector3.INF:
+		alvo = apontar
+	elif _g_peso > 0.05:
 		alvo = global_transform * _g_alvo
 	elif festa:
 		alvo = global_transform * Vector3(0, 1.6, -1.5)
@@ -440,12 +501,17 @@ func _process(delta: float) -> void:
 	for i in 2:
 		var sx := -1.0 if i == 0 else 1.0
 		var alvo_mao := _mao_descanso(i)
+		if plateia and i == 1 and t < _falar_ate and not festa:
+			# quem conversa mexe a mão
+			alvo_mao = Vector3(0.16, 0.78 + _alt + sin(t * 3.1) * 0.05, -0.25 + sin(t * 2.3) * 0.04)
 		if festa:
-			alvo_mao = Vector3(sx * 0.3, 1.35 + absf(sin(t * 9.0 + i)) * 0.08, -0.12)
+			alvo_mao = Vector3(sx * 0.3, 1.35 + _alt + absf(sin(t * 9.0 + i)) * 0.08, -0.12)
 		elif triste:
 			alvo_mao = Vector3(sx * 0.1, 0.77, -0.33)
 		if i == _g_lado and _g_peso > 0.0:
 			alvo_mao = alvo_mao.lerp(_g_alvo, _g_peso)
+		if i == 1 and apontar != Vector3.INF:
+			alvo_mao = global_transform.affine_inverse() * apontar  # o braço estica na direção da carta
 		if na_rede:
 			# mãos cruzadas atrás da cabeça
 			alvo_mao = _tronco.transform * (_cabeca.position + Vector3(sx * 0.075, 0.1, 0.07))
@@ -456,6 +522,8 @@ func _process(delta: float) -> void:
 		var l := clampf(d.length(), 0.05, BRACO + ANTEBRACO - 0.005)
 		mao = ombro + d.normalized() * l
 		var polo := Vector3(sx * 0.9, -1.0, 0.45)
+		if plateia and pose == 1 and _g_peso <= 0.0 and apontar == Vector3.INF:
+			polo = Vector3(sx * 1.0, -0.4, -0.3)
 		if na_rede:
 			polo = _tronco.transform.basis * Vector3(sx * 1.0, 0.6, -0.3)
 		var cot := _cotovelo(ombro, mao, polo)

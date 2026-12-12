@@ -26,6 +26,8 @@ var vibrar := true
 var tela_acesa := true
 var sons := true
 var legendas := false  # balão com o texto da conversa
+var pitaco := true  # o menino do lado dá pitaco nas jogadas
+var radio := true  # o radinho do balcão tocando
 var voz_personagens := true  # os personagens falam em voz alta (leitor de voz do celular)
 var graficos_bonitos := not OS.has_feature("mobile")  # celular: leve (sem sombra e sem MSAA) pra não dar tela preta
 
@@ -59,6 +61,8 @@ static func carregar() -> Perfil:
 		p.sons = cfg.get_value("config", "sons", true)
 		p.voz_personagens = cfg.get_value("config", "voz_personagens", true)
 		p.legendas = cfg.get_value("config", "legendas", false)
+		p.pitaco = cfg.get_value("config", "pitaco", true)
+		p.radio = cfg.get_value("config", "radio", true)
 		p.graficos_bonitos = cfg.get_value("config", "graficos_bonitos2", p.graficos_bonitos)
 	if p.id == "":
 		p.id = novo_id()
@@ -90,6 +94,8 @@ func salvar() -> void:
 	cfg.set_value("config", "sons", sons)
 	cfg.set_value("config", "voz_personagens", voz_personagens)
 	cfg.set_value("config", "legendas", legendas)
+	cfg.set_value("config", "pitaco", pitaco)
+	cfg.set_value("config", "radio", radio)
 	cfg.set_value("config", "graficos_bonitos2", graficos_bonitos)
 	cfg.save(PATH)
 

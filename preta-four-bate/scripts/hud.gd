@@ -75,6 +75,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Conversar com a mesa:[/b] toque uma vez no microfone (botão vermelho à esquerda) pra ligar a conversa e é só falar, sem apertar mais nada. Quando você termina a frase, Chico, Zé Bigode, Raimundo ou o Tonho da rede respondem em voz alta, e o microfone volta a ouvir sozinho. Toque de novo pra desligar. Chame pelo nome ("Chico, conta uma piada") ou olhe pra pessoa. Dá pra pedir dica ("qual carta eu descarto?"), perguntar quem está ganhando, de quem é a vez, as regras da preta e do four, pedir causo, piada, falar de futebol, forró, comida... Também dá pra digitar no botão ⌨. As vozes já vêm no jogo (funcionam sem internet); pra te ouvir, o celular usa o reconhecimento de voz dele. Em Configurações dá pra ligar as legendas ou desligar a voz deles.
 
+[b]A plateia e o menino:[/b] o pessoal do bar fica assistindo, uns em pé e outros sentados, conversando entre si e vibrando no fim da rodada. Do seu lado fica um menino dando pitaco: na sua vez ele diz se pega do lixo ou compra do monte e aponta com a mão a carta que ele jogaria. É só palpite, você joga como quiser. Dá pra desligar em Configurações ("Menino dando pitaco").
+
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
 • Toque no MONTE ou no LIXO (na mesa ou nos botões) para comprar.

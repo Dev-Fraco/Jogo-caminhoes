@@ -175,3 +175,13 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - Robôs vão de all in de vez em quando (o Raimundo mais) e pagam ou correm cada um do seu jeito. Funciona também no online.
 - Falas novas dos personagens quando vão de all in. Teste: `tests/test_allin.gd`.
 - Regra do four ajustada: com carta do lixo, o four só vale quando a **carta que fecha o four** é comprada do **monte**. Ex.: 7♥ 7♠ 7♦ + 7♣ do lixo não vale; na outra vez veio outro 7 do monte: vale. Comprar outra carta qualquer do monte não libera.
+
+## v2.9 — Plateia e o menino do pitaco
+
+- Gente assistindo o jogo: três em pé atrás da mesa (perto do balcão) e dois sentados em tamboretes, conversando entre si (quem fala mexe a boca e a mão, os outros olham pra ele), olhando quem está jogando e vibrando no fim da rodada.
+- Um menino do seu lado dá pitaco o tempo todo, com voz: "Ei macho, tu pega essa aí do lixo!", "Joga essa aqui, oh!", "Bate, macho!"... e **aponta com a mão** a carta do lixo, o monte ou a carta da sua mão que ele jogaria. Comemora quando você ganha e reclama quando perde. Opção "Menino dando pitaco" em Configurações.
+- Regra do four: com carta do lixo, só vale quando a carta que fecha o four vem do monte.
+- **Lamparinas** no lugar das lâmpadas: uma pendurada no arame em cima da mesa (é ela que clareia o jogo), uma em cima do balcão e duas nos pregos das paredes. A chama tremula e a luz pisca de leve com o fogo.
+- **Radinho de pilha** em cima do balcão tocando a música do jogador sem parar (o som sai do rádio, com timbre de radinho). Abaixa sozinho quando o pessoal fala ou o microfone está ouvindo. Opção "Rádio tocando" em Configurações.
+  - A música (`assets/musica/radio.mp3`) não vai pro repositório (está no `.gitignore`, é gravação de rádio com direitos autorais); ela entra só no APK. Pra gerar o APK em outra máquina, coloque o arquivo nesse caminho.
+- Teste: `tests/test_menino.gd`.

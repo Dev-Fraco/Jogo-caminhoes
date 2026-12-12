@@ -595,23 +595,12 @@ func _build_world() -> void:
 	we.environment = env
 	add_child(we)
 
-	# ---- Luz: lâmpada incandescente com prato de ágata em cima da mesa
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, 1.47, 0)
-	lamp.light_color = Color(1.0, 0.82, 0.56)
-	lamp.light_energy = 1.55
-	lamp.omni_range = 5.5
-	lamp.omni_attenuation = 1.0
-	lamp.shadow_enabled = false  # ligada em aplicar_graficos() se o aparelho aguenta
-	lamp_luz = lamp
-	add_child(lamp)
-	# lâmpada do balcão
-	var bar := OmniLight3D.new()
-	bar.position = Vector3(0.3, 2.25, -3.0)
-	bar.light_color = Color(1.0, 0.72, 0.42)
-	bar.light_energy = 0.55
-	bar.omni_range = 3.2
-	add_child(bar)
+	# ---- Luz: lamparinas de flandre (fogo de querosene). A de cima da mesa clareia o jogo.
+	lamp_luz = _lamparina(Vector3(0, 1.52, 0), "pendurada", 1.5, 5.5)
+	_lamparina(Vector3(0.95, 1.05, -3.12), "balcao", 0.6, 3.2)       # em cima do balcão
+	_lamparina(Vector3(-3.86, 1.62, -0.55), "parede", 0.4, 2.6)      # no prego da parede, perto do banco
+	_lamparina(Vector3(3.86, 1.62, 0.9), "parede", 0.32, 2.4)        # parede do lado da rede
+	_radio(Vector3(-0.55, 1.05, -3.18))
 	# luar entrando pela janela
 	var lua := OmniLight3D.new()
 	lua.position = Vector3(-2.7, 1.6, -3.5)
@@ -619,50 +608,6 @@ func _build_world() -> void:
 	lua.light_energy = 0.35
 	lua.omni_range = 2.2
 	add_child(lua)
-
-	var fio := _mat(Color(0.04, 0.04, 0.04), 0.6)
-	_cyl(0.003, 0.003, 1.25, Vector3(0, 2.22, 0), fio)
-	var prato := _mat(Color(0.10, 0.27, 0.18), 0.25, 0.2)
-	var prato_m := _cyl(0.025, 0.21, 0.1, Vector3(0, 1.585, 0), prato)
-	(prato_m.mesh as CylinderMesh).cap_bottom = false
-	var dentro := _mat(Color(0.38, 0.37, 0.34), 0.3)
-	dentro.cull_mode = BaseMaterial3D.CULL_FRONT
-	dentro.emission_enabled = true
-	dentro.emission = Color(1.0, 0.8, 0.55)
-	dentro.emission_energy_multiplier = 0.12
-	var dm := _cyl(0.024, 0.205, 0.098, Vector3(0, 1.585, 0), dentro)
-	(dm.mesh as CylinderMesh).cap_bottom = false
-	(dm.mesh as CylinderMesh).cap_top = false
-	_cyl(0.02, 0.02, 0.04, Vector3(0, 1.545, 0), _mat(Color(0.15, 0.12, 0.08), 0.4, 0.6))
-	var bulb_mat := _mat(Color(1, 0.95, 0.8))
-	bulb_mat.emission_enabled = true
-	bulb_mat.emission = Color(1, 0.88, 0.6)
-	bulb_mat.emission_energy_multiplier = 4.0
-	for b in [[Vector3(0, 1.505, 0), 0.03], [Vector3(0.3, 2.3, -3.0), 0.025]]:
-		var bulb := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = b[1]
-		sm.height = b[1] * 2.4
-		bulb.mesh = sm
-		bulb.material_override = bulb_mat
-		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bulb.position = b[0]
-		add_child(bulb)
-	_cyl(0.003, 0.003, 0.5, Vector3(0.3, 2.58, -3.0), fio)
-	# facho de luz e poeira no ar
-	var cone := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.17
-	cm.bottom_radius = 0.62
-	cm.height = 0.66
-	cm.cap_top = false
-	cm.cap_bottom = false
-	cm.radial_segments = 32
-	cone.mesh = cm
-	cone.material_override = _sh("cone_luz", {"altura": 0.66})
-	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cone.position = Vector3(0, 1.21, 0)
-	add_child(cone)
 	_poeira()
 
 	# ---- Piso de lajota, paredes de reboco com barra pintada, telhado de telha-canal
@@ -923,8 +868,6 @@ func _linha(a: Vector3, b: Vector3, r: float, mat: Material, pai: Node = self) -
 
 func _enfeites() -> void:
 	# halo das lâmpadas
-	_quad(Vector2(0.42, 0.42), Vector3(0, 1.5, 0), _sh("brilho", {"forca": 0.55}))
-	_quad(Vector2(0.3, 0.3), Vector3(0.3, 2.3, -3.0), _sh("brilho", {"forca": 0.4}))
 	# mariposas rodando a lâmpada
 	var asa := StandardMaterial3D.new()
 	asa.albedo_color = Color(0.32, 0.27, 0.2)
@@ -941,6 +884,7 @@ func _enfeites() -> void:
 		_mariposas.append(mi)
 	_ventilador(Vector3(1.4, 2.85, -0.9))
 	_rede()
+	_plateia()
 	_freezer()
 	_engradados()
 	_cartaz()
@@ -957,14 +901,17 @@ func _animar_cenario(delta: float) -> void:
 		var w := 2.2 + i * 0.7
 		var r := 0.11 + 0.05 * sin(t * 0.8 + ph) + 0.03 * sin(t * 3.1 + ph * 2.0)
 		var ang := t * w * (1.0 if i % 2 == 0 else -1.0) + ph
-		mi.position = Vector3(cos(ang) * r, 1.47 + 0.05 * sin(t * 1.7 + ph) + 0.015 * sin(t * 9.0 + ph), sin(ang) * r)
+		mi.position = Vector3(cos(ang) * r, 1.66 + 0.05 * sin(t * 1.7 + ph) + 0.015 * sin(t * 9.0 + ph), sin(ang) * r)
 		mi.scale = Vector3(0.35 + 0.65 * absf(sin(t * 38.0 + ph)), 1, 1)
 	if _helice:
 		_helice.rotation.y = t * 2.4
+	_tremular_lamparinas(t)
+	_animar_radio(delta)
 	if _rede_pivo:
 		# balanço: vai pro lado da parede, o pé encosta e empurra de volta
 		_rede_pivo.rotation.z = -0.05 + 0.2 * sin(t * TAU / 3.4)
 	_animar_pessoas()
+	_animar_plateia(delta)
 
 
 ## As pessoas sentadas: quem é cada uma (avatar), quantas cartas tem, pra onde olhar.
@@ -3483,6 +3430,8 @@ func _process_conversa() -> void:
 
 
 func _cabeca_de(chave: String) -> Vector3:
+	if chave == "menino" and menino != null:
+		return menino.global_position + Vector3(0, 1.05, 0)
 	if chave == "tonho" and _na_rede != null:
 		return _na_rede.global_position + Vector3(0, 0.7, 0)
 	var p := _lugar_da_chave(chave)
@@ -3597,7 +3546,7 @@ func _ouvir_frase(texto: String) -> void:
 
 
 func _personagem_diz(chave: String, texto: String, partes: Array = []) -> void:
-	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"tom": 1.0, "ritmo": 1.0})
+	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"tom": 1.5, "ritmo": 1.15})
 	voz.falar(chave, texto, float(pp.tom), float(pp.ritmo), partes)
 
 
@@ -3607,6 +3556,16 @@ func _personagem_comecou(chave: String, texto: String, com_voz := false, dur := 
 	if dur <= 0.0:
 		dur = Voz.duracao(texto, float(pp.ritmo))
 	var balao := perfil.legendas or not com_voz  # sem voz no aparelho, o balão é o único jeito de ouvir
+	if chave == "menino":
+		if menino != null:
+			menino.falar(dur)
+			if balao:
+				var cab := menino.global_position + Vector3(0, 1.2, 0)
+				var pos := camera.unproject_position(cab) - Vector2(0, 60) if not camera.is_position_behind(cab) \
+						else Vector2(hud.root.size.x * 0.75, hud.root.size.y * 0.45)
+				pos.x = clampf(pos.x, 160.0, hud.root.size.x - 160.0)
+				hud.balao_em("menino", pos, "Menino: " + texto, dur)
+		return
 	if chave == "tonho":
 		if _na_rede != null:
 			_na_rede.falar(dur)
@@ -3644,6 +3603,7 @@ func _pessoa_fala(p: int) -> void:
 func _apresentar_resumo(d: Dictionary) -> void:
 	var p: int = d.win
 	round_winner = p
+	_plateia_reage(p)
 	for i in range(1, 4):
 		if pessoas[i] == null:
 			continue
@@ -4422,3 +4382,346 @@ func _sair_online() -> void:
 		rede.sair()
 	hud.set_chat(false)
 	_jogadores_offline()
+
+
+# =================================================================== plateia e o menino do pitaco
+
+## Quem está assistindo: [avatar, modo, posição no chão, pose dos braços, grupo de conversa].
+const PLATEIA := [
+	[7, "em_pe", Vector3(-1.05, 0, -1.95), 1, 0],
+	[9, "em_pe", Vector3(-0.5, 0, -2.3), 2, 0],
+	[8, "em_pe", Vector3(1.4, 0, -1.6), 0, 0],
+	[11, "sentado", Vector3(-2.25, 0, -0.95), 0, 1],
+	[10, "sentado", Vector3(-2.3, 0, -0.2), 0, 1],
+]
+const MENINO_POS := Vector3(0.56, 0, 0.47)
+var plateia: Array = []  # Pessoa
+var menino: Pessoa
+var _ouve := {}  # Pessoa da plateia -> pra quem ela está olhando na conversa
+var _plateia_prox := [1.5, 3.0]  # quando cada grupo troca de assunto
+var _pitaco_chave := ""
+var _pitaco_base := ""
+var _pitaco_decisao := {}
+var _pitaco_em := 0.0  # quando o menino fala o pitaco pendente
+var _pitaco_pend := {}
+var _apontar_no: Node3D
+var _apontar_pos := Vector3.INF
+var _apontar_ate := 0.0
+
+
+func _plateia() -> void:
+	var banco := _madeira(0, 0.12, 21.0, Color(0.38, 0.22, 0.11), Color(0.15, 0.08, 0.035), 0.55)
+	for item in PLATEIA:
+		var pos: Vector3 = item[2]
+		var pe := Pessoa.new(int(item[0]), false, str(item[1]))
+		pe.pose = int(item[3])
+		pe.position = pos
+		pe.rotation.y = atan2(pos.x, pos.z) + randf_range(-0.25, 0.25)
+		add_child(pe)
+		plateia.append(pe)
+		_sombra_chao(Vector3(pos.x, 0, pos.z), Vector2(0.55, 0.55), 0.45)
+		if item[1] == "sentado":
+			# tamborete de madeira
+			var r := pe.rotation.y
+			var c := pos + Vector3(sin(r), 0, cos(r)) * 0.02
+			_box(Vector3(0.36, 0.04, 0.34), c + Vector3(0, 0.44, 0), banco).rotation.y = r
+			for sx in [-1, 1]:
+				for sz in [-1, 1]:
+					var o := Basis(Vector3.UP, r) * Vector3(sx * 0.14, 0, sz * 0.13)
+					_box(Vector3(0.035, 0.43, 0.035), c + o + Vector3(0, 0.215, 0), banco).rotation.y = r
+	menino = Pessoa.new(6, false, "crianca")
+	menino.position = MENINO_POS
+	menino.scale = Vector3.ONE * 0.64
+	menino.rotation.y = atan2(MENINO_POS.x - 0.05, MENINO_POS.z - 0.42)
+	add_child(menino)
+	_sombra_chao(MENINO_POS, Vector2(0.4, 0.4), 0.45)
+
+
+func _animar_plateia(delta: float) -> void:
+	if plateia.is_empty() or players.size() < 4:
+		return
+	var ativa := phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.BUSY]
+	var foco := Vector3(0, TABLE_Y, 0)
+	if ativa and current >= 1 and cadeira_roots[current] != null:
+		foco = (cadeira_roots[current] as Node3D).global_transform * Vector3(0, 1.17, 0)
+	elif ativa and current == 0:
+		foco = Vector3(0, 0.95, 0.55)
+	# conversa: em cada grupo um fala e os outros olham pra ele
+	for g in 2:
+		_plateia_prox[g] -= delta
+		var membros: Array = []
+		for i in PLATEIA.size():
+			if int(PLATEIA[i][4]) == g:
+				membros.append(plateia[i])
+		if _plateia_prox[g] <= 0.0:
+			_plateia_prox[g] = randf_range(2.5, 6.5)
+			if randf() < 0.35:
+				# pausa na conversa: todo mundo olha o jogo
+				for m in membros:
+					_ouve.erase(m)
+			else:
+				var fala: Pessoa = membros[randi() % membros.size()]
+				fala.falar(randf_range(1.6, 3.8))
+				for m in membros:
+					_ouve[m] = fala if m != fala else membros[(membros.find(fala) + 1) % membros.size()]
+		for m in membros:
+			var ouve = _ouve.get(m)
+			(m as Pessoa).olhar_vez = foco if ouve == null else (ouve as Node3D).global_position + Vector3(0, 1.55 if (ouve as Pessoa).em_pe else 1.15, 0)
+			(m as Pessoa).olhar_mesa = foco
+	_animar_menino(delta)
+
+
+## O menino olha suas cartas e diz (e aponta) o que ele faria.
+func _animar_menino(_delta: float) -> void:
+	if menino == null:
+		return
+	menino.visible = perfil.pitaco
+	var t := _t_cena
+	var chave := ""
+	var tipo := ""
+	var carta := -1
+	var alvo: Node3D = null
+	var alvo_pos := Vector3.INF
+	if perfil.pitaco and _my_turn() and not get_tree().paused and not table_view:
+		var hand: Array = players[0].hand
+		var top: int = discard[-1] if discard.size() > 0 else -1
+		var ordenada := hand.duplicate()
+		ordenada.sort()
+		var base := "%d:%d:%s:%s%s" % [phase, top, str(ordenada), str(hud.buttons["bater"].disabled), str(hud.buttons["preta"].disabled)]
+		if base != _pitaco_base:
+			# decide uma vez por jogada (o desempate do robô é sorteado)
+			_pitaco_base = base
+			_pitaco_decisao = {}
+			if phase == Phase.H_DRAW:
+				var pode_lixo := top >= 0 and not (hunting and round_winner == 0)
+				if pode_lixo and Rules.should_take_discard(hand, top):
+					_pitaco_decisao = {"tipo": "lixo", "carta": top}
+				else:
+					_pitaco_decisao = {"tipo": "monte", "carta": -1}
+			elif phase == Phase.H_DISCARD and hand.size() > 0:
+				if not hud.buttons["bater"].disabled:
+					_pitaco_decisao = {"tipo": "bate", "carta": -1}
+				elif not hud.buttons["preta"].disabled:
+					_pitaco_decisao = {"tipo": "preta", "carta": -1}
+				elif four_open and not _melhor_four(0).is_empty():
+					_pitaco_decisao = {"tipo": "four", "carta": -1}
+				else:
+					_pitaco_decisao = {"tipo": "joga", "carta": hand[Rules.best_discard(hand, taken_from_trash)]}
+		if not _pitaco_decisao.is_empty():
+			tipo = _pitaco_decisao.tipo
+			carta = _pitaco_decisao.carta
+			match tipo:
+				"lixo":
+					alvo = trash_top
+				"monte":
+					alvo = deck_top
+					alvo_pos = deck_origin + Vector3(0, 0.05, 0)
+				"joga":
+					for n in hand_nodes:
+						if is_instance_valid(n) and (n as Card3D).card_id == carta:
+							alvo = n
+			chave = "%s:%d:%s" % [tipo, carta, base]
+	else:
+		_pitaco_base = ""
+	if chave != _pitaco_chave:
+		_pitaco_chave = chave
+		_pitaco_pend = {}
+		_apontar_ate = 0.0
+		if tipo != "":
+			_pitaco_pend = {"tipo": tipo, "carta": carta, "alvo": alvo, "pos": alvo_pos}
+			_pitaco_em = t + randf_range(0.6, 1.3)
+	if not _pitaco_pend.is_empty() and t >= _pitaco_em:
+		var pp := _pitaco_pend
+		_pitaco_pend = {}
+		_apontar_no = pp.alvo
+		_apontar_pos = pp.pos
+		_apontar_ate = t + 5.0
+		if perfil.voz_personagens and not voz.falando() and voz.liberar_microfone():
+			var f := conversa.pitaco(pp.tipo, pp.carta, _contexto_conversa())
+			if not f.is_empty():
+				_personagem_diz("menino", f.texto, f.partes)
+		else:
+			menino.falar(1.5)
+	if t < _apontar_ate:
+		if _apontar_no != null and is_instance_valid(_apontar_no):
+			menino.apontar = _apontar_no.global_position
+		elif _apontar_pos != Vector3.INF:
+			menino.apontar = _apontar_pos
+		else:
+			menino.apontar = Vector3.INF
+	else:
+		menino.apontar = Vector3.INF
+	# sem pitaco ele fica de olho nas suas cartas ou em quem está jogando
+	menino.olhar_vez = Vector3(0, 0.95, 0.5) if current == 0 else Vector3(0, TABLE_Y, 0)
+	menino.olhar_mesa = Vector3(0, 0.9, 0.45)
+
+
+## Fim da rodada: a plateia vibra com quem ganhou; o menino comenta a sua.
+func _plateia_reage(vencedor: int) -> void:
+	for pe in plateia:
+		if randf() < 0.5:
+			(pe as Pessoa).comemorar()
+	if menino == null or not perfil.pitaco:
+		return
+	if vencedor == 0:
+		menino.comemorar()
+	elif randf() < 0.6:
+		menino.lamentar()
+	else:
+		return
+	if perfil.voz_personagens and not voz.falando() and voz.liberar_microfone():
+		var f := conversa.pitaco("ganhou" if vencedor == 0 else "perdeu", -1, _contexto_conversa())
+		if not f.is_empty():
+			_personagem_diz("menino", f.texto, f.partes)
+
+
+# =================================================================== lamparinas
+
+var _lamparinas: Array = []  # [OmniLight3D, energia, chama, posição da chama, halo]
+
+
+## Lamparina de flandre: latinha com pavio e a chama acesa (a luz tremula com o fogo).
+## tipo: "pendurada" (no arame em cima da mesa), "balcao" (em cima do balcão), "parede" (no prego).
+func _lamparina(chama_pos: Vector3, tipo: String, energia: float, alcance: float) -> OmniLight3D:
+	var _n_antes := get_child_count()
+	var lata := _mat(Color(0.5, 0.48, 0.44), 0.35, 0.75)
+	var fuligem := _mat(Color(0.08, 0.07, 0.06), 0.8)
+	var base := chama_pos + Vector3(0, -0.1, 0)  # fundo da latinha
+	_cyl(0.042, 0.046, 0.065, base + Vector3(0, 0.0325, 0), lata)       # corpo
+	_cyl(0.03, 0.042, 0.012, base + Vector3(0, 0.071, 0), lata)        # tampa
+	_cyl(0.008, 0.01, 0.03, base + Vector3(0, 0.09, 0), fuligem)       # bico do pavio
+	_cyl(0.003, 0.003, 0.012, base + Vector3(0, 0.108, 0), _mat(Color(0.02, 0.02, 0.02), 1.0))  # pavio
+	var arame := _mat(Color(0.12, 0.11, 0.1), 0.6, 0.6)
+	match tipo:
+		"pendurada":
+			# alça de arame e o arame subindo até a viga
+			for sx in [-1, 1]:
+				_linha(base + Vector3(sx * 0.045, 0.05, 0), base + Vector3(0, 0.2, 0), 0.0025, arame)
+			_linha(base + Vector3(0, 0.2, 0), Vector3(base.x, 2.7, base.z), 0.003, arame)
+			_cyl(0.07, 0.07, 0.004, base + Vector3(0, -0.004, 0), lata)  # pratinho que apara o pingo
+		"balcao":
+			_cyl(0.07, 0.075, 0.008, base + Vector3(0, -0.004, 0), lata)
+		"parede":
+			# suporte de arame saindo da parede
+			var parede := Vector3(signf(base.x) * 3.94, base.y, base.z)
+			_linha(base + Vector3(0, -0.006, 0), parede + Vector3(0, -0.006, 0), 0.004, arame)
+			_linha(parede + Vector3(0, -0.006, 0), parede + Vector3(0, -0.12, 0), 0.004, arame)
+			_cyl(0.055, 0.055, 0.005, base + Vector3(0, -0.006, 0), lata)
+	# a latinha não faz sombra (a chama fica bem em cima dela: escureceria a mesa toda)
+	for i in range(_n_antes, get_child_count()):
+		var mi := get_child(i) as GeometryInstance3D
+		if mi:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var chama := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.032, 0.07)
+	chama.mesh = qm
+	chama.material_override = _sh("chama", {"fase": randf() * 50.0})
+	chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chama.position = chama_pos + Vector3(0, 0.028, 0)
+	add_child(chama)
+	var halo := _quad(Vector2(0.34, 0.34), chama_pos + Vector3(0, 0.03, 0), _sh("brilho", {"cor": Color(1.0, 0.62, 0.28), "forca": 0.5}))
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var luz := OmniLight3D.new()
+	luz.position = chama_pos + Vector3(0, 0.05, 0)
+	luz.light_color = Color(1.0, 0.7, 0.4)
+	luz.light_energy = energia
+	luz.omni_range = alcance
+	luz.omni_attenuation = 1.0
+	add_child(luz)
+	_lamparinas.append([luz, energia, chama, chama.position, halo, randf() * 10.0])
+	return luz
+
+
+## O fogo mexe: a luz pisca de leve e a chama balança.
+func _tremular_lamparinas(t: float) -> void:
+	for l in _lamparinas:
+		var ph: float = l[5]
+		var k := 1.0 + 0.06 * sin(t * 11.0 + ph) * sin(t * 3.3 + ph * 2.0) + 0.04 * sin(t * 23.0 + ph * 3.0) \
+				+ 0.03 * sin(t * 1.7 + ph)
+		(l[0] as OmniLight3D).light_energy = float(l[1]) * k
+		var p: Vector3 = l[3]
+		(l[0] as OmniLight3D).position = p + Vector3(sin(t * 5.0 + ph) * 0.006, 0.022, cos(t * 4.0 + ph) * 0.006)
+		(l[4] as MeshInstance3D).scale = Vector3.ONE * (0.9 + (k - 1.0) * 2.5)
+
+
+# =================================================================== o radinho do balcão
+
+const MUSICA_RADIO := "res://assets/musica/radio.mp3"
+var _radio_som: AudioStreamPlayer3D
+var _radio_luz: MeshInstance3D
+
+
+## Radinho de pilha em cima do balcão, tocando a música do jogador sem parar.
+func _radio(pos: Vector3) -> void:
+	var r := Node3D.new()
+	r.position = pos
+	r.rotation.y = 0.35
+	add_child(r)
+	var caixa := _mat(Color(0.45, 0.08, 0.06), 0.45, 0.1)
+	var preto := _mat(Color(0.06, 0.06, 0.06), 0.6)
+	var cromo := _mat(Color(0.8, 0.8, 0.82), 0.2, 0.9)
+	_box(Vector3(0.27, 0.15, 0.085), Vector3(0, 0.075, 0), caixa, r)
+	_box(Vector3(0.24, 0.12, 0.004), Vector3(0, 0.075, 0.043), _mat(Color(0.75, 0.72, 0.65), 0.5, 0.3), r)  # frente
+	# alto-falante (grade de furinhos)
+	var grade := _cyl(0.048, 0.048, 0.006, Vector3(-0.055, 0.072, 0.045), preto, r)
+	grade.rotation.x = PI / 2
+	for i in 5:
+		_box(Vector3(0.09, 0.004, 0.003), Vector3(-0.055, 0.052 + i * 0.01, 0.0495), _mat(Color(0.3, 0.3, 0.3), 0.5, 0.5), r)
+	# mostrador da estação (aceso) e os botões
+	var dial := _mat(Color(0.95, 0.78, 0.4), 0.4)
+	dial.emission_enabled = true
+	dial.emission = Color(1.0, 0.7, 0.3)
+	dial.emission_energy_multiplier = 0.8
+	_radio_luz = _box(Vector3(0.09, 0.03, 0.004), Vector3(0.065, 0.1, 0.046), dial, r)
+	_box(Vector3(0.003, 0.026, 0.002), Vector3(0.07, 0.1, 0.049), _mat(Color(0.8, 0.1, 0.05), 0.5), r)  # ponteiro na 103,9
+	for x in [0.04, 0.09]:
+		var b := _cyl(0.013, 0.013, 0.014, Vector3(x, 0.05, 0.05), cromo, r)
+		b.rotation.x = PI / 2
+	# alça e antena
+	_box(Vector3(0.2, 0.012, 0.02), Vector3(0, 0.185, 0), preto, r)
+	for sx in [-1, 1]:
+		_box(Vector3(0.012, 0.04, 0.02), Vector3(sx * 0.094, 0.165, 0), preto, r)
+	var ant := _cyl(0.0025, 0.0025, 0.34, Vector3(0.11, 0.3, -0.03), cromo, r)
+	ant.rotation.z = -0.45
+	_sombra_chao(Vector3(pos.x, 1.052, pos.z), Vector2(0.34, 0.16), 0.5, true, 0.35)
+	# o som sai do radinho
+	if AudioServer.get_bus_index("Radio") < 0:
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, "Radio")
+		AudioServer.set_bus_send(bus, "Master")
+		var hp := AudioEffectHighPassFilter.new()
+		hp.cutoff_hz = 160.0
+		AudioServer.add_bus_effect(bus, hp)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 6500.0
+		AudioServer.add_bus_effect(bus, lp)
+	_radio_som = AudioStreamPlayer3D.new()
+	var st = load(MUSICA_RADIO) if ResourceLoader.exists(MUSICA_RADIO) else null
+	if st is AudioStreamMP3:
+		(st as AudioStreamMP3).loop = true
+	_radio_som.stream = st
+	_radio_som.bus = "Radio"
+	_radio_som.unit_size = 2.6
+	_radio_som.max_db = 0.0
+	_radio_som.volume_db = -6.0
+	_radio_som.position = Vector3(0, 0.08, 0.05)
+	_radio_som.process_mode = Node.PROCESS_MODE_ALWAYS
+	r.add_child(_radio_som)
+
+
+## Liga/desliga pela configuração e abaixa o volume quando alguém fala ou o microfone escuta.
+func _animar_radio(delta: float) -> void:
+	if _radio_som == null or _radio_som.stream == null:
+		return
+	var ligado := perfil != null and perfil.radio
+	if ligado and not _radio_som.playing:
+		_radio_som.play()
+	elif not ligado and _radio_som.playing:
+		_radio_som.stop()
+	if _radio_luz:
+		_radio_luz.visible = ligado
+	var baixo := voz != null and (voz.falando() or voz.conversa_ligada)
+	var alvo := -17.0 if baixo else -6.0
+	_radio_som.volume_db = move_toward(_radio_som.volume_db, alvo, delta * 24.0)

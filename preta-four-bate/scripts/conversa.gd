@@ -570,7 +570,23 @@ func _montar(t: String, quem: String, ctx: Dictionary) -> String:
 # ------------------------------------------------------------------ voz gravada
 
 ## Como cada um chama o jogador na fala gravada (o nome dele não dá pra gravar antes).
-const VOCATIVO := {"chico": "macho", "ze": "meu filho", "raimundo": "rapaz", "tonho": "homem"}
+const VOCATIVO := {"chico": "macho", "ze": "meu filho", "raimundo": "rapaz", "tonho": "homem", "menino": "macho"}
+
+## O menino do lado do jogador dando pitaco ({carta} = a carta que ele aponta).
+const PITACOS := {
+	"lixo": ["Ei ⟦v:macho⟧, tu pega essa aí do lixo!", "Pega o {carta} do lixo, ⟦v:macho⟧!", "Essa do lixo serve, pega ela, oh!",
+		"Pega essa aí, pega! Encaixa no teu jogo!"],
+	"monte": ["Essa do lixo não presta não, compra do monte!", "Puxa do monte, ⟦v:macho⟧!", "Deixa essa do lixo, vai no monte!",
+		"Compra do monte que vem coisa boa!"],
+	"joga": ["Joga essa aqui, oh!", "Joga o {carta}, ⟦v:macho⟧, esse aí não serve pra nada!", "Essa aqui, oh, joga fora essa!",
+		"Solta o {carta}!", "Joga essa daqui, oh, essa aqui!"],
+	"bate": ["Bate, ⟦v:macho⟧! Bate logo!", "Tu já pode bater! Aperta aí, aperta!", "Eita, bate, bate!"],
+	"preta": ["Tu tem a preta! Mostra a preta, ⟦v:macho⟧!", "Olha a preta aí! Aperta na preta!"],
+	"four": ["Olha o four! Aperta no four, ⟦v:macho⟧!", "Tu tem o four, mostra logo!"],
+	"ganhou": ["Eita, ganhamo! Eu te falei!", "Kkkk, tá vendo? Fui eu que ensinei!", "Ganhamo, ⟦v:macho⟧! Bora de novo!"],
+	"perdeu": ["Ah, perdemo, ⟦v:macho⟧. Na próxima tu me escuta!", "Eu falei pra jogar a outra!", "Oxe, perdemo! Tu não me escuta!"],
+	"vez": ["Agora é tu, ⟦v:macho⟧!", "Tua vez, bora!"],
+}
 const NOMES_FALA := ["você", "Chico", "Zé Bigode", "Raimundo", "ninguém"]
 const DICA := {
 	"calma": "Joga com calma e presta atenção no lixo.",
@@ -682,9 +698,28 @@ func fala(quem: String, m: String) -> Dictionary:
 	return {"quem": quem, "texto": visivel(m), "partes": partes(m, quem)}
 
 
+## Pitaco do menino: tipo em PITACOS; carta = a carta que ele aponta (-1 se nenhuma).
+func pitaco(tipo: String, carta := -1, ctx := {}) -> Dictionary:
+	var lista: Array = PITACOS.get(tipo, [])
+	if carta < 0:
+		lista = lista.filter(func(l): return str(l).find("{carta}") < 0)
+	if lista.is_empty():
+		return {}
+	var l := _escolher("menino", {"menino": lista}).replace("{carta}", "⟦c:%d⟧" % carta)
+	return fala("menino", _montar(l, "menino", ctx))
+
+
 ## Tudo que cada personagem pode falar, em pedaços (pra gerar as vozes: tools/gerar_falas.gd).
 func todas_falas() -> Dictionary:
 	var por := {}
+	var pm := {}
+	for tipo in PITACOS:
+		for l in PITACOS[tipo]:
+			for p in partes(_montar(str(l).replace("{carta}", "⟦c:0⟧"), "menino", {}), "menino"):
+				pm[p] = true
+	for c in 52:
+		pm[carta_texto(c)] = true
+	por["menino"] = pm.keys()
 	for quem in PERSONAGENS:
 		var linhas := []
 		for it in R:

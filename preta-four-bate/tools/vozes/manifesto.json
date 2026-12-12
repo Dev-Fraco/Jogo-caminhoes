@@ -1,5 +1,415 @@
 [
 	{
+		"f": "assets/voz/menino/1e92b32a97a2b18e.ogg",
+		"q": "menino",
+		"t": "Ei macho, tu pega essa aí do lixo!"
+	},
+	{
+		"f": "assets/voz/menino/9aff646f8351e6a4.ogg",
+		"q": "menino",
+		"t": "Pega o"
+	},
+	{
+		"f": "assets/voz/menino/496240bf90dc15c4.ogg",
+		"q": "menino",
+		"t": "dois de espadas"
+	},
+	{
+		"f": "assets/voz/menino/1a924a3a443f2564.ogg",
+		"q": "menino",
+		"t": "do lixo, macho!"
+	},
+	{
+		"f": "assets/voz/menino/b313b365486e46b2.ogg",
+		"q": "menino",
+		"t": "Essa do lixo serve, pega ela, oh!"
+	},
+	{
+		"f": "assets/voz/menino/df4088c5bb89da67.ogg",
+		"q": "menino",
+		"t": "Pega essa aí, pega! Encaixa no teu jogo!"
+	},
+	{
+		"f": "assets/voz/menino/0703e27c98130da2.ogg",
+		"q": "menino",
+		"t": "Essa do lixo não presta não, compra do monte!"
+	},
+	{
+		"f": "assets/voz/menino/018b1064d947063c.ogg",
+		"q": "menino",
+		"t": "Puxa do monte, macho!"
+	},
+	{
+		"f": "assets/voz/menino/01f5f8d2b4606ae1.ogg",
+		"q": "menino",
+		"t": "Deixa essa do lixo, vai no monte!"
+	},
+	{
+		"f": "assets/voz/menino/27c83e2a211312e4.ogg",
+		"q": "menino",
+		"t": "Compra do monte que vem coisa boa!"
+	},
+	{
+		"f": "assets/voz/menino/a715e2434566633f.ogg",
+		"q": "menino",
+		"t": "Joga essa aqui, oh!"
+	},
+	{
+		"f": "assets/voz/menino/3045e80db1ae289f.ogg",
+		"q": "menino",
+		"t": "Joga o"
+	},
+	{
+		"f": "assets/voz/menino/974b6aa5f55a1333.ogg",
+		"q": "menino",
+		"t": "macho, esse aí não serve pra nada!"
+	},
+	{
+		"f": "assets/voz/menino/105b758b269cfea6.ogg",
+		"q": "menino",
+		"t": "Essa aqui, oh, joga fora essa!"
+	},
+	{
+		"f": "assets/voz/menino/4107f9478242a85b.ogg",
+		"q": "menino",
+		"t": "Solta o"
+	},
+	{
+		"f": "assets/voz/menino/1ec588e0d43b8be9.ogg",
+		"q": "menino",
+		"t": "Joga essa daqui, oh, essa aqui!"
+	},
+	{
+		"f": "assets/voz/menino/5bb7cbdaa895b6ff.ogg",
+		"q": "menino",
+		"t": "Bate, macho! Bate logo!"
+	},
+	{
+		"f": "assets/voz/menino/9f6cceec85b27f52.ogg",
+		"q": "menino",
+		"t": "Tu já pode bater! Aperta aí, aperta!"
+	},
+	{
+		"f": "assets/voz/menino/8ea83f29f546d45c.ogg",
+		"q": "menino",
+		"t": "Eita, bate, bate!"
+	},
+	{
+		"f": "assets/voz/menino/5beb6252d9ef485e.ogg",
+		"q": "menino",
+		"t": "Tu tem a preta! Mostra a preta, macho!"
+	},
+	{
+		"f": "assets/voz/menino/6bd52c45e1759722.ogg",
+		"q": "menino",
+		"t": "Olha a preta aí! Aperta na preta!"
+	},
+	{
+		"f": "assets/voz/menino/5fadbc12d5eab8a2.ogg",
+		"q": "menino",
+		"t": "Olha o four! Aperta no four, macho!"
+	},
+	{
+		"f": "assets/voz/menino/bd72f62262fd0d89.ogg",
+		"q": "menino",
+		"t": "Tu tem o four, mostra logo!"
+	},
+	{
+		"f": "assets/voz/menino/d1e40d40ee94ecf7.ogg",
+		"q": "menino",
+		"t": "Eita, ganhamo! Eu te falei!"
+	},
+	{
+		"f": "assets/voz/menino/aeef7bb9acc564ef.ogg",
+		"q": "menino",
+		"t": "Kkkk, tá vendo? Fui eu que ensinei!"
+	},
+	{
+		"f": "assets/voz/menino/78e7726f8b33ad1f.ogg",
+		"q": "menino",
+		"t": "Ganhamo, macho! Bora de novo!"
+	},
+	{
+		"f": "assets/voz/menino/04363b8b6c4e8967.ogg",
+		"q": "menino",
+		"t": "Ah, perdemo, macho. Na próxima tu me escuta!"
+	},
+	{
+		"f": "assets/voz/menino/85360e7a9b41d4ba.ogg",
+		"q": "menino",
+		"t": "Eu falei pra jogar a outra!"
+	},
+	{
+		"f": "assets/voz/menino/06440d58f8f4c4fc.ogg",
+		"q": "menino",
+		"t": "Oxe, perdemo! Tu não me escuta!"
+	},
+	{
+		"f": "assets/voz/menino/893efa92aaefd09d.ogg",
+		"q": "menino",
+		"t": "Agora é tu, macho!"
+	},
+	{
+		"f": "assets/voz/menino/335e0442bbd43ccc.ogg",
+		"q": "menino",
+		"t": "Tua vez, bora!"
+	},
+	{
+		"f": "assets/voz/menino/f00c3ee52eeea51d.ogg",
+		"q": "menino",
+		"t": "três de espadas"
+	},
+	{
+		"f": "assets/voz/menino/49f5ee6eaf38f4b3.ogg",
+		"q": "menino",
+		"t": "quatro de espadas"
+	},
+	{
+		"f": "assets/voz/menino/a83c6d7166761eca.ogg",
+		"q": "menino",
+		"t": "cinco de espadas"
+	},
+	{
+		"f": "assets/voz/menino/ddb1eb276b7f8341.ogg",
+		"q": "menino",
+		"t": "seis de espadas"
+	},
+	{
+		"f": "assets/voz/menino/1c0df341d6b5e8b5.ogg",
+		"q": "menino",
+		"t": "sete de espadas"
+	},
+	{
+		"f": "assets/voz/menino/7f8101108f2cd862.ogg",
+		"q": "menino",
+		"t": "oito de espadas"
+	},
+	{
+		"f": "assets/voz/menino/acb26eb48c214223.ogg",
+		"q": "menino",
+		"t": "nove de espadas"
+	},
+	{
+		"f": "assets/voz/menino/918a7aa9efaaf076.ogg",
+		"q": "menino",
+		"t": "dez de espadas"
+	},
+	{
+		"f": "assets/voz/menino/d45d0df8cca60786.ogg",
+		"q": "menino",
+		"t": "valete de espadas"
+	},
+	{
+		"f": "assets/voz/menino/02945ee72c9a08f9.ogg",
+		"q": "menino",
+		"t": "dama de espadas"
+	},
+	{
+		"f": "assets/voz/menino/8773cbf8d0145a77.ogg",
+		"q": "menino",
+		"t": "rei de espadas"
+	},
+	{
+		"f": "assets/voz/menino/a67ed6cfcb9f32be.ogg",
+		"q": "menino",
+		"t": "ás de espadas"
+	},
+	{
+		"f": "assets/voz/menino/075330d1aa2a0349.ogg",
+		"q": "menino",
+		"t": "dois de copas"
+	},
+	{
+		"f": "assets/voz/menino/714022c3d4849b29.ogg",
+		"q": "menino",
+		"t": "três de copas"
+	},
+	{
+		"f": "assets/voz/menino/a86c46756c4dba05.ogg",
+		"q": "menino",
+		"t": "quatro de copas"
+	},
+	{
+		"f": "assets/voz/menino/79ffddf888219bd7.ogg",
+		"q": "menino",
+		"t": "cinco de copas"
+	},
+	{
+		"f": "assets/voz/menino/2f9cd4fd8d94af97.ogg",
+		"q": "menino",
+		"t": "seis de copas"
+	},
+	{
+		"f": "assets/voz/menino/982cd5c7603eccd8.ogg",
+		"q": "menino",
+		"t": "sete de copas"
+	},
+	{
+		"f": "assets/voz/menino/21d18c981ac08349.ogg",
+		"q": "menino",
+		"t": "oito de copas"
+	},
+	{
+		"f": "assets/voz/menino/db0d27b22497acd4.ogg",
+		"q": "menino",
+		"t": "nove de copas"
+	},
+	{
+		"f": "assets/voz/menino/9a7e3c666507a3e0.ogg",
+		"q": "menino",
+		"t": "dez de copas"
+	},
+	{
+		"f": "assets/voz/menino/67ba645d378f3369.ogg",
+		"q": "menino",
+		"t": "valete de copas"
+	},
+	{
+		"f": "assets/voz/menino/8db4348c77061c89.ogg",
+		"q": "menino",
+		"t": "dama de copas"
+	},
+	{
+		"f": "assets/voz/menino/8bc2b2c8aeee5f6d.ogg",
+		"q": "menino",
+		"t": "rei de copas"
+	},
+	{
+		"f": "assets/voz/menino/7d90634af3df9272.ogg",
+		"q": "menino",
+		"t": "ás de copas"
+	},
+	{
+		"f": "assets/voz/menino/40a5cf4220aaab0a.ogg",
+		"q": "menino",
+		"t": "dois de ouros"
+	},
+	{
+		"f": "assets/voz/menino/4dfe51345e47c499.ogg",
+		"q": "menino",
+		"t": "três de ouros"
+	},
+	{
+		"f": "assets/voz/menino/78181fc73a13b288.ogg",
+		"q": "menino",
+		"t": "quatro de ouros"
+	},
+	{
+		"f": "assets/voz/menino/9861d1b111842c26.ogg",
+		"q": "menino",
+		"t": "cinco de ouros"
+	},
+	{
+		"f": "assets/voz/menino/12f7448a34d06a2c.ogg",
+		"q": "menino",
+		"t": "seis de ouros"
+	},
+	{
+		"f": "assets/voz/menino/cde2e861bd239b3a.ogg",
+		"q": "menino",
+		"t": "sete de ouros"
+	},
+	{
+		"f": "assets/voz/menino/7fae9885e621f3af.ogg",
+		"q": "menino",
+		"t": "oito de ouros"
+	},
+	{
+		"f": "assets/voz/menino/3c984b2fb0f3ebf9.ogg",
+		"q": "menino",
+		"t": "nove de ouros"
+	},
+	{
+		"f": "assets/voz/menino/b379474732e91964.ogg",
+		"q": "menino",
+		"t": "dez de ouros"
+	},
+	{
+		"f": "assets/voz/menino/8757bd1c46949f2b.ogg",
+		"q": "menino",
+		"t": "valete de ouros"
+	},
+	{
+		"f": "assets/voz/menino/63962b925305794c.ogg",
+		"q": "menino",
+		"t": "dama de ouros"
+	},
+	{
+		"f": "assets/voz/menino/ae9fe039126f0b9f.ogg",
+		"q": "menino",
+		"t": "rei de ouros"
+	},
+	{
+		"f": "assets/voz/menino/5b7edc5d764268c1.ogg",
+		"q": "menino",
+		"t": "ás de ouros"
+	},
+	{
+		"f": "assets/voz/menino/e897435a7b6ee482.ogg",
+		"q": "menino",
+		"t": "dois de paus"
+	},
+	{
+		"f": "assets/voz/menino/6beb15af8fb85159.ogg",
+		"q": "menino",
+		"t": "três de paus"
+	},
+	{
+		"f": "assets/voz/menino/f94ec533736e8108.ogg",
+		"q": "menino",
+		"t": "quatro de paus"
+	},
+	{
+		"f": "assets/voz/menino/2f9e28536150c6a0.ogg",
+		"q": "menino",
+		"t": "cinco de paus"
+	},
+	{
+		"f": "assets/voz/menino/6e0deaf2e03b1037.ogg",
+		"q": "menino",
+		"t": "seis de paus"
+	},
+	{
+		"f": "assets/voz/menino/8a101f331a8cd850.ogg",
+		"q": "menino",
+		"t": "sete de paus"
+	},
+	{
+		"f": "assets/voz/menino/6b73b7831503ed81.ogg",
+		"q": "menino",
+		"t": "oito de paus"
+	},
+	{
+		"f": "assets/voz/menino/be3e0c22f200b734.ogg",
+		"q": "menino",
+		"t": "nove de paus"
+	},
+	{
+		"f": "assets/voz/menino/1eab5dc9e56b28e9.ogg",
+		"q": "menino",
+		"t": "dez de paus"
+	},
+	{
+		"f": "assets/voz/menino/6836d41d2f85d2e1.ogg",
+		"q": "menino",
+		"t": "valete de paus"
+	},
+	{
+		"f": "assets/voz/menino/c8da25beea837d3d.ogg",
+		"q": "menino",
+		"t": "dama de paus"
+	},
+	{
+		"f": "assets/voz/menino/1c50d6fbbc2a8f1e.ogg",
+		"q": "menino",
+		"t": "rei de paus"
+	},
+	{
+		"f": "assets/voz/menino/c27ea32c09c4507b.ogg",
+		"q": "menino",
+		"t": "ás de paus"
+	},
+	{
 		"f": "assets/voz/chico/1880e0211ab81db8.ogg",
 		"q": "chico",
 		"t": "Opa, macho! Seja bem-vindo ao meu bar."

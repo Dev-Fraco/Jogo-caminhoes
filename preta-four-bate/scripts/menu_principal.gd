@@ -19,7 +19,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "2.8"
+const VERSAO := "2.9"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
@@ -808,6 +808,12 @@ func _tela_config() -> void:
 	_opcao(c, "Legendas da conversa", "Mostra em balão o que você e o pessoal falam.",
 		["NÃO", "SIM"], 1 if perfil.legendas else 0, func(k):
 			perfil.legendas = k == 1)
+	_opcao(c, "Menino dando pitaco", "O menino do seu lado fala e aponta a carta que ele acha que você deve pegar ou jogar.",
+		["NÃO", "SIM"], 1 if perfil.pitaco else 0, func(k):
+			perfil.pitaco = k == 1)
+	_opcao(c, "Rádio tocando", "O radinho em cima do balcão toca música (abaixa sozinho quando o pessoal fala).",
+		["NÃO", "SIM"], 1 if perfil.radio else 0, func(k):
+			perfil.radio = k == 1)
 	_opcao(c, "Vibrar ao bater", "O celular vibra quando alguém bate.",
 		["NÃO", "SIM"], 1 if perfil.vibrar else 0, func(k):
 			perfil.vibrar = k == 1

@@ -1,3 +1,4 @@
 .godot/
 *.import.tmp
 export/
+assets/musica/*.mp3
