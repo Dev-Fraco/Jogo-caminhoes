@@ -486,11 +486,11 @@ func _build_world() -> void:
 	var prato := _mat(Color(0.10, 0.27, 0.18), 0.25, 0.2)
 	var prato_m := _cyl(0.025, 0.21, 0.1, Vector3(0, 1.585, 0), prato)
 	(prato_m.mesh as CylinderMesh).cap_bottom = false
-	var dentro := _mat(Color(0.95, 0.93, 0.86), 0.3)
+	var dentro := _mat(Color(0.38, 0.37, 0.34), 0.3)
 	dentro.cull_mode = BaseMaterial3D.CULL_FRONT
 	dentro.emission_enabled = true
-	dentro.emission = Color(1.0, 0.85, 0.6)
-	dentro.emission_energy_multiplier = 0.6
+	dentro.emission = Color(1.0, 0.8, 0.55)
+	dentro.emission_energy_multiplier = 0.12
 	var dm := _cyl(0.024, 0.205, 0.098, Vector3(0, 1.585, 0), dentro)
 	(dm.mesh as CylinderMesh).cap_bottom = false
 	(dm.mesh as CylinderMesh).cap_top = false
@@ -586,6 +586,7 @@ func _build_world() -> void:
 	_relogio(Vector3(2.6, 2.2, -3.935))
 	for p in range(1, 4):
 		_cadeira(p)
+	_enfeites()
 
 	# ---- Pós-processamento: vinheta + grão (sempre) e correção de cor (modo BONITO)
 	var pl := CanvasLayer.new()
@@ -713,6 +714,8 @@ func _cadeira(p: int) -> void:
 func _build_table() -> void:
 	# Mesa de madeira de tábuas, envernizada e gasta pelo uso
 	var tampo := _madeira(0, 0.15, 0.0, Color(0.34, 0.2, 0.1), Color(0.13, 0.07, 0.035), 0.42)
+	tampo.set_shader_parameter("meia", Vector2(TABLE_HALF, TABLE_HALF))
+	tampo.set_shader_parameter("marcas", true)
 	_box(Vector3(TABLE_HALF * 2, 0.035, TABLE_HALF * 2), Vector3(0, TABLE_Y - 0.0175, 0), tampo)
 	var pe := _madeira(1, 0.0, 12.0, Color(0.42, 0.25, 0.12), Color(0.18, 0.09, 0.04), 0.45)
 	var saia := _madeira(0, 0.0, 13.0, Color(0.42, 0.25, 0.12), Color(0.18, 0.09, 0.04), 0.45)
@@ -753,6 +756,185 @@ func _build_table() -> void:
 	add_child(trash_under)
 	trash_top = Card3D.new(-1, true)
 	add_child(trash_top)
+
+
+# ------------------------------------------------------------ enfeites do bar
+
+var _mariposas: Array = []
+var _helice: Node3D
+var _t_cena := 0.0
+
+
+## Cilindro esticado de um ponto a outro (cordas, fios).
+func _linha(a: Vector3, b: Vector3, r: float, mat: Material) -> MeshInstance3D:
+	var m := _cyl(r, r, a.distance_to(b), (a + b) * 0.5, mat)
+	(m.mesh as CylinderMesh).radial_segments = 5
+	var d := (b - a).normalized()
+	if absf(d.dot(Vector3.UP)) < 0.999:
+		m.basis = Basis(Quaternion(Vector3.UP, d))
+	return m
+
+
+func _enfeites() -> void:
+	# halo das lâmpadas
+	_quad(Vector2(0.42, 0.42), Vector3(0, 1.5, 0), _sh("brilho", {"forca": 0.55}))
+	_quad(Vector2(0.3, 0.3), Vector3(0.3, 2.3, -3.0), _sh("brilho", {"forca": 0.4}))
+	# mariposas rodando a lâmpada
+	var asa := StandardMaterial3D.new()
+	asa.albedo_color = Color(0.32, 0.27, 0.2)
+	asa.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	asa.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.016, 0.009)
+		mi.mesh = qm
+		mi.material_override = asa
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_mariposas.append(mi)
+	_ventilador(Vector3(1.4, 2.85, -0.9))
+	_rede()
+	_freezer()
+	_engradados()
+	_cartaz()
+
+
+func _animar_cenario(delta: float) -> void:
+	_t_cena += delta
+	var t := _t_cena
+	for i in _mariposas.size():
+		var mi: MeshInstance3D = _mariposas[i]
+		var ph := i * 2.1
+		var w := 2.2 + i * 0.7
+		var r := 0.11 + 0.05 * sin(t * 0.8 + ph) + 0.03 * sin(t * 3.1 + ph * 2.0)
+		var ang := t * w * (1.0 if i % 2 == 0 else -1.0) + ph
+		mi.position = Vector3(cos(ang) * r, 1.47 + 0.05 * sin(t * 1.7 + ph) + 0.015 * sin(t * 9.0 + ph), sin(ang) * r)
+		mi.scale = Vector3(0.35 + 0.65 * absf(sin(t * 38.0 + ph)), 1, 1)
+	if _helice:
+		_helice.rotation.y = t * 2.4
+
+
+func _ventilador(teto: Vector3) -> void:
+	var metal := _mat(Color(0.75, 0.73, 0.68), 0.35, 0.5)
+	_cyl(0.012, 0.012, 0.3, teto + Vector3(0, -0.15, 0), metal)
+	_cyl(0.06, 0.04, 0.03, teto + Vector3(0, -0.015, 0), metal)
+	_cyl(0.07, 0.09, 0.09, teto + Vector3(0, -0.34, 0), metal)
+	_helice = Node3D.new()
+	_helice.position = teto + Vector3(0, -0.37, 0)
+	add_child(_helice)
+	var pa := _madeira(0, 0.0, 14.0, Color(0.5, 0.33, 0.18), Color(0.25, 0.14, 0.06), 0.35)
+	for i in 3:
+		var b := Node3D.new()
+		b.rotation.y = i * TAU / 3.0
+		_helice.add_child(b)
+		var p := _box(Vector3(0.52, 0.008, 0.12), Vector3(0.36, 0, 0), pa, b)
+		p.rotation.x = 0.12
+		_box(Vector3(0.12, 0.012, 0.025), Vector3(0.1, 0, 0), metal, b)
+
+
+## Rede de dormir armada no canto do salão.
+func _rede() -> void:
+	var a := Vector3(3.93, 1.85, -1.5)
+	var b := Vector3(1.75, 1.85, -3.93)
+	var dir := (b - a).normalized()
+	var comp := a.distance_to(b)
+	var lado := dir.cross(Vector3.UP).normalized()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const NU := 28
+	const NV := 12
+	var pts := []
+	for i in NU + 1:
+		var u := float(i) / NU
+		var s := sin(PI * u)
+		var linha := []
+		for j in NV + 1:
+			var v := float(j) / NV
+			var x := 2.0 * v - 1.0
+			var p := a + dir * comp * (0.2 + 0.6 * u) + Vector3.DOWN * (0.38 + 0.42 * s)
+			p += lado * x * 0.48 * (0.12 + 0.88 * pow(s, 0.6))
+			p += Vector3.DOWN * (1.0 - x * x) * 0.2 * s
+			linha.append(p)
+		pts.append(linha)
+	for i in NU:
+		for j in NV:
+			var q := [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]]
+			var uv := [Vector2(float(i) / NU, float(j) / NV), Vector2(float(i + 1) / NU, float(j) / NV),
+					Vector2(float(i + 1) / NU, float(j + 1) / NV), Vector2(float(i) / NU, float(j + 1) / NV)]
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(uv[k])
+				st.add_vertex(q[k])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _sh("rede")
+	add_child(mi)
+	# punhos: cordinhas do gancho até a ponta do pano
+	var corda := _mat(Color(0.78, 0.72, 0.6), 0.9)
+	for ponta in [[a, pts[0]], [b, pts[NU]]]:
+		var g: Vector3 = ponta[0]
+		var borda: Array = ponta[1]
+		for j in range(0, NV + 1, 2):
+			_linha(g, borda[j], 0.003, corda)
+		_cyl(0.01, 0.01, 0.06, g, _mat(Color(0.1, 0.1, 0.1), 0.5, 0.7))
+	var meio: Vector3 = pts[NU / 2][NV / 2]
+	_sombra_chao(Vector3(meio.x, 0, meio.z), Vector2(1.9, 0.9), 0.35, false, atan2(dir.x, dir.z) + PI / 2)
+
+
+func _freezer() -> void:
+	var c := Vector3(-3.55, 0, -2.7)
+	var branco := _mat(Color(0.86, 0.87, 0.85), 0.3, 0.1)
+	_box(Vector3(0.66, 0.82, 1.15), c + Vector3(0, 0.45, 0), branco)
+	_box(Vector3(0.7, 0.07, 1.19), c + Vector3(0, 0.895, 0), branco)
+	_box(Vector3(0.68, 0.06, 1.17), c + Vector3(0, 0.03, 0), _mat(Color(0.12, 0.12, 0.13), 0.6))
+	_box(Vector3(0.02, 0.025, 0.32), c + Vector3(0.355, 0.86, 0), _mat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
+	var faixa := _mat(Color(0.7, 0.1, 0.08), 0.4)
+	_box(Vector3(0.005, 0.12, 1.0), c + Vector3(0.332, 0.62, 0), faixa)
+	_sombra_chao(c, Vector2(0.95, 1.45), 0.65, true)
+
+
+func _engradados() -> void:
+	var plast := _mat(Color(0.62, 0.09, 0.06), 0.55)
+	var furo := _mat(Color(0.25, 0.03, 0.02), 0.7)
+	var ambar := _sh("vidro", {"cor": Color(0.32, 0.14, 0.02, 1.0), "opaco_min": 0.6})
+	var tampa := _mat(Color(0.75, 0.7, 0.55), 0.3, 0.8)
+	var lugares := [[Vector3(-1.75, 0, -3.55), 0.05], [Vector3(-1.75, 0.3, -3.55), -0.06], [Vector3(-1.75, 0, -3.0), 0.5]]
+	for n in lugares.size():
+		var r := Node3D.new()
+		r.position = lugares[n][0]
+		r.rotation.y = lugares[n][1]
+		add_child(r)
+		_box(Vector3(0.48, 0.29, 0.36), Vector3(0, 0.145, 0), plast, r)
+		for sx in [-1, 1]:
+			_box(Vector3(0.12, 0.04, 0.005), Vector3(0, 0.22, sx * 0.181), furo, r)
+		var topo := n != 0
+		if topo:
+			for i in 6:
+				for j in 4:
+					var p := Vector3(-0.2 + i * 0.08, 0.29, -0.12 + j * 0.08)
+					_cyl(0.012, 0.025, 0.07, p + Vector3(0, 0.03, 0), ambar, r)
+					_cyl(0.014, 0.014, 0.008, p + Vector3(0, 0.068, 0), tampa, r)
+	_sombra_chao(Vector3(-1.75, 0, -3.3), Vector2(0.8, 1.3), 0.6, true)
+
+
+func _cartaz() -> void:
+	var papel := _mat(Color(0.86, 0.8, 0.55), 0.95)
+	var pos := Vector3(-1.72, 1.62, -3.935)
+	_box(Vector3(0.38, 0.52, 0.002), pos, papel)
+	var l := Label3D.new()
+	l.text = "FORRÓ\nPÉ DE SERRA\n\nSÁBADO\n20H"
+	l.font = font
+	l.font_size = 64
+	l.pixel_size = 0.0011
+	l.modulate = Color(0.55, 0.08, 0.05)
+	l.outline_size = 0
+	l.shaded = true
+	l.line_spacing = -8
+	l.position = pos + Vector3(0, 0.0, 0.003)
+	add_child(l)
+	for sx in [-1, 1]:
+		_cyl(0.006, 0.006, 0.004, pos + Vector3(sx * 0.16, 0.23, 0.003), _mat(Color(0.6, 0.6, 0.6), 0.3, 0.9)).rotation.x = PI / 2
 
 
 func _build_camera() -> void:
@@ -2899,6 +3081,7 @@ func _marcar() -> void:
 
 
 func _process(_delta: float) -> void:
+	_animar_cenario(_delta)
 	if _sujo:
 		_flush()
 

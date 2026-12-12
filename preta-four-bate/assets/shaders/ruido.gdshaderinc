@@ -39,3 +39,17 @@ float fbm3(vec2 p) {
 vec3 normal_de_mundo(mat4 view, vec3 n) {
 	return normalize((view * vec4(n, 0.0)).xyz);
 }
+
+// Relevo por derivadas de tela (sem tangentes nem amostras extras): Mikkelsen 2010.
+// pos e n em espaço de visão (VERTEX e NORMAL no fragment); h = altura do relevo.
+vec3 relevo_tela(vec3 pos, vec3 n, float h, float k) {
+	vec3 dpx = dFdx(pos);
+	vec3 dpy = dFdy(pos);
+	float dhx = dFdx(h);
+	float dhy = dFdy(h);
+	vec3 r1 = cross(dpy, n);
+	vec3 r2 = cross(n, dpx);
+	float det = dot(dpx, r1);
+	vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+	return normalize(abs(det) * n - k * grad);
+}

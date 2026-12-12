@@ -39,6 +39,10 @@ void fragment() {
 	float umid = smoothstep(0.5, 0.0, wpos.y + (fbm3(q * 2.0) - 0.5) * 0.35);
 	col *= 1.0 - 0.38 * umid;
 	col *= 1.0 - 0.35 * smoothstep(teto - 0.7, teto, wpos.y);
+	// cantos escuros (luz não chega direito): rodapé, teto e quinas do salão
+	float canto = 4.0 - abs(u);
+	float ao = smoothstep(0.0, 0.45, wpos.y) * smoothstep(0.0, 0.5, teto - wpos.y) * smoothstep(0.0, 0.6, canto);
+	col *= mix(0.4, 1.0, ao);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, mix(0.5, 0.95, lasca), na_barra);
 	SPECULAR = 0.35;

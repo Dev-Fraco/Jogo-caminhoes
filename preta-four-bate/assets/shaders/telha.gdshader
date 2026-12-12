@@ -18,6 +18,7 @@ void fragment() {
 	vec3 col = cor * (0.55 + 0.45 * curva) * (0.5 + 0.5 * sobrepoe);
 	col *= 0.6 + 0.6 * fbm3(wpos.xz * 3.0 + id);
 	col *= 0.55 + 0.45 * hash12(vec2(id, floor(wpos.z / 0.42)));
+	col *= mix(0.4, 1.0, smoothstep(0.0, 0.7, 4.0 - max(abs(wpos.x), abs(wpos.z))));
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
 	vec3 n = normalize(vec3(-cos(3.14159 * cx) * sign(sin(3.14159 * cx)) * 0.6, -1.0, 0.0));

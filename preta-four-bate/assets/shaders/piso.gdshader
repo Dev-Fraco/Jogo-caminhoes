@@ -32,6 +32,9 @@ void fragment() {
 	float suj = fbm3(wpos.xz * 1.2);
 	vec3 col = mix(cor_rejunte, base, g);
 	col *= mix(0.6, 1.0, centro) * (0.85 + 0.25 * suj);
+	// cantos escuros perto das paredes
+	float dp = 4.0 - max(abs(wpos.x), abs(wpos.z));
+	col *= mix(0.35, 1.0, smoothstep(0.0, 0.45, dp));
 	ALBEDO = col;
 	float cera = smoothstep(0.35, 0.75, fbm3(wpos.xz * 2.3 + 5.0)) * centro;
 	ROUGHNESS = mix(0.95, 0.38, g * cera);
