@@ -698,6 +698,7 @@ func _cadeira(p: int) -> void:
 	r.position = SEAT_DIRS[p] * 0.8
 	r.rotation.y = _yaw(p)
 	add_child(r)
+	cadeira_roots[p] = r
 	var assento := _madeira(0, 0.1, 10.0 + p, Color(0.36, 0.21, 0.11), Color(0.15, 0.08, 0.035), 0.5)
 	var pe := _madeira(1, 0.0, 11.0 + p, Color(0.34, 0.2, 0.1), Color(0.14, 0.075, 0.035), 0.5)
 	_box(Vector3(0.42, 0.035, 0.4), Vector3(0, 0.46, 0), assento, r)
@@ -761,13 +762,18 @@ func _build_table() -> void:
 # ------------------------------------------------------------ enfeites do bar
 
 var _mariposas: Array = []
+var cadeira_roots: Array = [null, null, null, null]
+var pessoas: Array = [null, null, null, null]
+var _dando := -1  # quem está distribuindo (pro gesto de dar as cartas)
 var _helice: Node3D
+var _rede_pivo: Node3D
+var _na_rede: Pessoa
 var _t_cena := 0.0
 
 
 ## Cilindro esticado de um ponto a outro (cordas, fios).
-func _linha(a: Vector3, b: Vector3, r: float, mat: Material) -> MeshInstance3D:
-	var m := _cyl(r, r, a.distance_to(b), (a + b) * 0.5, mat)
+func _linha(a: Vector3, b: Vector3, r: float, mat: Material, pai: Node = self) -> MeshInstance3D:
+	var m := _cyl(r, r, a.distance_to(b), (a + b) * 0.5, mat, pai)
 	(m.mesh as CylinderMesh).radial_segments = 5
 	var d := (b - a).normalized()
 	if absf(d.dot(Vector3.UP)) < 0.999:
@@ -813,6 +819,52 @@ func _animar_cenario(delta: float) -> void:
 		mi.scale = Vector3(0.35 + 0.65 * absf(sin(t * 38.0 + ph)), 1, 1)
 	if _helice:
 		_helice.rotation.y = t * 2.4
+	if _rede_pivo:
+		# balanço: vai pro lado da parede, o pé encosta e empurra de volta
+		_rede_pivo.rotation.z = -0.05 + 0.2 * sin(t * TAU / 3.4)
+	_animar_pessoas()
+
+
+## As pessoas sentadas: quem é cada uma (avatar), quantas cartas tem, pra onde olhar.
+func _animar_pessoas() -> void:
+	if players.size() < 4:
+		return
+	var ativa := phase in [Phase.H_DRAW, Phase.H_DISCARD, Phase.BOT, Phase.BUSY]
+	for i in range(1, 4):
+		if cadeira_roots[i] == null:
+			continue
+		var av := int(players[i].get("avatar", i))
+		var pe: Pessoa = pessoas[i]
+		if pe == null or pe.avatar != av:
+			if pe != null:
+				pe.queue_free()
+			pe = Pessoa.new(av)
+			cadeira_roots[i].add_child(pe)
+			pessoas[i] = pe
+		pe.n_cartas = (bot_roots[i] as Node3D).get_child_count()
+		pe.minha_vez = ativa and current == i
+		if ativa and current == 0:
+			pe.olhar_vez = camera.global_position + Vector3(0, -0.15, 0)
+		elif ativa and current != i:
+			pe.olhar_vez = (cadeira_roots[current] as Node3D).global_transform * Vector3(0, 1.17, 0)
+		else:
+			pe.olhar_vez = Vector3(0, TABLE_Y, 0)
+
+
+func _gesto_local(p: int, alvo: Vector3, dur: float, modo: String) -> void:
+	if p >= 1 and p <= 3 and pessoas[p] != null:
+		(pessoas[p] as Pessoa).gesto(alvo, dur, modo)
+
+
+## Quem mexe o braço quando uma carta voa de a pra b: [cadeira, modo, ponta] ou [].
+func _gesto_de(a: Array, b: Array) -> Array:
+	if _dando >= 0:
+		return [_dando, "dar", "b"]
+	if a[0] == "hand" and b[0] != "hand":
+		return [int(a[1]), "por", "b"]
+	if b[0] == "hand" and a[0] != "hand":
+		return [int(b[1]), "pegar", "a"]
+	return []
 
 
 func _ventilador(teto: Vector3) -> void:
@@ -833,10 +885,23 @@ func _ventilador(teto: Vector3) -> void:
 		_box(Vector3(0.12, 0.012, 0.025), Vector3(0.1, 0, 0), metal, b)
 
 
-## Rede de dormir armada no canto do salão.
+## Rede de dormir armada ao lado da parede direita, entre a parede do fundo e um esteio.
+## Tem um morador deitado nela, que empurra o pé na parede pra se balançar.
 func _rede() -> void:
-	var a := Vector3(3.93, 1.85, -1.5)
-	var b := Vector3(1.75, 1.85, -3.93)
+	var a := Vector3(3.35, 1.85, -3.93)
+	var b := Vector3(3.35, 1.85, -0.85)
+	# esteio de madeira segurando a ponta da frente
+	var esteio := _madeira(1, 0.0, 15.0, Color(0.36, 0.22, 0.12), Color(0.15, 0.08, 0.04), 0.7)
+	_box(Vector3(0.12, 2.85, 0.12), Vector3(3.35, 1.425, -0.75), esteio)
+	_sombra_chao(Vector3(3.35, 0, -0.75), Vector2(0.35, 0.35), 0.5)
+	var ferro := _mat(Color(0.1, 0.1, 0.1), 0.5, 0.7)
+	_cyl(0.01, 0.01, 0.06, a + Vector3(0, 0, 0.03), ferro).rotation.x = PI / 2
+	_cyl(0.01, 0.01, 0.06, b + Vector3(0, 0, -0.03), ferro).rotation.x = PI / 2
+	# o pano balança em volta da linha entre os dois ganchos
+	_rede_pivo = Node3D.new()
+	_rede_pivo.position = (a + b) * 0.5
+	add_child(_rede_pivo)
+	var o := _rede_pivo.position
 	var dir := (b - a).normalized()
 	var comp := a.distance_to(b)
 	var lado := dir.cross(Vector3.UP).normalized()
@@ -852,10 +917,10 @@ func _rede() -> void:
 		for j in NV + 1:
 			var v := float(j) / NV
 			var x := 2.0 * v - 1.0
-			var p := a + dir * comp * (0.2 + 0.6 * u) + Vector3.DOWN * (0.38 + 0.42 * s)
-			p += lado * x * 0.48 * (0.12 + 0.88 * pow(s, 0.6))
-			p += Vector3.DOWN * (1.0 - x * x) * 0.2 * s
-			linha.append(p)
+			var p := a + dir * comp * (0.18 + 0.64 * u) + Vector3.DOWN * (0.38 + 0.42 * s)
+			p += lado * x * 0.5 * (0.12 + 0.88 * pow(s, 0.6))
+			p += Vector3.DOWN * (1.0 - x * x) * 0.13 * s
+			linha.append(p - o)
 		pts.append(linha)
 	for i in NU:
 		for j in NV:
@@ -869,17 +934,20 @@ func _rede() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _sh("rede")
-	add_child(mi)
-	# punhos: cordinhas do gancho até a ponta do pano
+	_rede_pivo.add_child(mi)
 	var corda := _mat(Color(0.78, 0.72, 0.6), 0.9)
-	for ponta in [[a, pts[0]], [b, pts[NU]]]:
+	for ponta in [[a - o, pts[0]], [b - o, pts[NU]]]:
 		var g: Vector3 = ponta[0]
 		var borda: Array = ponta[1]
 		for j in range(0, NV + 1, 2):
-			_linha(g, borda[j], 0.003, corda)
-		_cyl(0.01, 0.01, 0.06, g, _mat(Color(0.1, 0.1, 0.1), 0.5, 0.7))
-	var meio: Vector3 = pts[NU / 2][NV / 2]
-	_sombra_chao(Vector3(meio.x, 0, meio.z), Vector2(1.9, 0.9), 0.35, false, atan2(dir.x, dir.z) + PI / 2)
+			_linha(g, borda[j], 0.003, corda, _rede_pivo)
+	_sombra_chao(Vector3(3.35, 0, -2.39), Vector2(0.9, 2.2), 0.4)
+	# o morador deitado: quadril no fundo do pano, cabeça pro lado do esteio
+	_na_rede = Pessoa.new(5, true)
+	_na_rede.parede_pe = Vector3(3.93, 0.98, -2.78)
+	_na_rede.olhar_vez = Vector3(0, 0.9, 0)
+	_na_rede.position = Vector3(3.35, 0.47, -2.44) - o
+	_rede_pivo.add_child(_na_rede)
 
 
 func _freezer() -> void:
@@ -971,7 +1039,7 @@ func _build_seats() -> void:
 		l.outline_size = 14
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
-		l.position = SEAT_DIRS[i] * 0.66 + Vector3(0, 1.0, 0)
+		l.position = SEAT_DIRS[i] * 0.84 + Vector3(0, 1.5, 0)
 		add_child(l)
 		bot_labels[i] = l
 
@@ -1886,6 +1954,7 @@ func start_round() -> void:
 	_update_ui()
 
 	# Distribui 9 cartas pra cada, no sentido horário, começando por quem joga primeiro
+	_dando = dealer
 	for k in Rules.HAND_SIZE:
 		for j in 4:
 			var p: int = (starter + j) % 4
@@ -1896,7 +1965,9 @@ func start_round() -> void:
 			_fly_deal(p, id, n, tok)
 			await wait(0.1)
 			if tok != token:
+				_dando = -1
 				return
+	_dando = -1
 	await wait(0.45)
 	if tok != token:
 		return
@@ -2795,9 +2866,21 @@ func _resumo_para(d: Dictionary, s: int) -> Dictionary:
 	return r
 
 
+func _pessoa_fala(p: int) -> void:
+	if p >= 1 and p <= 3 and pessoas[p] != null:
+		(pessoas[p] as Pessoa).falar(2.2)
+
+
 func _apresentar_resumo(d: Dictionary) -> void:
 	var p: int = d.win
 	round_winner = p
+	for i in range(1, 4):
+		if pessoas[i] == null:
+			continue
+		if i == p:
+			(pessoas[i] as Pessoa).comemorar()
+		elif p >= 0 and randf() < 0.6:
+			(pessoas[i] as Pessoa).lamentar()
 	round_num = d.rn
 	deck_codigo = d.cod
 	deck_seed = d.seed
@@ -3141,11 +3224,17 @@ func _loc_para(d: Array, s: int) -> Array:
 ## >= 0 só aquela cadeira vê (compra do monte, distribuição).
 func _fly_d(id: int, a: Array, b: Array, dur := 0.3, dono := -2) -> void:
 	var pouso := "descarte" if b[0] == "trash" else "carta_pousa"
+	var g := _gesto_de(a, b)
 	if online and not cliente:
 		_flush()
 		for s in _remotos():
-			rede.enviar(s, {"t": "fly", "id": id if (dono == -2 or dono == s) else -1,
-				"a": _loc_para(a, s), "b": _loc_para(b, s), "d": dur, "s": pouso})
+			var ev := {"t": "fly", "id": id if (dono == -2 or dono == s) else -1,
+				"a": _loc_para(a, s), "b": _loc_para(b, s), "d": dur, "s": pouso}
+			if not g.is_empty():
+				ev["g"] = [_L(int(g[0]), s), g[1], g[2]]
+			rede.enviar(s, ev)
+	if not g.is_empty():
+		_gesto_local(int(g[0]), (_loc(a) if g[2] == "a" else _loc(b)).origin, dur, str(g[1]))
 	var ver: bool = dono == -2 or (dono == 0 and not players[0].bot)
 	await fly(id if ver else -1, _loc(a), _loc(b), dur, pouso)
 
@@ -3209,6 +3298,9 @@ func _on_evento(d: Dictionary) -> void:
 		"snap":
 			_aplicar_snap(d)
 		"fly":
+			if d.has("g"):
+				var g: Array = d.g
+				_gesto_local(int(g[0]), (_loc(d.a) if g[2] == "a" else _loc(d.b)).origin, float(d.d), str(g[1]))
 			fly(int(d.id), _loc(d.a), _loc(d.b), float(d.d), str(d.get("s", "carta_pousa")))
 		"toast":
 			hud.toast(str(d.x), Color(str(d.c)))
@@ -3235,6 +3327,7 @@ func _on_evento(d: Dictionary) -> void:
 			_apresentar_resumo(d)
 		"chat":
 			hud.balao(int(d.p), str(d.x))
+			_pessoa_fala(int(d.p))
 		"sem_milho":
 			_sair_online()
 			_open_main_menu()
@@ -3423,6 +3516,7 @@ func _falar(p: int, i: int) -> void:
 		_pedir("chat", i)
 		return
 	hud.balao(g, FRASES[i])
+	_pessoa_fala(g)
 	for s in _remotos():
 		rede.enviar(s, {"t": "chat", "p": _L(g, s), "x": FRASES[i]})
 
