@@ -2032,6 +2032,7 @@ func start_match() -> void:
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
+		p.ult_lixo = false
 	if not players[0].bot:
 		players[0].chips = perfil.milho
 	deck = []
@@ -2192,6 +2193,7 @@ func start_round() -> void:
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
+		p.ult_lixo = false
 	pot_bate += ANTE_BATE * 4
 	pot_four += ANTE_FOUR * 4
 	pot_preta = 0
@@ -2555,38 +2557,59 @@ func _cards_text(cards: Array) -> String:
 
 # =================================================================== turnos
 
-## Melhor four de p: na mão, ou juntando uma carta da mão a um jogo de 3 que já está
-## na mesa (ex.: 8 8 8 baixado + um 8 na mão). É assim que quem bateu caça o four.
-## Four com carta pega do lixo não vale (igual à preta): só cartas novas.
-## Melhor four de p: cartas novas da mão, sozinhas ou junto com as cartas novas de
-## um jogo já baixado (de qualquer tamanho: um jogo de 4 com uma carta do lixo ainda
-## pode virar four com uma carta nova, ex.: 2♣ 3♣ 4♣ 5♣(lixo) + A♣ = A♣ 2♣ 3♣ 4♣).
-## com_lixo: ignora a regra do lixo (só pra explicar por que o four não vale).
+## Regra do four: pode ter até 3 cartas pegas do lixo, mas só é liberado se a
+## última carta que a pessoa puxou veio do monte (um four todo de cartas novas
+## sempre vale). Devolve "" se vale, ou o motivo de não valer.
+func _four_motivo(p: int, cartas: Array) -> String:
+	var lixo: Dictionary = players[p].from_trash
+	var n := 0
+	for c in cartas:
+		if lixo.has(c):
+			n += 1
+	if n == 0:
+		return ""
+	if n >= 4:
+		return "Four com as 4 cartas pegas do lixo não vale."
+	if bool(players[p].get("ult_lixo", false)):
+		return "Sua última carta veio do lixo: o four (que tem %s do lixo) só sai quando a última carta puxada for do monte." % _cards_text(cartas.filter(func(c): return lixo.has(c)))
+	return ""
+
+
+## Melhor four de p: cartas da mão, sozinhas ou junto com um jogo já baixado na mesa
+## (de qualquer tamanho). com_lixo: ignora a regra do lixo (só pra explicar o motivo).
 func _melhor_four(p: int, com_lixo := false) -> Dictionary:
-	var lixo: Dictionary = {} if com_lixo else players[p].from_trash
-	var hand: Array = []
-	for c in players[p].hand:
-		if not lixo.has(c):
-			hand.append(c)
-	var b := Rules.best_four(hand)
+	var hand: Array = players[p].hand
+	var b := {}
+	var opcoes: Array = []  # [cartas, k do jogo da mesa ou -1, cartas da mão]
+	for g in Rules.all_groups(hand):
+		if g.size == 4:
+			var cs := Rules.idx_to_cards(hand, g.idx)
+			opcoes.append([cs, -1, cs, g.top])
 	var melds: Array = players[p].melds
 	for k in melds.size():
-		var da_mesa: Array = []
-		for c in melds[k]:
-			if not lixo.has(c):
-				da_mesa.append(c)
-		if da_mesa.is_empty():
-			continue
+		var da_mesa: Array = melds[k]
 		var pool: Array = da_mesa + hand
 		for g in Rules.all_groups(pool):
 			if g.size != 4:
 				continue
-			var cartas := Rules.idx_to_cards(pool, g.idx)
-			var mao := cartas.filter(func(c): return not da_mesa.has(c))
-			if mao.size() == cartas.size():
-				continue  # só da mão: já entrou no best_four
-			if b.is_empty() or int(g.top) > int(b.valor):
-				b = {"cards": cartas, "valor": g.top, "meld": k, "mao": mao}
+			var cs := Rules.idx_to_cards(pool, g.idx)
+			var mao: Array = []
+			var n_mesa := 0
+			for i in g.idx:
+				if i >= da_mesa.size():
+					mao.append(pool[i])
+				else:
+					n_mesa += 1
+			if n_mesa > 0:
+				opcoes.append([cs, k, mao, g.top])
+	for o in opcoes:
+		if not com_lixo and _four_motivo(p, o[0]) != "":
+			continue
+		if b.is_empty() or int(o[3]) > int(b.valor):
+			b = {"cards": o[0], "valor": o[3]}
+			if int(o[1]) >= 0:
+				b["meld"] = o[1]
+				b["mao"] = o[2]
 	return b
 
 
@@ -2704,6 +2727,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 		id = discard.pop_back()
 		taken_from_trash = id
 		players[p].from_trash[id] = true
+		players[p].ult_lixo = true
 		from = ["trash", 1]
 		_update_trash_visual()
 	else:
@@ -2711,6 +2735,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 			_round_draw()
 			return
 		id = deck.pop_back()
+		players[p].ult_lixo = false
 		from = ["deck"]
 		_update_deck_visual()
 	await _fly_d(id, from, ["hand", p, hand.size(), hand.size() + 1], 0.3, -2 if from_trash else p)
@@ -2822,8 +2847,7 @@ func human_bet(kind: String, p := 0) -> void:
 		if kind == "preta" and not Rules.best_preta(hand).is_empty():
 			_negar(p, "Sua preta usa carta pega do lixo: não vale! Só cartas puxadas de dentro.")
 		elif kind == "four" and not _melhor_four(p, true).is_empty():
-			var usadas: Array = (_melhor_four(p, true).cards as Array).filter(func(c): return players[p].from_trash.has(c))
-			_negar(p, "Seu four usa %s, que você pegou do lixo: não vale! O four só vale com cartas novas." % _cards_text(usadas))
+			_negar(p, _four_motivo(p, _melhor_four(p, true).cards))
 		else:
 			_negar(p, "Você não tem %s na mão." % kind)
 		return
@@ -2930,9 +2954,10 @@ func _meld_bets(p: int, cards: Array, tok: int) -> void:
 		if tok != token:
 			return
 	if four_open and cards.size() == 4:
-		if Rules.uses_trash(cards, players[p].from_trash):
-			_msg("%s baixou um four com carta do lixo: não vale como four." % players[p].name)
-			await wait(1.2)
+		var motivo := _four_motivo(p, cards)
+		if motivo != "":
+			_msg("%s baixou um four que não vale agora: %s" % [players[p].name, motivo])
+			await wait(1.4)
 			return
 		await _award_bet("four", [p], {p: cards}, false)
 
@@ -2983,6 +3008,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		_update_trash_visual()
 		took = top
 		players[p].from_trash[top] = true
+		players[p].ult_lixo = true
 		_msg("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
 		await _fly_d(top, ["trash", 1], ["hand", p, hand.size(), hand.size() + 1], 0.35)
 		if tok != token:
@@ -2993,6 +3019,7 @@ func _bot_turn(p: int, tok: int) -> void:
 			_round_draw()
 			return
 		var id: int = deck.pop_back()
+		players[p].ult_lixo = false
 		_update_deck_visual()
 		_msg("%s comprou do monte" % players[p].name)
 		await _fly_d(id, ["deck"], ["hand", p, hand.size(), hand.size() + 1], 0.35, p)
@@ -3607,6 +3634,7 @@ func _do_advance(w: int, tok: int) -> void:
 	var card: int = discard.pop_back()
 	_update_trash_visual()
 	players[w].from_trash[card] = true
+	players[w].ult_lixo = true
 	_toast("AVANÇOU!", Color(1.0, 0.6, 0.2))
 	_msg("%s avançou e pegou %s pra bater!" % [players[w].name, Rules.card_name(card)])
 	var hand: Array = players[w].hand
@@ -3851,7 +3879,7 @@ func _snap_para(s: int) -> Dictionary:
 			mao.fill(-1)
 		seats.append({"n": pl.name, "c": pl.chips, "cs": int(pl.get("chips_start", pl.chips)),
 			"a": int(pl.get("avatar", 0)), "h": mao, "m": pl.melds,
-			"ft": pl.from_trash.keys() if g == s else [], "b": pl.bot})
+			"ft": pl.from_trash.keys() if g == s else [], "ul": bool(pl.get("ult_lixo", false)) if g == s else false, "b": pl.bot})
 	var rot := Basis(Vector3.UP, s * PI / 2.0)
 	var ph := phase
 	if (phase == Phase.H_DRAW or phase == Phase.H_DISCARD) and current != s:
@@ -3941,6 +3969,7 @@ func _comecar_cliente() -> void:
 		p.hand = []
 		p.melds = []
 		p.from_trash = {}
+		p.ult_lixo = false
 		p.bot = false
 	deck = []
 	discard = []
@@ -3998,6 +4027,7 @@ func _aplicar_snap(d: Dictionary) -> void:
 			pl.from_trash = {}
 			for c in sd.ft:
 				pl.from_trash[c] = true
+			pl.ult_lixo = bool(sd.get("ul", false))
 			_mesclar_mao(sd.h)
 		elif _mudou("h%d" % l, (sd.h as Array).size()):
 			pl.hand = sd.h

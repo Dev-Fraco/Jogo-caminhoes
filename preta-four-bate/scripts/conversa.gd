@@ -152,7 +152,7 @@ const R := {
 	},
 	"regra_four": {
 		"*": ["Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"],
-		"ze": ["O four vem depois que alguém bate: a turma continua comprando do monte pra completar um jogo de quatro. Mas tem que ser com carta nova, viu? Do lixo não vale pra quem bateu."],
+		"ze": ["O four vem depois que alguém bate: a turma continua comprando do monte pra completar um jogo de quatro. Pode ter até três cartas do lixo, mas a última carta puxada tem que ser do monte, viu?"],
 	},
 	"regras": {
 		"*": ["É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"],

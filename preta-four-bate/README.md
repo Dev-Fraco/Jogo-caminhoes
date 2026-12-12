@@ -161,3 +161,8 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - O four agora é procurado juntando as cartas novas da mão com as cartas novas de **qualquer** jogo baixado na mesa (antes só jogo de exatamente 3 cartas). Ex.: mesa 2♣ 3♣ 4♣ 5♣ (o 5♣ veio do lixo) + A♣ comprado = four A♣ 2♣ 3♣ 4♣. Vale pra você e pros robôs, na caça e fora dela.
 - Se o four existe mas usa carta pega do lixo, o botão FOUR! acende (sem brilhar) e explica qual carta veio do lixo.
 - Quando você compra a carta que fecha o four, aparece "Você tem o four! Toque em FOUR!".
+
+## v2.7 — Regra do four com cartas do lixo
+
+- O four pode ter **até 3 cartas pegas do lixo**, mas só é liberado se a **última carta puxada** pelo jogador veio do **monte**. Se você acabou de pegar do lixo, o four espera a próxima compra do monte. Four todo de cartas novas sempre vale; com as 4 cartas do lixo não vale.
+- Vale pra você, pros robôs, pra baixar o four na mesa e na caça ao four. O botão FOUR! explica o motivo quando ainda não pode.
