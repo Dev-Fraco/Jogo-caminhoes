@@ -23,7 +23,9 @@ var _t := 0.0
 var _tronco: Node3D
 var _cabeca: Node3D
 var _olhos: Array = []
-var _boca: MeshInstance3D
+var _boca: Node3D
+var _boca_dentro: MeshInstance3D
+var _labio_inf: MeshInstance3D
 var _ombro := [Vector3(-0.175, 0.415, -0.02), Vector3(0.175, 0.415, -0.02)]  # no tronco
 var _segs := []   # [braço, antebraço, mão] por lado
 var _alvo_cabeca := Vector3.ZERO
@@ -176,214 +178,256 @@ func _visual() -> Dictionary:
 	match avatar:
 		1:  # Chico: moreno, chapéu de palha, bigode, camisa azul
 			return {"pele": Color(0.4, 0.27, 0.2), "camisa": Color(0.24, 0.42, 0.66), "calca": Color(0.2, 0.2, 0.18),
-				"cabelo": Color(0.08, 0.06, 0.05), "chapeu": true, "bigode": Color(0.07, 0.05, 0.04), "manga_curta": true}
+				"cabelo": Color(0.08, 0.06, 0.05), "chapeu": true, "bigode": Color(0.07, 0.05, 0.04), "manga_curta": true, "barriga": 0.01}
 		2:  # mulher de cabelo cacheado, blusa laranja
 			return {"pele": Color(0.56, 0.39, 0.3), "camisa": Color(0.92, 0.5, 0.16), "calca": Color(0.16, 0.2, 0.3),
-				"cabelo": Color(0.1, 0.06, 0.04), "cachos": true, "mulher": true, "manga_curta": true}
+				"cabelo": Color(0.1, 0.06, 0.04), "cabelo_estilo": "cachos", "mulher": true, "manga_curta": true}
 		3:  # Zé Bigode: senhor careca, cabelo branco dos lados, bigodão, suspensório
 			return {"pele": Color(0.84, 0.67, 0.57), "camisa": Color(0.68, 0.66, 0.6), "calca": Color(0.32, 0.24, 0.16),
 				"cabelo": Color(0.86, 0.85, 0.82), "careca": true, "bigode": Color(0.72, 0.71, 0.68),
-				"suspensorio": Color(0.22, 0.3, 0.18), "sobrancelha_grossa": true}
+				"suspensorio": Color(0.22, 0.3, 0.18), "sobrancelha_grossa": true, "cabelo_estilo": "careca", "barriga": 0.025, "botoes": true}
 		4:  # Raimundo: rapaz, cabelo castanho, camisa vermelha
 			return {"pele": Color(0.86, 0.68, 0.58), "camisa": Color(0.72, 0.12, 0.1), "calca": Color(0.18, 0.22, 0.32),
 				"cabelo": Color(0.32, 0.18, 0.09), "manga_curta": true}
 		5:  # o morador da rede: regata, bermuda e chinelo
 			return {"pele": Color(0.55, 0.38, 0.28), "camisa": Color(0.82, 0.8, 0.74), "calca": Color(0.28, 0.33, 0.22),
 				"cabelo": Color(0.06, 0.05, 0.04), "bigode": Color(0.06, 0.05, 0.04), "regata": true,
-				"bermuda": true, "manga_curta": true}
+				"bermuda": true, "manga_curta": true, "barriga": 0.03}
 		6:  # o menino: camisa amarela, bermuda, cabelo preto curtinho
 			return {"pele": Color(0.5, 0.34, 0.24), "camisa": Color(0.95, 0.78, 0.12), "calca": Color(0.15, 0.3, 0.62),
 				"cabelo": Color(0.05, 0.04, 0.03), "bermuda": true, "manga_curta": true}
 		7:  # senhora de cabelo grisalho, blusa verde
 			return {"pele": Color(0.62, 0.45, 0.35), "camisa": Color(0.2, 0.5, 0.35), "calca": Color(0.25, 0.2, 0.3),
-				"cabelo": Color(0.62, 0.6, 0.58), "cachos": true, "mulher": true, "manga_curta": true}
+				"cabelo": Color(0.62, 0.6, 0.58), "cabelo_estilo": "coque", "mulher": true, "manga_curta": true}
 		8:  # vaqueiro de chapéu, camisa xadrez marrom
 			return {"pele": Color(0.47, 0.31, 0.22), "camisa": Color(0.82, 0.78, 0.66), "calca": Color(0.16, 0.18, 0.26),
-				"cabelo": Color(0.06, 0.05, 0.04), "chapeu": true, "bigode": Color(0.06, 0.05, 0.04)}
+				"cabelo": Color(0.06, 0.05, 0.04), "chapeu": true, "bigode": Color(0.06, 0.05, 0.04), "botoes": true}
 		9:  # rapaz com a camisa preta do time
 			return {"pele": Color(0.36, 0.24, 0.17), "camisa": Color(0.08, 0.08, 0.09), "calca": Color(0.3, 0.32, 0.36),
 				"cabelo": Color(0.04, 0.03, 0.03), "bermuda": true, "manga_curta": true}
 		10:  # moça de blusa rosa, cabelo preto
 			return {"pele": Color(0.8, 0.6, 0.48), "camisa": Color(0.88, 0.42, 0.58), "calca": Color(0.18, 0.22, 0.38),
-				"cabelo": Color(0.05, 0.04, 0.04), "mulher": true, "manga_curta": true}
+				"cabelo": Color(0.05, 0.04, 0.04), "cabelo_estilo": "liso", "mulher": true, "manga_curta": true}
 		11:  # senhor de regata, careca, bigode branco
 			return {"pele": Color(0.7, 0.52, 0.4), "camisa": Color(0.92, 0.92, 0.88), "calca": Color(0.3, 0.26, 0.2),
-				"cabelo": Color(0.85, 0.84, 0.8), "careca": true, "bigode": Color(0.85, 0.84, 0.8), "regata": true,
-				"manga_curta": true}
+				"cabelo": Color(0.85, 0.84, 0.8), "cabelo_estilo": "careca", "bigode": Color(0.85, 0.84, 0.8), "regata": true,
+				"manga_curta": true, "barriga": 0.03}
 		12:  # Dona Maria, mulher do Chico: vestido azul, cabelo preto preso
 			return {"pele": Color(0.55, 0.38, 0.28), "camisa": Color(0.28, 0.42, 0.68), "calca": Color(0.28, 0.42, 0.68),
-				"cabelo": Color(0.08, 0.06, 0.05), "mulher": true, "cachos": true, "manga_curta": true}
+				"cabelo": Color(0.08, 0.06, 0.05), "mulher": true, "cabelo_estilo": "coque", "manga_curta": true, "vestido": true}
 		_:  # rapaz de cabelo castanho, camisa azul clara
 			return {"pele": Color(0.87, 0.7, 0.6), "camisa": Color(0.45, 0.62, 0.82), "calca": Color(0.18, 0.22, 0.32),
-				"cabelo": Color(0.3, 0.17, 0.08), "manga_curta": false}
+				"cabelo": Color(0.3, 0.17, 0.08), "manga_curta": false, "botoes": true}
 
 
 func _montar() -> void:
 	var v := _visual()
 	_pele = _sh("pele", {"cor": v.pele})
-	var rosto := _sh("pele", {"cor": v.pele, "rubor": 0.12})
-	var camisa := _sh("tecido", {"cor": v.camisa})
-	var calca := _sh("tecido", {"cor": v.calca, "trama": 1400.0})
-	var sapato := _mat(Color(0.1, 0.07, 0.05), 0.45)
+	var rosto := _sh("pele", {"cor": v.pele, "rubor": 0.1})
+	var camisa := _sh("tecido", {"cor": v.camisa, "trama": 700.0})
+	var calca := _sh("tecido", {"cor": v.calca, "trama": 1100.0})
+	var sapato := _mat(Color(0.12, 0.08, 0.06), 0.4)
 	var mulher: bool = v.get("mulher", false)
+	var bermuda: bool = v.get("bermuda", false)
+	var vestido: bool = v.get("vestido", false)
+	var canela_mat: Material = _pele if bermuda or vestido else calca
+	var coxa_malha := CorpoMalha.membro(0.08, 0.057, COXA, 0.006, 0.3, 0.006 if bermuda else 0.0)
+	var canela_malha := CorpoMalha.membro(0.056, 0.037, CANELA, 0.008, 0.28)
 
-	# ---- pernas: na rede são calculadas todo quadro; sentado ficam fixas
+	# ---- pernas: na rede e em pé são calculadas todo quadro; sentado ficam fixas
 	if na_rede:
-		var canela_mat: Material = _pele if v.get("bermuda", false) else calca
 		var chinelo := _mat(Color(0.15, 0.3, 0.65), 0.5)
 		for i in 2:
-			var cx := _cap(0.07, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self)
-			var cn := _cap(0.052, 0.0, Vector3.ZERO, Vector3.ZERO, canela_mat, self)
+			var cx := _peca(coxa_malha, calca, self)
+			var cn := _peca(canela_malha, canela_mat, self)
 			var pe := Node3D.new()
 			add_child(pe)
 			_caixa(Vector3(0.09, 0.015, 0.25), Vector3(0, -0.035, -0.07), chinelo, pe)
 			_cap(0.035, 0.2, Vector3(0, 0, -0.06), Vector3(PI / 2, 0, 0), _pele, pe, Vector3(1.2, 1, 0.8))
 			_pernas.append([cx, cn, pe])
 	if em_pe:
-		var canela_mat: Material = _pele if v.get("bermuda", false) else calca
 		for sx in [-1, 1]:
 			var quadril := Vector3(sx * 0.095, 0.93, 0.04)
 			var joelho := Vector3(sx * 0.105, 0.5, 0.0)
 			var tornozelo := Vector3(sx * 0.11, 0.09, 0.03)
-			var coxa := _cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self)
-			var canela := _cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, canela_mat, self)
+			var coxa := _peca(coxa_malha, calca, self)
+			var canela := _peca(canela_malha, canela_mat, self)
 			_osso(coxa, quadril, joelho, 0.072)
 			_osso(canela, joelho, tornozelo, 0.058)
 			var pe := Node3D.new()
 			pe.position = Vector3(sx * 0.11, 0.0, 0.03)
 			add_child(pe)
-			_caixa(Vector3(0.095, 0.07, 0.24), Vector3(0, 0.035, -0.07), sapato, pe)
+			_peca(CorpoMalha.sapato(), sapato, pe).position = Vector3(0, 0, 0)
 			_pernas_pe.append([coxa, canela, pe])
+		if vestido:
+			var saia := _peca(CorpoMalha.torno("saia", [[0.5, 0.2, 0.175, 0.0], [0.62, 0.19, 0.16, 0.0], [0.8, 0.168, 0.13, 0.0],
+					[0.97, 0.152, 0.108, 0.0], [1.04, 0.142, 0.1, 0.0]], 26), camisa, self)
+			saia.position = Vector3(0, 0, 0.0)
 	for sx in ([] if na_rede or em_pe else [-1, 1]):
 		var quadril := Vector3(sx * 0.095, 0.53, 0.04)
 		var joelho := Vector3(sx * 0.11, 0.54, -0.36)
 		var tornozelo := Vector3(sx * 0.12, 0.09, -0.4)
-		_osso(_cap(0.072, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), quadril, joelho, 0.072)
-		_osso(_cap(0.058, 0.0, Vector3.ZERO, Vector3.ZERO, calca, self), joelho, tornozelo, 0.058)
-		_caixa(Vector3(0.095, 0.07, 0.24), Vector3(sx * 0.12, 0.035, -0.46), sapato, self)
-	_cap(0.12, 0.34, Vector3(0, 0.55 + _alt, 0.04), Vector3(0, 0, PI / 2), calca, self, Vector3(1, 1, 0.85))
+		var lc := snappedf(quadril.distance_to(joelho), 0.01)
+		var ln := snappedf(joelho.distance_to(tornozelo), 0.01)
+		_osso(_peca(CorpoMalha.membro(0.08, 0.06, lc, 0.006, 0.3, 0.006 if bermuda else 0.0), calca, self), quadril, joelho, 0.072)
+		_osso(_peca(CorpoMalha.membro(0.056, 0.037, ln, 0.008, 0.28), canela_mat, self), joelho, tornozelo, 0.058)
+		_peca(CorpoMalha.sapato(), sapato, self).position = Vector3(sx * 0.12, 0.0, -0.39)
+	_peca(CorpoMalha.quadril(mulher, _alt), calca, self)
+	var bb: float = v.get("barriga", 0.0)
+	if not mulher:
+		# cinto com fivela
+		var cinto := _mat(Color(0.16, 0.1, 0.06), 0.5)
+		_peca(CorpoMalha.torno("cinto:%.2f:%.3f" % [_alt, bb], [[0.603 + _alt, 0.145 + bb * 0.5, 0.1 + bb, 0.05 - bb * 0.9], [0.633 + _alt, 0.144 + bb * 0.5, 0.099 + bb, 0.05 - bb * 0.9]], 24), cinto, self)
+		_caixa(Vector3(0.034, 0.028, 0.006), Vector3(0, 0.618 + _alt, -0.05 - bb * 1.9), _mat(Color(0.75, 0.62, 0.35), 0.3, 0.9), self)
 
 	# ---- tronco (gira, inclina e respira)
 	_tronco = Node3D.new()
 	_tronco.position = Vector3(0, 0.55 + _alt, 0.05)
 	add_child(_tronco)
-	var larg := 0.88 if mulher else 1.0
-	_cap(0.15, 0.5, Vector3(0, 0.2, 0), Vector3.ZERO, camisa, _tronco, Vector3(larg, 1, 0.68))
-	_cap(0.065, 0.36 * larg, Vector3(0, 0.4, -0.02), Vector3(0, 0, PI / 2), camisa, _tronco, Vector3(1, 1, 0.9))
+	var barriga: float = v.get("barriga", 0.0)
+	_peca(CorpoMalha.tronco(mulher, crianca, barriga), camisa, _tronco)
 	if mulher:
 		_ombro = [Vector3(-0.155, 0.405, -0.02), Vector3(0.155, 0.405, -0.02)]
+	var regata: bool = v.get("regata", false)
+	for i in 2:
+		# deltoide: arredonda o ombro
+		var o: Vector3 = _ombro[i] + Vector3(-0.004 if i == 0 else 0.004, -0.004, 0.0)
+		_peca(CorpoMalha.bola(0.049 if not mulher else 0.045, Vector3(1.0, 0.95, 0.9)), _pele if regata else camisa, _tronco).position = o
 	if v.has("suspensorio"):
 		var sus := _mat(v.suspensorio, 0.7)
 		for sx in [-1, 1]:
-			var s := _caixa(Vector3(0.025, 0.42, 0.006), Vector3(sx * 0.06, 0.2, -0.103), sus, _tronco)
-			s.rotation.x = 0.06
-	# gola
-	_cil(0.05, 0.065, 0.03, Vector3(0, 0.455, -0.02), camisa, _tronco)
-	_cil(0.042, 0.045, 0.09, Vector3(0, 0.49, -0.025), _pele, _tronco)
+			for k in 6:
+				var y0 := 0.03 + k * 0.065
+				var y1 := y0 + 0.065
+				var z0 := -CorpoMalha.frente_tronco(mulher, barriga, y0) * 0.93 - 0.003
+				var z1 := -CorpoMalha.frente_tronco(mulher, barriga, y1) * 0.93 - 0.003
+				var s := _caixa(Vector3(0.024, 0.072, 0.006), Vector3(sx * 0.062, (y0 + y1) / 2.0, (z0 + z1) / 2.0), sus, _tronco)
+				s.rotation.x = atan2(z0 - z1, y1 - y0) * -1.0
+	if v.get("botoes", false):
+		var bt := _mat((v.camisa as Color).lightened(0.35), 0.3)
+		for y in [0.09, 0.18, 0.27, 0.36]:
+			_peca(CorpoMalha.bola(0.0055, Vector3(1, 1, 0.5)), bt, _tronco).position = Vector3(0, y, -CorpoMalha.frente_tronco(mulher, barriga, y) - 0.001)
+		# gola de camisa social: duas abas
+		for sx in [-1, 1]:
+			var g := _peca(CorpoMalha.bola(0.03, Vector3(0.9, 0.12, 0.8)), camisa, _tronco)
+			g.position = Vector3(sx * 0.03, 0.47, -0.045)
+			g.rotation = Vector3(0.75, sx * -0.35, sx * -0.35)
+	else:
+		_peca(CorpoMalha.torno("gola", [[0.462, 0.056, 0.051, -0.003], [0.476, 0.052, 0.048, -0.002]], 20), camisa, _tronco)
+	_peca(CorpoMalha.pescoco(), _pele, _tronco)
 
 	# ---- cabeça
 	_cabeca = Node3D.new()
 	_cabeca.position = Vector3(0, 0.52, -0.03)
 	_tronco.add_child(_cabeca)
-	if crianca:
-		_cabeca.scale = Vector3.ONE * 1.3  # criança tem a cabeça grande pro corpo
+	_cabeca.scale = Vector3.ONE * (1.3 if crianca else 1.05)  # criança tem a cabeça grande pro corpo
 	var c := Vector3(0, 0.1, 0)
-	_esf(0.1, c, Vector3(0.86, 1.08, 0.95), rosto, _cabeca)
-	_esf(0.07, c + Vector3(0, -0.055, -0.025), Vector3(1.0, 0.8, 0.95), rosto, _cabeca)  # queixo/mandíbula
-	_esf(0.016, c + Vector3(0, -0.008, -0.097), Vector3(0.78, 1.3, 1.05), rosto, _cabeca)  # nariz
-	_esf(0.008, c + Vector3(0, 0.012, -0.096), Vector3(0.9, 2.2, 1.0), rosto, _cabeca)  # ponte do nariz
-	for sx in [-1, 1]:
-		_esf(0.024, c + Vector3(sx * 0.085, 0.0, 0.005), Vector3(0.45, 1.0, 0.8), _pele, _cabeca)  # orelhas
-	# olhos
-	var branco := _mat(Color(0.93, 0.92, 0.88), 0.25)
-	var iris := _mat(Color(0.2, 0.12, 0.06), 0.2)
+	_peca(CorpoMalha.cabeca(mulher, crianca), rosto, _cabeca).position = c
+	# olhos: branco, íris, pupila, brilho e pálpebra
+	var branco := _mat(Color(0.95, 0.94, 0.9), 0.2)
+	var iris := _mat(v.get("olho", Color(0.22, 0.13, 0.06)), 0.15)
 	var pupila := _mat(Color(0.02, 0.02, 0.02), 0.1)
+	var brilho := StandardMaterial3D.new()
+	brilho.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brilho.albedo_color = Color(1, 1, 1)
+	var cilio := _mat(Color(0.05, 0.03, 0.03), 0.8)
 	for sx in [-1, 1]:
 		var o := Node3D.new()
-		o.position = c + Vector3(sx * 0.034, 0.022, -0.082)
+		o.position = c + Vector3(sx * 0.033, 0.021, -0.078)
 		_cabeca.add_child(o)
-		_esf(0.0105, Vector3.ZERO, Vector3(1.2, 0.72, 0.6), branco, o)
-		_esf(0.0062, Vector3(0, -0.0005, -0.0052), Vector3(1, 1, 0.5), iris, o)
-		_esf(0.003, Vector3(0, -0.0005, -0.0072), Vector3(1, 1, 0.5), pupila, o)
-		_esf(0.0118, Vector3(0, 0.0042, 0.0005), Vector3(1.22, 0.5, 0.68), rosto, o)  # pálpebra
+		_peca(CorpoMalha.bola(0.0125, Vector3(1.2, 0.85, 0.65)), branco, o)
+		_peca(CorpoMalha.bola(0.0074, Vector3(1, 1, 0.45)), iris, o).position = Vector3(0, -0.0006, -0.0062)
+		_peca(CorpoMalha.bola(0.0037, Vector3(1, 1, 0.45)), pupila, o).position = Vector3(0, -0.0006, -0.0079)
+		_peca(CorpoMalha.bola(0.0015), brilho, o).position = Vector3(0.0028, 0.0026, -0.0092)
+		_peca(CorpoMalha.bola(0.0134, Vector3(1.22, 0.5, 0.7)), rosto, o).position = Vector3(0, 0.0104, 0.0006)  # pálpebra
+		if mulher:
+			var cl := _peca(CorpoMalha.bola(0.0132, Vector3(1.28, 0.16, 0.7)), cilio, o)
+			cl.position = Vector3(sx * 0.001, 0.0082, -0.0012)
+			cl.rotation.z = -sx * 0.12
 		_olhos.append(o)
-		var grossa: bool = v.get("sobrancelha_grossa", false)
-		var cor_sob: Color = (v.cabelo as Color).darkened(0.15) if grossa else (v.cabelo as Color).darkened(0.3)
-		var sob := _cap(0.0065 if grossa else 0.0042, 0.034, c + Vector3(sx * 0.034, 0.041, -0.088),
-				Vector3(0, 0, PI / 2 + sx * 0.15), _mat(cor_sob, 0.9), _cabeca)
-		sob.scale = Vector3(1, 1, 0.6)
-	# boca
-	var labio := Color(0.55, 0.2, 0.18) if mulher else (v.pele as Color).darkened(0.45)
-	_boca = _cap(0.0045, 0.034, c + Vector3(0, -0.044, -0.088), Vector3(0, 0, PI / 2), _mat(labio, 0.4), _cabeca)
-	_boca.scale = Vector3(1, 1, 0.6)
+	var grossa: bool = v.get("sobrancelha_grossa", false)
+	var cor_sob: Color = (v.cabelo as Color).darkened(0.15) if grossa else (v.cabelo as Color).darkened(0.35)
+	_peca(CorpoMalha.sobrancelhas(grossa, mulher), _mat(cor_sob, 0.9), _cabeca).position = c
+	# boca: lábios e o escuro de dentro (abre quando fala)
+	var labio := Color(0.62, 0.24, 0.24) if mulher else (v.pele as Color).darkened(0.3).lerp(Color(0.55, 0.25, 0.22), 0.35)
+	var lmat := _sh("pele", {"cor": labio})
+	_boca = Node3D.new()
+	_boca.position = c + Vector3(0, -0.047, -0.088)
+	_cabeca.add_child(_boca)
+	_boca_dentro = _peca(CorpoMalha.bola(0.0115, Vector3(1.5, 1.0, 0.35)), _mat(Color(0.18, 0.05, 0.05), 0.6), _boca)
+	_boca_dentro.scale = Vector3(1, 0.25, 1)
+	_peca(CorpoMalha.bola(0.0105, Vector3(1.6, 0.32, 0.5)), lmat, _boca).position = Vector3(0, 0.0032, -0.0015)
+	_labio_inf = _peca(CorpoMalha.bola(0.0105, Vector3(1.4, 0.42, 0.55)), lmat, _boca)
+	_labio_inf.position = Vector3(0, -0.0042, -0.0012)
 	if v.has("bigode"):
-		var big := _mat(v.bigode, 0.95)
-		for sx in [-1, 1]:
-			var b := _cap(0.0085, 0.045, c + Vector3(sx * 0.016, -0.031, -0.094), Vector3(0, 0, PI / 2 + sx * 0.35), big, _cabeca)
-			b.scale = Vector3(1, 1, 0.7)
+		_peca(CorpoMalha.bigode(grossa), _mat(v.bigode, 0.95), _cabeca).position = c + Vector3(0, -0.033, -0.096)
 	# cabelo / chapéu
-	var cab := _mat(v.cabelo, 0.85)
-	if v.get("careca", false):
-		for i in 9:
-			var a := lerpf(-2.2, 2.2, i / 8.0)
-			_esf(0.03, c + Vector3(sin(a) * 0.082, -0.0 + absf(a) * 0.004, cos(a) * 0.075 + 0.01), Vector3(0.7, 1.0, 1.0), cab, _cabeca)
-	elif v.get("cachos", false):
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 7
-		for i in 46:
-			var a := rng.randf_range(-2.3, 2.3)
-			var y := rng.randf_range(-0.14, 0.11)
-			var r := 0.1 + (0.02 if y < 0.0 else 0.0)
-			var pos := c + Vector3(sin(a) * r, y, cos(a) * r * 0.9 + 0.02)
-			if y > 0.05:
-				pos = c + Vector3(rng.randf_range(-0.07, 0.07), 0.085 + rng.randf() * 0.025, rng.randf_range(-0.06, 0.06))
-			_esf(rng.randf_range(0.03, 0.045), pos, Vector3.ONE, cab, _cabeca)
+	var cab := _mat(v.cabelo, 0.75)
+	cab.rim_enabled = true
+	cab.rim = 0.25
+	var estilo: String = v.get("cabelo_estilo", "curto")
+	if v.get("chapeu", false):
+		estilo = "touca"
+	_peca(CorpoMalha.cabelo(estilo, mulher, crianca), cab, _cabeca).position = c
+	if v.get("brinco", mulher):
 		for sx in [-1, 1]:
-			_esf(0.007, c + Vector3(sx * 0.088, -0.032, 0.0), Vector3.ONE, _mat(Color(0.95, 0.75, 0.25), 0.2, 1.0), _cabeca)
-	elif not v.get("chapeu", false):
-		_esf(0.103, c + Vector3(0, 0.026, 0.014), Vector3(0.9, 0.88, 1.0), cab, _cabeca)
-		_esf(0.045, c + Vector3(0, 0.08, -0.05), Vector3(1.4, 0.55, 1.0), cab, _cabeca)  # topete
+			_esf(0.0065, c + Vector3(sx * 0.087, -0.034, 0.004), Vector3.ONE, _mat(Color(0.95, 0.75, 0.25), 0.2, 1.0), _cabeca)
 	if v.get("chapeu", false):
 		var palha := _sh("palha")
 		var ch := Node3D.new()
-		ch.position = c + Vector3(0, 0.075, 0.005)
+		ch.position = c + Vector3(0, 0.078, 0.005)
 		ch.rotation.x = 0.08
 		_cabeca.add_child(ch)
-		var aba := _cil(0.2, 0.2, 0.008, Vector3.ZERO, palha, ch)
-		aba.scale = Vector3(1, 1, 0.95)
-		_cil(0.078, 0.095, 0.09, Vector3(0, 0.045, 0), palha, ch)
-		_cil(0.096, 0.096, 0.018, Vector3(0, 0.012, 0), _mat(Color(0.25, 0.12, 0.06), 0.7), ch)
-		_esf(0.09, c + Vector3(0, 0.02, 0.025), Vector3(0.98, 0.75, 0.98), cab, _cabeca)
-		for sx in [-1, 1]:
-			_esf(0.014, c + Vector3(sx * 0.08, 0.005, -0.012), Vector3(0.6, 1.6, 1.0), cab, _cabeca)  # costeletas
+		var aba := _peca(CorpoMalha.torno("aba", [[-0.004, 0.2, 0.19, 0.0], [0.0, 0.205, 0.195, 0.0], [0.006, 0.19, 0.18, 0.0],
+				[0.012, 0.11, 0.105, 0.0]], 32), palha, ch)
+		aba.position.y = 0.0
+		_peca(CorpoMalha.torno("copa", [[0.0, 0.098, 0.094, 0.0], [0.06, 0.09, 0.086, 0.0], [0.09, 0.075, 0.07, 0.0],
+				[0.1, 0.04, 0.035, 0.0]], 24), palha, ch)
+		_peca(CorpoMalha.torno("fita", [[0.006, 0.1, 0.096, 0.0], [0.026, 0.097, 0.093, 0.0]], 24), _mat(Color(0.25, 0.12, 0.06), 0.7), ch)
 
 	# ---- braços (posição calculada todo quadro)
-	var manga: Material = _pele if v.get("regata", false) else camisa
-	var ante := _pele if v.get("manga_curta", false) else camisa
+	var manga_curta: bool = v.get("manga_curta", false)
+	var bmat: Material = _pele if regata or manga_curta else camisa
+	var amat: Material = _pele if manga_curta else camisa
+	var r_b := 0.044 if mulher else 0.048
 	for i in 2:
-		var b := _cap(0.046, 0.0, Vector3.ZERO, Vector3.ZERO, manga, self)
-		var a := _cap(0.036, 0.0, Vector3.ZERO, Vector3.ZERO, ante, self)
+		var b := _peca(CorpoMalha.membro(r_b, r_b * 0.8, BRACO, 0.004, 0.4), bmat, self)
+		var a := _peca(CorpoMalha.membro(r_b * 0.8, r_b * 0.6, ANTEBRACO, 0.004, 0.25), amat, self)
+		if manga_curta and not regata:
+			# manga curta por cima do braço
+			_peca(CorpoMalha.membro(r_b + 0.006, r_b + 0.004, 0.13, 0.0, 0.3, 0.004), camisa, b).position = Vector3(0, -BRACO / 2.0 + 0.055, 0)
 		var m := Node3D.new()
 		add_child(m)
-		_esf(0.032, Vector3(0, 0, -0.025), Vector3(1.0, 0.55, 1.45), _pele, m)
-		_cap(0.0105, 0.05, Vector3(-0.02 if i == 1 else 0.02, 0.004, -0.03), Vector3(PI / 2, 0, 0.5 if i == 1 else -0.5), _pele, m)
-		if not v.get("manga_curta", false):
-			_cil(0.04, 0.04, 0.02, Vector3(0, 0, 0.0), camisa, m).rotation.x = PI / 2
+		_peca(CorpoMalha.mao(-1 if i == 0 else 1, crianca), _pele, m).position = Vector3(0, 0, 0.005)
+		if not manga_curta:
+			_peca(CorpoMalha.torno("punho", [[-0.012, 0.034, 0.03, 0.0], [0.012, 0.033, 0.029, 0.0]], 16), camisa, m).rotation.x = PI / 2
 		_segs.append([b, a, m])
 
 
-## Põe uma cápsula entre dois pontos (coordenadas da cadeira).
+func _peca(malha: Mesh, mat: Material, pai: Node) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = malha
+	mi.material_override = mat
+	pai.add_child(mi)
+	return mi
+
+
+## Põe um membro entre dois pontos (coordenadas da cadeira). Cápsula: muda a altura; malha de membro: estica.
 func _osso(mi: MeshInstance3D, a: Vector3, b: Vector3, r: float) -> void:
 	var d := b - a
 	var l := d.length()
-	(mi.mesh as CapsuleMesh).height = maxf(l + r * 2.0, r * 2.0)
+	var esc := 1.0
+	if mi.mesh is CapsuleMesh:
+		(mi.mesh as CapsuleMesh).height = maxf(l + r * 2.0, r * 2.0)
+	else:
+		esc = l / maxf(float(mi.mesh.get_meta("comp", l)), 0.0001)
 	var y := d / maxf(l, 0.0001)
 	var x := y.cross(Vector3.FORWARD)
 	if x.length() < 0.01:
 		x = y.cross(Vector3.RIGHT)
 	x = x.normalized()
 	var z := x.cross(y).normalized()
-	mi.transform = Transform3D(Basis(x, y, z), (a + b) * 0.5)
+	mi.transform = Transform3D(Basis(x, y * esc, z), (a + b) * 0.5)
 
 
 # =================================================================== animação
@@ -517,10 +561,11 @@ func _process(delta: float) -> void:
 	for o in _olhos:
 		(o as Node3D).scale = Vector3(1, 0.12 if fechado else 1.0, 1)
 	# falar: boca abre e fecha
+	var abre := 0.0
 	if t < _falar_ate or festa:
-		_boca.scale = Vector3(1.0 + 2.2 * absf(sin(t * 13.0) * sin(t * 5.3)), 1.0, 0.6)
-	else:
-		_boca.scale = Vector3(1, 1, 0.6)
+		abre = absf(sin(t * 13.0) * sin(t * 5.3))
+	_boca_dentro.scale = Vector3(1.0, 0.25 + abre * 1.3, 1.0)
+	_labio_inf.position.y = -0.0042 - abre * 0.0085
 
 	if _beber_t >= 0.0:
 		_beber_t += delta

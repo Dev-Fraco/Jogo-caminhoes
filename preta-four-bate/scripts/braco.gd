@@ -35,18 +35,12 @@ func montar(avatar: int) -> void:
 	_seg = [_cap(0.05, camisa), _cap(0.038, pele if manga_curta else camisa)]
 	_mao_no = Node3D.new()
 	add_child(_mao_no)
-	var palma := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.034
-	sm.height = 0.068
-	palma.mesh = sm
-	palma.material_override = pele
-	palma.position = Vector3(0, 0, -0.03)
-	palma.scale = Vector3(1.05, 0.5, 1.45)
-	_mao_no.add_child(palma)
-	var dedao := _cap(0.011, pele, _mao_no)
-	dedao.transform = Transform3D(Basis.from_euler(Vector3(PI / 2, 0, 0.6)), Vector3(-0.03, 0.004, -0.03))
-	(dedao.mesh as CapsuleMesh).height = 0.055
+	var mao := MeshInstance3D.new()
+	mao.mesh = CorpoMalha.mao(1, false)
+	mao.material_override = pele
+	mao.scale = Vector3.ONE * 1.08
+	mao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mao_no.add_child(mao)
 	visible = false
 
 

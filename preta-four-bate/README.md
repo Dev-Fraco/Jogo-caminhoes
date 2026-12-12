@@ -251,3 +251,16 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - **SENTAR**: o personagem volta andando até a cadeira.
 - Quando é a sua vez aparece o aviso **SUA VEZ!**. No online ele senta sozinho depois de 15 s.
 - O Junim também anda mexendo as pernas.
+
+## v3.4 — Bonecos mais bonitos
+
+Os corpos agora são gerados por `scripts/corpo_malha.gd`, com malhas suaves guardadas em cache:
+- **Braços e pernas** afinam do ombro ao pulso e da coxa ao tornozelo, com músculo.
+- **Tronco esculpido**: ombros, peito, cintura e barriga (o Zé, o Chico e os senhores têm barriguinha).
+- **Calça e cinto**: quadril com cinto e fivela.
+- **Roupa**: camisa de botão com gola; manga curta por cima do braço; vestido da Dona Maria.
+- **Cabeça**: queixo, maçã do rosto, nariz com asas e orelhas com lóbulo.
+- **Rosto**: olhos com íris, brilho e pálpebra; cílios nas mulheres; sobrancelhas arqueadas.
+- **Boca** com lábios, que abre de verdade quando a pessoa fala.
+- **Cabelos**: curto, cacheado, liso comprido, coque e careca com a franja dos lados. Todos com a linha do cabelo.
+- **Mãos** com quatro dedos e polegar (inclusive o seu braço em 1ª pessoa) e **sapatos** de bico arredondado.
