@@ -1591,7 +1591,8 @@ func _update_ui() -> void:
 	var deal_now := phase == Phase.DEAL_WAIT and current == 0
 	var hand: Array = players[0].hand
 	var has_preta := my_turn and preta_open and preta_bettors.has(0) and not Rules.best_preta(hand, players[0].from_trash).is_empty()
-	var has_four := my_turn and four_open and not _melhor_four(0).is_empty()
+	var four_valido := my_turn and four_open and not _melhor_four(0).is_empty()
+	var has_four := four_valido or (my_turn and four_open and not _melhor_four(0, true).is_empty())
 	var can_bate := discard_now and not hunting and not Rules.can_bater(hand, _need_groups(0)).is_empty()
 	var can_meld: bool = discard_now and players[0].melds.size() < 3 and hand.size() > 3 \
 			and not Rules.all_groups(hand).is_empty()
@@ -1610,7 +1611,7 @@ func _update_ui() -> void:
 		"right": selected >= 0 and selected < hand.size() - 1,
 	})
 	hud.set_glow("preta", has_preta)
-	hud.set_glow("four", has_four)
+	hud.set_glow("four", four_valido)
 	hud.set_glow("bater", can_bate)
 	hud.set_glow("meld", can_meld)
 	hud.set_glow("deck", deal_now)
@@ -2557,8 +2558,12 @@ func _cards_text(cards: Array) -> String:
 ## Melhor four de p: na mão, ou juntando uma carta da mão a um jogo de 3 que já está
 ## na mesa (ex.: 8 8 8 baixado + um 8 na mão). É assim que quem bateu caça o four.
 ## Four com carta pega do lixo não vale (igual à preta): só cartas novas.
-func _melhor_four(p: int) -> Dictionary:
-	var lixo: Dictionary = players[p].from_trash
+## Melhor four de p: cartas novas da mão, sozinhas ou junto com as cartas novas de
+## um jogo já baixado (de qualquer tamanho: um jogo de 4 com uma carta do lixo ainda
+## pode virar four com uma carta nova, ex.: 2♣ 3♣ 4♣ 5♣(lixo) + A♣ = A♣ 2♣ 3♣ 4♣).
+## com_lixo: ignora a regra do lixo (só pra explicar por que o four não vale).
+func _melhor_four(p: int, com_lixo := false) -> Dictionary:
+	var lixo: Dictionary = {} if com_lixo else players[p].from_trash
 	var hand: Array = []
 	for c in players[p].hand:
 		if not lixo.has(c):
@@ -2566,27 +2571,57 @@ func _melhor_four(p: int) -> Dictionary:
 	var b := Rules.best_four(hand)
 	var melds: Array = players[p].melds
 	for k in melds.size():
-		var g: Array = melds[k]
-		if g.size() != 3 or Rules.uses_trash(g, lixo):
+		var da_mesa: Array = []
+		for c in melds[k]:
+			if not lixo.has(c):
+				da_mesa.append(c)
+		if da_mesa.is_empty():
 			continue
-		for c in hand:
-			var t: Array = g.duplicate()
-			t.append(c)
-			var f := Rules.best_four(t)
-			if not f.is_empty() and (b.is_empty() or int(f.valor) > int(b.valor)):
-				b = {"cards": f.cards, "valor": f.valor, "meld": k, "carta": c}
+		var pool: Array = da_mesa + hand
+		for g in Rules.all_groups(pool):
+			if g.size != 4:
+				continue
+			var cartas := Rules.idx_to_cards(pool, g.idx)
+			var mao := cartas.filter(func(c): return not da_mesa.has(c))
+			if mao.size() == cartas.size():
+				continue  # só da mão: já entrou no best_four
+			if b.is_empty() or int(g.top) > int(b.valor):
+				b = {"cards": cartas, "valor": g.top, "meld": k, "mao": mao}
 	return b
 
 
-## Depois de mostrar o four: se usou um jogo da mesa, a carta da mão vai pra junto dele.
+## Depois de mostrar o four: se usou um jogo da mesa, as cartas da mão vão pra junto dele.
 func _usar_four(p: int, b: Dictionary) -> void:
 	if not b.has("meld"):
 		return
-	players[p].hand.erase(int(b.carta))
-	players[p].melds[int(b.meld)] = b.cards
+	var k := int(b.meld)
+	var g: Array = (players[p].melds[k] as Array).duplicate()
+	for c in b.mao:
+		players[p].hand.erase(int(c))
+		g.append(int(c))
+	players[p].melds[k] = _ordenar_jogo(g)
 	_rebuild_hand(p)
 	_refresh_melds(p)
 	_update_ui()
+
+
+## Ordem bonita pra mostrar o jogo na mesa (sequência com Ás baixo começa pelo Ás).
+static func _ordenar_jogo(g: Array) -> Array:
+	var o := g.duplicate()
+	var baixo := false
+	for c in o:
+		if Rules.rank(c) == 2:
+			baixo = true
+	o.sort_custom(func(x, y):
+		var rx := Rules.rank(x)
+		var ry := Rules.rank(y)
+		if baixo:
+			rx = 1 if rx == 14 else rx
+			ry = 1 if ry == 14 else ry
+		if rx == ry:
+			return Rules.suit(x) < Rules.suit(y)
+		return rx < ry)
+	return o
 
 
 ## É a sua vez de jogar (neste aparelho)?
@@ -2696,7 +2731,10 @@ func human_draw(from_trash: bool, p := 0) -> void:
 		_msg("%s pegou %s do lixo" % [nome, Rules.card_name(id)], p,
 			"Você pegou %s do lixo. Escolha uma carta pra descartar." % Rules.card_name(id))
 	else:
-		_msg("%s comprou do monte" % nome, p, "Você comprou %s. Escolha uma carta pra descartar." % Rules.card_name(id))
+		var dica := "Escolha uma carta pra descartar."
+		if four_open and not players[p].bot and not _melhor_four(p).is_empty():
+			dica = "Você tem o four! Toque em FOUR!"
+		_msg("%s comprou do monte" % nome, p, "Você comprou %s. %s" % [Rules.card_name(id), dica])
 	_update_ui()
 	_vez_remota(p)
 
@@ -2783,8 +2821,9 @@ func human_bet(kind: String, p := 0) -> void:
 	if b.is_empty():
 		if kind == "preta" and not Rules.best_preta(hand).is_empty():
 			_negar(p, "Sua preta usa carta pega do lixo: não vale! Só cartas puxadas de dentro.")
-		elif kind == "four" and not Rules.best_four(hand).is_empty():
-			_negar(p, "Seu four usa carta pega do lixo: não vale! Só cartas novas.")
+		elif kind == "four" and not _melhor_four(p, true).is_empty():
+			var usadas: Array = (_melhor_four(p, true).cards as Array).filter(func(c): return players[p].from_trash.has(c))
+			_negar(p, "Seu four usa %s, que você pegou do lixo: não vale! O four só vale com cartas novas." % _cards_text(usadas))
 		else:
 			_negar(p, "Você não tem %s na mão." % kind)
 		return
