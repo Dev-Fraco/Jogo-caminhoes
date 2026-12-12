@@ -348,6 +348,33 @@ const COMENTARIOS := {
 		"ze": ["Calma que o four vem.", "Caça ao four, todo mundo atento!"],
 		"raimundo": ["O four é meu, ninguém pega!", "Bora, bora, quero esse four!"],
 	},
+	"chuva": {
+		"chico": ["Lá vem a goteira de novo! Cadê o balde?", "Eita, chuva boa! O sertão agradece!"],
+		"ze": ["Chuva assim no meu tempo era festa.", "Hum, chuva. Amanhã o feijão agradece."],
+		"raimundo": ["Oxe, que toró! Ninguém sai daqui agora!", "Chuva no sertão, macho! Bora comemorar!"],
+		"tonho": ["Eita, chuva! Vou molhar minha rede!", "Fecha essa janela, que a chuva tá entrando na rede!"],
+	},
+	"maria": {
+		"chico": ["Já vou, mulher! É só essa rodada!", "Tô indo, Maria! Deixa eu bater primeiro!", "Guarda o meu prato, que eu já vou!"],
+	},
+	"pegou_teu": {
+		"chico": ["Tu tava esperando essa, né? Pois agora é minha!", "Obrigado pela carta, viu! Era o que eu queria.", "Valeu, parceiro! Me ajudou foi muito."],
+		"ze": ["Hum. Obrigado, meu filho. Essa servia.", "Soltou a carta errada. Aprende.", "Essa aqui era minha faz tempo."],
+		"raimundo": ["Tu tava esperando essa, né, cabra safado? Pois é minha!", "Rá! Me deu de presente!", "Brigado, macho! Continua soltando assim!"],
+	},
+	"pegou_lixo": {
+		"chico": ["Essa me serve, obrigado!", "Vem cá, belezinha."],
+		"ze": ["Essa eu quero.", "Obrigado, compadre."],
+		"raimundo": ["Essa é minha, sai da frente!", "Tava doidinho por essa!"],
+	},
+	"levou_meu": {
+		"chico": ["Eita, era essa que tu queria, é?", "Rapaz, soltei foi o que não devia."],
+		"ze": ["Hum. Vou ficar de olho em tu.", "Levou minha carta, né? Tá anotado."],
+		"raimundo": ["Oxe, tu tava de tocaia nessa, foi?", "Ah, não! Dei de bandeja!", "Pega, pega, que eu não queria mesmo!"],
+	},
+	"gato": {
+		"chico": ["Sai daí, gato da peste!", "Eita, gato desgraçado, quebrou minha garrafa!"],
+	},
 	"allin": {
 		"chico": ["Vou com tudo, macho! Paga quem for homem!", "É tudo ou nada, bora ver!"],
 		"ze": ["Hoje eu boto tudo na mesa. Quero ver quem paga.", "O velho vai com tudo, meu filho."],
@@ -570,7 +597,7 @@ func _montar(t: String, quem: String, ctx: Dictionary) -> String:
 # ------------------------------------------------------------------ voz gravada
 
 ## Como cada um chama o jogador na fala gravada (o nome dele não dá pra gravar antes).
-const VOCATIVO := {"chico": "macho", "ze": "meu filho", "raimundo": "rapaz", "tonho": "homem", "menino": "macho"}
+const VOCATIVO := {"chico": "macho", "ze": "meu filho", "raimundo": "rapaz", "tonho": "homem", "menino": "macho", "maria": "homem"}
 
 ## O menino do lado do jogador dando pitaco ({carta} = a carta que ele aponta).
 const PITACOS := {
@@ -698,6 +725,11 @@ func fala(quem: String, m: String) -> Dictionary:
 	return {"quem": quem, "texto": visivel(m), "partes": partes(m, quem)}
 
 
+## Dona Maria, mulher do Chico, chamando ele na porta.
+const MARIA_CHAMA := ["Chico, vem jantar, homem!", "Chico! A janta tá esfriando!", "Chico, larga esse baralho e vem comer!",
+	"Ô Chico, já é tarde, vem pra casa!"]
+
+
 ## Junim Danado com os outros: nome curto, "o Fulano", "do Fulano".
 const JUNIM_NOMES := {"Chico": ["Chico", "o Chico", "do Chico"], "Zé Bigode": ["Seu Zé", "o Seu Zé", "do Seu Zé"],
 	"Raimundo": ["Raimundo", "o Raimundo", "do Raimundo"]}
@@ -714,6 +746,10 @@ const JUNIM := {
 	# começo da rodada: de que lado ele fica
 	"chega": ["Agora eu vou ajudar {o_nome}!", "Essa rodada eu fico do lado {do_nome}!"],
 	"chega_voce": ["Essa rodada eu fico contigo, ⟦v:macho⟧!", "Cheguei, ⟦v:macho⟧! Bora ganhar essa!"],
+	# quando você bate, ele pede um agrado
+	"pede_milho": ["Ei, ⟦v:macho⟧, me dá dois grãozinho de milho? Fui eu que te ajudei!", "Bateu, foi? Me dá um agradinho aí, dois grão de milho!", "Ô ⟦v:macho⟧, solta dois milho pro Junim, solta!"],
+	"ganhou_milho": ["Eita, valeu! Tu é gente boa demais!", "Oba! Vou comprar um rolete de cana!", "Brigado! Na próxima eu te ajudo de novo!"],
+	"mao_de_vaca": ["Mão de vaca! Unha de fome!", "Égua, que pão-duro! Nem dois grãozinho!", "Mão de vaca da peste! Vou ajudar os outros!"],
 	# respostas quando você fala com ele
 	"r_peste": ["Oxe, tô indo, tô indo! Vou ajudar {o_nome} então!", "Égua, que ignorância! Vou pro lado {do_nome}!"],
 	"r_entrega": ["Vou mesmo, kkkk! Agora eu vou ajudar {o_nome}!", "Eu? Entregar? Tá bom, vou pro lado {do_nome}!"],
@@ -826,6 +862,11 @@ func todas_falas() -> Dictionary:
 	for c in 52:
 		pm[carta_texto(c)] = true
 	por["menino"] = pm.keys()
+	var pmar := {}
+	for l in MARIA_CHAMA:
+		for p in partes(l, "maria"):
+			pmar[p] = true
+	por["maria"] = pmar.keys()
 	for quem in PERSONAGENS:
 		var linhas := []
 		for it in R:

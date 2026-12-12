@@ -62,6 +62,18 @@ var crianca := false
 var pose := 0  # em pé: 0 braços soltos, 1 braços cruzados, 2 mão na cintura
 var apontar := Vector3.INF  # (global) a mão direita aponta pra cá; INF = não aponta
 var _alt := 0.0  # quanto o quadril sobe quando a pessoa está em pé
+var _beber_t := -1.0  # tomando um gole (segundos desde que começou)
+var _copo := Vector3.ZERO  # onde está o copo (coordenadas da cadeira)
+
+
+## Pega o copo na mesa, leva à boca, toma um gole e devolve (uns 2,6 s).
+func beber(copo_global: Vector3) -> void:
+	_copo = global_transform.affine_inverse() * copo_global + Vector3(0, 0.03, 0.02)
+	_beber_t = 0.0
+
+
+func segurando_copo() -> bool:
+	return _beber_t >= 0.45 and _beber_t < 2.2
 
 
 func _init(av: int, rede := false, modo := "") -> void:
@@ -194,6 +206,9 @@ func _visual() -> Dictionary:
 			return {"pele": Color(0.7, 0.52, 0.4), "camisa": Color(0.92, 0.92, 0.88), "calca": Color(0.3, 0.26, 0.2),
 				"cabelo": Color(0.85, 0.84, 0.8), "careca": true, "bigode": Color(0.85, 0.84, 0.8), "regata": true,
 				"manga_curta": true}
+		12:  # Dona Maria, mulher do Chico: vestido azul, cabelo preto preso
+			return {"pele": Color(0.55, 0.38, 0.28), "camisa": Color(0.28, 0.42, 0.68), "calca": Color(0.28, 0.42, 0.68),
+				"cabelo": Color(0.08, 0.06, 0.05), "mulher": true, "cachos": true, "manga_curta": true}
 		_:  # rapaz de cabelo castanho, camisa azul clara
 			return {"pele": Color(0.87, 0.7, 0.6), "camisa": Color(0.45, 0.62, 0.82), "calca": Color(0.18, 0.22, 0.32),
 				"cabelo": Color(0.3, 0.17, 0.08), "manga_curta": false}
@@ -497,6 +512,12 @@ func _process(delta: float) -> void:
 	else:
 		_boca.scale = Vector3(1, 1, 0.6)
 
+	if _beber_t >= 0.0:
+		_beber_t += delta
+		if _beber_t >= 1.0 and _beber_t < 1.7:
+			_cabeca.rotation.x -= 0.35  # cabeça pra trás no gole
+		if _beber_t > 2.6:
+			_beber_t = -1.0
 	# braços (IK de dois ossos)
 	for i in 2:
 		var sx := -1.0 if i == 0 else 1.0
@@ -510,6 +531,19 @@ func _process(delta: float) -> void:
 			alvo_mao = Vector3(sx * 0.1, 0.77, -0.33)
 		if i == _g_lado and _g_peso > 0.0:
 			alvo_mao = alvo_mao.lerp(_g_alvo, _g_peso)
+		if i == 1 and _beber_t >= 0.0:
+			var boca: Vector3 = _tronco.transform * (_cabeca.position + Vector3(0.02, 0.06, -0.13))
+			var k := _beber_t
+			if k < 0.45:
+				alvo_mao = alvo_mao.lerp(_copo, k / 0.45)
+			elif k < 1.0:
+				alvo_mao = _copo.lerp(boca, (k - 0.45) / 0.55)
+			elif k < 1.7:
+				alvo_mao = boca
+			elif k < 2.2:
+				alvo_mao = boca.lerp(_copo, (k - 1.7) / 0.5)
+			else:
+				alvo_mao = _copo.lerp(alvo_mao, (k - 2.2) / 0.4)
 		if i == 1 and apontar != Vector3.INF:
 			alvo_mao = global_transform.affine_inverse() * apontar  # o braço estica na direção da carta
 		if na_rede:

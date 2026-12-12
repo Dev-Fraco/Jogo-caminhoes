@@ -9,6 +9,7 @@ signal jogar
 signal regras
 signal loja_fechada
 signal online_comecar
+signal enfeites_mudaram
 
 const FUNDO := preload("res://assets/ui/menu_fundo.jpg")
 const MILHO_TEX := preload("res://assets/ui/milho.png")
@@ -19,7 +20,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "3.0"
+const VERSAO := "3.1"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
@@ -56,6 +57,7 @@ var _girando := false
 
 
 var rede: Rede
+var modo := "normal"  # normal, campeonato ou treino
 
 
 func setup(h: Hud, p: Perfil, r: Rede = null) -> void:
@@ -507,25 +509,14 @@ func _tela_perfil() -> void:
 			tv.add_child(hud._label(s[1], 30, Color.WHITE))
 		grid.add_child(tile)
 
-	c.add_child(_esq(hud._label("CONQUISTAS", 16, Color(1.0, 0.8, 0.4), 3)))
-	var cq := hud._hbox(8)
-	c.add_child(cq)
-	for q in perfil.conquistas():
-		var feito: bool = q[2]
-		var tile := PanelContainer.new()
-		var ts := hud._box(Color(0.45, 0.3, 0.05, 0.6) if feito else Color(0, 0, 0, 0.3), 12,
-			Hud.C_GOLD if feito else Color(1, 1, 1, 0.12), 2)
-		ts.set_content_margin_all(6)
-		tile.add_theme_stylebox_override("panel", ts)
-		tile.custom_minimum_size = Vector2(143, 70)
-		var tv := hud._vbox(0)
-		tv.alignment = BoxContainer.ALIGNMENT_CENTER
-		tile.add_child(tv)
-		tv.add_child(hud._label(("★ " if feito else "☆ ") + String(q[0]), 14, Hud.C_GOLD if feito else Color(0.7, 0.66, 0.6), 3))
-		var d := hud._label(q[1], 12, CREME if feito else Color(0.6, 0.56, 0.5), 2)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tv.add_child(d)
-		cq.add_child(tile)
+	var feitas := perfil.conquistas().filter(func(q): return q[2]).size()
+	var atalhos := hud._hbox(12)
+	atalhos.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(atalhos)
+	atalhos.add_child(_botao("★ CONQUISTAS %d/%d" % [feitas, perfil.conquistas().size()], Color(0.6, 0.42, 0.08),
+		Vector2(280, 58), 19, _tela_conquistas))
+	atalhos.add_child(_botao("ESTATÍSTICAS", Color(0.2, 0.42, 0.62), Vector2(250, 58), 19, _tela_estatisticas))
+	atalhos.add_child(_botao("ENFEITES", Color(0.55, 0.2, 0.35), Vector2(220, 58), 19, _tela_enfeites))
 
 	var row := hud._hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -534,6 +525,158 @@ func _tela_perfil() -> void:
 		_voltar()
 		_nick_edit.grab_focus()))
 	row.add_child(_voltar_btn())
+
+
+# ---- conquistas, estatísticas e enfeites
+
+func _tela_conquistas() -> void:
+	var v := _moldura("Conquistas")
+	var pv := _painel(Vector2(1000, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	c.add_child(hud._label("Cada conquista bota um enfeite novo no Bar do Chico.", 17, CREME, 3))
+	var grade := GridContainer.new()
+	grade.columns = 3
+	grade.add_theme_constant_override("h_separation", 10)
+	grade.add_theme_constant_override("v_separation", 10)
+	c.add_child(grade)
+	for q in perfil.conquistas():
+		var feito: bool = q[2]
+		var tile := PanelContainer.new()
+		var ts := hud._box(Color(0.45, 0.3, 0.05, 0.6) if feito else Color(0, 0, 0, 0.3), 12,
+			Hud.C_GOLD if feito else Color(1, 1, 1, 0.12), 2)
+		ts.set_content_margin_all(8)
+		tile.add_theme_stylebox_override("panel", ts)
+		tile.custom_minimum_size = Vector2(312, 96)
+		var tv := hud._vbox(2)
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tile.add_child(tv)
+		tv.add_child(hud._label(("★ " if feito else "☆ ") + String(q[0]), 18, Hud.C_GOLD if feito else Color(0.7, 0.66, 0.6), 3))
+		tv.add_child(hud._label(q[1], 14, CREME if feito else Color(0.6, 0.56, 0.5), 2))
+		var e := hud._label(("Enfeite: " if feito else "Libera: ") + String(q[3]), 13,
+			Color(0.6, 0.95, 0.6) if feito else Color(0.55, 0.5, 0.45), 2)
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tv.add_child(e)
+		grade.add_child(tile)
+	var r := hud._hbox(0)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(_voltar_btn(_tela_perfil))
+	c.add_child(r)
+
+
+func _tela_estatisticas() -> void:
+	var v := _moldura("Estatísticas")
+	var pv := _painel(Vector2(1000, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	c.add_child(grid)
+	var stats := [
+		["MAIOR ALL IN", "%d grãos" % perfil.maior_allin, Color(1.0, 0.5, 0.35)],
+		["MAIOR SEQUÊNCIA", "%d batidas" % perfil.maior_seq, Hud.C_GREEN],
+		["SEQUÊNCIA AGORA", str(perfil.seq_atual), Color(0.6, 0.85, 1.0)],
+		["CAMPEONATOS", "%d de %d" % [perfil.campeonatos, perfil.camp_jogados], Hud.C_GOLD],
+		["RODADAS", str(perfil.partidas), Color(0.6, 0.85, 1.0)],
+		["VOCÊ BATEU", "%d (%d%%)" % [perfil.ganhas, roundi(perfil.taxa_vitorias())], Hud.C_GREEN],
+		["PRETAS / FOURS", "%d / %d" % [perfil.pretas, perfil.fours], Color(0.82, 0.55, 1.0)],
+		["MILHO PRO JUNIM", "%d grãos" % perfil.junim_milho, Color(1.0, 0.75, 0.3)],
+	]
+	for st in stats:
+		var tile := PanelContainer.new()
+		var ts := hud._box(Color(0, 0, 0, 0.25), 14, Color(st[2], 0.5), 2)
+		ts.border_width_top = 4
+		ts.set_content_margin_all(6)
+		tile.add_theme_stylebox_override("panel", ts)
+		tile.custom_minimum_size = Vector2(232, 78)
+		var tv := hud._vbox(0)
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tile.add_child(tv)
+		tv.add_child(hud._label(st[0], 14, st[2], 3))
+		tv.add_child(hud._label(st[1], 26, Color.WHITE))
+		grid.add_child(tile)
+	c.add_child(_esq(hud._label("CONTRA CADA ROBÔ (rodadas na mesma mesa)", 16, Color(1.0, 0.8, 0.4), 3)))
+	var lin := hud._hbox(10)
+	lin.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(lin)
+	for nome in ["Chico", "Zé Bigode", "Raimundo"]:
+		var b: Dictionary = perfil.bots.get(nome, {})
+		var tile := PanelContainer.new()
+		var ts := hud._box(Color(0, 0, 0, 0.25), 14, Color(1, 1, 1, 0.12), 2)
+		ts.set_content_margin_all(8)
+		tile.add_theme_stylebox_override("panel", ts)
+		tile.custom_minimum_size = Vector2(310, 0)
+		var h := hud._hbox(10)
+		tile.add_child(h)
+		h.add_child(_retrato(Perfil.avatar_tex(int(b.get("av", Perfil.AVATAR_BOT.get(nome, 1)))), 56))
+		var tv := hud._vbox(0)
+		h.add_child(tv)
+		tv.add_child(_esq(hud._label(nome, 20)))
+		var voce := int(b.get("voce", 0))
+		var ele := int(b.get("ganhas", 0))
+		tv.add_child(_esq(hud._label("Você %d × %d %s" % [voce, ele, nome.split(" ")[0]], 16,
+			Hud.C_GREEN if voce >= ele else Color(1.0, 0.55, 0.45), 3)))
+		tv.add_child(_esq(hud._label("%d rodadas juntos" % int(b.get("partidas", 0)), 13, Color(0.8, 0.75, 0.65), 2)))
+		lin.add_child(tile)
+	var r := hud._hbox(0)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(_voltar_btn(_tela_perfil))
+	c.add_child(r)
+
+
+const CATEGORIAS := [["verso", "COSTAS DAS CARTAS"], ["toalha", "MESA"], ["radio", "RÁDIO"], ["chapeu", "CHAPÉU DO JUNIM"]]
+
+
+func _tela_enfeites() -> void:
+	var v := _moldura("Enfeites do Bar")
+	var pv := _painel(Vector2(1060, 0))
+	v.add_child(pv[0])
+	var c: VBoxContainer = pv[1]
+	var topo := hud._hbox(12)
+	topo.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(topo)
+	topo.add_child(hud._label("Compre com milho e use na mesa. Seu milho:", 18, CREME, 3))
+	topo.add_child(_milho_row(perfil.milho, 24))
+	for cat in CATEGORIAS:
+		var h := hud._hbox(8)
+		c.add_child(h)
+		var t := _esq(hud._label(cat[1], 15, Color(1.0, 0.8, 0.4), 3))
+		t.custom_minimum_size = Vector2(190, 0)
+		h.add_child(t)
+		for e in Perfil.LOJA_ENFEITES:
+			if e[1] != cat[0]:
+				continue
+			var id_e: String = e[0]
+			var tem := perfil.tem_enfeite(id_e)
+			var usando := perfil.enfeite(cat[0]) == id_e
+			var txt := String(e[2]) + ("\n✔ USANDO" if usando else ("\nUSAR" if tem else "\n%d grãos" % int(e[3])))
+			var cor := Color(0.15, 0.55, 0.28) if usando else (CINZA if tem else Color(0.6, 0.42, 0.08))
+			var b := _botao(txt, cor, Vector2(205, 66), 15, func(): _escolher_enfeite(id_e))
+			h.add_child(b)
+	var r := hud._hbox(0)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(_voltar_btn(_tela_perfil))
+	c.add_child(r)
+
+
+func _escolher_enfeite(id_e: String) -> void:
+	for e in Perfil.LOJA_ENFEITES:
+		if e[0] != id_e:
+			continue
+		if not perfil.tem_enfeite(id_e):
+			if perfil.milho < int(e[3]):
+				hud.toast("Falta milho! Precisa de %d grãos." % int(e[3]), Color(1.0, 0.55, 0.45))
+				return
+			perfil.milho -= int(e[3])
+			perfil.comprados[id_e] = true
+			hud.toast("Comprou: %s" % e[2], Color(1.0, 0.85, 0.4))
+			Som.tocar("milho")
+		perfil.usando[e[1]] = id_e
+		perfil.salvar()
+		enfeites_mudaram.emit()
+	_tela_enfeites()
 
 
 # ---- loja
@@ -973,18 +1116,32 @@ func _tela_modo() -> void:
 	var pv := _painel(Vector2(860, 0))
 	v.add_child(pv[0])
 	var c: VBoxContainer = pv[1]
-	var row := hud._hbox(22)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	c.add_child(row)
-	row.add_child(_cartao_modo("CONTRA ROBÔS", "Você contra Chico, Zé Bigode e Raimundo.", VERDE, func():
-		_fechar_tela()
-		jogar.emit()))
-	row.add_child(_cartao_modo("ONLINE NO WI-FI", "Jogue com os amigos que estão no mesmo Wi-Fi. Lugar vazio vira robô.",
+	var grade := GridContainer.new()
+	grade.columns = 2
+	grade.add_theme_constant_override("h_separation", 18)
+	grade.add_theme_constant_override("v_separation", 14)
+	c.add_child(grade)
+	grade.add_child(_cartao_modo("CONTRA ROBÔS", "Você contra Chico, Zé Bigode e Raimundo.", VERDE, func():
+		_jogar_modo("normal")))
+	var camp_txt := "7 rodadas valendo pontos. Quem fizer mais leva o troféu e 100 grãos."
+	if not perfil.camp.is_empty():
+		camp_txt = "Continuar: rodada %d de 7." % (int(perfil.camp.get("rodada", 0)) + 1)
+	grade.add_child(_cartao_modo("CAMPEONATO DO BAR", camp_txt, Color(0.72, 0.5, 0.08), func():
+		_jogar_modo("campeonato")))
+	grade.add_child(_cartao_modo("MODO TREINO", "O Junim fica do teu lado a partida toda explicando cada jogada.",
+		Color(0.45, 0.22, 0.55), func(): _jogar_modo("treino")))
+	grade.add_child(_cartao_modo("ONLINE NO WI-FI", "Jogue com os amigos que estão no mesmo Wi-Fi. Lugar vazio vira robô.",
 		Color(0.2, 0.42, 0.75), _tela_online))
 	var r := hud._hbox(0)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_child(_voltar_btn())
 	c.add_child(r)
+
+
+func _jogar_modo(m: String) -> void:
+	modo = m
+	_fechar_tela()
+	jogar.emit()
 
 
 func _cartao_modo(titulo: String, desc: String, cor: Color, acao: Callable) -> Control:
@@ -994,8 +1151,8 @@ func _cartao_modo(titulo: String, desc: String, cor: Color, acao: Callable) -> C
 	p.add_theme_stylebox_override("panel", ps)
 	var v := hud._vbox(10)
 	p.add_child(v)
-	v.add_child(_botao(titulo, cor, Vector2(370, 110), 28, acao))
-	var l := hud._label(desc, 17, CREME, 3)
+	v.add_child(_botao(titulo, cor, Vector2(370, 84), 26, acao))
+	var l := hud._label(desc, 16, CREME, 3)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(370, 0)
 	v.add_child(l)

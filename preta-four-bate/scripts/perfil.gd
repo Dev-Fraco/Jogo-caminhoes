@@ -20,6 +20,17 @@ var bots := {}  # nome -> {partidas, ganhas}: pro ranking da mesa
 var roleta_dia := ""  # último dia em que girou a roleta
 var presentes := {}  # id da mensagem -> true quando já resgatou
 var lidas := {}  # id da mensagem -> true quando já abriu
+# progresso (v3.1)
+var junim_milho := 0  # grãos dados pro Junim
+var maior_allin := 0  # maior pote de all-in que você levou
+var seq_atual := 0  # batidas seguidas agora
+var maior_seq := 0
+var campeonatos := 0  # títulos
+var camp_jogados := 0
+var camp := {}  # campeonato em andamento: {rodada, pontos: [4]}
+var comprados := {}  # id do enfeite da loja -> true
+var usando := {}  # categoria -> id do enfeite em uso
+var radio_faixa := 0
 # configurações
 var bot_rapido := false
 var vibrar := true
@@ -34,6 +45,24 @@ var graficos_bonitos := not OS.has_feature("mobile")  # celular: leve (sem sombr
 const AVATARES := [
 	"res://assets/ui/avatar_0.png", "res://assets/ui/avatar_1.png", "res://assets/ui/avatar_2.png",
 	"res://assets/ui/avatar_3.png", "res://assets/ui/avatar_4.png",
+]
+const PROGRESSO := ["junim_milho", "maior_allin", "seq_atual", "maior_seq", "campeonatos",
+	"camp_jogados", "camp", "comprados", "usando", "radio_faixa"]
+## Loja de enfeites (compra com milho). [id, categoria, nome, preço]
+const LOJA_ENFEITES := [
+	["verso_azul", "verso", "Costas azul", 0],
+	["verso_vermelho", "verso", "Costas vermelha", 40],
+	["verso_verde", "verso", "Costas verde-bandeira", 60],
+	["verso_ouro", "verso", "Costas de ouro", 150],
+	["toalha_nenhuma", "toalha", "Mesa de madeira", 0],
+	["toalha_chita", "toalha", "Toalha de chita", 80],
+	["toalha_xadrez", "toalha", "Toalha xadrez", 60],
+	["radio_vermelho", "radio", "Rádio vermelho", 0],
+	["radio_azul", "radio", "Rádio azul", 30],
+	["radio_amarelo", "radio", "Rádio amarelo", 30],
+	["chapeu_nenhum", "chapeu", "Junim sem chapéu", 0],
+	["chapeu_palha", "chapeu", "Chapéu de palha pro Junim", 50],
+	["chapeu_couro", "chapeu", "Chapéu de couro pro Junim", 90],
 ]
 const AVATAR_BOT := {"Chico": 1, "Zé Bigode": 3, "Raimundo": 4}
 
@@ -55,6 +84,8 @@ static func carregar() -> Perfil:
 		p.roleta_dia = cfg.get_value("extras", "roleta_dia", "")
 		p.presentes = cfg.get_value("extras", "presentes", {})
 		p.lidas = cfg.get_value("extras", "lidas", {})
+		for k in PROGRESSO:
+			p.set(k, cfg.get_value("progresso", k, p.get(k)))
 		p.bot_rapido = cfg.get_value("config", "bot_rapido", false)
 		p.vibrar = cfg.get_value("config", "vibrar", true)
 		p.tela_acesa = cfg.get_value("config", "tela_acesa", true)
@@ -88,6 +119,8 @@ func salvar() -> void:
 	cfg.set_value("extras", "roleta_dia", roleta_dia)
 	cfg.set_value("extras", "presentes", presentes)
 	cfg.set_value("extras", "lidas", lidas)
+	for k in PROGRESSO:
+		cfg.set_value("progresso", k, get(k))
 	cfg.set_value("config", "bot_rapido", bot_rapido)
 	cfg.set_value("config", "vibrar", vibrar)
 	cfg.set_value("config", "tela_acesa", tela_acesa)
@@ -138,24 +171,54 @@ static func avatar_tex(i: int) -> Texture2D:
 	return load(AVATARES[clampi(i, 0, AVATARES.size() - 1)])
 
 
+## [nome, como ganhar, conseguiu?, enfeite que aparece no bar]
 func conquistas() -> Array:
 	return [
-		["Primeira batida", "Bata uma vez", ganhas >= 1],
-		["Batedor", "Bata 10 vezes", ganhas >= 10],
-		["Preta na mão", "Ganhe uma preta", pretas >= 1],
-		["Four!", "Ganhe um four", fours >= 1],
-		["Freguês da casa", "Jogue 50 partidas", partidas >= 50],
-		["Veterano", "Chegue ao nível 5", nivel() >= 5],
+		["Primeira batida", "Bata uma vez", ganhas >= 1, "Bandeirinhas de São João no teto"],
+		["Batedor", "Bata 10 vezes", ganhas >= 10, "Chapéu de couro pendurado na parede"],
+		["Preta na mão", "Ganhe uma preta", pretas >= 1, "Quadro do Padim Ciço"],
+		["Four!", "Ganhe um four", fours >= 1, "Galo de barro no balcão"],
+		["Freguês da casa", "Jogue 50 partidas", partidas >= 50, "Sanfona encostada"],
+		["Veterano", "Chegue ao nível 5", nivel() >= 5, "Filtro de barro no canto"],
+		["Embalado", "Bata 3 vezes seguidas", maior_seq >= 3, "Placa \"Fiado só amanhã\""],
+		["Campeão do bar", "Ganhe um campeonato", campeonatos >= 1, "Garrafa de ouro na prateleira"],
+		["Padrinho do Junim", "Dê 20 grãos pro Junim", junim_milho >= 20, "Pipa do Junim na parede"],
 	]
 
 
-func registrar_bot(nome: String, ganhou: bool, av := -1) -> void:
+func tem_conquista(nome: String) -> bool:
+	for c in conquistas():
+		if c[0] == nome:
+			return c[2]
+	return false
+
+
+func enfeite(categoria: String) -> String:
+	for e in LOJA_ENFEITES:
+		if e[1] == categoria and usando.get(categoria, "") == e[0]:
+			return e[0]
+	for e in LOJA_ENFEITES:
+		if e[1] == categoria and int(e[3]) == 0:
+			return e[0]
+	return ""
+
+
+func tem_enfeite(id_e: String) -> bool:
+	for e in LOJA_ENFEITES:
+		if e[0] == id_e:
+			return int(e[3]) == 0 or comprados.has(id_e)
+	return false
+
+
+func registrar_bot(nome: String, ganhou: bool, av := -1, voce_ganhou := false) -> void:
 	var b: Dictionary = bots.get(nome, {"partidas": 0, "ganhas": 0})
 	if av >= 0:
 		b["av"] = av
 	b.partidas = int(b.partidas) + 1
 	if ganhou:
 		b.ganhas = int(b.ganhas) + 1
+	if voce_ganhou:
+		b["voce"] = int(b.get("voce", 0)) + 1
 	bots[nome] = b
 
 
@@ -182,4 +245,14 @@ func apagar() -> void:
 	roleta_dia = ""
 	presentes = {}
 	lidas = {}
+	junim_milho = 0
+	maior_allin = 0
+	seq_atual = 0
+	maior_seq = 0
+	campeonatos = 0
+	camp_jogados = 0
+	camp = {}
+	comprados = {}
+	usando = {}
+	radio_faixa = 0
 	salvar()

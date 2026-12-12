@@ -428,7 +428,8 @@ static func hand_score(hand: Array) -> float:
 
 
 ## Índice da carta que o robô deve descartar (de uma mão com 10 cartas).
-static func best_discard(hand: Array, forbidden: int = -1) -> int:
+## `perigo`: carta -> o quanto custa entregar ela pro próximo (robô defensivo).
+static func best_discard(hand: Array, forbidden: int = -1, perigo: Dictionary = {}) -> int:
 	var best_i := 0
 	var best_s := -INF
 	for i in hand.size():
@@ -436,7 +437,7 @@ static func best_discard(hand: Array, forbidden: int = -1) -> int:
 			continue
 		var h := hand.duplicate()
 		h.remove_at(i)
-		var s := hand_score(h) + randf() * 0.1
+		var s := hand_score(h) + randf() * 0.1 - float(perigo.get(hand[i], 0.0))
 		if s > best_s:
 			best_s = s
 			best_i = i
@@ -444,7 +445,8 @@ static func best_discard(hand: Array, forbidden: int = -1) -> int:
 
 
 ## O robô deve pegar a carta do lixo?
-static func should_take_discard(hand: Array, top: int) -> bool:
+## `margem`: quanto a mão precisa melhorar (robô arriscado pega com menos).
+static func should_take_discard(hand: Array, top: int, margem := 4.0) -> bool:
 	if top < 0:
 		return false
 	var now := hand_score(hand)
@@ -452,4 +454,27 @@ static func should_take_discard(hand: Array, top: int) -> bool:
 	h.append(top)
 	var i := best_discard(h, top)
 	h.remove_at(i)
-	return hand_score(h) >= now + 4.0
+	return hand_score(h) >= now + margem
+
+
+## Quanto uma carta ajuda quem já mostrou o que quer (cartas que pegou do lixo
+## e jogos baixados). Usado pelo robô defensivo pra segurar a carta.
+static func perigo_carta(c: int, pegou: Array, jogos: Array) -> float:
+	var p := 0.0
+	for t in pegou:
+		if t == c:
+			continue
+		if rank(t) == rank(c):
+			p += 3.0
+		elif suit(t) == suit(c):
+			var d: int = abs(rank(t) - rank(c))
+			if d == 1:
+				p += 2.5
+			elif d == 2:
+				p += 1.2
+	for g in jogos:
+		var gg: Array = g.duplicate()
+		gg.append(c)
+		if is_group(gg):
+			p += 4.0
+	return p

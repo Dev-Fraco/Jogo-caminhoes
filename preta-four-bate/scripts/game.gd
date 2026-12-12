@@ -23,6 +23,13 @@ const HAND_Y_DOWN := -0.245
 const MELD_SCALE := 1.05
 ## Chance de cada robô baixar um jogo pronto (o resto ele esconde na mão).
 const BOT_MELD_CHANCE := [0.0, 0.6, 0.2, 0.4]
+## Jeito de cada robô: Zé é defensivo (segura a carta que o próximo quer),
+## Raimundo é arriscado (pega do lixo com qualquer melhorazinha), Chico é meio-termo.
+const PERSONALIDADE := {
+	"chico": {"margem": 4.0, "defesa": 0.5},
+	"ze": {"margem": 4.6, "defesa": 1.2},
+	"raimundo": {"margem": 2.4, "defesa": 0.0},
+}
 const PILE_SCALE := 1.85
 ## Câmera em primeira pessoa (mesmo ângulo da primeira versão, sentado mais perto da mesa)
 const CAM_POS := Vector3(0, 1.09, 0.74)
@@ -54,6 +61,7 @@ var deal_starter := 0
 var reshuffle_rng := RandomNumberGenerator.new()
 var preta_bettors: Array = []  # quem casou a preta nesta rodada (e não correu do all in)
 var preta_stakes := {}  # quanto cada um pôs na preta (quem correu do all in continua aqui)
+var _preta_allin := false  # a preta dessa rodada teve all in
 var allin_resp := {}  # resposta ao all in: true = pagou, false = correu
 var _pergunta_allin := {}  # {"quem": nome, "v": quanto pagar} enquanto espera sua resposta
 var perfil: Perfil
@@ -92,6 +100,11 @@ var meld_choices: Array = []
 var hand_lowered := false
 var hud: Hud
 var lamp_luz: OmniLight3D
+var lua_luz: OmniLight3D
+var ceu_mat: ShaderMaterial
+var porta_pivo: Node3D
+var ambiente: Environment
+var bar: BarVida
 var font: Font
 
 var base_pitch := 0.0
@@ -133,6 +146,11 @@ func _ready() -> void:
 	menu.jogar.connect(_on_menu_jogar)
 	menu.regras.connect(func(): hud.show_rules("back_menu"))
 	menu.loja_fechada.connect(_apos_loja)
+	enfeites_bar = EnfeitesBar.new()
+	add_child(enfeites_bar)
+	enfeites_bar.setup(self)
+	enfeites_bar.aplicar(perfil)
+	menu.enfeites_mudaram.connect(func(): enfeites_bar.aplicar(perfil))
 	_update_deck_visual()
 	_update_trash_visual()
 	_update_ui()
@@ -186,6 +204,13 @@ func _on_menu_jogar() -> void:
 	_atualizar_avatares()
 	players[0].chips = perfil.milho
 	menu.esconder()
+	modo = menu.modo
+	if modo == "campeonato" and perfil.camp.is_empty():
+		perfil.camp = {"rodada": 0, "pontos": [0, 0, 0, 0]}
+		perfil.camp_jogados += 1
+		perfil.salvar()
+	if modo == "treino":
+		_junim_rodada = -1
 	if players[0].chips < ANTE_BATE + ANTE_FOUR:
 		menu.mostrar_loja(true)
 		hud.toast("Pegue milho pra jogar!", Color(1.0, 0.75, 0.25))
@@ -280,6 +305,7 @@ func _ask_preta(tok: int) -> void:
 			allins.append(p)
 	_sync_perfil()
 	_update_ui()
+	_preta_allin = not allins.is_empty()
 	if preta_bettors.size() >= 2 and not allins.is_empty():
 		await _rodada_allin(allins, tok)
 		if tok != token:
@@ -485,8 +511,12 @@ func _registrar_rodada() -> void:
 	perfil.partidas += 1
 	if round_winner == 0:
 		perfil.ganhas += 1
+		perfil.seq_atual += 1
+		perfil.maior_seq = maxi(perfil.maior_seq, perfil.seq_atual)
+	else:
+		perfil.seq_atual = 0
 	for i in range(1, 4):
-		perfil.registrar_bot(players[i].name, round_winner == i, int(players[i].get("avatar", i)))
+		perfil.registrar_bot(players[i].name, round_winner == i, int(players[i].get("avatar", i)), round_winner == 0)
 	for b in round_bets:
 		if (b[1] as Array).has(0):
 			if b[0] == "preta":
@@ -611,6 +641,7 @@ func _build_world() -> void:
 	env.fog_light_color = Color(0.10, 0.075, 0.05)
 	env.fog_density = 0.045
 	env.fog_sky_affect = 0.0
+	ambiente = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -623,6 +654,7 @@ func _build_world() -> void:
 	_radio(Vector3(-0.55, 1.05, -3.18))
 	# luar entrando pela janela
 	var lua := OmniLight3D.new()
+	lua_luz = lua
 	lua.position = Vector3(-2.7, 1.6, -3.5)
 	lua.light_color = Color(0.45, 0.55, 0.9)
 	lua.light_energy = 0.35
@@ -767,17 +799,22 @@ func _janela() -> void:
 		add_child(piv)
 		_box(Vector3(0.5, 1.08, 0.03), Vector3(-sx * 0.25, 0, 0), folha, piv)
 	# lá fora: noite no sertão
-	_quad(Vector2(2.6, 2.2), Vector3(cx, 1.6, -4.9), _sh("ceu"))
+	ceu_mat = _sh("ceu")
+	_quad(Vector2(2.6, 2.2), Vector3(cx, 1.6, -4.9), ceu_mat)
 
 
 func _porta() -> void:
 	var tab := _madeira(1, 0.13, 8.0, Color(0.42, 0.24, 0.12), Color(0.18, 0.09, 0.04), 0.7)
-	_box(Vector3(0.05, 2.05, 0.92), Vector3(-3.95, 1.025, -1.4), tab)
+	# a folha da porta gira na dobradiça (a Dona Maria abre pra chamar o Chico)
+	porta_pivo = Node3D.new()
+	porta_pivo.position = Vector3(-3.95, 0, -1.86)
+	add_child(porta_pivo)
+	_box(Vector3(0.05, 2.05, 0.92), Vector3(0, 1.025, 0.46), tab, porta_pivo)
+	_cyl(0.012, 0.012, 0.04, Vector3(0.04, 1.0, 0.81), _mat(Color(0.3, 0.25, 0.15), 0.35, 0.8), porta_pivo).rotation.z = PI / 2
 	var marco := _madeira(1, 0.0, 9.0)
 	_box(Vector3(0.08, 2.12, 0.07), Vector3(-3.93, 1.06, -1.89), marco)
 	_box(Vector3(0.08, 2.12, 0.07), Vector3(-3.93, 1.06, -0.91), marco)
 	_box(Vector3(0.08, 0.07, 1.05), Vector3(-3.93, 2.1, -1.4), marco)
-	_cyl(0.012, 0.012, 0.04, Vector3(-3.91, 1.0, -1.05), _mat(Color(0.3, 0.25, 0.15), 0.35, 0.8)).rotation.z = PI / 2
 
 
 func _relogio(pos: Vector3) -> void:
@@ -905,6 +942,9 @@ func _enfeites() -> void:
 	_ventilador(Vector3(1.4, 2.85, -0.9))
 	_rede()
 	_plateia()
+	bar = BarVida.new()
+	add_child(bar)
+	bar.setup(self)
 	_freezer()
 	_engradados()
 	_cartaz()
@@ -1749,6 +1789,15 @@ func _on_action(a: String) -> void:
 				_mostrar_respostas_junim()
 		"junim_fechar":
 			hud.hide_overlay()
+		"camp_fim":
+			hud.hide_overlay()
+			_camp_final()
+		"camp_novo":
+			hud.hide_overlay()
+			menu.modo = "campeonato"
+			_on_menu_jogar()
+		"milho_dar", "milho_nao":
+			_responder_pedido_milho(a == "milho_dar")
 		"menu":
 			if phase != Phase.MENU:
 				_show_pause_menu()
@@ -2117,6 +2166,9 @@ func _tap(pos: Vector2) -> void:
 			_layout_hand()
 			_update_ui()
 			return
+	if _radio_no and _toque_no_radio(o, d):
+		_trocar_faixa()
+		return
 	if advance_open and trash_top.visible and trash_top.ray_hit(o, d, 1.8) > 0.0:
 		if cliente:
 			_pedir("avancar", trash_top.card_id)
@@ -2645,6 +2697,8 @@ func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, _
 	var nomes: Array = []
 	if kind == "preta" and not preta_stakes.is_empty():
 		var paga := _dividir_preta(winners)
+		if _preta_allin and winners.has(0) and not players[0].bot and perfil:
+			perfil.maior_allin = maxi(perfil.maior_allin, int(paga.get(0, 0)))
 		pot = 0
 		for q in paga:
 			players[q].chips += int(paga[q])
@@ -2892,6 +2946,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 	phase = Phase.H_DISCARD
 	var nome: String = players[p].name
 	if from_trash:
+		_provocar(p)
 		_msg("%s pegou %s do lixo" % [nome, Rules.card_name(id)], p,
 			"Você pegou %s do lixo. Escolha uma carta pra descartar." % Rules.card_name(id))
 	else:
@@ -3141,8 +3196,9 @@ func _bot_turn(p: int, tok: int) -> void:
 	var pega := false
 	if top >= 0:
 		if not (hunting and p == round_winner):
-			pega = Rules.should_take_discard(hand, top)
+			pega = Rules.should_take_discard(hand, top, _personalidade(p).margem)
 	if pega:
+		_provocar(p)
 		discard.pop_back()
 		_update_trash_visual()
 		took = top
@@ -3215,7 +3271,7 @@ func _bot_turn(p: int, tok: int) -> void:
 					_usar_four(p, b2)
 					_finish_hunt(p, b2.cards)
 					return
-		await _seat_throw(p, Rules.best_discard(hand, took))
+		await _seat_throw(p, Rules.best_discard(hand, took, _perigo_para(p)))
 		if tok != token:
 			return
 		_end_turn()
@@ -3243,7 +3299,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		_win_round(p, res.groups)
 		return
 
-	await _seat_throw(p, Rules.best_discard(hand, took))
+	await _seat_throw(p, Rules.best_discard(hand, took, _perigo_para(p)))
 	if tok != token:
 		return
 	if await _advance_window(p, tok):
@@ -3459,6 +3515,8 @@ func _process_conversa() -> void:
 
 
 func _cabeca_de(chave: String) -> Vector3:
+	if bar and bar.cabeca(chave) != Vector3.INF:
+		return bar.cabeca(chave)
 	if chave == "menino" and menino != null:
 		return menino.global_position + Vector3(0, 1.05, 0)
 	if chave == "tonho" and _na_rede != null:
@@ -3589,6 +3647,16 @@ func _personagem_comecou(chave: String, texto: String, com_voz := false, dur := 
 	if dur <= 0.0:
 		dur = Voz.duracao(texto, float(pp.ritmo))
 	var balao := perfil.legendas or not com_voz  # sem voz no aparelho, o balão é o único jeito de ouvir
+	if bar and bar.pessoa_de(chave) != null:
+		var pe: Pessoa = bar.pessoa_de(chave)
+		pe.falar(dur)
+		if balao:
+			var cab := pe.global_position + Vector3(0, 1.75, 0)
+			var pos := camera.unproject_position(cab) - Vector2(0, 50) if not camera.is_position_behind(cab) \
+					else Vector2(hud.root.size.x * 0.25, hud.root.size.y * 0.4)
+			pos.x = clampf(pos.x, 160.0, hud.root.size.x - 160.0)
+			hud.balao_em(chave, pos, "Dona Maria: " + texto, dur)
+		return
 	if chave == "menino":
 		if menino != null:
 			menino.falar(dur)
@@ -3619,6 +3687,52 @@ func _personagem_comecou(chave: String, texto: String, com_voz := false, dur := 
 
 
 ## Comentário espontâneo de um robô (fim de rodada, caça ao four...).
+## Comentário de alguém pela chave (chico, ze, raimundo, tonho), se ele estiver no bar.
+func _comentario_de(chave: String, evento: String) -> void:
+	if voz.falando() or not voz.liberar_microfone():
+		return
+	if chave != "tonho" and _lugar_da_chave(chave) < 0:
+		return
+	var f := conversa.comentario(evento, chave, _contexto_conversa())
+	if not f.is_empty():
+		_personagem_diz(chave, f.texto, f.partes)
+
+
+func _personalidade(p: int) -> Dictionary:
+	return PERSONALIDADE.get(_chave_lugar(p), PERSONALIDADE.chico)
+
+
+## Cartas perigosas de soltar: o que o próximo jogador já mostrou que quer.
+func _perigo_para(p: int) -> Dictionary:
+	var defesa: float = _personalidade(p).defesa
+	var r := {}
+	if defesa <= 0.0 or players.size() < 4:
+		return r
+	var q := (p + 1) % 4
+	var pegou: Array = players[q].from_trash.keys()
+	var jogos: Array = players[q].melds
+	if pegou.is_empty() and jogos.is_empty():
+		return r
+	for c in players[p].hand:
+		var v := Rules.perigo_carta(c, pegou, jogos) * defesa
+		if v > 0.0:
+			r[c] = v
+	return r
+
+
+## Provocação: quem pega o descarte de alguém tira onda, ou quem soltou reclama.
+func _provocar(p: int) -> void:
+	var de := (p + 3) % 4
+	if _junim_andando or randf() > 0.55:
+		return
+	if players[p].bot and _chave_lugar(p) != "":
+		await wait(0.9)
+		_comentar("pegou_teu" if not players[de].bot else "pegou_lixo", p)
+	elif players[de].bot and _chave_lugar(de) != "":
+		await wait(0.9)
+		_comentar("levou_meu", de)
+
+
 func _comentar(evento: String, p: int) -> void:
 	var c := _chave_lugar(p)
 	if c == "" or voz.falando() or not voz.liberar_microfone():
@@ -3636,6 +3750,8 @@ func _pessoa_fala(p: int) -> void:
 func _apresentar_resumo(d: Dictionary) -> void:
 	var p: int = d.win
 	round_winner = p
+	if bar:
+		bar.fim_rodada(p)
 	_plateia_reage(p)
 	for i in range(1, 4):
 		if pessoas[i] == null:
@@ -3670,16 +3786,33 @@ func _apresentar_resumo(d: Dictionary) -> void:
 			txt = "%s  %s" % [" e ".join(nomes), txt]
 		faixas.append({"title": f.title, "color": f.color, "cards": f.cards, "text": txt})
 	_registrar_rodada()
+	var camp_fim := false
+	if modo == "campeonato" and not online and not perfil.camp.is_empty():
+		var fx := _camp_pontuar(d)
+		fx.erase("ordem")
+		faixas.insert(0, fx)
+		camp_fim = int(perfil.camp.rodada) >= CAMP_RODADAS
+	if enfeites_bar:
+		enfeites_bar.aplicar(perfil)
 	_msg("")
 	hud.set_message("")
 	var opts: Array = [["ver_baralho", "VER CARTAS", Color(0.36, 0.3, 0.26)]]
 	if cliente:
 		opts.append(["fechar_resumo", "OK (o anfitrião começa)", Color(0.15, 0.55, 0.28)])
+	elif camp_fim:
+		opts.append(["camp_fim", "VER O CAMPEÃO  🏆", Color(0.72, 0.5, 0.08)])
 	else:
 		opts.append(["next_round", "PRÓXIMA RODADA  ▶", Color(0.15, 0.55, 0.28)])
 	Som.tocar("vitoria" if p == 0 and not players[0].bot else "fim_rodada")
+	_junim_pede = p == 0 and not players[0].bot and not online and perfil.pitaco \
+		and _junim_calado != round_num and players[0].chips >= 10 and randf() < 0.75
+	if _junim_pede:
+		opts.insert(1, ["milho_dar", "DAR 2 GRÃOS PRO JUNIM", Color(0.75, 0.55, 0.1)])
+		opts.insert(2, ["milho_nao", "NÃO DOU", Color(0.45, 0.2, 0.18)])
+		_pedir_milho_depois()
 	var prox: int = d.proximo
 	var footer := ("Próxima rodada começa com %s" % players[prox].name) if prox >= 0 else ""
+	_resumo_opts = opts
 	if p >= 0:
 		hud.show_summary("Você bateu!" if p == 0 and not players[0].bot else "%s bateu!" % players[p].name,
 			"Levou %d grãos do Bate · Rodada %d" % [d.premio, round_num],
@@ -4116,6 +4249,7 @@ func _on_evento(d: Dictionary) -> void:
 
 
 func _comecar_cliente() -> void:
+	modo = "normal"
 	online = true
 	cliente = true
 	minha = rede.minha_cadeira
@@ -4369,6 +4503,7 @@ func _on_saiu(c: int) -> void:
 
 ## O anfitrião tocou em COMEÇAR na sala: quem está lá joga, o resto vira robô.
 func comecar_online() -> void:
+	modo = "normal"
 	online = true
 	cliente = false
 	minha = 0
@@ -4518,8 +4653,8 @@ func _animar_plateia(delta: float) -> void:
 func _animar_menino(_delta: float) -> void:
 	if menino == null:
 		return
-	menino.visible = perfil.pitaco
-	hud.buttons["junim"].visible = perfil.pitaco and phase != Phase.MENU
+	menino.visible = perfil.pitaco or modo == "treino"
+	hud.buttons["junim"].visible = perfil.pitaco and phase != Phase.MENU and modo != "treino"
 	var t := _t_cena
 	_junim_rodada_nova()
 	if current != _junim_cur_ult:
@@ -4528,7 +4663,7 @@ func _animar_menino(_delta: float) -> void:
 	var chave := ""
 	var dec := {}
 	var p := junim_lugar
-	var falando_ok := perfil.pitaco and not get_tree().paused and not table_view and _junim_calado != round_num \
+	var falando_ok := (perfil.pitaco or modo == "treino") and not get_tree().paused and not table_view and _junim_calado != round_num \
 			and not _junim_andando
 	var top: int = discard[-1] if discard.size() > 0 else -1
 	if falando_ok and p == 0 and _my_turn():
@@ -4621,6 +4756,10 @@ func _animar_menino(_delta: float) -> void:
 			f = conversa.junim(d.tipo, str(d.get("nome", "")), d.get("extra", {}))
 		else:
 			f = conversa.pitaco(d.tipo, d.carta, _contexto_conversa())
+			if modo == "treino" and p == 0:
+				var ex := _explicar_treino(d)
+				if ex != "":
+					hud.balao_em("treino", Vector2(hud.root.size.x * 0.5, hud.root.size.y * 0.3), "Junim explica: " + ex, 9.0)
 		_junim_diz(f)
 	if t < _apontar_ate:
 		if _apontar_no != null and is_instance_valid(_apontar_no):
@@ -4638,6 +4777,159 @@ func _animar_menino(_delta: float) -> void:
 	else:
 		menino.olhar_vez = (bot_roots[p] as Node3D).global_position
 		menino.olhar_mesa = menino.olhar_vez
+
+
+var modo := "normal"  # normal, campeonato ou treino
+
+
+## Por que o Junim mandou fazer isso (modo treino).
+func _explicar_treino(d: Dictionary) -> String:
+	var hand: Array = players[0].hand
+	var c := int(d.carta)
+	match str(d.tipo):
+		"lixo":
+			var com := _combina_com(c, hand)
+			var txt := "Pega o %s do lixo: ele combina com %s." % [Conversa.carta_texto(c), _lista_cartas(com)] if not com.is_empty() \
+				else "Pega o %s do lixo: deixa tua mão mais perto de bater." % Conversa.carta_texto(c)
+			return txt + " Lembra: carta do lixo não vale na preta, e no four só vale se a última do monte fizer parte."
+		"monte":
+			var top: int = discard[-1] if discard.size() > 0 else -1
+			if top < 0:
+				return "O lixo tá vazio: compra do monte."
+			var com := _combina_com(top, hand)
+			if com.is_empty():
+				return "Compra do monte: o %s do lixo não combina com nada teu." % Conversa.carta_texto(top)
+			return "Compra do monte: o %s até combina com %s, mas ajuda pouco. Do monte pode vir coisa melhor, e ainda conta pra preta e pro four." % [Conversa.carta_texto(top), _lista_cartas(com)]
+		"joga":
+			var resto := hand.duplicate()
+			resto.erase(c)
+			var com := _combina_com(c, resto)
+			var prox: String = players[1].name
+			if com.is_empty():
+				return "Joga o %s: ele tá sozinho, não forma trinca nem sequência com nenhuma carta tua. E olha o que o %s pega do lixo pra não dar de presente." % [Conversa.carta_texto(c), prox]
+			return "Joga o %s: das tuas cartas, é a que menos ajuda a fechar os 3 jogos. As outras já tão mais encaminhadas." % Conversa.carta_texto(c)
+		"bate":
+			return "Tu já tem os jogos completos! Toca em BATER e leva o milho do Bate."
+		"preta":
+			return "Tu tem uma sequência de espadas ou paus sem carta do lixo: é a PRETA! Mostra logo antes dos outros."
+		"four":
+			return "Tu tem as 4 cartas do mesmo valor valendo: toca em FOUR e leva o pote."
+	return ""
+
+
+## Cartas da mão que formam par/sequência com c.
+func _combina_com(c: int, hand: Array) -> Array:
+	var r: Array = []
+	for h in hand:
+		if h == c:
+			continue
+		if Rules.rank(h) == Rules.rank(c) and Rules.suit(h) != Rules.suit(c):
+			r.append(h)
+		elif Rules.suit(h) == Rules.suit(c) and absi(Rules.rank(h) - Rules.rank(c)) <= 2 and Rules.rank(h) != Rules.rank(c):
+			r.append(h)
+	return r
+
+
+func _lista_cartas(l: Array) -> String:
+	var n: Array = []
+	for c in l.slice(0, 3):
+		n.append(Conversa.carta_texto(int(c)))
+	if n.size() <= 1:
+		return "".join(n)
+	return ", ".join(n.slice(0, n.size() - 1)) + " e " + str(n[-1])
+
+
+# ---------------------------------------------------------------- campeonato
+
+const CAMP_RODADAS := 7
+const CAMP_PREMIO := 100
+
+
+## Pontos da rodada no campeonato: bater 3, preta 2, four 2.
+func _camp_pontuar(d: Dictionary) -> Dictionary:
+	var pts: Array = perfil.camp.get("pontos", [0, 0, 0, 0])
+	var ganho := [0, 0, 0, 0]
+	if int(d.win) >= 0:
+		ganho[int(d.win)] += 3
+	for b in d.rb:
+		for w in b[1]:
+			ganho[int(w)] += 2
+	for i in 4:
+		pts[i] = int(pts[i]) + ganho[i]
+	perfil.camp.pontos = pts
+	perfil.camp.rodada = int(perfil.camp.get("rodada", 0)) + 1
+	perfil.salvar()
+	var ordem := [0, 1, 2, 3]
+	ordem.sort_custom(func(a, b): return int(pts[a]) > int(pts[b]) or (int(pts[a]) == int(pts[b]) and players[a].chips > players[b].chips))
+	var linhas: Array = []
+	for i in ordem:
+		linhas.append("%s %d%s" % [players[i].name, int(pts[i]), (" (+%d)" % ganho[i]) if ganho[i] > 0 else ""])
+	return {"title": "CAMPEONATO · RODADA %d DE %d" % [perfil.camp.rodada, CAMP_RODADAS],
+		"color": Color(1.0, 0.78, 0.25), "cards": [], "text": "  ·  ".join(linhas), "ordem": ordem}
+
+
+func _camp_final() -> void:
+	var pts: Array = perfil.camp.get("pontos", [0, 0, 0, 0])
+	var ordem := [0, 1, 2, 3]
+	ordem.sort_custom(func(a, b): return int(pts[a]) > int(pts[b]) or (int(pts[a]) == int(pts[b]) and players[a].chips > players[b].chips))
+	var campeao: int = ordem[0]
+	var corpo := "[center]"
+	var medalhas := ["🥇", "🥈", "🥉", "4º"]
+	for k in 4:
+		corpo += "%s  [b]%s[/b] — %d pontos\n" % [medalhas[k], players[ordem[k]].name, int(pts[ordem[k]])]
+	if campeao == 0:
+		players[0].chips += CAMP_PREMIO
+		perfil.campeonatos += 1
+		_sync_perfil()
+		_update_ui()
+		corpo += "\n[color=#ffd24d][b]VOCÊ É O CAMPEÃO DO BAR![/b]\nLevou %d grãos e a garrafa de ouro vai pra prateleira do Chico![/color]" % CAMP_PREMIO
+		Som.tocar("vitoria")
+		_comentario_de("chico", "voce_ganhou")
+	else:
+		corpo += "\n%s é o campeão do bar! Na próxima tu pega ele." % players[campeao].name
+		_comentar("ganhei", campeao)
+	corpo += "[/center]"
+	perfil.camp = {}
+	perfil.salvar()
+	_plateia_reage(campeao)
+	if enfeites_bar:
+		enfeites_bar.aplicar(perfil)
+	hud.show_overlay("🏆 Fim do Campeonato", corpo,
+		[["camp_novo", "NOVO CAMPEONATO", Color(0.72, 0.5, 0.08)], ["main_menu", "MENU", Color(0.36, 0.3, 0.26)]], 300.0)
+
+
+var _junim_pede := false
+var _resumo_opts: Array = []
+
+
+func _pedir_milho_depois() -> void:
+	var tok := token
+	await wait(1.6)
+	if tok == token and _junim_pede:
+		_junim_diz(conversa.junim("pede_milho"))
+
+
+## Você deu (ou negou) os dois grãos que o Junim pediu.
+func _responder_pedido_milho(deu: bool) -> void:
+	if not _junim_pede:
+		return
+	_junim_pede = false
+	voz.parar_fala()
+	if deu and players[0].chips >= 2:
+		players[0].chips -= 2
+		perfil.junim_milho += 2
+		_sync_perfil()
+		_update_ui()
+		Som.tocar("milho")
+		if menino:
+			menino.comemorar()
+	_junim_diz(conversa.junim("ganhou_milho" if deu else "mao_de_vaca"))
+	hud.toast("Junim ficou feliz! (−2 grãos)" if deu else "Junim: \"Mão de vaca!\"",
+		Color(1.0, 0.8, 0.3) if deu else Color(1.0, 0.5, 0.4))
+	var opts := _resumo_opts.filter(func(o): return not str(o[0]).begins_with("milho_"))
+	if hud._last_summary.size() == 7:
+		var ls: Array = hud._last_summary
+		hud.show_summary(ls[0], ls[1], ls[2], ls[3], ls[4], ls[5], opts)
 
 
 func _junim_diz(f: Dictionary) -> void:
@@ -4702,6 +4994,11 @@ func _junim_rodada_nova() -> void:
 	if round_num == _junim_rodada or phase == Phase.MENU or players.size() < 4:
 		return
 	_junim_rodada = round_num
+	if modo == "treino":
+		_junim_rodada_ant = round_num
+		if junim_lugar != 0 or menino.position.distance_to(_junim_pos(0)) > 0.05:
+			_junim_ir(0, true)
+		return
 	var opcoes: Array = [0, 1, 2, 3]
 	if _junim_rodada_ant >= 0:
 		opcoes.erase(junim_lugar)  # cada rodada do lado de um jogador diferente
@@ -4880,8 +5177,61 @@ func _tremular_lamparinas(t: float) -> void:
 
 # =================================================================== o radinho do balcão
 
-const MUSICA_RADIO := "res://assets/musica/radio.mp3"
+const MUSICAS := "res://assets/musica/"
+var _radio_no: Node3D
+var _radio_faixas: Array = []
+
+
+## Todas as músicas da pasta do rádio (no APK só ficam os .import, por isso tira o sufixo).
+static func listar_musicas() -> Array:
+	var r: Array = []
+	var dir := DirAccess.open(MUSICAS)
+	if dir == null:
+		return r
+	for f in dir.get_files():
+		var nome := f.trim_suffix(".import")
+		if nome.get_extension().to_lower() in ["mp3", "ogg", "wav"] and not r.has(MUSICAS + nome):
+			r.append(MUSICAS + nome)
+	r.sort()
+	return r
+
+
+func _carregar_faixa(caminho: String) -> AudioStream:
+	var st = load(caminho) if ResourceLoader.exists(caminho) else null
+	if st is AudioStreamMP3:
+		(st as AudioStreamMP3).loop = _radio_faixas.size() <= 1
+	elif st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = _radio_faixas.size() <= 1
+	return st
+
+
+## Toque no radinho: passa pra próxima música (e liga, se tava desligado).
+func _trocar_faixa(avisar := true) -> void:
+	if _radio_faixas.is_empty():
+		if avisar:
+			hud.toast("O rádio tá sem música", Color(1.0, 0.7, 0.4))
+		return
+	perfil.radio_faixa = (perfil.radio_faixa + (1 if _radio_faixas.size() > 1 or not avisar else 0)) % _radio_faixas.size()
+	if avisar and not perfil.radio:
+		perfil.radio = true
+	perfil.salvar()
+	_radio_som.stream = _carregar_faixa(_radio_faixas[perfil.radio_faixa])
+	_radio_som.play()
+	if avisar:
+		Som.tocar("clique")
+		var nome := str(_radio_faixas[perfil.radio_faixa]).get_file().get_basename().replace("_", " ")
+		hud.toast("📻 Faixa %d de %d: %s" % [perfil.radio_faixa + 1, _radio_faixas.size(), nome], Color(1.0, 0.85, 0.5))
+
+
+func _toque_no_radio(o: Vector3, d: Vector3) -> bool:
+	var c := _radio_no.global_position + Vector3(0, 0.09, 0)
+	var t := (c - o).dot(d)
+	if t < 0.0:
+		return false
+	return (o + d * t).distance_to(c) < 0.22
 var _radio_som: AudioStreamPlayer3D
+var _radio_caixa: StandardMaterial3D
+var enfeites_bar: EnfeitesBar
 var _radio_luz: MeshInstance3D
 
 
@@ -4892,6 +5242,7 @@ func _radio(pos: Vector3) -> void:
 	r.rotation.y = 0.35
 	add_child(r)
 	var caixa := _mat(Color(0.45, 0.08, 0.06), 0.45, 0.1)
+	_radio_caixa = caixa
 	var preto := _mat(Color(0.06, 0.06, 0.06), 0.6)
 	var cromo := _mat(Color(0.8, 0.8, 0.82), 0.2, 0.9)
 	_box(Vector3(0.27, 0.15, 0.085), Vector3(0, 0.075, 0), caixa, r)
@@ -4931,10 +5282,15 @@ func _radio(pos: Vector3) -> void:
 		lp.cutoff_hz = 6500.0
 		AudioServer.add_bus_effect(bus, lp)
 	_radio_som = AudioStreamPlayer3D.new()
-	var st = load(MUSICA_RADIO) if ResourceLoader.exists(MUSICA_RADIO) else null
-	if st is AudioStreamMP3:
-		(st as AudioStreamMP3).loop = true
-	_radio_som.stream = st
+	_radio_no = r
+	_radio_faixas = listar_musicas()
+	if not _radio_faixas.is_empty():
+		_radio_som.stream = _carregar_faixa(_radio_faixas[clampi(perfil.radio_faixa if perfil else 0, 0, _radio_faixas.size() - 1)])
+	_radio_som.finished.connect(func():
+		if _radio_faixas.size() > 1:
+			_trocar_faixa(false)
+		elif _radio_som.stream:
+			_radio_som.play())
 	_radio_som.bus = "Radio"
 	_radio_som.unit_size = 2.6
 	_radio_som.max_db = 0.0

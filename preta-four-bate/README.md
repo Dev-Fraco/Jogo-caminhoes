@@ -197,3 +197,32 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
   - "Ô menino danado da desgraça!", "Vai caçar o que fazer, pirralho!", "Valeu, Junim!" → ele responde.
 - Opção "Junim Danado" em Configurações.
 - **Sorteio na hora**: o monte não tem mais ordem pronta. Cada carta (na distribuição, na primeira do lixo e em cada compra) é sorteada no momento em que sai, entre as que ainda estão no monte, com os números aleatórios do sistema (`Crypto.generate_random_bytes`, sem viés). Ninguém sabe antes qual carta vem: nem o jogo, nem os robôs. Saiu o "Baralho nº" e a semente; no fim da rodada, VER CARTAS mostra as cartas na ordem em que saíram. Teste: `tests/test_sorteio.gd`.
+
+
+## v3.1 — Bar vivo, personalidades, campeonato e enfeites
+
+- **Bar vivo** (`scripts/bar_vida.gd`):
+  - A tarde vira noite pela janela (céu com pôr do sol).
+  - Chuva no telhado de vez em quando, com goteira no balde, relâmpago e trovão (o Tonho reclama).
+  - Gato no balcão derrubando garrafa ("Sai daí, gato da peste!"), cachorro magro que levanta quando o milho cai e late quando alguém bate.
+  - Dona Maria chama o Chico na porta e ele responde. Copos de café e cachaça na mesa, com os robôs bebendo.
+  - Grilo, moto passando, ventilador rangendo.
+  - Os sons são gerados por `tools/sons/sons_bar.py`.
+- **Personalidade dos robôs:**
+  - Zé Bigode é defensivo: segura a carta que o próximo quer, olhando o que ele pegou do lixo e o que baixou (`Rules.perigo_carta`).
+  - Raimundo é arriscado: pega do lixo com qualquer melhora.
+  - Chico é meio-termo.
+- **Provocações** quando alguém pega o descarte de outro ("Tu tava esperando essa, né, cabra safado?").
+- **Junim pede milho** quando você bate: botões DAR 2 GRÃOS / NÃO DOU ("Mão de vaca!").
+- **Modo treino:** o Junim fica do seu lado a partida toda e explica num balão o motivo de cada jogada.
+- **Campeonato do bar:**
+  - 7 rodadas com tabela de pontos (bater 3, preta 2, four 2).
+  - O campeão leva 100 grãos e a garrafa de ouro na prateleira.
+  - O progresso fica salvo entre partidas.
+- **Conquistas com enfeites no bar** (`scripts/enfeites_bar.gd`): bandeirinhas, chapéu de couro, quadro, galo de barro, sanfona, filtro de barro, placa do fiado, garrafa de ouro e pipa.
+- **Loja de enfeites** (milho): costas das cartas (shader `carta.gdshader` troca a cor do verso no atlas), toalha de chita ou xadrez, cor do rádio, chapéu do Junim.
+- **Estatísticas:** maior all-in, maior sequência, você contra cada robô, campeonatos e milho dado pro Junim.
+- **Rádio com playlist:**
+  - Toca todos os mp3/ogg de `assets/musica`; tocar no rádio troca a faixa.
+  - As músicas não vão pro GitHub (`.gitignore`), só pro APK.
+

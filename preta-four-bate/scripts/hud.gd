@@ -77,6 +77,20 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]A plateia e o Junim Danado:[/b] o pessoal do bar fica assistindo, uns em pé e outros sentados, conversando entre si e vibrando no fim da rodada. O Junim Danado é o menino que a cada rodada fica do lado de um jogador dando pitaco: diz se pega do lixo ou compra do monte e aponta a carta que ele jogaria. Quando ele fica do lado de outro, de vez em quando entrega o jogo dele pra você ("O Chico tá cheio de copas!"). Toque em JUNIM (ou fale com ele no microfone) pra responder: "Vai pra lá, peste!", "Vai entregar o jogo de outro, abençoado!", "Te aquieta, menino buliçoso!"... Ele vai pro lado de outro jogador, fica calado ou responde. Dá pra desligar em Configurações ("Junim Danado").
 
+[b]Os robôs têm jeito próprio:[/b] o Zé Bigode é defensivo (presta atenção no que o próximo pega do lixo e no que ele baixou, e segura a carta que ele quer), o Raimundo é arriscado (pega do lixo com qualquer melhorazinha) e o Chico é meio-termo. Quando alguém pega a carta que outro soltou, rola provocação na mesa.
+
+[b]Junim pede milho:[/b] quando você bate, o Junim às vezes pede 2 grãos pelo pitaco. Dar ou não é com você (mas ele chama de mão de vaca!).
+
+[b]Modos:[/b] em Começar Partida tem CONTRA ROBÔS, CAMPEONATO DO BAR, MODO TREINO e ONLINE.
+• Campeonato: 7 rodadas valendo pontos (bater 3, preta 2, four 2). Quem fizer mais é o campeão; se for você, leva 100 grãos e a garrafa de ouro vai pra prateleira do Chico. Dá pra parar e continuar depois.
+• Treino: o Junim fica do teu lado a partida inteira e explica num balão o porquê de cada jogada.
+
+[b]Conquistas, enfeites e loja:[/b] em Perfil você vê as conquistas (cada uma bota um enfeite no bar: bandeirinhas, chapéu de couro, quadro do Padim, galo de barro, sanfona, filtro de barro, placa do fiado, garrafa de ouro e a pipa do Junim), as estatísticas (maior all in, maior sequência, você contra cada robô, campeonatos) e a loja de enfeites, onde se compra com milho as costas das cartas, a toalha da mesa, a cor do rádio e o chapéu do Junim.
+
+[b]Rádio:[/b] toque no radinho do balcão pra trocar de música.
+
+[b]O bar está vivo:[/b] a tarde vira noite pela janela, às vezes chove no telhado (com goteira no balde, relâmpago e trovão), o gato anda no balcão e derruba garrafa, o cachorro magro levanta quando o milho cai e late quando alguém bate, a Dona Maria chama o Chico na porta e o pessoal toma café e cachaça.
+
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
 • Toque no MONTE ou no LIXO (na mesa ou nos botões) para comprar.

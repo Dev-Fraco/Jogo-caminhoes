@@ -28,6 +28,7 @@ VOZES = {
     "raimundo": ("pt_BR-jeff-medium", 0.9, 1.03),
     "tonho": ("pt_BR-edresson-low", 1.12, 0.95),
     "menino": ("pt_BR-jeff-medium", 1.12, 1.38),
+    "maria": ("pt_BR-cadu-medium", 1.08, 1.3),
 }
 
 

@@ -90,17 +90,29 @@ static func loaded_cards() -> Array:
 	return _meshes.keys()
 
 
-static func material(unshaded := false) -> StandardMaterial3D:
+static func material(unshaded := false) -> ShaderMaterial:
 	if not _mats.has(unshaded):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(ATLAS_PATH)
-		m.roughness = 0.6
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		m.cull_mode = BaseMaterial3D.CULL_BACK
-		if unshaded:
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var m := ShaderMaterial.new()
+		m.shader = load("res://assets/shaders/carta_flat.gdshader" if unshaded else "res://assets/shaders/carta.gdshader")
+		m.set_shader_parameter("atlas", load(ATLAS_PATH))
 		_mats[unshaded] = m
+		_aplicar_verso(m)
 	return _mats[unshaded]
+
+
+## Cor das costas das cartas (enfeite da loja). Vazio = azul original.
+static var _verso_cor := Color(0, 0, 0, 0)
+
+
+static func set_verso(cor: Color) -> void:
+	_verso_cor = cor
+	for k in _mats:
+		_aplicar_verso(_mats[k])
+
+
+static func _aplicar_verso(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("trocar", 1.0 if _verso_cor.a > 0.0 else 0.0)
+	m.set_shader_parameter("verso_cor", Vector3(_verso_cor.r, _verso_cor.g, _verso_cor.b))
 
 
 ## Ajuste linear uv = a*s + b*t + c pelos mínimos quadrados.
