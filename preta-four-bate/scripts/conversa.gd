@@ -1,0 +1,555 @@
+class_name Conversa
+extends RefCounted
+## O "cérebro" da conversa com o pessoal da mesa. Funciona sem internet:
+## entende a frase por palavras-chave (sem acento, sem pontuação), descobre com
+## quem você está falando e responde com o jeito de cada um, sabendo o que está
+## acontecendo na partida (quem está ganhando, de quem é a vez, suas cartas...).
+
+## Quem pode responder. "lugar" é a cadeira do bot (ou -1 pro Tonho da rede).
+const PERSONAGENS := {
+	"chico": {"nome": "Chico", "apelidos": ["chico", "seu chico", "chicao", "dono do bar"],
+		"tom": 0.9, "ritmo": 1.0},
+	"ze": {"nome": "Zé Bigode", "apelidos": ["ze bigode", "seu ze", "ze", "bigode", "zezinho", "velho"],
+		"tom": 0.72, "ritmo": 0.88},
+	"raimundo": {"nome": "Raimundo", "apelidos": ["raimundo", "mundinho", "mundim", "raimundinho"],
+		"tom": 1.05, "ritmo": 1.12},
+	"tonho": {"nome": "Tonho", "apelidos": ["tonho", "da rede", "na rede", "rede", "antonio", "tonhao"],
+		"tom": 0.85, "ritmo": 0.8},
+}
+
+## Intenções: nome -> palavras-chave (regex sobre o texto já normalizado).
+## A ordem importa no empate: as primeiras ganham.
+const INTENCOES := [
+	["meu_nome_e", ["\\bmeu nome (e|eh) (\\w+)", "\\bpode me chamar de (\\w+)", "\\bme chamo (\\w+)"]],
+	["qual_meu_nome", ["\\bqual (e |eh )?(o )?meu nome", "\\bsabe meu nome", "\\bcomo eu me chamo"]],
+	["dica", ["\\bdica", "\\bme ajud", "\\bajuda\\b", "\\bo que (eu )?(jogo|descarto|faco|faço)", "\\bqual carta",
+		"\\bque carta", "\\bconselho", "\\bdescarto (o|a|qual)", "\\bpego (o )?lixo", "\\bcompro\\b"]],
+	["placar", ["\\bquem (ta|esta|tá) (ganhando|na frente|perdendo)", "\\bplacar", "\\bquanto (de )?milho (voce|vc|tu)",
+		"\\bquantos graos", "\\bganhando\\b", "\\bperdendo\\b", "\\bquem (e|eh) o (pato|lider)"]],
+	["meu_milho", ["\\bquanto (de milho )?(eu )?tenho", "\\bquanto (de )?milho (eu )?tenho", "\\bquantos graos (eu )?tenho", "\\bmeu milho", "\\bmeus graos", "\\beu to (ganhando|perdendo)"]],
+	["cartas", ["\\bquantas cartas", "\\bperto de bater", "\\bvai bater", "\\bfalta quanto", "\\b(ta|esta) armad",
+		"\\btua mao", "\\bsua mao", "\\bmao boa", "\\bmao ruim", "\\bblef"]],
+	["vez", ["\\bvez de quem", "\\bde quem (e|eh) a vez", "\\bminha vez", "\\banda logo", "\\bjoga logo", "\\bdemora",
+		"\\bvai logo", "\\bande\\b", "\\bbora jogar", "\\bacorda pra jogar", "\\bse avexe"]],
+	["regra_preta", ["\\b(o que|que) (e|eh) (a |uma )?preta", "\\bcomo (e|faz) (a |uma )?preta", "\\bregra da preta", "\\bpreta\\b.*\\b(como|que|o que)\\b|\\b(como|que)\\b.*\\bpreta\\b"]],
+	["regra_four", ["\\b(o que|que) (e|eh) (o |um )?four", "\\bcomo (e|faz) (o |um )?four", "\\bregra do four", "\\bcaca ao four", "\\bfour\\b"]],
+	["regras", ["\\bcomo (se )?(joga|bate|ganha)", "\\bregra", "\\bcomo funciona", "\\btrinca", "\\bsequencia",
+		"\\bensina", "\\bnao sei jogar", "\\bquantas cartas (precisa|pra bater)"]],
+	["aposta", ["\\bapost", "\\bvale quanto", "\\bpote", "\\bcacife"]],
+	["robo", ["\\brobo\\b", "\\binteligencia artificial", "\\bvoce (e|eh) (um )?(bot|maquina|computador|programa)",
+		"\\b(e|eh) de verdade", "\\bvoce existe"]],
+	["xingar", ["\\bidiota", "\\bburro", "\\bbesta\\b", "\\bimbecil", "\\botario", "\\bcala a boca", "\\bchato\\b", "\\bmerda"]],
+	["provocar", ["\\b(vou|vamo|vamos) (te )?(ganhar|lascar|quebrar|vencer|depenar|limpar)", "\\b(voce|vc|tu) (e|eh|ta|esta|joga) (ruim|fraco|mal)",
+		"\\bperdedor", "\\bpatinho", "\\bnao sabe jogar", "\\bse prepara", "\\btreme\\b", "\\bchora\\b", "\\bpato\\b"]],
+	["elogio", ["\\b(voce|vc|tu) (e|eh|joga|jogou) (bom|bem|demais|fera|muito)", "\\bboa jogada", "\\bparabens",
+		"\\bmandou bem", "\\barrasou", "\\bcraque", "\\bgente boa", "\\blegal\\b", "\\bsimpatic"]],
+	["piada", ["\\bpiada", "\\banedota", "\\bme faz rir", "\\bengracad", "\\bconta (uma|outra) (piada|boa)", "\\boutra piada"]],
+	["causo", ["\\bcauso", "\\bhistoria", "\\bconta (uma|outra|ai|algo|alguma)", "\\bse lembra", "\\bno seu tempo", "\\bantigamente"]],
+	["bebida", ["\\bcachaca", "\\bcerveja", "\\bbebida", "\\bbeber", "\\bpinga", "\\bdose\\b", "\\bcajuina", "\\bcafe\\b",
+		"\\bagua\\b", "\\brefrigerante", "\\bgelada", "\\bsede\\b", "\\bbrinde", "\\bsaude\\b"]],
+	["comida", ["\\bcomida", "\\bfome", "\\bcomer\\b", "\\btapioca", "\\bbuchada", "\\bpanelada", "\\bcarne de sol",
+		"\\bcuscuz", "\\btira.?gosto", "\\bpetisco", "\\bbaiao de dois", "\\bjantar", "\\balmoco"]],
+	["futebol", ["\\bfutebol", "\\bceara\\b", "\\bfortaleza\\b", "\\bvozao", "\\bleao\\b", "\\bseu time", "\\btime\\b",
+		"\\bjogo de bola", "\\bclassico", "\\bcopa\\b", "\\bselecao"]],
+	["musica", ["\\bmusica", "\\bforro", "\\bgonzaga", "\\bsanfona", "\\bcanta", "\\bxote\\b", "\\bxaxado", "\\bdanca",
+		"\\bvaquejada", "\\bradio\\b"]],
+	["tempo", ["\\bchuva", "\\bchover", "\\bcalor", "\\bquente", "\\bsol\\b", "\\binverno", "\\bseca\\b", "\\bo tempo",
+		"\\bfrio\\b", "\\bventilador", "\\bmuriçoca|\\bmuricoca|\\bmariposa|\\binseto"]],
+	["rede", ["\\bquem (e|eh|ta) (aquele|esse|ali) na rede", "\\bacorda", "\\bdormindo", "\\bcochil", "\\bpreguic",
+		"\\bvem jogar", "\\bse balanc"]],
+	["bar", ["\\bbar\\b", "\\besse lugar", "\\bdono", "\\bfreezer", "\\bbodega", "\\bsinuca", "\\bquadro|\\bcartaz"]],
+	["familia", ["\\bmulher\\b", "\\besposa", "\\bcasad", "\\bfilho", "\\bfamilia", "\\bnamorad", "\\bneto", "\\bsolteir"]],
+	["idade", ["\\bquantos anos", "\\bsua idade", "\\bidade\\b", "\\b(tu|voce|vc) (e|eh) (velho|novo)"]],
+	["origem", ["\\bde onde", "\\bonde (voce|vc|tu) mora", "\\bonde nasceu", "\\bsua terra", "\\bmora onde"]],
+	["trabalho", ["\\btrabalh", "\\bprofissao", "\\bemprego", "\\bfaz da vida", "\\bganha a vida", "\\bservico"]],
+	["nome", ["\\b(qual|como) (e |eh )?(o )?(seu|teu) nome", "\\bquem (e|eh) (voce|vc|tu)", "\\bcomo (te|se|tu te) chama",
+		"\\bteu nome", "\\bseu nome"]],
+	["sorte", ["\\bsorte", "\\bazar", "\\breza", "\\bsanto\\b", "\\bpadim|\\bpadre cicero", "\\bamuleto", "\\bmandinga"]],
+	["horas", ["\\bque horas", "\\bhoras sao", "\\btarde\\b.*\\bembora"]],
+	["tudo_bem", ["\\btudo bem", "\\btudo bom", "\\bcomo (vai|vao|ta|tá|esta|estao|voce ta|tu ta)", "\\bbeleza\\b",
+		"\\btudo certo", "\\bcomo e que ta", "\\bse sentindo", "\\bcomo anda"]],
+	["obrigado", ["\\bobrigad", "\\bvaleu", "\\bbrigad", "\\bagradec", "\\bdeus lhe pague"]],
+	["tchau", ["\\btchau", "\\bate (mais|logo|amanha)", "\\bvou (embora|nessa|dormir)", "\\bfui\\b", "\\bfalou\\b"]],
+	["rindo", ["\\b(k{3,}|(ha){2,}|(rs){2,}|(he){2,}|(hu){2,})", "\\bque engracado", "\\bmorri de rir"]],
+	["sim", ["^(sim|quero|claro|pode|bora|vamos|vamo|aceito|manda|uhum|isso|com certeza|opa quero|pode ser|ok|beleza)\\b"]],
+	["nao", ["^(nao|não|agora nao|deixa|depois|obrigado nao|dispenso|nem|nunca)\\b"]],
+	["saudacao", ["^(oi|ola|opa|eai|e ai|fala|salve|eae|ei|hey|boa|bom dia|boa tarde|boa noite)\\b", "\\bbom dia", "\\bboa tarde",
+		"\\bboa noite", "\\bboas"]],
+	["repete", ["\\brepete", "\\bo que (voce|vc|tu) (disse|falou)", "\\bnao entendi", "\\bfala de novo", "\\bcomo e que e"]],
+]
+
+## Respostas por intenção e personagem. "*" serve pra qualquer um.
+## Marcas trocadas na hora: {eu} seu nome, {quem} quem fala, {lider}, {lider_milho},
+## {meu_milho}, {milho} milho de quem fala, {cartas}, {vez}, {pato}.
+const R := {
+	"saudacao": {
+		"chico": ["Opa, {eu}! Seja bem-vindo ao meu bar, macho.", "Eita, {eu}! Chegue, chegue, a mesa é sua.", "Boa noite, {eu}! Quer uma cajuína geladinha?"],
+		"ze": ["Boa noite, meu filho.", "Hum. Oi, {eu}. Senta direito nessa cadeira.", "Oi, oi. Fala baixo que eu tô contando as cartas."],
+		"raimundo": ["E aí, {eu}! Bora perder milho hoje?", "Fala, {eu}! Chegou o pato da noite, foi?", "Oxe, {eu}! Tava com saudade de ganhar de tu."],
+		"tonho": ["Hmm... oi... quem me acordou?", "Ôpa... boa noite... vou só fechar o olho de novo."],
+	},
+	"tudo_bem": {
+		"chico": ["Tudo na paz, graças a Deus. O bar cheio e o freezer gelando!", "Tô bem, macho! Melhor ainda se tu perder um milhinho pra mim.", "Rapaz, tô arretado de bem. E tu?"],
+		"ze": ["Do jeito que Deus quer. A coluna dói, mas a mão ainda é boa.", "Vivendo, meu filho. Com setenta e quatro anos, acordar já é lucro.", "Tô bem. Melhor quando ninguém demora pra jogar."],
+		"raimundo": ["Tô ótimo! E vou ficar melhor quando bater essa rodada.", "De boa, visse! Só a moto que tá dando trabalho.", "Tô na melhor fase da vida, rapaz. Sente o cheiro da vitória?"],
+		"tonho": ["Tô bem... a rede tá boa... o vento tá bom...", "Cansado... balançar cansa, sabia?"],
+	},
+	"nome": {
+		"chico": ["Eu sou o Chico, o dono desse bar aqui. Francisco de Assis, mas ninguém me chama assim.", "Chico, macho! Tá escrito lá na placa: Bar do Chico."],
+		"ze": ["José Bigode da Silva. Mas pode chamar de Zé Bigode, que é como o povo conhece.", "Zé Bigode, meu filho. Esse bigode tem mais história que tu."],
+		"raimundo": ["Raimundo Nonato, mas os amigos chamam de Mundinho. Os inimigos também.", "Sou o Raimundo, o mototáxi mais rápido do bairro!"],
+		"tonho": ["Tonho... Antônio... sei lá, chama de Tonho.", "Me chamam de Tonho da Rede. Adivinha por quê."],
+	},
+	"idade": {
+		"chico": ["Tenho cinquenta e dois, mas o coração é de vinte!", "Cinquenta e dois anos, trinta deles atrás desse balcão."],
+		"ze": ["Setenta e quatro anos, meu filho. Já jogava preta quando teu avô usava fralda.", "Setenta e quatro. E ainda ganho de muito menino novo aqui."],
+		"raimundo": ["Trinta e um, no auge! Jovem, bonito e bom de carta.", "Tenho trinta e um, mas jogo como quem tem cem de experiência."],
+		"tonho": ["Sei não... uns quarenta? Perdi a conta cochilando."],
+	},
+	"origem": {
+		"chico": ["Sou de Quixadá, terra das pedras bonitas. Vim pra cá novinho e abri o bar.", "Quixadá, macho! Lá onde as pedras parecem gente."],
+		"ze": ["Nasci em Juazeiro do Norte, terra do meu Padim. Fui vaqueiro no sertão a vida toda.", "Juazeiro, meu filho. Vim pra cá quando a seca de oitenta e três apertou."],
+		"raimundo": ["Sou daqui mesmo, nascido e criado no bairro. Conheço cada buraco dessas ruas.", "Daqui, rapaz! Nunca saí nem quero sair."],
+		"tonho": ["Do sertão... lá onde a rede é mais fresca."],
+	},
+	"trabalho": {
+		"chico": ["Eu cuido do bar, ora! Sirvo cachaça, conto causo e ganho no baralho.", "Sou comerciante. Esse bar é minha vida e meu sustento."],
+		"ze": ["Fui vaqueiro quarenta anos. Hoje sou aposentado e professor de baralho de graça.", "Aposentado, meu filho. Trabalhei muito pra hoje só jogar."],
+		"raimundo": ["Sou mototaxista! Se precisar de corrida, é só chamar. Pago a gasolina com teu milho.", "Piloto a moto o dia todo e de noite piloto o baralho."],
+		"tonho": ["Trabalho? Hmm... eu testo a qualidade das redes.", "Já trabalhei muito... semana passada... acho."],
+	},
+	"familia": {
+		"chico": ["Sou casado com a Dona Socorro faz vinte e cinco anos. Ela que faz o tira-gosto.", "Tenho três filhos, todos crescidos. Nenhum quis cuidar do bar."],
+		"ze": ["Fiquei viúvo faz dez anos. Tenho seis filhos e catorze netos.", "Minha véia, que Deus a tenha, era a melhor jogadora de preta do Cariri."],
+		"raimundo": ["Solteiro e disponível! Mas só caso com quem ganhar de mim no baralho.", "Tenho uma namorada, mas ela diz que eu gosto mais do baralho que dela."],
+		"tonho": ["A rede é minha companheira fiel."],
+	},
+	"placar": {
+		"*": ["Quem tá na frente é {lider}, com {lider_milho} grãos.", "Agora quem manda é {lider}, com {lider_milho} de milho. E o pato da mesa é {pato}."],
+		"chico": ["Olha ali, {lider} tá com {lider_milho} grãos. Mas a noite é longa, macho!"],
+		"ze": ["{lider} tá na frente com {lider_milho}. Mas quem ri por último ri melhor."],
+		"raimundo": ["{lider} tá com {lider_milho}. Por enquanto, né?"],
+	},
+	"meu_milho": {
+		"*": ["Tu tem {meu_milho} grãos de milho, {eu}.", "Teu monte tá com {meu_milho} grãos."],
+		"raimundo": ["Tu tem {meu_milho} grãos. Daqui a pouco vem tudo pra mim!"],
+		"ze": ["Tu tá com {meu_milho}. Cuida bem deles, que milho não nasce em mesa."],
+	},
+	"cartas": {
+		"chico": ["Tô com {cartas} cartas, mas minha cara não entrega nada, macho!", "Hum, tá querendo saber demais, né? Olha teu jogo!"],
+		"ze": ["Meu filho, quem pergunta das cartas dos outros é porque não sabe das suas.", "Tô com {cartas} na mão. Mais que isso, só Deus sabe."],
+		"raimundo": ["Tô armadinho, visse? Daqui a pouco eu bato!", "Minha mão tá linda, rapaz. Vai se preparando."],
+		"tonho": ["Eu nem tô jogando, homem... deixa eu dormir."],
+	},
+	"vez": {
+		"*": ["Quem joga agora é {vez}.", "Agora é {vez}."],
+		"ze": ["Calma, menino! A pressa é inimiga da preta. Quem joga agora é {vez}.", "Agora é {vez}. E ninguém apressa um velho, viu?"],
+		"raimundo": ["Agora é {vez}! Anda logo que eu tenho corrida amanhã cedo!"],
+	},
+	"regra_preta": {
+		"*": ["Preta é uma sequência só de cartas pretas, de espadas ou de paus. Quando alguém tem preta na mão e aposta, ganha milho de todo mundo!"],
+		"ze": ["A preta, meu filho, é uma sequência toda preta, de espadas ou de paus. É o jogo mais bonito que tem. Quem tem, aposta e cobra da mesa."],
+	},
+	"regra_four": {
+		"*": ["Four é quando alguém bate e aí todo mundo vai atrás de uma carta a mais pra fechar quatro de um jogo. Quem fizer o four primeiro leva o pote do four!"],
+		"ze": ["O four vem depois que alguém bate: a turma continua comprando do monte pra completar um jogo de quatro. Mas tem que ser com carta nova, viu? Do lixo não vale pra quem bateu."],
+	},
+	"regras": {
+		"*": ["É simples: cada um tem nove cartas e precisa formar três jogos. Jogo é trinca, três cartas do mesmo valor, ou sequência do mesmo naipe. Fechou os três, bate!"],
+		"ze": ["Escuta o velho: nove cartas na mão, três jogos de três. Trinca é tudo igual, tipo três reis. Sequência é tudo do mesmo naipe em ordem. Compra uma, descarta uma, até bater."],
+		"raimundo": ["Monta três jogos com as nove cartas: trinca ou sequência do mesmo naipe. Fácil! Difícil é ganhar de mim."],
+	},
+	"aposta": {
+		"chico": ["Aqui a gente aposta em milho, que é pra ninguém sair liso de verdade!", "Aposta de preta e de four, macho. Quem tem jogo bom, aposta!"],
+		"ze": ["Aposta com a cabeça, não com o coração. Já vi muito homem perder a colheita assim."],
+		"raimundo": ["Eu aposto tudo! Quem não arrisca não petisca."],
+	},
+	"dica": {
+		"*": ["{dica}"],
+	},
+	"provocar": {
+		"chico": ["Ganhar de mim? No meu próprio bar? Só se for em sonho, macho!", "Rapaz, conversa é bom, mas carta na mesa é melhor."],
+		"ze": ["Meu filho, eu jogo isso faz sessenta anos. Já ganhei de gente muito mais braba que tu.", "Fala muito e joga pouco. Conheço teu tipo."],
+		"raimundo": ["Oxe, tá se achando, é? Vamo ver no fim da rodada quem chora!", "Ganhar de mim? Te conheço, tu treme quando pega carta boa!", "Tô morrendo de medo. Olha eu tremendo aqui. Kkkk."],
+		"tonho": ["Briga não... deixa o povo dormir."],
+	},
+	"elogio": {
+		"chico": ["Obrigado, macho! Volte sempre ao Bar do Chico.", "Assim tu me deixa encabulado!"],
+		"ze": ["Hum. Obrigado, meu filho. Tu também não é dos piores.", "É experiência, meu filho. Muitos anos de mesa."],
+		"raimundo": ["Eu sei, eu sei! Sou bom mesmo.", "Valeu! Mas não vou pegar leve contigo por causa disso, não!"],
+		"tonho": ["Obrigado... acho... o que foi que eu fiz?"],
+	},
+	"xingar": {
+		"chico": ["Ei, ei, aqui é bar de família! Respeito na mesa, macho.", "Calma, rapaz. Toma uma água e esfria a cabeça."],
+		"ze": ["Mais respeito com os mais velhos, menino!", "No meu tempo, quem falasse assim levava um puxão de orelha."],
+		"raimundo": ["Oxe, tá nervoso porque tá perdendo, é?", "Pode xingar, que milho no meu monte não sai por causa disso."],
+		"tonho": ["Shhh... grito não..."],
+	},
+	"robo": {
+		"chico": ["Robô? Eu? Rapaz, eu sou feito de cachaça e café!", "Se eu fosse robô, já tinha consertado esse ventilador velho."],
+		"ze": ["Robô é esse celular que tu não larga. Eu sou é gente."],
+		"raimundo": ["Robô nada, rapaz! Robô não erra, e eu erro de vez em quando. Só de vez em quando."],
+		"tonho": ["Robô cochila? Então não sou."],
+	},
+	"piada": {
+		"chico": [
+			"O cearense chegou no médico e disse: doutor, eu tô com uma dor aqui, outra ali, outra acolá. O médico disse: macho, tu tá é com o dedo quebrado!",
+			"Sabe por que o baralho nunca vai pra praia? Porque tem medo de perder o naipe de copas no mar!",
+			"Um bebo entrou aqui e pediu: Chico, me dá uma que não faz mal. Eu dei um copo d'água. Ele nunca mais voltou!",
+		],
+		"ze": [
+			"No meu tempo o jumento era o carro da gente. Um dia o meu empacou e eu disse: anda, desgraçado! E ele: anda tu, que eu tô de folga!",
+			"O sujeito perguntou: Zé, qual o segredo pra viver muito? Eu disse: não morrer, meu filho. Só isso.",
+		],
+		"raimundo": [
+			"O passageiro subiu na minha moto e disse: vai devagar que eu tenho medo. Eu disse: e eu, que tenho que pagar a prestação?",
+			"Sabe qual a diferença entre tu e um pato? O pato pelo menos sabe nadar! Kkkk.",
+			"Um cara disse que ia me ganhar no baralho. Até hoje tá procurando o milho dele.",
+		],
+		"tonho": ["Sabe o que o preguiçoso falou pra rede? Nada... ele tava com preguiça de falar."],
+	},
+	"causo": {
+		"chico": [
+			"Uma vez entrou aqui um homem dizendo que era o melhor jogador do Ceará. Perdeu até o chapéu! Tá ali pendurado até hoje.",
+			"Teve uma noite que faltou luz e a gente jogou preta na luz de vela até de manhã. Foi a melhor noite do bar.",
+		],
+		"ze": [
+			"Quando eu era vaqueiro, passei três dias atrás de uma vaca fujona no meio da caatinga. Quando achei, ela tava na porta da minha casa me esperando.",
+			"Em sessenta e oito ganhei um jumento numa partida de preta. O bicho era mais esperto que o dono antigo.",
+			"Meu pai me ensinou esse jogo debaixo de um pé de juazeiro. Dizia: quem tem paciência, bate.",
+		],
+		"raimundo": [
+			"Semana passada levei uma senhora com duas galinhas na garupa. No meio do caminho, uma fugiu e eu passei meia hora correndo atrás da galinha!",
+			"Uma vez fiz preta, four e bati na mesma rodada. Ninguém acredita, mas o Chico viu!",
+		],
+		"tonho": ["Uma vez dormi tanto nessa rede que acordei na festa de São João... do ano seguinte."],
+	},
+	"bebida": {
+		"chico": ["Tem cajuína, cerveja gelada e uma cachacinha de Viçosa que é uma beleza. Quer uma?", "Pra quem tá ganhando, a primeira é por conta da casa! Quer?"],
+		"ze": ["Eu fico no meu cafezinho. Cachaça a essa hora me derruba.", "Uma dose de cachaça antes do jantar abre o apetite. Mas só uma!"],
+		"raimundo": ["Eu não bebo, que amanhã tem corrida cedo. Mas uma cajuína eu aceito!", "Chico, desce uma gelada aí pra comemorar minha vitória!"],
+		"tonho": ["Traz uma água de coco aqui pra rede, alguém..."],
+	},
+	"comida": {
+		"chico": ["A Dona Socorro fez uma panelada hoje que tá de lamber os dedos.", "Tem tira-gosto de carne de sol com macaxeira. Bora?"],
+		"ze": ["Bom mesmo é um baião de dois com queijo coalho. Isso é comida de gente.", "Cuscuz com leite de manhã e buchada no domingo. É assim que se vive muito."],
+		"raimundo": ["Tô com uma fome... Chico, tem tapioca aí?", "Depois daqui vou comer um espetinho na praça. Quem perder paga!"],
+		"tonho": ["Comer dá sono... quer dizer, mais sono..."],
+	},
+	"futebol": {
+		"chico": ["Aqui é Vozão, macho! Ceará até morrer!", "O Ceará vai ganhar o clássico, pode escrever. O Raimundo que se prepare."],
+		"ze": ["No meu tempo o futebol era raiz. Hoje é tudo cheio de frescura.", "Eu torço pro Ceará desde mil novecentos e sessenta. Já sofri muito."],
+		"raimundo": ["Aqui é Leão do Pici! Fortaleza é o maior do Nordeste!", "O Chico torce pro Ceará, coitado. Sofre no bar e sofre no estádio."],
+		"tonho": ["Futebol eu assisto... de olho fechado."],
+	},
+	"musica": {
+		"chico": ["Aqui no bar só toca forró pé de serra! Sanfona, zabumba e triângulo.", "Quando a mesa termina, a gente bota um xote e dança até cansar."],
+		"ze": ["Luiz Gonzaga é o rei, meu filho. O resto é imitação.", "Asa Branca me faz chorar até hoje. Lembra minha terra."],
+		"raimundo": ["Eu curto um forró das antigas, mas também gosto de um piseiro.", "Já fui em vaquejada só pra ver o forró depois."],
+		"tonho": ["Uma musiquinha de ninar agora ia bem..."],
+	},
+	"tempo": {
+		"chico": ["Esse calor tá de lascar! Por isso que eu liguei o ventilador.", "Se chover esse ano, eu faço festa no bar de graça!"],
+		"ze": ["Quando a formiga sobe na parede, é chuva certa. Aprendi no sertão.", "Já vi seca de três anos. Calor desse aqui é brincadeira."],
+		"raimundo": ["Calor bom pra tomar uma cajuína gelada!", "Andar de moto nesse sol é sofrimento, rapaz."],
+		"tonho": ["O ventinho da rede resolve qualquer calor."],
+	},
+	"rede": {
+		"chico": ["Aquele ali é o Tonho. Vem todo dia, não joga e não consome. Só balança!", "O Tonho? Deixa ele. A rede é dele mais que minha."],
+		"ze": ["Esse Tonho é o homem mais preguiçoso do Ceará. E olha que a concorrência é grande."],
+		"raimundo": ["Ô Tonho, acorda! Vem perder milho com a gente!", "O Tonho só levanta dessa rede quando o Chico serve comida de graça."],
+		"tonho": ["Tô acordado... só tô descansando os olhos.", "Vou jogar não... a rede tá balançando sozinha, é só empurrar o pé na parede."],
+	},
+	"bar": {
+		"chico": ["Esse bar tem trinta anos, macho. Já passou muita gente boa por aqui.", "Bar do Chico: cachaça boa, baralho honesto e causo de graça!"],
+		"ze": ["Venho nesse bar desde que o Chico era magro. Faz tempo."],
+		"raimundo": ["Melhor bar do bairro! O Chico só é ruim de baralho."],
+		"tonho": ["Melhor rede da cidade fica nesse bar."],
+	},
+	"sorte": {
+		"chico": ["Sorte no jogo, azar no amor! Por isso que eu tô sempre perdendo.", "Eu tenho uma ferradura atrás da porta. Funciona às vezes."],
+		"ze": ["Meu Padim Ciço me protege. Mas carta boa ele não manda, não.", "Sorte é pra quem não sabe jogar, meu filho."],
+		"raimundo": ["Eu não preciso de sorte, eu tenho talento!", "Beijei a carta antes de pegar. Agora vai!"],
+		"tonho": ["Sorte é ter uma rede boa..."],
+	},
+	"horas": {
+		"*": ["Agora são {horas}.", "Olha lá no relógio: {horas}."],
+		"chico": ["São {horas}. O bar só fecha quando o último sair!"],
+		"ze": ["{horas}. Hora de velho tá dormindo, mas eu tô aqui ganhando."],
+	},
+	"obrigado": {
+		"chico": ["Por nada, macho! Aqui é tudo família.", "Disponha!"],
+		"ze": ["Não tem de quê, meu filho."],
+		"raimundo": ["De nada! Mas não espera ajuda na rodada."],
+		"tonho": ["Hmm... de nada..."],
+	},
+	"tchau": {
+		"chico": ["Já vai? Volte sempre ao Bar do Chico!", "Vá com Deus, macho! Amanhã tem mais."],
+		"ze": ["Vá com Deus, meu filho. E treina mais!"],
+		"raimundo": ["Vai fugir com medo de perder, é? Kkkk. Até mais!"],
+		"tonho": ["Tchau... fecha a porta devagar..."],
+	},
+	"rindo": {
+		"chico": ["Kkkk, tu é danado!", "Rapaz, tu ri à toa!"],
+		"ze": ["Hum. Ri não, que a rodada tá séria.", "Hehe. Tu me lembra meu neto."],
+		"raimundo": ["Kkkk, essa foi boa!", "Ri agora, que depois tu chora!"],
+		"tonho": ["Hehe... zzz..."],
+	},
+	"meu_nome_e": {
+		"*": ["Prazer, {eu}! Agora não esqueço mais.", "Ah, então é {eu}! Tá bom, vou lembrar."],
+		"ze": ["Prazer, {eu}. Na minha idade eu esqueço, mas vou tentar lembrar."],
+	},
+	"qual_meu_nome": {
+		"*": ["Tu é {eu}, ora!", "{eu}, claro! Acha que eu esqueço?"],
+		"ze": ["Hum... {eu}! Viu? A cabeça ainda funciona."],
+	},
+	"repete": {
+		"*": ["Eu disse: {ultima}"],
+	},
+	"desconhecido": {
+		"chico": ["Hein? Fala de novo, macho, que o ventilador tá barulhento.", "Rapaz, não entendi foi nada. Mas joga aí!", "Hum, interessante. Mas vamos focar no jogo?", "Pergunta isso pro Zé, que ele sabe de tudo."],
+		"ze": ["Hein? Fala mais alto, meu filho, que eu já tô meio surdo.", "Não entendi nada. A juventude de hoje fala tudo enrolado.", "Isso aí eu não sei, não. Pergunta outra coisa."],
+		"raimundo": ["Oxe, que conversa é essa? Joga aí!", "Não entendi, mas concordo! Kkkk.", "Fala direito, homem, que eu não tô entendendo nada."],
+		"tonho": ["Hmm? Hã? O quê?", "Zzz... hum... depois tu me conta."],
+	},
+}
+
+## Ofertas que esperam um sim ou não.
+const OFERTAS := {
+	"bebida_chico": {"sim": ["Saindo uma cajuína geladinha pra {eu}! Por conta da casa.", "Boa! Uma cachacinha pra esquentar o jogo!"],
+		"nao": ["Tá bom, mas se mudar de ideia é só falar."]},
+	"piada": {"sim": [], "nao": ["Tá bom, então vamos jogar."]},
+	"comida_chico": {"sim": ["Vou pedir pra Dona Socorro caprichar no tira-gosto!"], "nao": ["Então depois tu prova."]},
+}
+
+const FIM_PERGUNTA := {
+	"chico": {"bebida": "bebida_chico", "comida": "comida_chico"},
+}
+
+## Comentários espontâneos durante o jogo.
+const COMENTARIOS := {
+	"ganhei": {
+		"chico": ["Bati, macho! Passa o milho!", "Eita que essa foi bonita!", "Na minha casa é assim!"],
+		"ze": ["Isso é experiência, meu filho.", "O velho ainda tem lenha pra queimar!", "Bati. Aprendam."],
+		"raimundo": ["Bati, bati, bati! Chora não!", "Falei que ia ganhar! Falei!", "Mais uma pro Mundinho!"],
+	},
+	"perdi": {
+		"chico": ["Eita, lascou!", "Rapaz, que mão ruim.", "Na próxima eu pego vocês."],
+		"ze": ["No meu tempo isso não acontecia.", "Hum. Sorte de principiante.", "Tá bom, tá bom."],
+		"raimundo": ["Oxe! Roubaram!", "Não acredito, tava quase!", "Essa não valeu, vamo de novo!"],
+	},
+	"voce_ganhou": {
+		"chico": ["Parabéns, {eu}! Tu tá com tudo hoje.", "Rapaz, {eu} tá impossível!"],
+		"ze": ["Bem jogado, {eu}. Tô de olho em tu.", "Essa foi bonita, meu filho."],
+		"raimundo": ["Sorte, isso foi sorte!", "Tá bom, {eu}, essa foi tua. A próxima é minha!"],
+	},
+	"caca": {
+		"chico": ["Bora atrás do four!", "Agora é caça ao four, macho!"],
+		"ze": ["Calma que o four vem.", "Caça ao four, todo mundo atento!"],
+		"raimundo": ["O four é meu, ninguém pega!", "Bora, bora, quero esse four!"],
+	},
+}
+
+var nome_jogador := "Você"
+var apelido := ""  # nome que o jogador disse na conversa ("meu nome é...")
+var _recentes := {}  # personagem -> últimas frases ditas (pra não repetir)
+var _ultima := {}  # personagem -> última frase
+var _oferta := {}  # {"quem": id, "tipo": chave em OFERTAS, "ate": tempo}
+var _ultimo_quem := ""
+var _ultimo_tempo := -100.0
+
+
+## Tira acentos, pontuação e espaços repetidos.
+static func normalizar(t: String) -> String:
+	t = t.to_lower()
+	var de := "áàâãäéèêëíìîïóòôõöúùûüçñ"
+	var para := "aaaaaeeeeiiiiooooouuuucn"
+	var out := ""
+	for ch in t:
+		var i := de.find(ch)
+		if i >= 0:
+			out += para[i]
+		elif (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == " ":
+			out += ch
+		else:
+			out += " "
+	var r := RegEx.new()
+	r.compile(" +")
+	return r.sub(out, " ", true).strip_edges()
+
+
+## Pra quem a frase foi dita. Devolve os ids citados pelo nome (pode ser vários).
+static func destinatarios(norm: String, presentes: Array) -> Array:
+	var achados := []
+	var t := " " + norm + " "
+	for id in presentes:
+		for ap in PERSONAGENS[id].apelidos:
+			if t.find(" " + ap + " ") >= 0:
+				achados.append(id)
+				break
+	if achados.is_empty():
+		for todos in ["pessoal", "galera", "todo mundo", "voces", "vcs", "turma", "povo"]:
+			if t.find(" " + todos + " ") >= 0:
+				return presentes.filter(func(x): return x != "tonho")
+	return achados
+
+
+static func intencao(norm: String) -> Dictionary:
+	var melhor := {"nome": "desconhecido", "pontos": 0, "match": null}
+	var r := RegEx.new()
+	for par in INTENCOES:
+		var pontos := 0
+		var m: RegExMatch = null
+		for padrao in par[1]:
+			r.compile(padrao)
+			var mm := r.search(norm)
+			if mm:
+				pontos += 1
+				if m == null:
+					m = mm
+		if pontos > melhor.pontos:
+			melhor = {"nome": par[0], "pontos": pontos, "match": m}
+	return melhor
+
+
+## Conversa principal. ctx traz o estado do jogo (veja game._contexto_conversa).
+## Devolve a lista de respostas: [{"quem": id, "texto": String}].
+func responder(frase: String, ctx: Dictionary) -> Array:
+	var norm := normalizar(frase)
+	if norm == "":
+		return []
+	var presentes: Array = ctx.get("presentes", ["chico", "ze", "raimundo", "tonho"])
+	var agora: float = ctx.get("tempo", 0.0)
+	var alvos := destinatarios(norm, presentes)
+	var it := intencao(norm)
+	var nome: String = it.nome
+
+	# sim/não respondendo uma oferta
+	if (nome == "sim" or nome == "nao") and not _oferta.is_empty() and agora < float(_oferta.ate):
+		var o: Dictionary = OFERTAS[_oferta.tipo]
+		var quem: String = _oferta.quem
+		_oferta = {}
+		var lista: Array = o[nome]
+		if lista.is_empty():
+			return [{"quem": quem, "texto": _montar(_escolher(quem, R.piada), quem, ctx)}]
+		return [{"quem": quem, "texto": _montar(lista[randi() % lista.size()], quem, ctx)}]
+	if nome == "sim" or nome == "nao":
+		nome = "desconhecido" if nome == "nao" else "rindo"
+
+	if nome == "meu_nome_e" and it.match:
+		var m: RegExMatch = it.match
+		var n := m.get_string(m.get_group_count())
+		if n != "":
+			apelido = n.capitalize()
+			nome_jogador = apelido
+			ctx["eu"] = apelido
+
+	# quem responde
+	if alvos.is_empty():
+		if nome == "rede":
+			alvos = ["tonho"] if "tonho" in presentes else []
+		if alvos.is_empty() and _ultimo_quem in presentes and agora - _ultimo_tempo < 12.0:
+			alvos = [_ultimo_quem]  # continua a conversa com quem falou por último
+		if alvos.is_empty() and ctx.has("olhando") and str(ctx.olhando) in presentes:
+			alvos = [str(ctx.olhando)]
+		if alvos.is_empty():
+			var bots := presentes.filter(func(x): return x != "tonho")
+			if bots.is_empty():
+				bots = presentes
+			if bots.is_empty():
+				return []
+			alvos = [bots[randi() % bots.size()]]
+	if alvos.size() > 2:
+		alvos.shuffle()
+		alvos = alvos.slice(0, 2)
+
+	var out := []
+	for quem in alvos:
+		var tabela: Dictionary = R.get(nome, R.desconhecido)
+		var texto := _montar(_escolher(quem, tabela), quem, ctx)
+		if nome == "repete":
+			texto = _ultima.get(quem, "Eu não disse nada ainda!")
+		out.append({"quem": quem, "texto": texto})
+		_ultima[quem] = texto
+		# ofertas que esperam resposta
+		if FIM_PERGUNTA.has(quem) and FIM_PERGUNTA[quem].has(nome) and texto.ends_with("?"):
+			_oferta = {"quem": quem, "tipo": FIM_PERGUNTA[quem][nome], "ate": agora + 15.0}
+		elif nome == "piada":
+			_oferta = {"quem": quem, "tipo": "piada", "ate": agora + 10.0}
+	# de vez em quando outro personagem se mete na conversa
+	if out.size() == 1 and nome in ["piada", "causo", "provocar", "futebol", "robo", "elogio"] and randf() < 0.45:
+		var outros := presentes.filter(func(x): return x != out[0].quem and x != "tonho")
+		if not outros.is_empty():
+			var o: String = outros[randi() % outros.size()]
+			var extra := _aparte(nome, o, out[0].quem)
+			if extra != "":
+				out.append({"quem": o, "texto": extra})
+	_ultimo_quem = out[-1].quem if out.size() == 1 else out[0].quem
+	_ultimo_tempo = agora
+	return out
+
+
+func comentario(evento: String, quem: String, ctx: Dictionary) -> String:
+	if not COMENTARIOS.has(evento) or not COMENTARIOS[evento].has(quem):
+		return ""
+	return _montar(_escolher(quem, COMENTARIOS[evento]), quem, ctx)
+
+
+func _aparte(nome: String, quem: String, de: String) -> String:
+	var n: String = PERSONAGENS[de].nome
+	var falas := {
+		"piada": {"chico": ["Kkkk, essa é velha, {n}!", "Rapaz, essa foi boa!"], "ze": ["Hum. Já ouvi melhores.", "Essa eu contava em mil novecentos e setenta."],
+			"raimundo": ["Kkkkkk, essa foi demais!", "Que piada ruim, {n}! Kkkk."]},
+		"causo": {"chico": ["É verdade, eu tava lá!", "Esse causo cresce toda vez que conta, {n}."], "ze": ["Mentira tem perna curta, {n}.", "Hum, quando eu contei esse era diferente."],
+			"raimundo": ["De novo esse causo, {n}?", "Essa eu vi, é verdade!"]},
+		"provocar": {"chico": ["Ih, o clima esquentou na mesa!"], "ze": ["Deixa de conversa e joga, menino."], "raimundo": ["Bota pra ele, {n}!", "Ui, essa doeu!"]},
+		"futebol": {"chico": ["Vozão! Vozão!", "Ceará é o maior, {n} que não entende!"], "ze": ["Futebol de hoje é tudo comprado."], "raimundo": ["Leão! Fortaleza é o maior do Nordeste!", "Coitado do {n}, não sabe nada de bola."]},
+		"robo": {"chico": ["Robô aqui só o ventilador."], "ze": ["Robô? Esse menino assiste muito filme."], "raimundo": ["Se fosse robô, ganhava sempre. Não é o caso do {n}!"]},
+		"elogio": {"chico": ["Eita, tá puxando o saco!"], "ze": ["Elogio não ganha rodada."], "raimundo": ["E eu? Ninguém me elogia?"]},
+	}
+	if not falas.has(nome) or not falas[nome].has(quem):
+		return ""
+	var l: Array = falas[nome][quem]
+	return str(l[randi() % l.size()]).replace("{n}", n)
+
+
+func _escolher(quem: String, tabela: Dictionary) -> String:
+	var lista: Array = []
+	if tabela.has(quem):
+		lista.append_array(tabela[quem])
+	if tabela.has("*"):
+		lista.append_array(tabela["*"])
+	if lista.is_empty():
+		lista = R.desconhecido.get(quem, R.desconhecido.chico)
+	var rec: Array = _recentes.get(quem, [])
+	var opcoes := lista.filter(func(x): return not x in rec)
+	if opcoes.is_empty():
+		opcoes = lista
+	var f: String = opcoes[randi() % opcoes.size()]
+	rec.append(f)
+	if rec.size() > 6:
+		rec.pop_front()
+	_recentes[quem] = rec
+	return f
+
+
+func _montar(t: String, quem: String, ctx: Dictionary) -> String:
+	var subs := {
+		"{eu}": str(ctx.get("eu", nome_jogador)),
+		"{quem}": str(PERSONAGENS.get(quem, {"nome": quem}).nome),
+		"{lider}": str(ctx.get("lider", "ninguém")),
+		"{lider_milho}": str(ctx.get("lider_milho", 0)),
+		"{pato}": str(ctx.get("pato", "ninguém")),
+		"{meu_milho}": str(ctx.get("meu_milho", 0)),
+		"{milho}": str(ctx.get("milho", {}).get(quem, 0)),
+		"{cartas}": str(ctx.get("cartas", {}).get(quem, 9)),
+		"{vez}": str(ctx.get("vez", "ninguém")),
+		"{dica}": str(ctx.get("dica", "Joga com calma e presta atenção no lixo.")),
+		"{horas}": str(ctx.get("horas", "")),
+		"{ultima}": str(_ultima.get(quem, "nada")),
+	}
+	if quem == "tonho" and t.find("{cartas}") >= 0:
+		t = "Eu nem tô jogando, homem."
+	for k in subs:
+		t = t.replace(k, subs[k])
+	return t

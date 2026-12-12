@@ -19,7 +19,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "2.3"
+const VERSAO := "2.4"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
@@ -799,6 +799,12 @@ func _tela_config() -> void:
 		["NÃO", "SIM"], 1 if perfil.sons else 0, func(k):
 			perfil.sons = k == 1
 			Som.ligado = perfil.sons)
+	_opcao(c, "Personagens falam", "Chico, Zé, Raimundo e Tonho respondem em voz alta quando você conversa com eles.",
+		["NÃO", "SIM"], 1 if perfil.voz_personagens else 0, func(k):
+			perfil.voz_personagens = k == 1
+			var g := get_parent()
+			if g and g.get("voz"):
+				g.voz.falar_ligado = perfil.voz_personagens)
 	_opcao(c, "Vibrar ao bater", "O celular vibra quando alguém bate.",
 		["NÃO", "SIM"], 1 if perfil.vibrar else 0, func(k):
 			perfil.vibrar = k == 1

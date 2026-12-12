@@ -1,8 +1,9 @@
 class_name Hud
 extends CanvasLayer
-## HUD 100% touch: botões grandes, nada de teclado.
+## HUD 100% touch: botões grandes (o teclado só aparece se você quiser digitar pra mesa).
 
 signal action(name: String)
+signal frase(texto: String)  # frase digitada pra conversar com a mesa
 
 const C_BG := Color(0.07, 0.05, 0.04, 0.84)
 const C_GOLD := Color(1.0, 0.82, 0.3)
@@ -71,6 +72,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Online no Wi-Fi:[/b] em Começar Partida, escolha Online. Um celular abre a mesa (pública, que aparece pra quem está no mesmo Wi-Fi, ou privada, com código de 5 números) e os outros entram. Lugar vazio é robô. Quem abriu a mesa é o anfitrião: ele começa a partida e as próximas rodadas. Toque em FALAR pra mandar uma frase pra mesa.
 
+[b]Conversar com a mesa:[/b] toque no microfone (botão vermelho à esquerda) e fale. Chico, Zé Bigode, Raimundo e o Tonho da rede respondem em voz alta. Chame pelo nome ("Chico, conta uma piada") ou olhe pra pessoa. Dá pra pedir dica ("qual carta eu descarto?"), perguntar quem está ganhando, de quem é a vez, as regras da preta e do four, pedir causo, piada, falar de futebol, forró, comida... Também dá pra digitar no botão ⌨. Usa o reconhecimento de voz e o leitor de texto do próprio celular, de graça. Em Configurações dá pra desligar a voz deles.
+
 [b]Como jogar no celular:[/b]
 • No começo da rodada, toque em DISTRIBUIR (ou no monte) pra dar 9 cartas pra cada um.
 • Toque no MONTE ou no LIXO (na mesa ou nos botões) para comprar.
@@ -99,6 +102,7 @@ func _ready() -> void:
 	_build_columns()
 	_build_toast()
 	_build_overlay()
+	_build_conversa()
 	set_table_view(false)
 
 
@@ -891,13 +895,159 @@ func toast(t: String, col: Color = C_GOLD) -> void:
 ## Chat rápido: só aparece no jogo online.
 func set_chat(on: bool) -> void:
 	buttons["chat"].visible = on
+	var y := 160.0 if on else 88.0
+	buttons["mic"].position = Vector2(16, y)
+	buttons["digitar"].position = Vector2(88, y + 6)
+
+
+# ------------------------------------------------------------------ conversa por voz
+
+var legenda: PanelContainer  # "Ouvindo..." + o que já entendeu
+var legenda_label: Label
+var caixa_texto: PanelContainer
+var campo_texto: LineEdit
+var _mic_ativo := false
+var _baloes := {}  # lugar -> balão na tela (um por vez)
+
+
+func _build_conversa() -> void:
+	var mic := _button("mic", "", Color(0.55, 0.2, 0.15), Vector2(64, 64), 28)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		(mic.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(32)
+	var ic := IconeMic.new()
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mic.add_child(ic)
+	mic.position = Vector2(16, 88)
+	game_ui.add_child(mic)
+	_ui_blockers.append(mic)
+	var dig := _button("digitar", "⌨", Color(0.3, 0.26, 0.2), Vector2(52, 52), 24)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		(dig.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(26)
+	dig.position = Vector2(88, 94)
+	game_ui.add_child(dig)
+	_ui_blockers.append(dig)
+
+	legenda = PanelContainer.new()
+	var sb := _box(Color(0.07, 0.05, 0.04, 0.88), 16, Color(0.85, 0.3, 0.2), 2)
+	legenda.add_theme_stylebox_override("panel", sb)
+	legenda.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	legenda.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	legenda.offset_top = 215
+	legenda.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	legenda_label = _label("", 20, C_CREAM, 3)
+	legenda_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legenda_label.custom_minimum_size = Vector2(420, 0)
+	legenda.add_child(legenda_label)
+	legenda.visible = false
+	root.add_child(legenda)
+
+	caixa_texto = PanelContainer.new()
+	caixa_texto.add_theme_stylebox_override("panel", _box(C_BG, 18, C_GOLD, 2))
+	caixa_texto.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	caixa_texto.offset_top = 90
+	caixa_texto.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var h := _hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	caixa_texto.add_child(h)
+	campo_texto = LineEdit.new()
+	campo_texto.custom_minimum_size = Vector2(520, 56)
+	campo_texto.placeholder_text = "Fale com a mesa (ex.: Chico, conta uma piada)"
+	campo_texto.add_theme_font_size_override("font_size", 22)
+	campo_texto.max_length = 160
+	campo_texto.text_submitted.connect(func(_t): _enviar_texto())
+	h.add_child(campo_texto)
+	var env := Button.new()
+	env.text = "FALAR"
+	env.custom_minimum_size = Vector2(110, 56)
+	env.focus_mode = Control.FOCUS_NONE
+	env.add_theme_font_size_override("font_size", 20)
+	_style_button(env, Color(0.2, 0.5, 0.3))
+	env.pressed.connect(_enviar_texto)
+	h.add_child(env)
+	var fe := Button.new()
+	fe.text = "✕"
+	fe.custom_minimum_size = Vector2(56, 56)
+	fe.focus_mode = Control.FOCUS_NONE
+	fe.add_theme_font_size_override("font_size", 22)
+	_style_button(fe, Color(0.36, 0.3, 0.26))
+	fe.pressed.connect(fechar_digitar)
+	h.add_child(fe)
+	caixa_texto.visible = false
+	root.add_child(caixa_texto)
+	_ui_blockers.append(caixa_texto)
+
+
+func abrir_digitar() -> void:
+	caixa_texto.visible = true
+	campo_texto.text = ""
+	campo_texto.grab_focus()
+
+
+func fechar_digitar() -> void:
+	caixa_texto.visible = false
+	campo_texto.release_focus()
+	DisplayServer.virtual_keyboard_hide()
+
+
+func _enviar_texto() -> void:
+	var t := campo_texto.text.strip_edges()
+	fechar_digitar()
+	if t != "":
+		frase.emit(t)
+
+
+## Microfone ligado: o botão fica vermelho e pulsa com a voz.
+func mic_estado(ligado: bool, nivel := 0.0, texto := "") -> void:
+	var b: Button = buttons["mic"]
+	if ligado != _mic_ativo:
+		_mic_ativo = ligado
+		_style_button(b, Color(0.9, 0.15, 0.1) if ligado else Color(0.55, 0.2, 0.15))
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			(b.get_theme_stylebox(st) as StyleBoxFlat).set_corner_radius_all(32)
+	b.pivot_offset = b.size * 0.5
+	b.scale = Vector2.ONE * (1.0 + 0.25 * clampf(nivel, 0.0, 1.0)) if ligado else Vector2.ONE
+	if ligado:
+		mostrar_legenda(("Ouvindo: " + texto) if texto != "" else "Ouvindo... fala com a mesa")
+
+
+func mostrar_legenda(t: String, segundos := 0.0) -> void:
+	legenda.visible = true
+	legenda_label.text = t
+	legenda.reset_size()
+	if legenda.has_meta("tw"):
+		(legenda.get_meta("tw") as Tween).kill()
+		legenda.remove_meta("tw")
+	legenda.modulate.a = 1.0
+	if segundos > 0.0:
+		var tw := create_tween()
+		legenda.set_meta("tw", tw)
+		tw.tween_interval(segundos)
+		tw.tween_property(legenda, "modulate:a", 0.0, 0.4)
+		tw.tween_callback(func(): legenda.visible = false)
+
+
+func esconder_legenda() -> void:
+	legenda.visible = false
 
 
 ## Balão de fala embaixo da etiqueta do jogador i.
-func balao(i: int, texto: String) -> void:
+func balao(i: int, texto: String, dur := 2.6) -> void:
 	if i < 0 or i >= player_tags.size():
 		return
 	var tag: Control = player_tags[i].panel
+	var r := tag.get_global_rect()
+	_balao(i, texto, dur, Vector2(r.position.x + r.size.x * 0.5, r.end.y + 8))
+
+
+## Balão solto na tela (ex.: em cima do Tonho da rede).
+func balao_em(chave: Variant, pos: Vector2, texto: String, dur := 2.6) -> void:
+	_balao(chave, texto, dur, pos)
+
+
+func _balao(chave: Variant, texto: String, dur: float, ponto: Vector2) -> void:
+	if _baloes.has(chave) and is_instance_valid(_baloes[chave]):
+		(_baloes[chave] as Node).queue_free()
 	var p := PanelContainer.new()
 	var sb := _box(Color(0.98, 0.95, 0.86), 16, Color(0.4, 0.25, 0.1), 3)
 	sb.content_margin_left = 14
@@ -908,18 +1058,24 @@ func balao(i: int, texto: String) -> void:
 	sb.shadow_size = 8
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(_label(texto, 19, Color(0.25, 0.12, 0.04), 0))
+	var lb := _label(texto, 19, Color(0.25, 0.12, 0.04), 0)
+	if texto.length() > 34:
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.custom_minimum_size = Vector2(360, 0)
+	p.add_child(lb)
 	root.add_child(p)
+	_baloes[chave] = p
 	Som.tocar("pop")
-	var r := tag.get_global_rect()
 	p.reset_size()
-	p.position = Vector2(r.position.x + r.size.x * 0.5 - p.get_combined_minimum_size().x * 0.5, r.end.y + 8)
-	p.position.x = clampf(p.position.x, 8.0, root.size.x - p.get_combined_minimum_size().x - 8.0)
+	var tam := p.get_combined_minimum_size()
+	p.position = Vector2(ponto.x - tam.x * 0.5, ponto.y)
+	p.position.x = clampf(p.position.x, 8.0, root.size.x - tam.x - 8.0)
+	p.position.y = clampf(p.position.y, 8.0, root.size.y - tam.y - 8.0)
 	p.scale = Vector2(0.6, 0.6)
-	p.pivot_offset = Vector2(p.get_combined_minimum_size().x * 0.5, 0)
+	p.pivot_offset = Vector2(tam.x * 0.5, 0)
 	var tw := create_tween()
 	tw.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(2.6)
+	tw.tween_interval(dur)
 	tw.tween_property(p, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(p.queue_free)
 
@@ -933,3 +1089,18 @@ func is_point_on_ui(p: Vector2) -> bool:
 		if ctl.is_visible_in_tree() and ctl.get_global_rect().has_point(p):
 			return true
 	return false
+
+
+## Desenho do microfone (a fonte do jogo não tem o emoji).
+class IconeMic:
+	extends Control
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var w := Color.WHITE
+		draw_rect(Rect2(c + Vector2(-7, -18), Vector2(14, 22)), w)
+		draw_circle(c + Vector2(0, -18), 7, w)
+		draw_circle(c + Vector2(0, 4), 7, w)
+		draw_arc(c + Vector2(0, 0), 12, 0.15, PI - 0.15, 16, w, 3.0, true)
+		draw_line(c + Vector2(0, 12), c + Vector2(0, 19), w, 3.0)
+		draw_line(c + Vector2(-8, 19), c + Vector2(8, 19), w, 3.0)

@@ -122,6 +122,7 @@ func _ready() -> void:
 		players.append(_robo(i))
 	players[0].chips = perfil.milho
 	_criar_rede()
+	_criar_conversa()
 	menu = MenuPrincipal.new()
 	menu.setup(hud, perfil, rede)
 	add_child(menu)
@@ -1631,6 +1632,12 @@ func _show_pause_menu() -> void:
 
 func _on_action(a: String) -> void:
 	match a:
+		"mic":
+			_apertou_mic()
+		"digitar":
+			voz.cancelar()
+			hud.mic_estado(false)
+			hud.abrir_digitar()
 		"menu":
 			if phase != Phase.MENU:
 				_show_pause_menu()
@@ -3086,6 +3093,8 @@ func _win_round(p: int, groups: Array) -> void:
 		hunting = true
 		phase = Phase.BUSY
 		_toast("CAÇA AO FOUR!", Color(0.85, 0.5, 1.0))
+		if randf() < 0.6:
+			_comentar("caca", randi_range(1, 3))
 		_msg("%s bateu, mas o four ainda não saiu! Todos continuam puxando (até quem bateu) até alguém fazer o four. Quem não bateu pode pegar do lixo e ir fazendo jogo." % players[p].name)
 		_update_ui()
 		await wait(2.4)
@@ -3196,6 +3205,200 @@ func _resumo_para(d: Dictionary, s: int) -> Dictionary:
 	return r
 
 
+# =================================================================== conversa por voz
+# Você fala (microfone) ou digita; o Conversa entende e escolhe quem responde;
+# o Voz lê a resposta em voz alta e a pessoa mexe a boca com o balão na tela.
+
+const CHAVE_DO_NOME := {"Chico": "chico", "Zé Bigode": "ze", "Raimundo": "raimundo"}
+var conversa: Conversa
+var voz: Voz
+
+
+func _criar_conversa() -> void:
+	conversa = Conversa.new()
+	voz = Voz.new()
+	voz.falar_ligado = perfil.voz_personagens
+	add_child(voz)
+	voz.ouvindo.connect(func(n, t): hud.mic_estado(true, n, t))
+	voz.entendeu.connect(func(t):
+		hud.mic_estado(false)
+		hud.esconder_legenda()
+		_ouvir_frase(t))
+	voz.falhou.connect(func(m):
+		hud.mic_estado(false)
+		hud.mostrar_legenda(m, 3.0))
+	voz.comecou_fala.connect(_personagem_comecou)
+	hud.frase.connect(_ouvir_frase)
+	hud.buttons["mic"].visible = true
+	if not voz.pode_ouvir():
+		hud.buttons["mic"].modulate.a = 0.55  # no PC: o microfone só explica que é no celular
+
+
+func _apertou_mic() -> void:
+	if voz.ativo:
+		voz.parar()
+		hud.mostrar_legenda("Entendendo...")
+		return
+	if not voz.pode_ouvir():
+		hud.mostrar_legenda("No celular, toque no microfone e fale. Aqui, digite a frase.", 3.0)
+		hud.abrir_digitar()
+		return
+	hud.mic_estado(true)
+	voz.ouvir()
+
+
+## Chave do personagem sentado no lugar p ("" se for gente de verdade).
+func _chave_lugar(p: int) -> String:
+	if p < 1 or p > 3 or p >= players.size():
+		return ""
+	if online and not bool(players[p].get("bot", false)) and not cliente:
+		return ""
+	return CHAVE_DO_NOME.get(str(players[p].name), "")
+
+
+func _lugar_da_chave(chave: String) -> int:
+	for p in range(1, 4):
+		if _chave_lugar(p) == chave:
+			return p
+	return -1
+
+
+func _presentes() -> Array:
+	var l := []
+	for p in range(1, 4):
+		var c := _chave_lugar(p)
+		if c != "":
+			l.append(c)
+	if _na_rede != null:
+		l.append("tonho")
+	return l
+
+
+## Pra quem a câmera está apontando.
+func _olhando() -> String:
+	var frente := -camera.global_transform.basis.z
+	var melhor := ""
+	var menor := 0.32
+	var alvos := {}
+	for p in range(1, 4):
+		var c := _chave_lugar(p)
+		if c != "" and pessoas[p] != null:
+			alvos[c] = (pessoas[p] as Node3D).global_position + Vector3(0, 1.1, 0)
+	if _na_rede != null:
+		alvos["tonho"] = _na_rede.global_position + Vector3(0, 0.6, 0)
+	for c in alvos:
+		var d: Vector3 = (alvos[c] - camera.global_position).normalized()
+		var ang := frente.angle_to(d)
+		if ang < menor:
+			menor = ang
+			melhor = c
+	return melhor
+
+
+func _nome_falado(p: int) -> String:
+	return "você" if p == 0 else str(players[p].name)
+
+
+const NOMES_VALOR := {1: "ás", 11: "valete", 12: "dama", 13: "rei", 14: "ás", 2: "dois", 3: "três", 4: "quatro",
+	5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove", 10: "dez"}
+
+
+static func carta_falada(c: int) -> String:
+	return "%s de %s" % [NOMES_VALOR.get(Rules.rank(c), str(Rules.rank(c))), Rules.SUIT_NAMES[Rules.suit(c)]]
+
+
+## Dica de verdade, com a mesma conta que os robôs fazem.
+func _dica() -> String:
+	var mao: Array = players[0].hand
+	if phase == Phase.MENU or mao.is_empty():
+		return "Começa a partida primeiro, que aí eu te ajudo."
+	var cobre: int = Rules.max_cover(mao).cover
+	var base := ""
+	if cobre >= 3:
+		base = " Tu já tem %d cartas formando jogo." % cobre
+	if current != 0:
+		return "Agora é a vez de %s. Fica de olho no lixo pra ver se alguém joga carta que te serve.%s" % [_nome_falado(current), base]
+	if hunting and round_winner == 0:
+		return "Tu já bateu! Agora compra do monte e torce pra sair o four."
+	if mao.size() >= 10:
+		var i := Rules.best_discard(mao)
+		return "Eu descartava o %s.%s" % [carta_falada(mao[i]), base]
+	if not discard.is_empty() and Rules.should_take_discard(mao, discard[-1]) and not (hunting and round_winner == 0):
+		return "Pega o %s do lixo, que ele encaixa no teu jogo.%s" % [carta_falada(discard[-1]), base]
+	return "Compra do monte, que o lixo não te serve agora.%s" % base
+
+
+func _contexto_conversa() -> Dictionary:
+	var milho := {}
+	var cartas := {}
+	var lider := 0
+	var pato := 0
+	for p in players.size():
+		if int(players[p].chips) > int(players[lider].chips):
+			lider = p
+		if int(players[p].chips) < int(players[pato].chips):
+			pato = p
+		var c := _chave_lugar(p)
+		if c != "":
+			milho[c] = int(players[p].chips)
+			cartas[c] = (players[p].hand as Array).size()
+	var t := Time.get_time_dict_from_system()
+	return {
+		"eu": conversa.apelido if conversa.apelido != "" else (str(players[0].name) if str(players[0].name) != NAMES[0] else "parceiro"),
+		"presentes": _presentes(), "olhando": _olhando(), "tempo": Time.get_ticks_msec() / 1000.0,
+		"milho": milho, "cartas": cartas, "meu_milho": int(players[0].chips),
+		"lider": _nome_falado(lider), "lider_milho": int(players[lider].chips), "pato": _nome_falado(pato),
+		"vez": _nome_falado(current), "dica": _dica(),
+		"horas": "%d e %02d" % [t.hour, t.minute],
+	}
+
+
+func _ouvir_frase(texto: String) -> void:
+	texto = texto.strip_edges()
+	if texto == "":
+		return
+	hud.mostrar_legenda("Você: " + texto, Voz.duracao(texto) + 1.5)
+	var resp := conversa.responder(texto, _contexto_conversa())
+	for r in resp:
+		_personagem_diz(r.quem, r.texto)
+
+
+func _personagem_diz(chave: String, texto: String) -> void:
+	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"tom": 1.0, "ritmo": 1.0})
+	voz.falar(chave, texto, float(pp.tom), float(pp.ritmo))
+
+
+## A fala começou: balão + boca mexendo.
+func _personagem_comecou(chave: String, texto: String) -> void:
+	var pp: Dictionary = Conversa.PERSONAGENS.get(chave, {"ritmo": 1.0})
+	var dur := Voz.duracao(texto, float(pp.ritmo))
+	if chave == "tonho":
+		if _na_rede != null:
+			_na_rede.falar(dur)
+			var cab := _na_rede.global_position + Vector3(0, 0.75, 0)
+			if not camera.is_position_behind(cab):
+				hud.balao_em("tonho", camera.unproject_position(cab) - Vector2(0, 90), "Tonho: " + texto, dur)
+			else:
+				hud.balao_em("tonho", Vector2(hud.root.size.x * 0.5, 150), "Tonho (na rede): " + texto, dur)
+		return
+	var p := _lugar_da_chave(chave)
+	if p < 0:
+		return
+	hud.balao(p, texto, dur)
+	if pessoas[p] != null:
+		(pessoas[p] as Pessoa).falar(dur)
+
+
+## Comentário espontâneo de um robô (fim de rodada, caça ao four...).
+func _comentar(evento: String, p: int) -> void:
+	var c := _chave_lugar(p)
+	if c == "" or voz.falando() or voz.ativo:
+		return
+	var t := conversa.comentario(evento, c, _contexto_conversa())
+	if t != "":
+		_personagem_diz(c, t)
+
+
 func _pessoa_fala(p: int) -> void:
 	if p >= 1 and p <= 3 and pessoas[p] != null:
 		(pessoas[p] as Pessoa).falar(2.2)
@@ -3211,6 +3414,14 @@ func _apresentar_resumo(d: Dictionary) -> void:
 			(pessoas[i] as Pessoa).comemorar()
 		elif p >= 0 and randf() < 0.6:
 			(pessoas[i] as Pessoa).lamentar()
+	if p >= 1 and randf() < 0.7:
+		_comentar("ganhei", p)
+	elif p == 0 and randf() < 0.6:
+		_comentar("voce_ganhou", randi_range(1, 3))
+	elif randf() < 0.4:
+		var outro := randi_range(1, 3)
+		if outro != p:
+			_comentar("perdi", outro)
 	round_num = d.rn
 	deck_codigo = d.cod
 	deck_seed = d.seed

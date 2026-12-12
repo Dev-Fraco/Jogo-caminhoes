@@ -134,3 +134,13 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - **Milho de verdade**: cada jogador tem seu montinho de grãos de milho no canto direito da mesa. Quando alguém aposta, o personagem pega os grãos e coloca no centro; aí o seu braço (primeira pessoa) recolhe o milho e põe dentro de um prato de ágata. Quem ganha a rodada pega os grãos do prato e leva pro seu monte.
 - **Caça ao four**: se o monte acabar durante a caça, o lixo é embaralhado e vira monte de novo (limite de segurança de 8 vezes), e todo mundo continua pedindo carta atrás do four.
 - Na caça, quem **não** bateu pode pegar do lixo e ir baixando jogos. Quem bateu só compra do monte. O four continua valendo só com cartas novas.
+
+## v2.4 — Conversa por voz com o pessoal da mesa
+
+- Toque no **microfone** e fale: Chico, Zé Bigode, Raimundo e o Tonho da rede **respondem em voz alta**, com balão e boca mexendo. Também dá pra digitar (botão ⌨).
+- Tudo grátis e sem servidor:
+  - **ouvir**: o reconhecimento de voz do próprio Android (`android_voz/src/.../Fala.java`), embutido no APK como `classes2.dex` e chamado pelo `JavaClassWrapper`;
+  - **entender e responder**: `scripts/conversa.gd`, offline, por palavras-chave, com a personalidade e a história de cada um, e sabendo o que acontece na partida (placar, vez, cartas, regras e **dica de verdade** com a mesma conta dos robôs);
+  - **falar**: o leitor de texto do celular (`scripts/voz.gd`), com tom e ritmo diferentes pra cada personagem.
+- Os robôs também comentam sozinhos no fim da rodada e na caça ao four.
+- Exportar o APK agora é pelo `android_voz/exportar.sh` (exporta pelo Godot, embute o dex e as `<queries>` do Android 11+ no manifesto, alinha e assina).
