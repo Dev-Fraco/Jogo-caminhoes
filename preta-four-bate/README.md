@@ -174,3 +174,4 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 - Divisão como no pôquer: ninguém ganha de outro mais do que ele mesmo apostou; o resto volta pro dono. Se a preta não sair, devolve tudo.
 - Robôs vão de all in de vez em quando (o Raimundo mais) e pagam ou correm cada um do seu jeito. Funciona também no online.
 - Falas novas dos personagens quando vão de all in. Teste: `tests/test_allin.gd`.
+- Regra do four ajustada: com carta do lixo, o four só vale quando a **carta que fecha o four** é comprada do **monte**. Ex.: 7♥ 7♠ 7♦ + 7♣ do lixo não vale; na outra vez veio outro 7 do monte: vale. Comprar outra carta qualquer do monte não libera.

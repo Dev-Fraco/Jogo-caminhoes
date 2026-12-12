@@ -2177,6 +2177,7 @@ func start_match() -> void:
 		p.melds = []
 		p.from_trash = {}
 		p.ult_lixo = false
+		p.ult_carta = -1
 	if not players[0].bot:
 		players[0].chips = perfil.milho
 	deck = []
@@ -2338,6 +2339,7 @@ func start_round() -> void:
 		p.melds = []
 		p.from_trash = {}
 		p.ult_lixo = false
+		p.ult_carta = -1
 	pot_bate += ANTE_BATE * 4
 	pot_four += ANTE_FOUR * 4
 	pot_preta = 0
@@ -2724,8 +2726,13 @@ func _four_motivo(p: int, cartas: Array) -> String:
 		return ""
 	if n >= 4:
 		return "Four com as 4 cartas pegas do lixo não vale."
+	# Com carta do lixo, o four só vale quando a carta que o fecha foi comprada do monte
+	# (ex.: 7♥ 7♠ 7♦ + 7♣ do lixo não vale; na outra vez vem outro 7 do monte: aí vale).
+	var do_lixo := _cards_text(cartas.filter(func(c): return lixo.has(c)))
 	if bool(players[p].get("ult_lixo", false)):
-		return "Sua última carta veio do lixo: o four (que tem %s do lixo) só sai quando a última carta puxada for do monte." % _cards_text(cartas.filter(func(c): return lixo.has(c)))
+		return "Sua última carta veio do lixo: o four (que tem %s do lixo) só vale quando você comprar do monte a carta que fecha ele." % do_lixo
+	if not cartas.has(int(players[p].get("ult_carta", -1))):
+		return "O four tem %s do lixo: só vale quando a carta que você compra do monte fecha o four." % do_lixo
 	return ""
 
 
@@ -2882,6 +2889,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 		taken_from_trash = id
 		players[p].from_trash[id] = true
 		players[p].ult_lixo = true
+		players[p].ult_carta = id
 		from = ["trash", 1]
 		_update_trash_visual()
 	else:
@@ -2890,6 +2898,7 @@ func human_draw(from_trash: bool, p := 0) -> void:
 			return
 		id = deck.pop_back()
 		players[p].ult_lixo = false
+		players[p].ult_carta = id
 		from = ["deck"]
 		_update_deck_visual()
 	await _fly_d(id, from, ["hand", p, hand.size(), hand.size() + 1], 0.3, -2 if from_trash else p)
@@ -3163,6 +3172,7 @@ func _bot_turn(p: int, tok: int) -> void:
 		took = top
 		players[p].from_trash[top] = true
 		players[p].ult_lixo = true
+		players[p].ult_carta = top
 		_msg("%s pegou %s do lixo" % [players[p].name, Rules.card_name(top)])
 		await _fly_d(top, ["trash", 1], ["hand", p, hand.size(), hand.size() + 1], 0.35)
 		if tok != token:
@@ -3174,6 +3184,7 @@ func _bot_turn(p: int, tok: int) -> void:
 			return
 		var id: int = deck.pop_back()
 		players[p].ult_lixo = false
+		players[p].ult_carta = id
 		_update_deck_visual()
 		_msg("%s comprou do monte" % players[p].name)
 		await _fly_d(id, ["deck"], ["hand", p, hand.size(), hand.size() + 1], 0.35, p)
@@ -3789,6 +3800,7 @@ func _do_advance(w: int, tok: int) -> void:
 	_update_trash_visual()
 	players[w].from_trash[card] = true
 	players[w].ult_lixo = true
+	players[w].ult_carta = card
 	_toast("AVANÇOU!", Color(1.0, 0.6, 0.2))
 	_msg("%s avançou e pegou %s pra bater!" % [players[w].name, Rules.card_name(card)])
 	var hand: Array = players[w].hand
@@ -4035,7 +4047,7 @@ func _snap_para(s: int) -> Dictionary:
 			mao.fill(-1)
 		seats.append({"n": pl.name, "c": pl.chips, "cs": int(pl.get("chips_start", pl.chips)),
 			"a": int(pl.get("avatar", 0)), "h": mao, "m": pl.melds,
-			"ft": pl.from_trash.keys() if g == s else [], "ul": bool(pl.get("ult_lixo", false)) if g == s else false, "b": pl.bot})
+			"ft": pl.from_trash.keys() if g == s else [], "ul": bool(pl.get("ult_lixo", false)) if g == s else false, "uc": int(pl.get("ult_carta", -1)) if g == s else -1, "b": pl.bot})
 	var rot := Basis(Vector3.UP, s * PI / 2.0)
 	var ph := phase
 	if (phase == Phase.H_DRAW or phase == Phase.H_DISCARD) and current != s:
@@ -4129,6 +4141,7 @@ func _comecar_cliente() -> void:
 		p.melds = []
 		p.from_trash = {}
 		p.ult_lixo = false
+		p.ult_carta = -1
 		p.bot = false
 	deck = []
 	discard = []
@@ -4187,6 +4200,7 @@ func _aplicar_snap(d: Dictionary) -> void:
 			for c in sd.ft:
 				pl.from_trash[c] = true
 			pl.ult_lixo = bool(sd.get("ul", false))
+			pl.ult_carta = int(sd.get("uc", -1))
 			_mesclar_mao(sd.h)
 		elif _mudou("h%d" % l, (sd.h as Array).size()):
 			pl.hand = sd.h

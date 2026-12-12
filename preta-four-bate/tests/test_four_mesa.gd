@@ -28,6 +28,7 @@ func _process(_d: float) -> bool:
 		pl.hand = [c(14, 3), c(6, 3), c(11, 2)]
 		pl.from_trash = {c(5, 3): true}
 		pl.ult_lixo = false
+		pl.ult_carta = c(14, 3)  # o A♣ comprado do monte fecha o four
 		var b: Dictionary = game._melhor_four(0)
 		checa("jogo de 4 da mesa (com 1 do lixo) + compra do monte = four", not b.is_empty() and b.has("meld"))
 		if not b.is_empty():
@@ -37,6 +38,7 @@ func _process(_d: float) -> bool:
 		pl.hand = [c(12, 3), c(12, 2), c(12, 1), c(12, 0), c(3, 0)]
 		pl.from_trash = {c(12, 3): true, c(12, 2): true}
 		pl.ult_lixo = false
+		pl.ult_carta = c(12, 0)
 		checa("QQQQ com 2 do lixo, última compra do monte: vale", not game._melhor_four(0).is_empty())
 		pl.ult_lixo = true
 		checa("QQQQ com 2 do lixo, última compra do lixo: não vale", game._melhor_four(0).is_empty())
@@ -59,10 +61,28 @@ func _process(_d: float) -> bool:
 		pl.melds = [[c(2, 3), c(3, 3), c(4, 3), c(5, 3)]]
 		pl.hand = [c(14, 3), c(6, 3), c(11, 2)]
 		pl.from_trash = {c(5, 3): true}
+		pl.ult_carta = c(14, 3)
 		b = game._melhor_four(0)
 		game._usar_four(0, b)
 		print("    mesa depois: ", game._cards_text(pl.melds[0]), " mão: ", game._cards_text(pl.hand))
 		checa("depois do four: as cartas da mão foram pra mesa", pl.melds[0].size() >= 5)
+		# o exemplo do jogador: 7♥ 7♠ 7♦ na mão, pega 7♣ do lixo -> não vale;
+		# compra K♦ do monte -> ainda não; compra outro 7♥ do monte -> vale
+		pl.melds = []
+		pl.hand = [c(7, 1), c(7, 0), c(7, 2), c(7, 3), c(3, 2)]
+		pl.from_trash = {c(7, 3): true}
+		pl.ult_lixo = true
+		pl.ult_carta = c(7, 3)
+		checa("7♥ 7♠ 7♦ + 7♣ do lixo: não vale", game._melhor_four(0).is_empty())
+		pl.hand.append(c(13, 2))
+		pl.ult_lixo = false
+		pl.ult_carta = c(13, 2)
+		checa("comprou K♦ do monte (não fecha o four): ainda não vale", game._melhor_four(0).is_empty())
+		print("    motivo: ", game._four_motivo(0, game._melhor_four(0, true).cards))
+		pl.hand.append(c(7, 1) + 52)
+		pl.ult_carta = c(7, 1) + 52
+		b = game._melhor_four(0)
+		checa("comprou outro 7♥ do monte: agora vale", not b.is_empty() and b.cards.has(c(7, 1) + 52))
 		print("FALHAS: ", falhas)
 		return true
 	return false
