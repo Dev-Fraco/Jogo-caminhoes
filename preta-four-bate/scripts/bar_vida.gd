@@ -93,6 +93,7 @@ func setup(jogo) -> void:
 
 func _tocador(caminho: String, loop := false) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = Som.bus("Chuva")  # só a chuva e o trovão usam o tocador sem posição
 	p.stream = _carregar(caminho, loop)
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(p)
@@ -101,6 +102,7 @@ func _tocador(caminho: String, loop := false) -> AudioStreamPlayer:
 
 func _tocador3d(caminho: String, pos: Vector3, loop := false) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
+	p.bus = Som.bus("Ambiente")
 	if caminho != "":
 		p.stream = _carregar(caminho, loop)
 	p.position = pos
@@ -127,6 +129,7 @@ func som(nome: String, pos: Vector3, vol := 0.0) -> void:
 		return
 	var p := _un if not _un.playing else _un2
 	p.stream = _carregar(SONS + nome + ".wav")
+	p.bus = Som.bus("Chuva" if nome == "amb_goteira" else "Ambiente")
 	p.position = pos
 	p.volume_db = vol
 	p.pitch_scale = randf_range(0.94, 1.06)
@@ -186,7 +189,7 @@ func _tempo_chuva(delta: float) -> void:
 		_prox_chuva = t + randf_range(240.0, 480.0)
 	_chuva = move_toward(_chuva, 1.0 if chovendo else 0.0, delta / 8.0)
 	if _som_chuva.stream:
-		_som_chuva.volume_db = linear_to_db(maxf(_chuva, 0.0001)) - 4.0
+		_som_chuva.volume_db = linear_to_db(maxf(_chuva, 0.0001)) - 12.0
 		if _chuva > 0.0 and not _som_chuva.playing and Som.ligado:
 			_som_chuva.play()
 		elif (_chuva <= 0.0 or not Som.ligado) and _som_chuva.playing:
@@ -201,7 +204,7 @@ func _tempo_chuva(delta: float) -> void:
 	if _trovao_em > 0.0 and t > _trovao_em:
 		_trovao_em = -1.0
 		if Som.ligado and _som_trovao.stream:
-			_som_trovao.volume_db = randf_range(-6.0, 0.0)
+			_som_trovao.volume_db = randf_range(-10.0, -4.0)
 			_som_trovao.play()
 		cachorro.assustar()
 	# goteira caindo no balde

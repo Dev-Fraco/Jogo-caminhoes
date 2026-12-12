@@ -89,6 +89,8 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 
 [b]Rádio:[/b] toque no radinho do balcão pra trocar de música.
 
+[b]Volume dos sons:[/b] em Configurações → VOLUME DOS SONS (ou na Pausa → VOLUME) tem uma barrinha pra cada som: volume geral, cartas e efeitos, vozes do pessoal, rádio, bar (gato, cachorro, grilo, moto) e chuva e trovão. Tudo pra esquerda deixa mudo.
+
 [b]O bar está vivo:[/b] a tarde vira noite pela janela, às vezes chove no telhado (com goteira no balde, relâmpago e trovão), o gato anda no balcão e derruba garrafa, o cachorro magro levanta quando o milho cai e late quando alguém bate, a Dona Maria chama o Chico na porta e o pessoal toma café e cachaça.
 
 [b]Como jogar no celular:[/b]
@@ -1127,3 +1129,121 @@ class IconeMic:
 		draw_arc(c + Vector2(0, 0), 12, 0.15, PI - 0.15, 16, w, 3.0, true)
 		draw_line(c + Vector2(0, 12), c + Vector2(0, 19), w, 3.0)
 		draw_line(c + Vector2(-8, 19), c + Vector2(8, 19), w, 3.0)
+
+
+# ------------------------------------------------------------ painel de volume
+
+var volumes_painel: Control
+
+
+## Painel com uma barrinha por canal (geral, efeitos, vozes, rádio, ambiente, chuva).
+## Muda na hora; ao fechar chama `ao_fechar` (que salva o perfil).
+func abrir_volumes(vols: Dictionary, ao_fechar: Callable) -> void:
+	if volumes_painel:
+		volumes_painel.queue_free()
+	var t := Control.new()
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.process_mode = Node.PROCESS_MODE_ALWAYS
+	volumes_painel = t
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.01, 0.0, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	t.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.add_child(center)
+	var painel := PanelContainer.new()
+	var sb := _box(Color(0.24, 0.14, 0.07, 0.97), 22, Color(1.0, 0.78, 0.35, 0.85), 4)
+	sb.set_content_margin_all(22)
+	painel.add_theme_stylebox_override("panel", sb)
+	painel.custom_minimum_size = Vector2(820, 0)
+	center.add_child(painel)
+	var v := _vbox(12)
+	painel.add_child(v)
+	v.add_child(_label("Volume dos Sons", 34, C_GOLD, 8))
+	for c in Som.CANAIS:
+		var canal: String = c[0]
+		var h := _hbox(14)
+		v.add_child(h)
+		var nome := _label(c[1], 19, Color(0.98, 0.93, 0.82), 3)
+		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nome.custom_minimum_size = Vector2(340, 0)
+		nome.clip_text = true
+		h.add_child(nome)
+		var sl := HSlider.new()
+		sl.min_value = 0
+		sl.max_value = 100
+		sl.step = 5
+		sl.value = roundf(float(vols.get(canal, c[2])) * 100.0)
+		sl.custom_minimum_size = Vector2(330, 48)
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.focus_mode = Control.FOCUS_NONE
+		var trilho := _box(Color(0.1, 0.06, 0.03), 8, Color(1, 1, 1, 0.15), 1)
+		trilho.content_margin_top = 6
+		trilho.content_margin_bottom = 6
+		sl.add_theme_stylebox_override("slider", trilho)
+		var cheio := _box(Color(0.95, 0.7, 0.2), 8)
+		cheio.content_margin_top = 6
+		cheio.content_margin_bottom = 6
+		sl.add_theme_stylebox_override("grabber_area", cheio)
+		sl.add_theme_stylebox_override("grabber_area_highlight", cheio)
+		sl.add_theme_icon_override("grabber", _bolinha(30, Color(1.0, 0.9, 0.6)))
+		sl.add_theme_icon_override("grabber_highlight", _bolinha(34, Color(1.0, 0.95, 0.75)))
+		h.add_child(sl)
+		var pct := _label("", 20, Color.WHITE, 3)
+		pct.custom_minimum_size = Vector2(80, 0)
+		h.add_child(pct)
+		var mostrar := func(val: float) -> void:
+			pct.text = "MUDO" if val <= 0.0 else "%d%%" % int(val)
+			pct.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if val <= 0.0 else Color.WHITE)
+		mostrar.call(sl.value)
+		sl.value_changed.connect(func(val: float):
+			vols[canal] = val / 100.0
+			Som.aplicar_volumes(vols)
+			mostrar.call(val)
+			if canal in ["Master", "Efeitos"]:
+				Som.tocar("clique", 0.0, 0.06, 120))
+	var dica := _label("Arraste pra esquerda pra abaixar. Tudo pra esquerda deixa mudo.", 15, Color(0.85, 0.78, 0.65), 3)
+	v.add_child(dica)
+	var row := _hbox(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var padrao := Button.new()
+	padrao.text = "PADRÃO"
+	padrao.custom_minimum_size = Vector2(200, 60)
+	padrao.focus_mode = Control.FOCUS_NONE
+	padrao.add_theme_font_size_override("font_size", 22)
+	_style_button(padrao, Color(0.36, 0.3, 0.26))
+	padrao.pressed.connect(func():
+		vols.clear()
+		Som.aplicar_volumes(vols)
+		abrir_volumes(vols, ao_fechar))
+	row.add_child(padrao)
+	var ok := Button.new()
+	ok.text = "PRONTO"
+	ok.custom_minimum_size = Vector2(220, 60)
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.add_theme_font_size_override("font_size", 22)
+	_style_button(ok, C_GREEN.darkened(0.35))
+	ok.pressed.connect(func():
+		Som.tocar("clique")
+		t.queue_free()
+		volumes_painel = null
+		if ao_fechar.is_valid():
+			ao_fechar.call())
+	row.add_child(ok)
+	root.add_child(t)
+
+
+func _bolinha(tam: int, cor: Color) -> Texture2D:
+	var img := Image.create(tam, tam, false, Image.FORMAT_RGBA8)
+	var c := (tam - 1) * 0.5
+	for y in tam:
+		for x in tam:
+			var d := Vector2(x - c, y - c).length()
+			var a := clampf(c - d + 0.5, 0.0, 1.0)
+			var borda := clampf(d - (c - 3.0), 0.0, 1.0)
+			img.set_pixel(x, y, Color(cor.lerp(Color(0.45, 0.25, 0.08), borda), a))
+	return ImageTexture.create_from_image(img)
+

@@ -20,7 +20,7 @@ const CINZA := Color(0.36, 0.3, 0.26)
 const MADEIRA := Color(0.42, 0.25, 0.12)
 const CREME := Color(0.98, 0.93, 0.82)
 const PREMIOS := [5, 10, 15, 20, 25, 30, 40, 50]  # roleta do dia (todas as fatias com a mesma chance)
-const VERSAO := "3.1"
+const VERSAO := "3.2"
 
 const MENSAGENS := [
 	{"id": "boas_vindas", "titulo": "Bem-vindo à mesa!", "presente": 30,
@@ -976,6 +976,8 @@ func _tela_config() -> void:
 	var row := hud._hbox(14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_child(row)
+	row.add_child(_botao("VOLUME DOS SONS", Color(0.2, 0.42, 0.62), Vector2(280, 60), 19, func():
+		hud.abrir_volumes(perfil.volumes, perfil.salvar)))
 	row.add_child(_botao("APAGAR PERFIL", Color(0.6, 0.15, 0.12), Vector2(230, 60), 19, _confirmar_apagar))
 	row.add_child(_voltar_btn())
 

@@ -151,6 +151,9 @@ func _ready() -> void:
 	enfeites_bar.setup(self)
 	enfeites_bar.aplicar(perfil)
 	menu.enfeites_mudaram.connect(func(): enfeites_bar.aplicar(perfil))
+	for c in Som.CANAIS:
+		Som.bus(c[0])
+	Som.aplicar_volumes(perfil.volumes)
 	_update_deck_visual()
 	_update_trash_visual()
 	_update_ui()
@@ -1766,11 +1769,13 @@ func _show_pause_menu() -> void:
 		# Online não dá pra parar o jogo dos outros
 		hud.show_overlay("Menu", "[center]Rodada %d · Jogo online: a mesa continua rodando[/center]" % round_num,
 			[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
+			["volume", "VOLUME", Color(0.2, 0.42, 0.62)],
 			["main_menu", "FECHAR A MESA" if not cliente else "SAIR DA MESA", Color(0.6, 0.2, 0.15)]], 60.0)
 		return
 	get_tree().paused = true
 	hud.show_overlay("Pausa", "[center]Rodada %d[/center]" % round_num,
 		[["resume", "CONTINUAR", Color(0.15, 0.5, 0.25)], ["rules_pause", "REGRAS", Color(0.3, 0.28, 0.26)],
+		["volume", "VOLUME", Color(0.2, 0.42, 0.62)],
 		["main_menu", "MENU PRINCIPAL", Color(0.6, 0.2, 0.15)]], 60.0)
 
 
@@ -1837,6 +1842,8 @@ func _on_action(a: String) -> void:
 			hud.hide_overlay()
 		"rules_pause":
 			hud.show_rules("back_pause")
+		"volume":
+			hud.abrir_volumes(perfil.volumes, perfil.salvar)
 		"back_pause":
 			_show_pause_menu()
 		"resume":

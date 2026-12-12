@@ -31,6 +31,7 @@ var camp := {}  # campeonato em andamento: {rodada, pontos: [4]}
 var comprados := {}  # id do enfeite da loja -> true
 var usando := {}  # categoria -> id do enfeite em uso
 var radio_faixa := 0
+var volumes := {}  # canal de áudio -> 0..1 (painel de volume)
 # configurações
 var bot_rapido := false
 var vibrar := true
@@ -47,7 +48,7 @@ const AVATARES := [
 	"res://assets/ui/avatar_3.png", "res://assets/ui/avatar_4.png",
 ]
 const PROGRESSO := ["junim_milho", "maior_allin", "seq_atual", "maior_seq", "campeonatos",
-	"camp_jogados", "camp", "comprados", "usando", "radio_faixa"]
+	"camp_jogados", "camp", "comprados", "usando", "radio_faixa", "volumes"]
 ## Loja de enfeites (compra com milho). [id, categoria, nome, preço]
 const LOJA_ENFEITES := [
 	["verso_azul", "verso", "Costas azul", 0],
@@ -255,4 +256,5 @@ func apagar() -> void:
 	comprados = {}
 	usando = {}
 	radio_faixa = 0
+	volumes = {}
 	salvar()

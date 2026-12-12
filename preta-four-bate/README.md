@@ -226,3 +226,9 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
   - Toca todos os mp3/ogg de `assets/musica`; tocar no rádio troca a faixa.
   - As músicas não vão pro GitHub (`.gitignore`), só pro APK.
 
+## v3.2 — Painel de volume
+
+- Painel **Volume dos Sons** (Configurações → VOLUME DOS SONS, ou Pausa → VOLUME), com uma barrinha por canal de áudio: geral, efeitos, vozes, rádio, ambiente do bar e chuva/trovão (`Som.CANAIS`, `Hud.abrir_volumes`).
+- Cada grupo de som toca no seu canal (bus). O volume fica salvo no perfil.
+- A chuva e o trovão ficaram mais baixos por padrão (canal da chuva começa em 50%).
+
