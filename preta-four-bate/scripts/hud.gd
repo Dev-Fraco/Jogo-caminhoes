@@ -65,6 +65,7 @@ const REGRAS := """[b]PRETA, FOUR E BATE[/b] — jogo de baralho do Ceará
 [b]Apostas (grãos de milho):[/b] toda rodada cada um põe 3 grãos no Bate e 1 no Four. Se ninguém bater ou ninguém fizer o four, o pote fica pra próxima rodada.
 
 [b]Preta casada:[/b] a preta é apostada por fora. Antes de dar as cartas aparece "Apostar no jogo de preta?": quem aposta casa 3 grãos, e quem mostrar a preta primeiro leva todo o milho casado. Só quem casou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou (e precisa de pelo menos 2 casando).
+[b]ALL IN:[/b] na mesma pergunta dá pra ir de ALL IN e casar todo o seu milho na preta. Aí quem casou 3 grãos escolhe: PAGAR (cobre o valor, ou paga o que tiver) ou CORRER (perde os 3 grãos e não pode mais ganhar a preta). Se todo mundo correr, quem foi de all in leva o milho casado na hora. Ninguém ganha de outro mais do que ele mesmo apostou: o que sobra volta pro dono. Se a preta não sair, todo o milho casado volta.
 
 [b]Quem dá as cartas:[/b] quem ganhou a rodada recolhe as cartas, traça, embaralha e distribui uma por uma; começa quem está depois dele.
 

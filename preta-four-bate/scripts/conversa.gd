@@ -348,6 +348,11 @@ const COMENTARIOS := {
 		"ze": ["Calma que o four vem.", "Caça ao four, todo mundo atento!"],
 		"raimundo": ["O four é meu, ninguém pega!", "Bora, bora, quero esse four!"],
 	},
+	"allin": {
+		"chico": ["Vou com tudo, macho! Paga quem for homem!", "É tudo ou nada, bora ver!"],
+		"ze": ["Hoje eu boto tudo na mesa. Quero ver quem paga.", "O velho vai com tudo, meu filho."],
+		"raimundo": ["All in! Todo o milho! Quem tem coragem?", "Tudo na preta! Corre não, corre não!"],
+	},
 }
 
 ## Outro personagem se metendo na conversa ({n} = quem falou antes).

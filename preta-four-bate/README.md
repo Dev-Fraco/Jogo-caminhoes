@@ -166,3 +166,11 @@ O bar foi refeito com shaders próprios (`assets/shaders/`), todos procedurais (
 
 - O four pode ter **até 3 cartas pegas do lixo**, mas só é liberado se a **última carta puxada** pelo jogador veio do **monte**. Se você acabou de pegar do lixo, o four espera a próxima compra do monte. Four todo de cartas novas sempre vale; com as 4 cartas do lixo não vale.
 - Vale pra você, pros robôs, pra baixar o four na mesa e na caça ao four. O botão FOUR! explica o motivo quando ainda não pode.
+
+## v2.8 — ALL IN na preta
+
+- Na pergunta "Apostar no jogo de preta?" tem o botão **ALL IN** (todo o seu milho).
+- Se alguém for de all in, quem casou 3 grãos escolhe **PAGAR** (cobre o valor; se não tiver tudo, paga o que tem) ou **CORRER** (perde os 3 e sai da preta). Se todo mundo correr, quem foi de all in leva o milho casado na hora.
+- Divisão como no pôquer: ninguém ganha de outro mais do que ele mesmo apostou; o resto volta pro dono. Se a preta não sair, devolve tudo.
+- Robôs vão de all in de vez em quando (o Raimundo mais) e pagam ou correm cada um do seu jeito. Funciona também no online.
+- Falas novas dos personagens quando vão de all in. Teste: `tests/test_allin.gd`.

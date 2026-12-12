@@ -590,6 +590,16 @@
 		"t": "Agora é caça ao four, macho!"
 	},
 	{
+		"f": "assets/voz/chico/ec204262af0f85d4.ogg",
+		"q": "chico",
+		"t": "Vou com tudo, macho! Paga quem for homem!"
+	},
+	{
+		"f": "assets/voz/chico/5ceb7f66fe187321.ogg",
+		"q": "chico",
+		"t": "É tudo ou nada, bora ver!"
+	},
+	{
 		"f": "assets/voz/chico/e11ae9f62ea4642c.ogg",
 		"q": "chico",
 		"t": "Saindo uma cajuína geladinha! Por conta da casa."
@@ -2255,6 +2265,16 @@
 		"t": "Caça ao four, todo mundo atento!"
 	},
 	{
+		"f": "assets/voz/ze/31345a643f76a694.ogg",
+		"q": "ze",
+		"t": "Hoje eu boto tudo na mesa. Quero ver quem paga."
+	},
+	{
+		"f": "assets/voz/ze/5b322004d78425da.ogg",
+		"q": "ze",
+		"t": "O velho vai com tudo, meu filho."
+	},
+	{
 		"f": "assets/voz/ze/e11ae9f62ea4642c.ogg",
 		"q": "ze",
 		"t": "Saindo uma cajuína geladinha! Por conta da casa."
@@ -3843,6 +3863,16 @@
 		"f": "assets/voz/raimundo/dbf07fc5f9f29f98.ogg",
 		"q": "raimundo",
 		"t": "Bora, bora, quero esse four!"
+	},
+	{
+		"f": "assets/voz/raimundo/d16d6a00cbadd678.ogg",
+		"q": "raimundo",
+		"t": "All in! Todo o milho! Quem tem coragem?"
+	},
+	{
+		"f": "assets/voz/raimundo/78563c9437ddad66.ogg",
+		"q": "raimundo",
+		"t": "Tudo na preta! Corre não, corre não!"
 	},
 	{
 		"f": "assets/voz/raimundo/e11ae9f62ea4642c.ogg",

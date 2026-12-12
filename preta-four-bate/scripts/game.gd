@@ -52,7 +52,10 @@ var deck_antes: Array = []  # a pilha recolhida da mesa, antes de traçar e emba
 var deck_codigo := ""  # impressão digital mostrada antes de dar as cartas
 var deal_starter := 0
 var reshuffle_rng := RandomNumberGenerator.new()
-var preta_bettors: Array = []  # quem casou a preta nesta rodada
+var preta_bettors: Array = []  # quem casou a preta nesta rodada (e não correu do all in)
+var preta_stakes := {}  # quanto cada um pôs na preta (quem correu do all in continua aqui)
+var allin_resp := {}  # resposta ao all in: true = pagou, false = correu
+var _pergunta_allin := {}  # {"quem": nome, "v": quanto pagar} enquanto espera sua resposta
 var perfil: Perfil
 var menu: MenuPrincipal
 var four_open := true
@@ -223,17 +226,25 @@ func _sem_milho() -> void:
 		[["loja_jogo", "LOJA DE MILHO", Color(0.85, 0.55, 0.1)], ["main_menu", "MENU PRINCIPAL", Color(0.36, 0.3, 0.26)]], 150.0)
 
 
+## Chance de cada robô ir de all in / pagar um all in (o Raimundo é o mais doido).
+var bot_allin := {"Chico": 0.03, "Zé Bigode": 0.015, "Raimundo": 0.07}
+const BOT_PAGA := {"Chico": 0.35, "Zé Bigode": 0.2, "Raimundo": 0.6}
+
+
 ## Antes de dar as cartas: quem quer casar a preta? (robôs decidem; as pessoas respondem)
+## Resposta: 0 não, 1 casa PRETA_BET grãos, 2 ALL IN (todo o milho).
 func _ask_preta(tok: int) -> void:
 	preta_bettors = []
+	preta_stakes = {}
 	pot_preta = 0
 	preta_open = false
 	preta_resp = {}
 	for p in 4:
 		if players[p].chips < PRETA_BET:
-			preta_resp[p] = false
+			preta_resp[p] = 0
 		elif players[p].bot:
-			preta_resp[p] = randf() < 0.7
+			var r := randf()
+			preta_resp[p] = 2 if r < float(bot_allin.get(players[p].name, 0.02)) and players[p].chips >= 10 else (1 if r < 0.7 else 0)
 		elif p == 0:
 			_mostrar_pergunta_preta()
 		else:
@@ -248,40 +259,164 @@ func _ask_preta(tok: int) -> void:
 		t += 0.1
 	for p in 4:
 		if not preta_resp.has(p):
-			preta_resp[p] = false
+			preta_resp[p] = 0
 			if p == 0:
 				_pergunta_preta = false
 				hud.hide_overlay()
 			else:
 				_enviar(p, {"t": "fecha_preta"})
 	var nomes: Array = []
+	var allins: Array = []
 	for p in 4:
-		if preta_resp[p]:
-			preta_bettors.append(p)
-			players[p].chips -= PRETA_BET
-			nomes.append(players[p].name)
+		var r := int(preta_resp[p])
+		if r == 0:
+			continue
+		var v: int = players[p].chips if r == 2 else PRETA_BET
+		preta_bettors.append(p)
+		preta_stakes[p] = v
+		players[p].chips -= v
+		nomes.append(players[p].name)
+		if r == 2:
+			allins.append(p)
+	_sync_perfil()
+	_update_ui()
+	if preta_bettors.size() >= 2 and not allins.is_empty():
+		await _rodada_allin(allins, tok)
+		if tok != token:
+			return
+	pot_preta = 0
+	for p in preta_stakes:
+		pot_preta += int(preta_stakes[p])
 	if preta_bettors.size() >= 2:
-		pot_preta = PRETA_BET * preta_bettors.size()
 		preta_open = true
+		nomes = preta_bettors.map(func(x): return players[x].name)
 		_msg("Casaram a preta: %s (%d grãos)" % [", ".join(nomes), pot_preta])
+	elif preta_bettors.size() == 1 and preta_stakes.size() >= 2:
+		# todo mundo correu do all in: quem foi com tudo leva o milho casado
+		var w: int = preta_bettors[0]
+		players[w].chips += pot_preta
+		_toast("%s levou a preta no grito!" % players[w].name, Color(1.0, 0.45, 0.3))
+		_msg("Todo mundo correu do all in: %s leva os %d grãos casados." % [players[w].name, pot_preta])
+		round_bets.append(["preta", [w], [], pot_preta])
+		pot_preta = 0
+		preta_bettors = []
+		preta_stakes = {}
 	else:
-		for p in preta_bettors:
-			players[p].chips += PRETA_BET
+		for p in preta_stakes:
+			players[p].chips += int(preta_stakes[p])
 		if preta_bettors.size() == 1:
 			_msg("Só %s quis casar a preta: sem preta nesta rodada." % nomes[0])
 		else:
 			_msg("Ninguém casou a preta nesta rodada.")
 		preta_bettors = []
+		preta_stakes = {}
+		pot_preta = 0
 	_sync_perfil()
 	_update_ui()
 	await wait(1.6)
 
 
+## Alguém foi de ALL IN: quem casou pouco decide se paga (cobre o valor) ou corre
+## (perde o que casou e sai da preta).
+func _rodada_allin(allins: Array, tok: int) -> void:
+	var maior := 0
+	var quem := ""
+	for p in allins:
+		if int(preta_stakes[p]) > maior:
+			maior = int(preta_stakes[p])
+			quem = players[p].name
+	_toast("ALL IN! %s" % " e ".join(allins.map(func(x): return players[x].name)), Color(1.0, 0.35, 0.25))
+	_msg("%s foi de ALL IN na preta (%d grãos)! Quem casou paga ou corre." % [quem, maior])
+	for p in allins:
+		_comentar("allin", p)
+	allin_resp = {}
+	var falta: Array = []
+	for p in preta_bettors:
+		if allins.has(p):
+			continue
+		var pagar: int = mini(players[p].chips, maior - int(preta_stakes[p]))
+		if pagar <= 0:
+			allin_resp[p] = true
+			continue
+		falta.append(p)
+		if players[p].bot:
+			allin_resp[p] = randf() < float(BOT_PAGA.get(players[p].name, 0.35))
+		elif p == 0:
+			_mostrar_pergunta_allin(quem, pagar)
+		else:
+			_enviar(p, {"t": "ask_allin", "quem": quem, "v": pagar})
+	await wait(1.4)
+	var t := 0.0
+	while falta.any(func(x): return not allin_resp.has(x)) and t < 20.0:
+		await wait(0.1)
+		if tok != token:
+			return
+		t += 0.1
+	for p in falta:
+		if not allin_resp.has(p):
+			allin_resp[p] = false
+			if p == 0:
+				_pergunta_allin = {}
+				hud.hide_overlay()
+			else:
+				_enviar(p, {"t": "fecha_preta"})
+	for p in falta:
+		var pagar: int = mini(players[p].chips, maior - int(preta_stakes[p]))
+		if allin_resp[p]:
+			players[p].chips -= pagar
+			preta_stakes[p] = int(preta_stakes[p]) + pagar
+			_msg("%s pagou o all in (+%d grãos)." % [players[p].name, pagar])
+		else:
+			preta_bettors.erase(p)
+			_msg("%s correu: perde os %d grãos casados." % [players[p].name, int(preta_stakes[p])])
+		_update_ui()
+		await wait(0.9)
+		if tok != token:
+			return
+
+
+func _mostrar_pergunta_allin(quem: String, pagar: int) -> void:
+	_pergunta_allin = {"quem": quem, "v": pagar}
+	hud.show_overlay("ALL IN na preta!",
+		"[center][b]%s[/b] apostou [b][color=#ff6a4d]todo o milho[/color][/b] na preta!\n\nPra continuar na preta, pague [b][color=#ffd24d]%d grãos[/color][/b] (se não tiver tudo isso, você paga o que tem e só disputa até esse valor).\nSe correr, perde os grãos que já casou e não pode ganhar a preta.[/center]" % [quem, pagar],
+		[["allin_pagar", "PAGAR %d GRÃOS" % pagar, Color(0.7, 0.2, 0.12)], ["allin_correr", "CORRER", Color(0.36, 0.3, 0.26)]], 170.0)
+
+
+## Divide a preta entre quem mostrou (como os potes do pôquer: ninguém ganha de outro
+## mais do que ele mesmo apostou; o que sobra volta pro dono). Devolve quanto cada um recebe.
+func _dividir_preta(winners: Array) -> Dictionary:
+	var paga := {}
+	var niveis: Array = []
+	for p in preta_stakes:
+		if not niveis.has(int(preta_stakes[p])):
+			niveis.append(int(preta_stakes[p]))
+	niveis.sort()
+	var antes := 0
+	for nv in niveis:
+		var camada := 0
+		var donos: Array = []
+		for p in preta_stakes:
+			if int(preta_stakes[p]) >= nv:
+				camada += nv - antes
+				donos.append(p)
+		var ganha: Array = winners.filter(func(w): return int(preta_stakes.get(w, 0)) >= nv)
+		if ganha.is_empty():
+			for p in donos:
+				paga[p] = int(paga.get(p, 0)) + nv - antes  # ninguém pode ganhar essa parte: volta
+		else:
+			for i in ganha.size():
+				paga[ganha[i]] = int(paga.get(ganha[i], 0)) + camada / ganha.size() + (camada % ganha.size() if i == 0 else 0)
+		antes = nv
+	return paga
+
+
 func _mostrar_pergunta_preta() -> void:
 	_pergunta_preta = true
 	hud.show_overlay("Apostar no jogo de preta?",
-		"[center]Quem apostar casa [b][color=#ffd24d]%d grãos de milho[/color][/b].\nQuem mostrar a preta primeiro leva [b]todo o milho casado[/b].\n\nSó quem apostou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou.[/center]" % PRETA_BET,
-		[["preta_sim", "APOSTAR %d GRÃOS" % PRETA_BET, Color(0.16, 0.16, 0.2)], ["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
+		"[center]Quem apostar casa [b][color=#ffd24d]%d grãos de milho[/color][/b].\nQuem mostrar a preta primeiro leva [b]todo o milho casado[/b].\n\nSó quem apostou pode ganhar a preta. Se ninguém fizer, o milho volta pra quem casou.\n[color=#ff8a6a]ALL IN: você casa todo o seu milho; quem casou tem que pagar ou correr.[/color][/center]" % PRETA_BET,
+		[["preta_sim", "APOSTAR %d GRÃOS" % PRETA_BET, Color(0.16, 0.16, 0.2)],
+		["preta_allin", "ALL IN (%d)" % int(players[0].chips), Color(0.7, 0.2, 0.12)],
+		["preta_nao", "NÃO APOSTAR", Color(0.36, 0.3, 0.26)]], 170.0)
 
 
 ## Transparência: mostra o baralho da rodada inteiro, na ordem em que foi sorteado,
@@ -315,8 +450,9 @@ func _mostrar_baralho() -> void:
 func _settle_preta() -> bool:
 	if not preta_open or pot_preta <= 0:
 		return false
-	for p in preta_bettors:
-		players[p].chips += PRETA_BET
+	for p in preta_stakes:
+		players[p].chips += int(preta_stakes[p])
+	preta_stakes = {}
 	pot_preta = 0
 	preta_open = false
 	return true
@@ -1652,13 +1788,21 @@ func _on_action(a: String) -> void:
 			hud.hide_overlay()
 			_sync_perfil()
 			menu.mostrar_loja(true)
-		"preta_sim", "preta_nao":
+		"preta_sim", "preta_nao", "preta_allin":
 			_pergunta_preta = false
 			hud.hide_overlay()
+			var r := {"preta_sim": 1, "preta_nao": 0, "preta_allin": 2}[a] as int
 			if cliente:
-				_pedir("preta", a == "preta_sim")
+				_pedir("preta", r)
 			elif not preta_resp.has(0):
-				preta_resp[0] = a == "preta_sim"
+				preta_resp[0] = r
+		"allin_pagar", "allin_correr":
+			_pergunta_allin = {}
+			hud.hide_overlay()
+			if cliente:
+				_pedir("allin", a == "allin_pagar")
+			elif not allin_resp.has(0):
+				allin_resp[0] = a == "allin_pagar"
 		"chat":
 			_abrir_chat()
 		"chat_fechar":
@@ -2520,12 +2664,22 @@ func _check_deal_bets(tok: int) -> void:
 
 func _award_bet(kind: String, winners: Array, cards: Dictionary, show := true, _tok := -1) -> void:
 	var pot := pot_preta if kind == "preta" else pot_four
-	round_bets.append([kind, winners.duplicate(), cards[winners[0]], pot])
-	var share: int = pot / winners.size()
 	var nomes: Array = []
+	if kind == "preta" and not preta_stakes.is_empty():
+		var paga := _dividir_preta(winners)
+		pot = 0
+		for q in paga:
+			players[q].chips += int(paga[q])
+			if winners.has(q):
+				pot += int(paga[q])
+		preta_stakes = {}
+	else:
+		var share: int = pot / winners.size()
+		for i in winners.size():
+			players[winners[i]].chips += share + (pot % winners.size() if i == 0 else 0)
+	round_bets.append([kind, winners.duplicate(), cards[winners[0]], pot])
 	for i in winners.size():
 		var p: int = winners[i]
-		players[p].chips += share + (pot % winners.size() if i == 0 else 0)
 		nomes.append(players[p].name)
 		if show:
 			_show_cards_on_table(p, cards[p], 0.0, _show_dist(p))
@@ -3700,6 +3854,8 @@ var _pergunta_preta := false  # a pergunta da preta está esperando sua resposta
 func _voltar_pergunta() -> void:
 	if _pergunta_preta:
 		_mostrar_pergunta_preta()
+	elif not _pergunta_allin.is_empty():
+		_mostrar_pergunta_allin(_pergunta_allin.quem, _pergunta_allin.v)
 
 
 func _criar_rede() -> void:
@@ -3935,9 +4091,12 @@ func _on_evento(d: Dictionary) -> void:
 			_deck_to_center(token)
 		"ask_preta":
 			_mostrar_pergunta_preta()
+		"ask_allin":
+			_mostrar_pergunta_allin(str(d.quem), int(d.v))
 		"fecha_preta":
 			_pergunta_preta = false
-			if hud.overlay.visible and hud.overlay_title.text.begins_with("Apostar"):
+			_pergunta_allin = {}
+			if hud.overlay.visible and (hud.overlay_title.text.begins_with("Apostar") or hud.overlay_title.text.begins_with("ALL IN")):
 				hud.hide_overlay()
 		"resumo":
 			_apresentar_resumo(d)
@@ -4118,7 +4277,10 @@ func _on_pedido(p: int, acao: String, arg: Variant) -> void:
 				deal_requested.emit()
 		"preta":
 			if not preta_resp.has(p):
-				preta_resp[p] = bool(arg)
+				preta_resp[p] = clampi(int(arg), 0, 2)
+		"allin":
+			if not allin_resp.has(p):
+				allin_resp[p] = bool(arg)
 		"avancar":
 			if avanco_ok.has(p) and not discard.is_empty() and int(arg) == int(discard[-1]):
 				avanco_press[p] = true
@@ -4185,7 +4347,9 @@ func _on_saiu(c: int) -> void:
 	pl.bot = true
 	_toast("%s saiu: um robô assume" % pl.name, Color(1.0, 0.6, 0.4))
 	if not preta_resp.has(c):
-		preta_resp[c] = false
+		preta_resp[c] = 0
+	if not allin_resp.has(c):
+		allin_resp[c] = false
 	if phase == Phase.DEAL_WAIT and current == c:
 		deal_requested.emit()
 	elif current == c and phase == Phase.H_DRAW:
