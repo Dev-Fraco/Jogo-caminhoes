@@ -74,3 +74,9 @@ um servidor online (recomendado: Supabase — banco + login + tempo real, plano 
 - `src/seed.ts` — dados de demonstração
 - `src/ui/` — telas de cada perfil
 - `tests/` — testes das regras e do fluxo completo de uma corrida
+
+## Gerar APK
+- **Pelo GitHub (sem instalar nada):** todo envio para o GitHub que mexe em `rap10-delivery/` gera o APK sozinho
+  (aba *Actions* → *Rap10 Delivery (APK)*). O arquivo `Rap10-Delivery.apk` aparece em *Releases*.
+- **No PC:** `npm run sync:android` e abra a pasta `android/` no Android Studio.
+- O APK é de teste (debug). Para a Play Store é preciso gerar um AAB assinado com a sua chave.

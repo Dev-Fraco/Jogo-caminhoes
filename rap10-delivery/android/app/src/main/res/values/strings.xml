@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rap10 Delivery</string>
+    <string name="title_activity_main">Rap10 Delivery</string>
+    <string name="package_name">com.rap10.delivery</string>
+    <string name="custom_url_scheme">com.rap10.delivery</string>
+</resources>

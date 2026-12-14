@@ -1,0 +1,52 @@
+name: Rap10 Delivery (APK)
+
+on:
+  workflow_dispatch: # botão "Run workflow" na aba Actions
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'rap10-delivery/**'
+      - '.github/workflows/rap10-apk.yml'
+
+permissions:
+  contents: write # publicar a Release com o APK
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rap10-delivery
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rap10-delivery/package-lock.json
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Aceitar licenças do Android SDK
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses > /dev/null || true; fi
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: APK (debug, para instalar direto no celular)
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rap10-delivery-apk
+          path: rap10-delivery/android/app/build/outputs/apk/debug/*.apk
+      - name: Publicar APK numa Release do GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Rap10-Delivery.apk
+          TAG="rap10-build-${{ github.run_number }}"
+          gh release create "$TAG" Rap10-Delivery.apk \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Rap10 Delivery — build ${{ github.run_number }}" \
+            --notes "APK de teste do Rap10 Delivery (debug) para instalar no celular. Commit ${{ github.sha }}."
