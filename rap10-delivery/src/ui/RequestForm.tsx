@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CollectMethod, DB, DeliveryRequest, Platform, Stop } from '../types';
-import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, deliveryPrice, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
+import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, deliveryPrice, knownAddresses, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
 import { createRequest, uid } from '../store';
 import { Field } from './common';
 
@@ -24,14 +24,24 @@ const blank = (platform: Platform = 'outro'): StopDraft => ({
   id: uid(), platform, orderCode: '', address: '', neighborhoodId: '', reference: '', customerName: '', customerPhone: '', fee: '', collect: 'nada', collectAmount: '', changeFor: '',
 });
 
+/** Copia uma parada antiga (botão "Chamar de novo"). Valor volta para a tabela. */
+const fromStop = (s: Stop): StopDraft => ({
+  ...blank(s.platform),
+  address: s.address,
+  neighborhoodId: s.neighborhoodId ?? '',
+  reference: s.reference,
+  customerName: s.customerName,
+  customerPhone: s.customerPhone,
+});
+
 /**
  * Chamar um entregador: endereço(s) de entrega e valor.
  * `staff` = dono/ADM: podem mudar o valor da entrega e o pagamento do entregador.
  * O restaurante só escolhe o bairro; o valor vem da tabela do Rap10.
  */
-export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: { db: DB; restaurantId?: string; staff?: boolean; onDone: (r: DeliveryRequest) => void }) {
+export function RequestForm({ db, restaurantId: fixed, staff = false, template, onDone }: { db: DB; restaurantId?: string; staff?: boolean; template?: Stop[]; onDone: (r: DeliveryRequest) => void }) {
   const [restaurantId, setRestaurantId] = useState(fixed ?? '');
-  const [stops, setStops] = useState<StopDraft[]>([blank()]);
+  const [stops, setStops] = useState<StopDraft[]>(() => (template?.length ? template.map(fromStop) : [blank()]));
   const [readyInMin, setReady] = useState(0);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -40,6 +50,13 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
 
   const origin = db.restaurants.find((r) => r.id === restaurantId)?.neighborhoodId;
   const tableFee = (s: StopDraft) => deliveryPrice(db, origin, s.neighborhoodId || undefined);
+  const known = restaurantId ? knownAddresses(db, restaurantId) : [];
+  /** Endereço já usado antes: completa bairro, referência e cliente. */
+  const setAddress = (i: number, address: string) => {
+    const k = known.find((x) => x.address.toLowerCase() === address.trim().toLowerCase());
+    const cur = stops[i];
+    set(i, k ? { address, neighborhoodId: k.neighborhoodId ?? cur.neighborhoodId, reference: cur.reference || k.reference, customerName: cur.customerName || k.customerName, customerPhone: cur.customerPhone || k.customerPhone } : { address });
+  };
   const set = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const parsed: Stop[] = stops.map((s) => ({
     id: s.id,
@@ -76,6 +93,8 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
 
   return (
     <div className="builder">
+      <datalist id="known-addresses">{known.map((k) => <option key={k.id} value={k.address} />)}</datalist>
+      {!db.settings.acceptingRequests && <p className="note bad">{db.settings.closedMessage || 'Chamadas pausadas pelo Rap10.'}</p>}
       {!fixed && (
         <Field label="Restaurante">
           <select value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)}>
@@ -91,7 +110,9 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
             <h4>{stops.length > 1 ? `Entrega ${i + 1}` : 'Para onde vai?'}</h4>
             {stops.length > 1 && <button className="ghost" onClick={() => setStops(stops.filter((_, k) => k !== i))}>remover</button>}
           </div>
-          <Field label="Endereço de entrega (rua, número)"><input value={s.address} onChange={(e) => set(i, { address: e.target.value })} /></Field>
+          <Field label="Endereço de entrega (rua, número)" hint={known.length ? 'Endereços já usados aparecem como sugestão' : undefined}>
+            <input list="known-addresses" value={s.address} onChange={(e) => setAddress(i, e.target.value)} />
+          </Field>
           <div className="grid2">
             <Field label="Bairro">
               <select

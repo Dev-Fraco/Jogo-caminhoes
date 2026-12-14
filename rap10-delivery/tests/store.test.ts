@@ -64,3 +64,80 @@ describe('fluxo de uma corrida', () => {
     expect(r.courierPay).toBe(450);
   });
 });
+
+import { addSettlement, changeOwnPin, markArrived, markReady, purgeOld, rateRequest, reportProblem, returnStop } from '../src/store';
+import { balances, courierRating, hasProblem, knownAddresses, noticesFor } from '../src/logic';
+
+describe('novas opções', () => {
+  it('pronto, chegou, ocorrência, devolução e avaliação', () => {
+    resetDemo();
+    const r = createRequest({ restaurantId: 'r1', stops: [stop('a', 500), stop('b', 700)], readyInMin: 15, notes: '', courierPay: 900 });
+    markReady(r.id);
+    expect(getDB().requests[0].readyAt).toBeTruthy();
+    takeRequest(r.id, 'c1');
+    markArrived(r.id);
+    expect(getDB().requests[0].arrivedAt).toBeTruthy();
+    setStatus(r.id, 'coletada', 'entregador');
+    deliverStop(r.id, 'a');
+    reportProblem(r.id, 'b', 'cliente_ausente', 'ninguém atende');
+    expect(hasProblem(getDB().requests[0])).toBe(true);
+    expect(setStatus(r.id, 'entregue', 'entregador')).toBe(false); // falta a parada b
+    returnStop(r.id, 'b');
+    expect(getDB().requests[0].status).toBe('entregue');
+    expect(hasProblem(getDB().requests[0])).toBe(false);
+    rateRequest(r.id, 4, 'rápido');
+    expect(courierRating(getDB(), 'c1')).toEqual({ avg: 4, count: 1 });
+    expect(knownAddresses(getDB(), 'r1').map((s) => s.address)).toEqual(['Rua a', 'Rua b']);
+  });
+
+  it('limite de corridas e distribuição só pelo dono', () => {
+    resetDemo();
+    saveSettings({ ...getDB().settings, maxActivePerCourier: 1 });
+    const a = createRequest({ restaurantId: 'r1', stops: [stop('a', 500)], readyInMin: 0, notes: '' });
+    const b = createRequest({ restaurantId: 'r1', stops: [stop('b', 500)], readyInMin: 0, notes: '' });
+    expect(takeRequest(a.id, 'c1')).toBe(true);
+    expect(takeRequest(b.id, 'c1')).toBe(false); // limite 1
+    saveSettings({ ...getDB().settings, maxActivePerCourier: 0, dispatchMode: 'dono' });
+    expect(takeRequest(b.id, 'c1')).toBe(false); // só o dono distribui
+    assignCourier(b.id, 'c1');
+    expect(getDB().requests.find((x) => x.id === b.id)!.courierId).toBe('c1');
+  });
+
+  it('financeiro: saldos descontam os acertos', () => {
+    resetDemo();
+    const r = createRequest({ restaurantId: 'r1', stops: [stop('a', 1000)], readyInMin: 0, notes: '', courierPay: 800 });
+    assignCourier(r.id, 'c1');
+    setStatus(r.id, 'coletada', 'dono');
+    setStatus(r.id, 'entregue', 'dono');
+    addSettlement({ kind: 'recebimento_restaurante', partyId: 'r1', amount: 400, note: '' });
+    addSettlement({ kind: 'pagamento_entregador', partyId: 'c1', amount: 800, note: 'pix' });
+    const b = balances(getDB());
+    expect(b.restaurants.find((x) => x.id === 'r1')).toMatchObject({ owed: 1000, received: 400, balance: 600 });
+    expect(b.couriers.find((x) => x.id === 'c1')).toMatchObject({ earned: 800, paid: 800, balance: 0 });
+  });
+
+  it('avisos por público, manutenção, senha própria e limpeza', () => {
+    resetDemo();
+    const db = getDB();
+    const notices = [
+      { id: '1', text: 'todos', audience: 'todos' as const, active: true, at: 0 },
+      { id: '2', text: 'rest', audience: 'restaurantes' as const, active: true, at: 0 },
+      { id: '3', text: 'off', audience: 'entregadores' as const, active: false, at: 0 },
+    ];
+    expect(noticesFor(notices, 'restaurante').map((n) => n.id)).toEqual(['1', '2']);
+    expect(noticesFor(notices, 'entregador').map((n) => n.id)).toEqual(['1']);
+
+    saveSettings({ ...db.settings, maintenance: true, maintenanceMessage: 'Volta já' });
+    expect(login('dono', '1234')).toBe('Volta já');
+    expect(typeof login('adm', '1234')).toBe('object');
+    saveSettings({ ...getDB().settings, maintenance: false });
+
+    expect(changeOwnPin('u2', '0000', '5678')).toBe('Senha atual incorreta');
+    expect(changeOwnPin('u2', '1234', '5678')).toBeNull();
+    expect(typeof login('dono', '5678')).toBe('object');
+
+    const old = createRequest({ restaurantId: 'r1', stops: [stop('a', 500)], readyInMin: 0, notes: '' });
+    setStatus(old.id, 'cancelada', 'dono');
+    expect(purgeOld(30)).toBe(0); // é de hoje
+  });
+});

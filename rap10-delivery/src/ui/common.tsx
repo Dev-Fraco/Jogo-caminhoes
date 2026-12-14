@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { DB, DeliveryRequest, RequestStatus } from '../types';
-import { COLLECT_LABEL, PLATFORM_LABEL, STATUS_LABEL, dateTime, formatPhone, gmapsNavLink, minutesSince, money, time, toCollect, waLink, wazeLink } from '../logic';
+import { Capacitor } from '@capacitor/core';
+import type { DB, DeliveryRequest, Notice, RequestStatus } from '../types';
+import { COLLECT_LABEL, PLATFORM_LABEL, PROBLEM_LABEL, STATUS_LABEL, dateTime, formatPhone, gmapsNavLink, minutesSince, money, time, toCollect, waLink, wazeLink } from '../logic';
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string, number?][]; value: T; onChange: (t: T) => void }) {
   return (
@@ -109,7 +110,8 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
   const rest = db.restaurants.find((x) => x.id === r.restaurantId);
   const c = db.couriers.find((x) => x.id === r.courierId);
   const mins = minutesSince(r.createdAt);
-  const late = r.status === 'aguardando' && mins >= 5;
+  const late = r.status === 'aguardando' && mins >= db.settings.lateMinutes;
+  const readyLabel = r.readyAt ? `✅ pronto às ${time(r.readyAt)}` : r.readyInMin ? `pronto às ~${time(r.createdAt + r.readyInMin * 60000)}` : 'pronto p/ retirar';
   const collect = toCollect(r.stops);
   return (
     <article className={`order ${late ? 'late' : ''}`}>
@@ -117,7 +119,7 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
         <div>
           <b>#{r.number}</b> {showRestaurant && <span>· {rest?.name ?? '?'}</span>}
           <div className="muted small">
-            {time(r.createdAt)} · há {mins} min · {r.readyInMin ? `pronto em ${r.readyInMin} min` : 'pronto p/ retirar'}
+            {time(r.createdAt)} · há {mins} min · {readyLabel}
           </div>
         </div>
         <div className="right">
@@ -126,6 +128,7 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
         </div>
       </header>
       {showRestaurant && <div className="small muted">🏪 Retirar: {rest?.address}</div>}
+      {r.arrivedAt && r.status === 'aceita' && <div className="small ok">🛵 Entregador chegou no restaurante às {time(r.arrivedAt)}</div>}
       <ol className="stops">
         {r.stops.map((s) => {
           const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
@@ -150,7 +153,16 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
               ) : (
                 <div className="small ok">✓ Já pago</div>
               )}
-              {s.deliveredAt ? <div className="small ok">Entregue às {time(s.deliveredAt)}</div> : stopAction?.(s.id)}
+              {s.problem && !s.deliveredAt && (
+                <div className="note bad">⚠️ {PROBLEM_LABEL[s.problem.reason]}{s.problem.note && ` — ${s.problem.note}`} ({time(s.problem.at)})</div>
+              )}
+              {s.deliveredAt ? (
+                <div className="small ok">Entregue às {time(s.deliveredAt)}</div>
+              ) : s.returnedAt ? (
+                <div className="small error">↩ Devolvido ao restaurante às {time(s.returnedAt)}</div>
+              ) : (
+                stopAction?.(s.id)
+              )}
             </li>
           );
         })}
@@ -161,6 +173,7 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
       </div>
       {r.notes && <div className="note">Obs: {r.notes}</div>}
       {r.cancelReason && <div className="note bad">Cancelada: {r.cancelReason}</div>}
+      {r.rating && <div className="small">Avaliação: <Stars value={r.rating.stars} />{r.rating.comment && <span className="muted"> — {r.rating.comment}</span>}</div>}
       {open && (
         <div className="small muted details">
           {r.history.map((h, k) => (
@@ -194,11 +207,50 @@ export function NavButtons({ full }: { full: string }) {
   );
 }
 
-export function download(filename: string, content: string, type = 'text/plain') {
+/**
+ * Salvar um arquivo (backup, planilha). No navegador baixa; no app Android abre o "Compartilhar"
+ * (WhatsApp, Drive, e-mail…), porque o app não tem a barra de downloads do navegador.
+ */
+export async function download(filename: string, content: string, type = 'text/plain') {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+      const { Share } = await import('@capacitor/share');
+      const res = await Filesystem.writeFile({ path: filename, data: content, directory: Directory.Cache, encoding: Encoding.UTF8 });
+      await Share.share({ title: filename, url: res.uri, dialogTitle: 'Salvar ou enviar arquivo' });
+    } catch (e) {
+      if (!String(e).includes('cancel')) alert('Não foi possível salvar o arquivo: ' + e);
+    }
+    return;
+  }
   const blob = new Blob([content], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function Stars({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
+  return (
+    <span className="stars">
+      {[1, 2, 3, 4, 5].map((i) =>
+        onChange ? (
+          <button key={i} type="button" className={i <= value ? 'on' : ''} onClick={() => onChange(i)} aria-label={`${i} estrelas`}>★</button>
+        ) : (
+          <i key={i} className={i <= Math.round(value) ? 'on' : ''}>★</i>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Avisos do Rap10 no topo do app. */
+export function NoticeBanner({ notices }: { notices: Notice[] }) {
+  if (!notices.length) return null;
+  return (
+    <div className="notices">
+      {notices.map((n) => <div key={n.id} className="notice">📢 {n.text}</div>)}
+    </div>
+  );
 }

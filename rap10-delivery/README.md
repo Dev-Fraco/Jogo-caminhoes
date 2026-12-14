@@ -1,4 +1,4 @@
-# Rap10 Delivery (versão 0.4 — protótipo)
+# Rap10 Delivery (versão 0.5 — protótipo)
 
 Central de entregadores do Rap10. Os restaurantes continuam recebendo os pedidos nas plataformas (iFood, 99Food,
 aiqfome, WhatsApp…) e usam o app só para **chamar um entregador**: informam o endereço de entrega (uma ou várias
@@ -33,19 +33,41 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 4. **Dono** acompanha tudo ao vivo, pode escolher/trocar o entregador, cancelar e mandar a corrida pelo WhatsApp.
 
 ## O que cada perfil faz
-**ADM (desenvolvedor)** — tudo do dono, mais: usuários (criar, bloquear, trocar senha/perfil), *Entrar como* qualquer
-usuário para dar suporte, registro de ações, backup/restauração, apagar corridas, resetar demonstração.
+**ADM (desenvolvedor)** — tudo do dono, mais:
+- usuários: criar, bloquear, trocar senha/perfil, buscar; *Entrar como* qualquer usuário para dar suporte;
+- registro de ações com filtro por usuário e exportação;
+- **modo manutenção** (só o ADM entra, com mensagem personalizada);
+- backup/restauração, limpar corridas antigas (mais de N dias), apagar corridas, resetar demonstração.
 
-**Dono do Rap10** — painel ao vivo; chamar entregador por um restaurante; lista de corridas com filtros e planilha;
-cadastro de restaurantes e entregadores com **usuário e senha criados pelo dono** (senha gerada na hora e enviada
-pelo WhatsApp), tabela de preços por bairro e valor mínimo;
-relatórios por período; alterar valores de qualquer corrida; configurações (forma de pagamento do entregador,
-para onde vai o valor cobrado dos clientes, pausar chamadas, cidade do mapa).
+**Dono do Rap10**
+- *Ao vivo*: corridas em andamento com filtros (sem entregador / com problema), alertas de ocorrência e de atraso,
+  entregadores online com quantas corridas cada um tem, pausar/retomar chamadas com um toque.
+- Chamar entregador por um restaurante; escolher/trocar o entregador; *Alterar valores*; cancelar; enviar a corrida pelo WhatsApp.
+- *Corridas*: busca e filtros por status, restaurante e entregador; exportar planilha.
+- *Restaurantes* e *Entregadores*: cadastro com usuário e senha criados pelo dono; entregadores ordenáveis por
+  online, avaliação e entregas no mês.
+- *Bairros e preços*: tabela por bairro do restaurante e valor mínimo.
+- *Financeiro*: quanto cada restaurante deve e quanto pagar a cada entregador; lançar "Recebi"/"Paguei";
+  cobrar/avisar pelo WhatsApp; histórico de lançamentos.
+- *Relatórios* por período. *Avisos*: mensagem no topo do app de restaurantes e/ou entregadores.
+- *Configurações*: forma de pagamento do entregador, destino do valor cobrado, **quem escolhe o entregador**
+  (todos veem a chamada ou só o dono distribui), **limite de corridas ao mesmo tempo**, minutos para alerta de
+  atraso, mensagem de "fechado", trocar a própria senha.
 
-**Restaurante** — chamar entregador, acompanhar corridas em andamento (com nome e WhatsApp do entregador),
-cancelar antes da coleta, histórico das corridas. Não altera valores, dados nem senha.
+**Restaurante**
+- Chamar entregador (endereços já usados aparecem como sugestão e completam bairro e cliente).
+- Botão **Pedido pronto**; vê quando o entregador aceitou e **chegou**; aviso sonoro; ocorrências na hora.
+- Histórico com busca e filtro, **Chamar de novo** (repete os endereços) e **avaliar o entregador** (1 a 5 estrelas).
+- *Minha conta*: saldo com o Rap10 e acertos feitos. Não altera valores, dados nem senha.
 
-**Entregador** — online/offline, chamadas disponíveis, minhas corridas, ganhos e dinheiro em mãos.
+**Entregador**
+- Online/offline; chamadas disponíveis (respeitando o limite de corridas); avisos do Rap10.
+- **Cheguei no restaurante**, *Peguei os pedidos*, Maps/Waze em cada endereço, rota completa.
+- **Problema na entrega** (cliente ausente, endereço errado, recusou, pagamento, pedido danificado, acidente…),
+  avisar restaurante/Rap10 pelo WhatsApp, **Devolvi ao restaurante**.
+- *Ganhos*: por período, dinheiro em mãos, saldo a receber do Rap10, pagamentos recebidos e a própria avaliação.
+
+**No app Android**, "baixar backup/planilha" abre o *Compartilhar* do celular (WhatsApp, Drive, e-mail…).
 
 ## Valores (só o dono do Rap10 e o ADM mexem)
 - **Preço da entrega por bairro** (aba *Bairros e preços*): já vem com os bairros e distritos de Quixadá.

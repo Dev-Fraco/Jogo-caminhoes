@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { Courier, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings, Stop, User } from './types';
-import { canEditValues, canTransition, courierPayFor, sumFees } from './logic';
+import type { Audience, Courier, DB, DeliveryRequest, Neighborhood, ProblemReason, RequestStatus, Restaurant, Role, Settings, Settlement, Stop, User } from './types';
+import { activeOf, canEditValues, canTransition, courierPayFor, stopDone, sumFees } from './logic';
 import { quixadaNeighborhoods, seedDB } from './seed';
 
 /**
@@ -40,6 +40,14 @@ function migrate(d: DB): DB {
   s.collectedGoesTo ??= 'a_definir';
   s.minFee ??= 0;
   d.prices ??= {};
+  d.settlements ??= [];
+  d.notices ??= [];
+  s.closedMessage ??= 'O Rap10 está fechado no momento. Voltamos em breve!';
+  s.dispatchMode ??= 'todos';
+  s.maxActivePerCourier ??= 0;
+  s.lateMinutes ??= 5;
+  s.maintenance ??= false;
+  s.maintenanceMessage ??= 'App em manutenção. Volte em alguns minutos.';
   // Dados de demonstração antigos (bairros genéricos) → bairros de Quixadá
   if (d.neighborhoods.some((n) => n.name === 'Jardim América')) {
     d.neighborhoods = quixadaNeighborhoods();
@@ -124,6 +132,7 @@ export function login(loginName: string, pin: string): User | string {
   const u = db.users.find((x) => x.login === loginName.trim().toLowerCase());
   if (!u || u.pin !== pin.trim()) return 'Usuário ou senha incorretos';
   if (!u.active) return 'Este acesso está desativado. Fale com o Rap10.';
+  if (db.settings.maintenance && u.role !== 'adm') return db.settings.maintenanceMessage || 'App em manutenção.';
   return u;
 }
 
@@ -184,6 +193,8 @@ export function setStatus(id: string, to: RequestStatus, role: Role, reason?: st
 export function takeRequest(id: string, courierId: string): boolean {
   const r = db.requests.find((x) => x.id === id);
   if (!r || r.status !== 'aguardando' || r.courierId) return false;
+  if (db.settings.dispatchMode === 'dono') return false; // só o dono distribui
+  if (db.settings.maxActivePerCourier && activeOf(db, courierId) >= db.settings.maxActivePerCourier) return false;
   const c = db.couriers.find((x) => x.id === courierId);
   update((d) => {
     const x = find(d, id);
@@ -226,6 +237,58 @@ export function editValues(id: string, role: Role, stopFees: Record<string, numb
   return true;
 }
 
+/** Restaurante avisa que o pedido ficou pronto. */
+export function markReady(id: string) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.readyAt || !['aguardando', 'aceita'].includes(r.status)) return;
+  update((d) => {
+    find(d, id).readyAt = Date.now();
+  }, `Corrida #${r.number}: pedido pronto`);
+}
+
+/** Entregador avisa que chegou no restaurante. */
+export function markArrived(id: string) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.arrivedAt || r.status !== 'aceita') return;
+  update((d) => {
+    find(d, id).arrivedAt = Date.now();
+  }, `Corrida #${r.number}: entregador chegou no restaurante`);
+}
+
+/** Entregador informa uma ocorrência numa parada (ou limpa com reason undefined). */
+export function reportProblem(id: string, stopId: string, reason: ProblemReason | undefined, note = '') {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r) return;
+  update((d) => {
+    const s = find(d, id).stops.find((y) => y.id === stopId);
+    if (s) s.problem = reason ? { reason, note, at: Date.now() } : undefined;
+  }, `Corrida #${r.number}: ${reason ? `ocorrência (${reason}${note ? `: ${note}` : ''})` : 'ocorrência resolvida'}`);
+}
+
+/** Entregador devolveu o pedido de uma parada ao restaurante. */
+export function returnStop(id: string, stopId: string) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'coletada') return;
+  update((d) => {
+    const x = find(d, id);
+    const s = x.stops.find((y) => y.id === stopId);
+    if (s && !stopDone(s)) s.returnedAt = Date.now();
+    if (x.stops.every(stopDone)) {
+      x.status = 'entregue';
+      x.history.push({ status: 'entregue', at: Date.now(), by: actorId, note: 'com devolução' });
+    }
+  }, `Corrida #${r.number}: pedido devolvido ao restaurante`);
+}
+
+/** Restaurante avalia o entregador de uma corrida concluída. */
+export function rateRequest(id: string, stars: number, comment: string) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'entregue') return;
+  update((d) => {
+    find(d, id).rating = { stars: Math.min(5, Math.max(1, stars)), comment, at: Date.now() };
+  }, `Corrida #${r.number}: avaliação ${stars}★`);
+}
+
 /** Entregador marca uma parada como entregue; na última a corrida termina. */
 export function deliverStop(id: string, stopId: string): boolean {
   const r = db.requests.find((x) => x.id === id);
@@ -234,7 +297,7 @@ export function deliverStop(id: string, stopId: string): boolean {
     const x = find(d, id);
     const s = x.stops.find((y) => y.id === stopId);
     if (s && !s.deliveredAt) s.deliveredAt = Date.now();
-    if (x.stops.every((y) => y.deliveredAt)) {
+    if (x.stops.every(stopDone)) {
       x.status = 'entregue';
       x.history.push({ status: 'entregue', at: Date.now(), by: actorId });
     }
@@ -325,6 +388,47 @@ export function deleteUser(id: string) {
   }, `Usuário removido: ${u?.login}`);
 }
 
+// ---------- Financeiro e avisos (dono) ----------
+
+export function addSettlement(x: Omit<Settlement, 'id' | 'at' | 'by'>) {
+  update((d) => {
+    d.settlements.unshift({ ...x, id: uid(), at: Date.now(), by: actorId });
+  }, `${x.kind === 'pagamento_entregador' ? 'Pagamento a entregador' : 'Recebimento de restaurante'}: ${(x.amount / 100).toFixed(2)}`);
+}
+export function deleteSettlement(id: string) {
+  update((d) => {
+    d.settlements = d.settlements.filter((x) => x.id !== id);
+  }, 'Lançamento financeiro apagado');
+}
+
+export function addNotice(text: string, audience: Audience) {
+  update((d) => {
+    d.notices.unshift({ id: uid(), text, audience, active: true, at: Date.now() });
+  }, `Aviso publicado (${audience})`);
+}
+export function setNoticeActive(id: string, active: boolean) {
+  update((d) => {
+    const n = d.notices.find((x) => x.id === id);
+    if (n) n.active = active;
+  });
+}
+export function deleteNotice(id: string) {
+  update((d) => {
+    d.notices = d.notices.filter((x) => x.id !== id);
+  }, 'Aviso apagado');
+}
+
+/** Troca a própria senha (dono/ADM). */
+export function changeOwnPin(userId: string, oldPin: string, newPin: string): string | null {
+  const u = db.users.find((x) => x.id === userId);
+  if (!u || u.pin !== oldPin) return 'Senha atual incorreta';
+  if (newPin.length < 4) return 'A nova senha precisa ter pelo menos 4 números';
+  update((d) => {
+    d.users.find((x) => x.id === userId)!.pin = newPin;
+  }, `${u.login} trocou a própria senha`);
+  return null;
+}
+
 // ---------- Dados (ADM) ----------
 
 export const exportJSON = () => JSON.stringify(db, null, 2);
@@ -342,6 +446,16 @@ export function importJSON(text: string): string | null {
 
 export function resetDemo() {
   update((d) => Object.assign(d, seedDB()), 'Dados resetados para a demonstração');
+}
+
+/** Apaga corridas encerradas com mais de `days` dias. Retorna quantas. */
+export function purgeOld(days: number): number {
+  const limit = Date.now() - days * 24 * 60 * 60 * 1000;
+  const n = db.requests.filter((r) => (r.status === 'entregue' || r.status === 'cancelada') && r.createdAt < limit).length;
+  update((d) => {
+    d.requests = d.requests.filter((r) => !((r.status === 'entregue' || r.status === 'cancelada') && r.createdAt < limit));
+  }, `${n} corrida(s) com mais de ${days} dias apagadas`);
+  return n;
 }
 
 export function clearRequests() {

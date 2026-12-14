@@ -1,4 +1,4 @@
-import type { CollectedDestination, CollectMethod, CourierPayMode, DB, DeliveryRequest, Platform, RequestStatus, Role, Settings, Stop, Vehicle } from './types';
+import type { Audience, CollectedDestination, CollectMethod, CourierPayMode, DB, DeliveryRequest, Notice, Platform, ProblemReason, RequestStatus, Role, Settings, Stop, Vehicle } from './types';
 
 // ---------- Formatação ----------
 
@@ -72,6 +72,75 @@ export const COLLECT_LABEL: Record<CollectMethod, string> = { nada: 'Já está p
 export const ROLE_LABEL: Record<Role, string> = { adm: 'ADM (desenvolvedor)', dono: 'Dono Rap10', restaurante: 'Restaurante', entregador: 'Entregador' };
 export const VEHICLE_LABEL: Record<Vehicle, string> = { moto: 'Moto', bike: 'Bicicleta', carro: 'Carro' };
 export const READY_OPTIONS: [number, string][] = [[0, 'Já está pronto'], [5, 'Em 5 min'], [10, 'Em 10 min'], [15, 'Em 15 min'], [20, 'Em 20 min'], [30, 'Em 30 min']];
+
+export const PROBLEM_LABEL: Record<ProblemReason, string> = {
+  cliente_ausente: 'Cliente não atende / ausente',
+  endereco_errado: 'Endereço errado ou não encontrado',
+  cliente_recusou: 'Cliente recusou o pedido',
+  pagamento: 'Problema com o pagamento',
+  pedido_danificado: 'Pedido danificado',
+  acidente: 'Acidente / problema na moto',
+  outro: 'Outro',
+};
+export const AUDIENCE_LABEL: Record<Audience, string> = { todos: 'Todos', restaurantes: 'Restaurantes', entregadores: 'Entregadores' };
+
+/** Parada encerrada: entregue ou devolvida ao restaurante. */
+export const stopDone = (s: Stop) => !!(s.deliveredAt || s.returnedAt);
+export const hasProblem = (r: DeliveryRequest) => r.stops.some((s) => s.problem && !stopDone(s));
+
+/** Avisos ativos para um perfil. */
+export function noticesFor(notices: Notice[], role: Role): Notice[] {
+  if (role === 'adm' || role === 'dono') return [];
+  const aud: Audience = role === 'restaurante' ? 'restaurantes' : 'entregadores';
+  return notices.filter((n) => n.active && (n.audience === 'todos' || n.audience === aud));
+}
+
+/** Média das avaliações de um entregador (0 se nenhuma). */
+export function courierRating(db: DB, courierId: string): { avg: number; count: number } {
+  const rs = db.requests.filter((r) => r.courierId === courierId && r.rating);
+  if (!rs.length) return { avg: 0, count: 0 };
+  return { avg: rs.reduce((s, r) => s + r.rating!.stars, 0) / rs.length, count: rs.length };
+}
+
+/** Corridas em andamento de um entregador. */
+export const activeOf = (db: DB, courierId: string) => db.requests.filter((r) => r.courierId === courierId && isActive(r)).length;
+
+/** Endereços já usados por um restaurante (mais recentes primeiro), para preencher rápido. */
+export function knownAddresses(db: DB, restaurantId: string): Stop[] {
+  const seen = new Set<string>();
+  const out: Stop[] = [];
+  for (const r of db.requests) {
+    if (r.restaurantId !== restaurantId) continue;
+    for (const s of r.stops) {
+      const k = s.address.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(s); }
+    }
+  }
+  return out.slice(0, 200);
+}
+
+// ---------- Financeiro (acertos) ----------
+
+/** Quanto cada um deve/tem a receber desde sempre, descontando os lançamentos já feitos. */
+export function balances(db: DB) {
+  const done = db.requests.filter((r) => r.status === 'entregue');
+  const paid = (kind: string, id: string) => db.settlements.filter((x) => x.kind === kind && x.partyId === id).reduce((s, x) => s + x.amount, 0);
+  const viaRap10 = db.settings.collectedGoesTo === 'rap10';
+  return {
+    restaurants: db.restaurants.map((x) => {
+      const rs = done.filter((r) => r.restaurantId === x.id);
+      const owed = rs.reduce((s, r) => s + r.fee - (viaRap10 ? toCollect(r.stops) : 0), 0);
+      const received = paid('recebimento_restaurante', x.id);
+      return { id: x.id, name: x.name, phone: x.phone, owed, received, balance: owed - received };
+    }),
+    couriers: db.couriers.map((c) => {
+      const rs = done.filter((r) => r.courierId === c.id);
+      const earned = rs.reduce((s, r) => s + r.courierPay, 0);
+      const paidOut = paid('pagamento_entregador', c.id);
+      return { id: c.id, name: c.name, phone: c.phone, earned, paid: paidOut, balance: earned - paidOut };
+    }),
+  };
+}
 
 export const ACTIVE: RequestStatus[] = ['aguardando', 'aceita', 'coletada'];
 export const isActive = (r: DeliveryRequest) => ACTIVE.includes(r.status);
@@ -164,7 +233,7 @@ export function canTransition(r: DeliveryRequest, to: RequestStatus, role: Role)
       (from === 'aguardando' && to === 'aceita') ||
       (from === 'aceita' && to === 'aguardando') || // desistir
       (from === 'aceita' && to === 'coletada') ||
-      (from === 'coletada' && to === 'entregue' && r.stops.every((s) => s.deliveredAt))
+      (from === 'coletada' && to === 'entregue' && r.stops.every(stopDone))
     );
   }
   return false;

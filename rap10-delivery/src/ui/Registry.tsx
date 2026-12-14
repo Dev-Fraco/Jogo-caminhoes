@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Courier, DB, Neighborhood, Restaurant } from '../types';
-import { VEHICLE_LABEL, buildReport, centsToInput, deliveryPrice, formatPhone, isActive, money, parseMoney, periodRange, priceKey } from '../logic';
+import { VEHICLE_LABEL, buildReport, courierRating, centsToInput, deliveryPrice, formatPhone, isActive, money, parseMoney, periodRange, priceKey } from '../logic';
 import { deleteNeighborhood, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setPrices, uid } from '../store';
 import { slug } from '../seed';
-import { Empty, Field, Modal, Toggle, WhatsButton } from './common';
+import { Empty, Field, Modal, Stars, Toggle, WhatsButton } from './common';
 
 /** Cadastros do dono: restaurantes, entregadores (com login e senha) e tabela de preços por bairro. */
 
@@ -134,11 +134,28 @@ export function Couriers({ db }: { db: DB }) {
   const [cred, setCred] = useState<Credentials | null>(null);
   const blank = (): Courier => ({ id: uid(), name: '', phone: '', vehicle: 'moto', plate: '', online: false, active: true, createdAt: Date.now() });
   const today = periodRange('hoje');
+  const [order, setOrder] = useState<'nome' | 'online' | 'nota' | 'entregas'>('online');
+  const month = periodRange('30d');
+  const deliveries30 = (id: string) => buildReport(db, ...month, (r) => r.courierId === id).stops;
+  const list = [...db.couriers].sort((a, b) =>
+    order === 'nome' ? a.name.localeCompare(b.name)
+    : order === 'online' ? Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)
+    : order === 'nota' ? courierRating(db, b.id).avg - courierRating(db, a.id).avg
+    : deliveries30(b.id) - deliveries30(a.id));
   return (
     <div>
-      <button className="primary" onClick={() => setEdit(blank())}>+ Cadastrar entregador</button>
+      <div className="row wrap">
+        <button className="primary" onClick={() => setEdit(blank())}>+ Cadastrar entregador</button>
+        <select value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
+          <option value="online">Online primeiro</option>
+          <option value="nota">Melhor avaliados</option>
+          <option value="entregas">Mais entregas (30 dias)</option>
+          <option value="nome">Nome</option>
+        </select>
+      </div>
       {!db.couriers.length && <Empty>Nenhum entregador cadastrado.</Empty>}
-      {db.couriers.map((c) => {
+      {list.map((c) => {
+        const rt = courierRating(db, c.id);
         const rep = buildReport(db, ...today, (r) => r.courierId === c.id);
         const busy = db.requests.filter((r) => r.courierId === c.id && isActive(r)).length;
         const login = db.users.find((u) => u.courierId === c.id);
@@ -146,6 +163,7 @@ export function Couriers({ db }: { db: DB }) {
           <section className={`card ${c.active ? '' : 'off'}`} key={c.id}>
             <h4>{c.name} <span className={`badge ${c.online ? 'st-entregue' : 'st-cancelada'}`}>{c.online ? 'Online' : 'Offline'}</span></h4>
             <div className="muted small">{VEHICLE_LABEL[c.vehicle]} {c.plate} · {c.phone ? formatPhone(c.phone) : 'sem telefone'}</div>
+            <div className="small">{rt.count ? <><Stars value={rt.avg} /> {rt.avg.toFixed(1)} ({rt.count})</> : <span className="muted">Sem avaliações</span>} · <span className="muted">{deliveries30(c.id)} entregas em 30 dias</span></div>
             <div className="muted small">Usuário: {login ? <b>{login.login}</b> : '⚠️ sem acesso'} · hoje: {rep.stops} entregas · a pagar {money(rep.courierPay)} · em andamento: {busy}</div>
             <div className="actions">
               <button className="light" onClick={() => setEdit(c)}>Editar / senha</button>

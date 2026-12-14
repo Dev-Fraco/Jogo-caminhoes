@@ -62,7 +62,12 @@ export interface Stop {
   collectAmount: number; // quanto cobrar
   changeFor?: number; // troco para quanto (dinheiro)
   deliveredAt?: number;
+  /** Ocorrência informada pelo entregador (cliente ausente, endereço errado…). */
+  problem?: { reason: ProblemReason; note: string; at: number };
+  returnedAt?: number; // pedido devolvido ao restaurante (conta como parada encerrada)
 }
+
+export type ProblemReason = 'cliente_ausente' | 'endereco_errado' | 'cliente_recusou' | 'pagamento' | 'pedido_danificado' | 'acidente' | 'outro';
 
 export type RequestStatus = 'aguardando' | 'aceita' | 'coletada' | 'entregue' | 'cancelada';
 
@@ -87,8 +92,33 @@ export interface DeliveryRequest {
   fee: number; // total da corrida (soma das paradas) — o restaurante paga ao Rap10
   courierPay: number; // quanto o entregador recebe (pode ser ajustado pelo dono/ADM)
   cancelReason?: string;
+  readyAt?: number; // restaurante avisou que o pedido ficou pronto
+  arrivedAt?: number; // entregador avisou que chegou no restaurante
+  rating?: { stars: number; comment: string; at: number }; // restaurante avalia o entregador
   history: StatusChange[];
   createdAt: number;
+}
+
+/** Lançamento financeiro do dono: pagou um entregador ou recebeu de um restaurante. */
+export interface Settlement {
+  id: string;
+  kind: 'pagamento_entregador' | 'recebimento_restaurante';
+  partyId: string; // id do entregador ou do restaurante
+  amount: number;
+  note: string;
+  at: number;
+  by?: string;
+}
+
+export type Audience = 'todos' | 'restaurantes' | 'entregadores';
+
+/** Aviso do Rap10 que aparece no topo do app de restaurantes e/ou entregadores. */
+export interface Notice {
+  id: string;
+  text: string;
+  audience: Audience;
+  active: boolean;
+  at: number;
 }
 
 /**
@@ -112,6 +142,12 @@ export interface Settings {
   collectedGoesTo: CollectedDestination;
   minFee: number; // valor mínimo de qualquer entrega (centavos)
   acceptingRequests: boolean;
+  closedMessage: string; // aparece para o restaurante quando as chamadas estão pausadas
+  dispatchMode: 'todos' | 'dono'; // chamada vai para todos os entregadores online, ou o dono escolhe quem leva
+  maxActivePerCourier: number; // corridas ao mesmo tempo por entregador (0 = sem limite)
+  lateMinutes: number; // depois de quantos minutos sem entregador a corrida fica em alerta
+  maintenance: boolean; // ADM: bloqueia o acesso de todos menos o ADM
+  maintenanceMessage: string;
 }
 
 export interface LogEntry {
@@ -130,6 +166,8 @@ export interface DB {
   /** Tabela do dono: preço da entrega saindo do bairro A para o bairro B. Chave `origem>destino`. */
   prices: Record<string, number>;
   requests: DeliveryRequest[];
+  settlements: Settlement[];
+  notices: Notice[];
   settings: Settings;
   logs: LogEntry[];
   nextNumber: number;

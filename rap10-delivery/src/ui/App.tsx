@@ -36,8 +36,8 @@ export function App() {
       </header>
       {session?.adminId && <div className="impersonate">Você (ADM) está vendo o app como <b>{user.name}</b></div>}
       <main>
-        {user.role === 'adm' && <AdminPanel db={db} onImpersonate={(u: User) => setSession({ userId: u.id, adminId: user.id })} />}
-        {user.role === 'dono' && <OwnerPanel db={db} role="dono" />}
+        {user.role === 'adm' && <AdminPanel db={db} userId={user.id} onImpersonate={(u: User) => setSession({ userId: u.id, adminId: user.id })} />}
+        {user.role === 'dono' && <OwnerPanel db={db} role="dono" userId={user.id} />}
         {user.role === 'restaurante' && <RestaurantPanel db={db} user={user} />}
         {user.role === 'entregador' && <CourierPanel db={db} user={user} />}
       </main>

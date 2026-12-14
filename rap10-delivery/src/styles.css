@@ -152,3 +152,17 @@ td.row { margin: 0; }
 .cred { background: #fff; border-radius: 12px; padding: 14px; font-size: 18px; line-height: 1.8; }
 table.prices td { padding: 4px 8px; }
 table.prices input { padding: 6px 8px; max-width: 100px; }
+.stars { color: #ccc; letter-spacing: 1px; }
+.stars .on { color: #f5a623; }
+.stars i { font-style: normal; }
+.stars button { background: none; padding: 2px; font-size: 28px; color: #ccc; }
+.stars button.on { color: #f5a623; }
+.notices { margin: 0 -14px 10px; }
+.notice { background: var(--yellow); padding: 8px 14px; font-size: 14px; font-weight: 600; }
+.reasons { display: grid; gap: 6px; margin: 8px 0; }
+.reasons button { justify-content: flex-start; background: #fff; border: 1px solid var(--line); }
+.reasons button.on { border-color: var(--red); color: var(--red); }
+.chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.scroll-x { overflow-x: auto; margin: 8px 0; }
+.scroll-x table { margin: 0; min-width: 100%; white-space: nowrap; }

@@ -1,32 +1,37 @@
 import { useState } from 'react';
 import type { CollectedDestination, CourierPayMode, DB, DeliveryRequest, RequestStatus, Role, Settings } from '../types';
-import { COLLECTED_LABEL, PAY_MODE_LABEL, STATUS_LABEL, buildReport, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
-import { assignCourier, editValues, saveSettings, setStatus } from '../store';
+import { COLLECTED_LABEL, PAY_MODE_LABEL, PROBLEM_LABEL, STATUS_LABEL, activeOf, buildReport, hasProblem, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
+import { assignCourier, changeOwnPin, editValues, saveSettings, setStatus } from '../store';
 import { Empty, Field, Modal, RequestCard, Stat, Tabs, Toggle, WhatsButton, download, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 import { Couriers, PriceTable, Restaurants } from './Registry';
+import { Finance, Notices } from './Finance';
 import { PeriodPicker } from './RestaurantPanel';
 
-type Tab = 'painel' | 'corridas' | 'restaurantes' | 'entregadores' | 'bairros' | 'relatorios' | 'config';
+type Tab = 'painel' | 'corridas' | 'restaurantes' | 'entregadores' | 'bairros' | 'financeiro' | 'relatorios' | 'avisos' | 'config';
 
 /** Painel do dono do Rap10 (também aparece dentro do painel ADM). */
-export function OwnerPanel({ db, role }: { db: DB; role: Role }) {
+export function OwnerPanel({ db, role, userId }: { db: DB; role: Role; userId: string }) {
   useTick();
   const [tab, setTab] = useState<Tab>('painel');
   const active = db.requests.filter(isActive);
-  useAlertOnNew(db.requests.filter((r) => r.status === 'aguardando').map((r) => r.id));
+  // Som para corrida nova esperando entregador e para ocorrência nova
+  useAlertOnNew([...db.requests.filter((r) => r.status === 'aguardando').map((r) => r.id), ...active.flatMap((r) => r.stops.filter((s) => s.problem).map((s) => `p-${s.id}`))]);
+  const problems = active.filter(hasProblem).length;
   return (
     <div>
       <Tabs<Tab>
         value={tab}
         onChange={setTab}
         tabs={[
-          ['painel', 'Ao vivo', active.length],
+          ['painel', problems ? '⚠️ Ao vivo' : 'Ao vivo', active.length],
           ['corridas', 'Corridas'],
           ['restaurantes', 'Restaurantes'],
           ['entregadores', 'Entregadores'],
           ['bairros', 'Bairros e preços'],
+          ['financeiro', 'Financeiro'],
           ['relatorios', 'Relatórios'],
+          ['avisos', 'Avisos', db.notices.filter((n) => n.active).length],
           ['config', 'Configurações'],
         ]}
       />
@@ -35,8 +40,10 @@ export function OwnerPanel({ db, role }: { db: DB; role: Role }) {
       {tab === 'restaurantes' && <Restaurants db={db} />}
       {tab === 'entregadores' && <Couriers db={db} />}
       {tab === 'bairros' && <PriceTable db={db} />}
+      {tab === 'financeiro' && <Finance db={db} />}
       {tab === 'relatorios' && <Reports db={db} />}
-      {tab === 'config' && <SettingsForm db={db} />}
+      {tab === 'avisos' && <Notices db={db} />}
+      {tab === 'config' && <SettingsForm db={db} userId={userId} />}
     </div>
   );
 }
@@ -99,6 +106,11 @@ function Live({ db, role }: { db: DB; role: Role }) {
   const rep = buildReport(db, ...periodRange('hoje'));
   const active = db.requests.filter(isActive);
   const waiting = active.filter((r) => r.status === 'aguardando');
+  const late = waiting.filter((r) => Date.now() - r.createdAt >= db.settings.lateMinutes * 60000);
+  const withProblem = active.filter(hasProblem);
+  const [filter, setFilter] = useState<'todas' | 'aguardando' | 'problema'>('todas');
+  const online = db.couriers.filter((c) => c.online && c.active);
+  const shown = filter === 'aguardando' ? waiting : filter === 'problema' ? withProblem : active;
   return (
     <div>
       <div className="stats">
@@ -108,12 +120,27 @@ function Live({ db, role }: { db: DB; role: Role }) {
         <Stat label="Lucro Rap10" value={money(rep.profit)} />
         <Stat label="Entregadores online" value={db.couriers.filter((c) => c.online && c.active).length} />
       </div>
-      {!db.settings.acceptingRequests && <p className="note bad">Chamadas PAUSADAS (Configurações).</p>}
-      <button className="primary" onClick={() => setCreating(true)}>+ Chamar entregador para um restaurante</button>
-      {waiting.length > 0 && <p className="note">⚠️ {waiting.length} corrida(s) esperando entregador.</p>}
+      <div className="row wrap">
+        <button className="primary" onClick={() => setCreating(true)}>+ Chamar entregador para um restaurante</button>
+        <Toggle on={db.settings.acceptingRequests} onChange={(v) => saveSettings({ ...db.settings, acceptingRequests: v })} label={db.settings.acceptingRequests ? 'Recebendo chamadas' : 'Chamadas pausadas'} />
+      </div>
+      {withProblem.map((r) => r.stops.filter((s) => s.problem).map((s) => (
+        <p className="note bad" key={s.id}>⚠️ #{r.number} {db.couriers.find((c) => c.id === r.courierId)?.name}: {PROBLEM_LABEL[s.problem!.reason]} — {s.address}{s.problem!.note && ` (${s.problem!.note})`}</p>
+      )))}
+      {waiting.length > 0 && <p className="note">⏳ {waiting.length} corrida(s) esperando entregador{late.length ? `, ${late.length} há mais de ${db.settings.lateMinutes} min` : ''}.{db.settings.dispatchMode === 'dono' && ' Escolha quem leva.'}</p>}
+      {online.length > 0 && (
+        <div className="chips">
+          {online.map((c) => <span key={c.id} className="chip">🟢 {c.name} · {activeOf(db, c.id)} corrida(s)</span>)}
+        </div>
+      )}
+      <div className="chips">
+        {([['todas', `Todas (${active.length})`], ['aguardando', `Sem entregador (${waiting.length})`], ['problema', `Com problema (${withProblem.length})`]] as const).map(([k, l]) => (
+          <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
+        ))}
+      </div>
       {active.some((r) => !r.courierPay) && <p className="note">💲 Há corrida(s) sem pagamento do entregador definido: use "Alterar valores".</p>}
-      {!active.length && <Empty>Nenhuma corrida em andamento.</Empty>}
-      {active.map((r) => (
+      {!shown.length && <Empty>Nenhuma corrida aqui.</Empty>}
+      {shown.map((r) => (
         <RequestCard key={r.id} req={r} db={db}>
           <OwnerActions r={r} db={db} role={role} />
         </RequestCard>
@@ -221,11 +248,12 @@ function Reports({ db }: { db: DB }) {
 
 // ---------- Configurações ----------
 
-function SettingsForm({ db }: { db: DB }) {
+function SettingsForm({ db, userId }: { db: DB; userId: string }) {
   const [s, setS] = useState<Settings>(db.settings);
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<Settings>) => { setS({ ...s, ...patch }); setSaved(false); };
   return (
+    <>
     <section className="card">
       <Field label="Nome do app"><input value={s.appName} onChange={(e) => set({ appName: e.target.value })} /></Field>
       <Field label="Cidade (usada no mapa)"><input value={s.city} onChange={(e) => set({ city: e.target.value })} /></Field>
@@ -252,8 +280,46 @@ function SettingsForm({ db }: { db: DB }) {
           {(Object.keys(COLLECTED_LABEL) as CollectedDestination[]).map((c) => <option key={c} value={c}>{COLLECTED_LABEL[c]}</option>)}
         </select>
       </Field>
+      <h4>Distribuição das corridas</h4>
+      <Field label="Quem escolhe o entregador?">
+        <select value={s.dispatchMode} onChange={(e) => set({ dispatchMode: e.target.value as Settings['dispatchMode'] })}>
+          <option value="todos">Todos os entregadores online veem a chamada; o primeiro que aceitar leva</option>
+          <option value="dono">Só o Rap10 escolhe quem leva cada corrida</option>
+        </select>
+      </Field>
+      <div className="grid2">
+        <Field label="Corridas ao mesmo tempo por entregador" hint="0 = sem limite">
+          <input type="number" min={0} value={s.maxActivePerCourier} onChange={(e) => set({ maxActivePerCourier: Math.max(0, Number(e.target.value) || 0) })} />
+        </Field>
+        <Field label="Alerta de atraso (minutos sem entregador)">
+          <input type="number" min={1} value={s.lateMinutes} onChange={(e) => set({ lateMinutes: Math.max(1, Number(e.target.value) || 1) })} />
+        </Field>
+      </div>
+      <h4>Funcionamento</h4>
       <Toggle on={s.acceptingRequests} onChange={(v) => set({ acceptingRequests: v })} label={s.acceptingRequests ? 'Recebendo chamadas' : 'Chamadas pausadas'} />
+      <Field label="Mensagem para os restaurantes quando as chamadas estiverem pausadas">
+        <input value={s.closedMessage} onChange={(e) => set({ closedMessage: e.target.value })} />
+      </Field>
       <div><button className="primary" onClick={() => { saveSettings(s); setSaved(true); }}>Salvar</button>{saved && <span className="ok"> Salvo!</span>}</div>
+    </section>
+    <OwnPassword userId={userId} />
+    </>
+  );
+}
+
+function OwnPassword({ userId }: { userId: string }) {
+  const [oldPin, setOld] = useState('');
+  const [newPin, setNew] = useState('');
+  const [msg, setMsg] = useState('');
+  return (
+    <section className="card">
+      <h4>Minha senha</h4>
+      <div className="grid2">
+        <Field label="Senha atual"><input type="password" inputMode="numeric" value={oldPin} onChange={(e) => setOld(e.target.value)} /></Field>
+        <Field label="Nova senha"><input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNew(e.target.value.replace(/\D/g, ''))} /></Field>
+      </div>
+      <button className="light" onClick={() => { const err = changeOwnPin(userId, oldPin, newPin); setMsg(err ?? 'Senha trocada!'); if (!err) { setOld(''); setNew(''); } }}>Trocar senha</button>
+      {msg && <span className={msg === 'Senha trocada!' ? 'ok' : 'error'}> {msg}</span>}
     </section>
   );
 }
