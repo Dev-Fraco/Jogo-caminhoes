@@ -10,6 +10,7 @@ import { comboCheck, haversineKm } from '../../dispatch';
 import { beep, useAlertOnNew, useTick } from '../common';
 import { Icon } from './icons';
 import { Swipe } from './Swipe';
+import { MAP_BG } from './mapArt';
 import './courier.css';
 
 type Tab = 'inicio' | 'corridas' | 'ganhos' | 'perfil';
@@ -86,7 +87,7 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
         {tab === 'inicio' && (mine.length ? (
           <Trip db={db} courierName={c.name} trips={mine} onProblem={(r, s) => setProblem({ r, s })} />
         ) : (
-          <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} />
+          <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} onNav={setTab} />
         ))}
         {tab === 'corridas' && <History db={db} courierId={c.id} />}
         {tab === 'ganhos' && <Earnings db={db} courierId={c.id} />}
@@ -118,84 +119,89 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
 
 // ---------------------------------------------------------------- Início (sem corrida)
 
-function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer }: { db: DB; courierId: string; gps: GpsState; offers: DeliveryRequest[]; declined: string[]; mode: DB['settings']['dispatchMode']; onOpenOffer: (id: string) => void }) {
+function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }: { db: DB; courierId: string; gps: GpsState; offers: DeliveryRequest[]; declined: string[]; mode: DB['settings']['dispatchMode']; onOpenOffer: (id: string) => void; onNav: (t: Tab) => void }) {
   const c = db.couriers.find((x) => x.id === courierId)!;
   const today = buildReport(db, ...periodRange('hoje'), (r) => r.courierId === courierId);
   const rating = courierRating(db, courierId);
   const notices = noticesFor(db.notices, 'entregador');
   const skipped = offers.filter((r) => declined.includes(r.id));
+  const title = !c.online ? 'Você está offline' : mode === 'dono' ? 'Aguardando o Rap10' : 'Procurando corridas';
+  const sub = !c.online
+    ? 'Fique online para começar a receber corridas.'
+    : mode === 'dono' ? 'O Rap10 vai te enviar a próxima corrida.'
+    : mode === 'todos' && offers.length ? `${offers.length} corrida(s) disponível(is) agora.`
+    : 'As corridas dos restaurantes mais perto chegam primeiro para você.';
   return (
-    <div className="cx-home">
-      <header className="cx-head">
-        <div className="cx-avatar">{c.name.slice(0, 1)}</div>
-        <div className="cx-hello">
-          <small>Olá,</small>
-          <b>{c.name}</b>
-        </div>
-        {rating.count > 0 && <span className="cx-chip"><Icon.star /> {rating.avg.toFixed(1)}</span>}
-        <span className={`cx-status ${c.online ? 'on' : ''}`}><i />{c.online ? 'Online' : 'Offline'}</span>
-      </header>
-
-      {notices.map((n) => <div className="cx-notice" key={n.id}>📢 {n.text}</div>)}
-
-      <section className="cx-earn">
-        <small>Ganhos de hoje</small>
-        <strong>{money(today.courierPay)}</strong>
-        <div className="cx-earn-row">
-          <span><b>{today.stops}</b> entregas</span>
-          <span><b>{today.done}</b> corridas</span>
-          {today.cash > 0 && <span><b>{money(today.cash)}</b> em mãos</span>}
-        </div>
-      </section>
-
-      <section className={`cx-radar ${c.online ? 'on' : ''}`}>
-        <div className="cx-rings"><i /><i /><i /></div>
-        <button className="cx-power" onClick={() => setCourierOnline(c.id, !c.online)} aria-label={c.online ? 'Ficar offline' : 'Ficar online'}>
-          <Icon.power />
-          <span>{c.online ? 'Online' : 'Ficar online'}</span>
+    <div className="cx-home" style={{ backgroundImage: MAP_BG }}>
+      <div className="cx-home-shade" />
+      <header className="cx-top">
+        <button className="cx-glass round" onClick={() => onNav('perfil')} aria-label="Perfil"><span className="cx-avatar sm">{c.name.slice(0, 1)}</span></button>
+        <button className="cx-glass cx-earn-pill" onClick={() => onNav('ganhos')}>
+          <small>Hoje</small>
+          <b>{money(today.courierPay)}</b>
         </button>
-        <p>
-          {!c.online ? 'Toque para começar a receber corridas'
-            : mode === 'dono' ? 'Aguardando o Rap10 enviar uma corrida para você'
-            : mode === 'todos' && offers.length ? `${offers.length} corrida(s) disponível(is)` : 'Procurando corridas perto de você…'}
-        </p>
-        {c.online && <button className="cx-link" onClick={() => setCourierOnline(c.id, false)}>Ficar offline</button>}
-      </section>
+        <span className="cx-glass round cx-rate" aria-label="Avaliação"><Icon.star /><b>{rating.count ? rating.avg.toFixed(1) : 'novo'}</b></span>
+      </header>
+      {notices.slice(0, 2).map((n) => <div className="cx-toast" key={n.id}><Icon.alert /> {n.text}</div>)}
 
-      {c.online && mode === 'proximidade' && (
-        gps === 'ok' ? (
-          <div className="cx-loc ok"><Icon.pin /><div><b>GPS ligado</b><small>Você recebe primeiro as corridas dos restaurantes mais perto.</small></div></div>
-        ) : (
-          <div className="cx-loc">
-            <Icon.pin />
-            <div>
-              <b>{gps === 'buscando' ? 'Procurando o GPS…' : 'Sem GPS'}</b>
-              <small>Em que bairro você está? Assim o sistema sabe quem está mais perto.</small>
-              <select className="cx-input" value={c.lastNeighborhoodId ?? ''} onChange={(e) => setCourierNeighborhood(c.id, e.target.value || undefined)}>
-                <option value="">Escolha o bairro</option>
+      <div className={`cx-puck ${c.online ? 'on' : ''}`} aria-hidden><i /><i /><b /></div>
+
+      <section className="cx-panel">
+        <div className="cx-handle" />
+        {c.online && <div className="cx-scan"><i /></div>}
+        <div className="cx-panel-head">
+          <div>
+            <h2>{title}</h2>
+            <p>{sub}</p>
+          </div>
+          {c.online && <span className="cx-live"><i />Online</span>}
+        </div>
+
+        {!c.online && (
+          <button className="cx-go" onClick={() => setCourierOnline(c.id, true)}>
+            <Icon.power /> Ficar online
+          </button>
+        )}
+
+        {c.online && mode === 'proximidade' && (
+          gps === 'ok' ? (
+            <div className="cx-locline ok"><i /><span><b>GPS ligado</b> · sua localização é usada para achar corridas perto</span></div>
+          ) : (
+            <label className="cx-locline">
+              <i />
+              <span><b>{gps === 'buscando' ? 'Procurando GPS…' : 'Sem GPS'}</b> · estou no bairro</span>
+              <select value={c.lastNeighborhoodId ?? ''} onChange={(e) => setCourierNeighborhood(c.id, e.target.value || undefined)}>
+                <option value="">escolher</option>
                 {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
               </select>
-            </div>
-          </div>
-        )
-      )}
+            </label>
+          )
+        )}
 
-      {skipped.length > 0 && (
-        <section className="cx-section">
-          <h3>Corridas que você pulou</h3>
-          {skipped.map((r) => {
-            const rest = db.restaurants.find((x) => x.id === r.restaurantId);
-            return (
-              <button key={r.id} className="cx-row" onClick={() => onOpenOffer(r.id)}>
-                <div className="cx-row-ic"><Icon.store /></div>
-                <div className="cx-row-main"><b>{rest?.name}</b><small>{r.stops.length} entrega(s) · há {Math.floor((Date.now() - r.createdAt) / 60000)} min</small></div>
-                <b className="cx-money">{r.courierPay ? money(r.courierPay) : '—'}</b>
-                <Icon.chevron />
-              </button>
-            );
-          })}
-        </section>
-      )}
+        <div className="cx-mini">
+          <button onClick={() => onNav('ganhos')}><b>{today.done}</b><small>corridas hoje</small></button>
+          <button onClick={() => onNav('ganhos')}><b>{today.stops}</b><small>entregas</small></button>
+          <button onClick={() => onNav('ganhos')}><b>{today.cash ? money(today.cash) : 'R$ 0'}</b><small>em mãos</small></button>
+        </div>
+
+        {skipped.length > 0 && (
+          <div className="cx-section">
+            <h3>Ainda disponíveis</h3>
+            {skipped.map((r) => {
+              const rest = db.restaurants.find((x) => x.id === r.restaurantId);
+              return (
+                <button key={r.id} className="cx-row" onClick={() => onOpenOffer(r.id)}>
+                  <div className="cx-row-ic"><Icon.store /></div>
+                  <div className="cx-row-main"><b>{rest?.name}</b><small>{r.stops.length} entrega(s) · há {Math.floor((Date.now() - r.createdAt) / 60000)} min</small></div>
+                  <b className="cx-money">{r.courierPay ? money(r.courierPay) : '—'}</b>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {c.online && <button className="cx-off" onClick={() => setCourierOnline(c.id, false)}><Icon.power /> Ficar offline</button>}
+      </section>
     </div>
   );
 }
@@ -214,47 +220,51 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
 
   useEffect(() => {
     beep();
-    const t = setInterval(() => setNow(Date.now()), 500);
+    const t = setInterval(() => setNow(Date.now()), 250);
     const alarm = setInterval(beep, 6000); // alarme insistente até responder
     return () => { clearInterval(t); clearInterval(alarm); };
   }, []);
   useEffect(() => { if (left <= 0) declineRef.current('tempo'); }, [left]);
 
-  const pct = Math.max(0, left / seconds);
+  const pct = Math.max(0, Math.min(1, (end - now) / (seconds * 1000)));
+  const d = r.offer?.distance;
+  const restNb = db.neighborhoods.find((x) => x.id === rest?.neighborhoodId)?.name;
+  const [distance, distLabel] = !d ? [restNb ?? '—', 'loja no bairro'] : /\d/.test(d) ? [d, 'até a loja'] : d === 'mesmo bairro' ? ['Seu bairro', 'loja no'] : ['Vizinho', 'bairro da loja'];
+  const readyMin = r.readyAt || !r.readyInMin ? 0 : Math.max(0, r.readyInMin - Math.floor((Date.now() - r.createdAt) / 60000));
   return (
     <div className="cx-offer-bg">
       <div className="cx-offer" role="dialog" aria-label="Nova corrida">
+        <div className="cx-drain"><i className={left <= 10 ? 'low' : ''} style={{ transform: `scaleX(${pct})` }} /></div>
         <div className="cx-offer-top">
           <span className="cx-pill">{combo.withNumber ? 'Mais uma corrida' : 'Nova corrida'}</span>
-          <div className="cx-timer" style={{ ['--p' as string]: pct }}>
-            <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" /><circle className="v" cx="18" cy="18" r="16" /></svg>
-            <b>{left}</b>
-          </div>
+          <span className={`cx-secs ${left <= 10 ? 'low' : ''}`}>{left}s</span>
         </div>
-        {combo.withNumber && <div className="cx-combo"><Icon.route /> Junta com a sua corrida #{combo.withNumber} · {combo.reason}</div>}
 
         <div className="cx-offer-pay">
           <small>Você ganha</small>
           <strong>{r.courierPay ? money(r.courierPay) : 'A definir'}</strong>
-          <div className="cx-tags">
-            {r.offer?.distance && <span><Icon.pin /> {/\d/.test(r.offer.distance) ? `${r.offer.distance} de você` : r.offer.distance === 'mesmo bairro' ? 'no seu bairro' : r.offer.distance}</span>}
-            <span>{r.stops.length} {r.stops.length > 1 ? 'entregas' : 'entrega'}</span>
-            <span><Icon.clock /> {r.readyAt ? 'Pronto' : r.readyInMin ? `Pronto em ${Math.max(0, r.readyInMin - Math.floor((Date.now() - r.createdAt) / 60000))} min` : 'Pronto'}</span>
-            {collect > 0 && <span className="warn"><Icon.cash /> Cobrar {money(collect)}</span>}
-          </div>
+          {combo.withNumber && <div className="cx-combo"><Icon.route /> Junta com a sua corrida #{combo.withNumber} · {combo.reason}</div>}
         </div>
 
-        <ol className="cx-timeline">
+        <div className="cx-facts">
+          <div><Icon.pin /><b>{distance}</b><small>{distLabel}</small></div>
+          <div><Icon.bike /><b>{r.stops.length}</b><small>{r.stops.length > 1 ? 'entregas' : 'entrega'}</small></div>
+          <div><Icon.clock /><b>{readyMin ? `${readyMin} min` : 'Agora'}</b><small>pronto</small></div>
+        </div>
+        {collect > 0 && <div className="cx-collect-line"><Icon.cash /> Cobrar do cliente <b>{money(collect)}</b></div>}
+
+        <ol className="cx-timeline card">
           <li className="pick">
             <i><Icon.store /></i>
-            <div><b>{rest?.name}</b><small>{rest?.address}</small></div>
+            <div><small>Retirar</small><b>{rest?.name}</b><small>{rest?.address}</small></div>
           </li>
-          {r.stops.map((s) => {
+          {r.stops.map((s, i) => {
             const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
             return (
               <li key={s.id}>
                 <i><Icon.pin /></i>
                 <div>
+                  <small>Entrega {r.stops.length > 1 ? i + 1 : ''}</small>
                   <b>{n?.name ?? s.address}</b>
                   <small>{s.address}</small>
                   {s.collect !== 'nada' && <em>{COLLECT_LABEL[s.collect]} {money(s.collectAmount)}</em>}
@@ -267,7 +277,7 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
 
         {!combo.ok && <p className="cx-warn">Não dá para pegar agora: {combo.reason}.</p>}
         <div className="cx-offer-actions">
-          <button className="cx-btn ghost" onClick={() => onDecline('recusou')}>Recusar</button>
+          <button className="cx-btn ghost" onClick={() => onDecline('recusou')} aria-label="Recusar"><Icon.x /></button>
           <button className="cx-btn green" disabled={!combo.ok} onClick={onAccept}>Aceitar corrida</button>
         </div>
       </div>
@@ -288,98 +298,103 @@ function Trip({ db, courierName, trips, onProblem }: { db: DB; courierName: stri
   const target = pickup ? city(rest?.address ?? '', rest?.neighborhoodId) : next ? city(next.address, next.neighborhoodId) : '';
   const phone = pickup ? rest?.phone : next?.customerPhone;
   const nb = next && db.neighborhoods.find((x) => x.id === next.neighborhoodId);
-  const steps = 1 + r.stops.length;
-  const progress = pickup ? (r.arrivedAt ? 0.5 : 0.15) / steps : (1 + doneCount) / steps;
+  const current = pickup ? 0 : 1 + doneCount;
+  const pending = r.stops.filter((s) => !stopDone(s));
+  const msg = pickup
+    ? `Olá! Sou ${courierName}, entregador do ${db.settings.appName}. Estou indo buscar a corrida #${r.number}.`
+    : `Olá${next?.customerName ? ` ${next.customerName}` : ''}! Sou ${courierName}, entregador do ${db.settings.appName}. Estou a caminho com seu pedido.`;
 
   return (
     <div className="cx-trip">
-      {trips.length > 1 && (
-        <div className="cx-switch">
-          {trips.map((t) => <button key={t.id} className={t.id === r.id ? 'on' : ''} onClick={() => setSel(t.id)}>#{t.number} · {db.restaurants.find((x) => x.id === t.restaurantId)?.name}</button>)}
+      <div className="cx-trip-map" style={{ backgroundImage: MAP_BG }}>
+        <div className="cx-trip-top">
+          {trips.length > 1 ? (
+            <div className="cx-switch">
+              {trips.map((t) => <button key={t.id} className={`cx-glass ${t.id === r.id ? 'on' : ''}`} onClick={() => setSel(t.id)}>#{t.number} · {db.restaurants.find((x) => x.id === t.restaurantId)?.name}</button>)}
+            </div>
+          ) : (
+            <span className="cx-glass cx-tag">Corrida #{r.number}</span>
+          )}
+          <span className="cx-glass cx-tag money">{r.courierPay ? money(r.courierPay) : 'a definir'}</span>
         </div>
-      )}
-
-      <div className="cx-progress"><i style={{ width: `${Math.max(6, progress * 100)}%` }} /></div>
-      <div className="cx-stage">
-        <span>{pickup ? 'Retirada' : `Entrega ${doneCount + 1} de ${r.stops.length}`}</span>
-        <span className="cx-money">{r.courierPay ? money(r.courierPay) : 'Valor a definir'}</span>
+        <div className={`cx-dest ${pickup ? 'pick' : ''}`}><i>{pickup ? <Icon.store /> : <Icon.pin />}</i></div>
+        <div className="cx-fabs">
+          <a className="cx-fab waze" href={wazeLink(target)} target="_blank" rel="noreferrer" aria-label="Abrir no Waze"><Icon.waze /></a>
+          <a className="cx-fab main" href={gmapsNavLink(target)} target="_blank" rel="noreferrer"><Icon.nav /> Navegar</a>
+        </div>
       </div>
 
-      <section className="cx-target">
-        <small>{pickup ? (r.arrivedAt ? 'Você está no restaurante' : 'Vá até o restaurante') : 'Entregar em'}</small>
+      <div className="cx-trip-sheet">
+        <div className="cx-steps">
+          {[rest?.name ?? 'Retirada', ...r.stops.map((_, i) => `Entrega ${i + 1}`)].map((l, i) => (
+            <i key={i} className={i < current ? 'done' : i === current ? 'now' : ''} title={l} />
+          ))}
+        </div>
+        <small className="cx-kicker">{pickup ? (r.arrivedAt ? 'Você chegou · retire os pedidos' : 'Retirar em') : `Entrega ${doneCount + 1} de ${r.stops.length}`}</small>
         <h2>{pickup ? rest?.name : next?.address}</h2>
-        <p>{pickup ? rest?.address : `${nb?.name ?? ''}${next?.reference ? ` · ${next.reference}` : ''}`}</p>
+        <p className="cx-sub">{pickup ? rest?.address : [nb?.name, next?.reference].filter(Boolean).join(' · ')}</p>
         {!pickup && next && (next.customerName || next.orderCode) && (
-          <p className="cx-meta">{next.customerName}{next.orderCode && ` · ${PLATFORM_LABEL[next.platform]} #${next.orderCode}`}</p>
+          <p className="cx-meta"><Icon.user /> {next.customerName || 'Cliente'}{next.orderCode && <span> · {PLATFORM_LABEL[next.platform]} #{next.orderCode}</span>}</p>
         )}
         {pickup && <div className={`cx-ready ${r.readyAt ? 'fin' : ''}`}><Icon.clock /> {r.readyAt ? `Pedido pronto desde ${time(r.readyAt)}` : r.readyInMin ? `Fica pronto por volta de ${time(r.createdAt + r.readyInMin * 60000)}` : 'Pedido pronto para retirar'}</div>}
 
-        <div className="cx-actions">
-          <a className="cx-act blue" href={gmapsNavLink(target)} target="_blank" rel="noreferrer"><i><Icon.nav /></i><span>Maps</span></a>
-          <a className="cx-act cyan" href={wazeLink(target)} target="_blank" rel="noreferrer"><i><Icon.waze /></i><span>Waze</span></a>
-          {phone && (
-            <a className="cx-act green" target="_blank" rel="noreferrer"
-              href={waLink(phone, pickup ? `Olá! Sou ${courierName}, entregador do ${db.settings.appName}. Estou indo buscar a corrida #${r.number}.` : `Olá${next?.customerName ? ` ${next.customerName}` : ''}! Sou ${courierName}, entregador do ${db.settings.appName}. Estou a caminho com seu pedido.`)}>
-              <i><Icon.chat /></i><span>WhatsApp</span>
-            </a>
+        <div className="cx-quick">
+          {phone && <a href={waLink(phone, msg)} target="_blank" rel="noreferrer"><i className="green"><Icon.chat /></i><span>Mensagem</span></a>}
+          {phone && <a href={`tel:${phone}`}><i><Icon.phone /></i><span>Ligar</span></a>}
+          {!pickup && next && <button onClick={() => onProblem(r, next)}><i className="warn"><Icon.alert /></i><span>Problema</span></button>}
+          {!pickup && pending.length > 1 && (
+            <a href={routeLink(city(rest?.address ?? '', rest?.neighborhoodId), pending.map((s) => city(s.address, s.neighborhoodId)))} target="_blank" rel="noreferrer"><i><Icon.route /></i><span>Rota toda</span></a>
           )}
-          {phone && <a className="cx-act" href={`tel:${phone}`}><i><Icon.phone /></i><span>Ligar</span></a>}
         </div>
-      </section>
 
-      {!pickup && next && next.collect !== 'nada' && (
-        <section className="cx-collect">
-          <i><Icon.cash /></i>
-          <div>
-            <small>{COLLECT_LABEL[next.collect]}</small>
-            <strong>{money(next.collectAmount)}</strong>
-            {next.collect === 'dinheiro' && next.changeFor ? <span>Troco para {money(next.changeFor)} · leve <b>{money(next.changeFor - next.collectAmount)}</b></span> : null}
-          </div>
-        </section>
-      )}
-      {!pickup && next?.problem && (
-        <section className="cx-problem">
-          <Icon.alert /> <div><b>{PROBLEM_LABEL[next.problem.reason]}</b>{next.problem.note && <small>{next.problem.note}</small>}</div>
-        </section>
-      )}
-      {r.notes && <p className="cx-obs">“{r.notes}”</p>}
-
-      <section className="cx-section">
-        <h3>Rota</h3>
-        <ol className="cx-timeline compact">
-          <li className={`pick ${pickup ? 'now' : 'fin'}`}><i>{pickup ? <Icon.store /> : <Icon.check />}</i><div><b>{rest?.name}</b><small>{rest?.address}</small></div></li>
-          {r.stops.map((s) => {
-            const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
-            const state = s.deliveredAt ? 'fin' : s.returnedAt ? 'ret' : !pickup && s.id === next?.id ? 'now' : '';
-            return (
-              <li key={s.id} className={state}>
-                <i>{s.deliveredAt ? <Icon.check /> : s.returnedAt ? <Icon.back /> : <Icon.pin />}</i>
-                <div>
-                  <b>{s.address}</b>
-                  <small>{n?.name}{s.deliveredAt && ` · entregue ${time(s.deliveredAt)}`}{s.returnedAt && ' · devolvido'}{s.collect !== 'nada' && !stopDone(s) && ` · cobrar ${money(s.collectAmount)}`}</small>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        {!pickup && r.stops.filter((s) => !stopDone(s)).length > 1 && (
-          <a className="cx-btn outline" href={routeLink(city(rest?.address ?? '', rest?.neighborhoodId), r.stops.filter((s) => !stopDone(s)).map((s) => city(s.address, s.neighborhoodId)))} target="_blank" rel="noreferrer">
-            <Icon.route /> Rota completa no Maps
-          </a>
+        {!pickup && next && next.collect !== 'nada' && (
+          <section className="cx-collect">
+            <i><Icon.cash /></i>
+            <div>
+              <small>{COLLECT_LABEL[next.collect]}</small>
+              <strong>{money(next.collectAmount)}</strong>
+              {next.collect === 'dinheiro' && next.changeFor ? <span>Troco para {money(next.changeFor)} · leve <b>{money(next.changeFor - next.collectAmount)}</b></span> : null}
+            </div>
+          </section>
         )}
-      </section>
+        {!pickup && next?.problem && (
+          <section className="cx-problem">
+            <Icon.alert /> <div><b>{PROBLEM_LABEL[next.problem.reason]}</b>{next.problem.note && <small>{next.problem.note}</small>}</div>
+          </section>
+        )}
+        {r.notes && <p className="cx-obs">“{r.notes}”</p>}
 
-      <div className="cx-secondary">
-        {pickup && <button onClick={() => { if (confirm('Desistir desta corrida? Ela volta para os outros entregadores.')) setStatus(r.id, 'aguardando', 'entregador', `${courierName} desistiu`); }}>Desistir da corrida</button>}
-        {!pickup && next && <button onClick={() => onProblem(r, next)}><Icon.alert /> Problema na entrega</button>}
-        {!pickup && next?.problem && <button className="red" onClick={() => { if (confirm('Confirmar que devolveu este pedido ao restaurante?')) returnStop(r.id, next.id); }}><Icon.back /> Devolvi ao restaurante</button>}
+        <div className="cx-section">
+          <h3>Rota · {1 + r.stops.length} paradas</h3>
+          <ol className="cx-timeline card compact">
+            <li className={`pick ${pickup ? 'now' : 'fin'}`}><i>{pickup ? <Icon.store /> : <Icon.check />}</i><div><b>{rest?.name}</b><small>{rest?.address}</small></div></li>
+            {r.stops.map((s) => {
+              const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
+              const state = s.deliveredAt ? 'fin' : s.returnedAt ? 'ret' : !pickup && s.id === next?.id ? 'now' : '';
+              return (
+                <li key={s.id} className={state}>
+                  <i>{s.deliveredAt ? <Icon.check /> : s.returnedAt ? <Icon.back /> : <Icon.pin />}</i>
+                  <div>
+                    <b>{s.address}</b>
+                    <small>{n?.name}{s.deliveredAt && ` · entregue ${time(s.deliveredAt)}`}{s.returnedAt && ' · devolvido'}{s.collect !== 'nada' && !stopDone(s) && ` · cobrar ${money(s.collectAmount)}`}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="cx-secondary">
+          {pickup && <button onClick={() => { if (confirm('Desistir desta corrida? Ela volta para os outros entregadores.')) setStatus(r.id, 'aguardando', 'entregador', `${courierName} desistiu`); }}>Desistir da corrida</button>}
+          {!pickup && next?.problem && <button className="red" onClick={() => { if (confirm('Confirmar que devolveu este pedido ao restaurante?')) returnStop(r.id, next.id); }}><Icon.back /> Devolvi ao restaurante</button>}
+        </div>
       </div>
 
       <div className="cx-dock">
-        {pickup && !r.arrivedAt && <Swipe key="arr" label="Deslize: cheguei no restaurante" onConfirm={() => markArrived(r.id)} />}
-        {pickup && r.arrivedAt && <Swipe key="pick" label="Deslize: peguei os pedidos" onConfirm={() => setStatus(r.id, 'coletada', 'entregador')} />}
+        {pickup && !r.arrivedAt && <Swipe key="arr" label="Cheguei no restaurante" onConfirm={() => markArrived(r.id)} />}
+        {pickup && r.arrivedAt && <Swipe key="pick" label="Peguei os pedidos" onConfirm={() => setStatus(r.id, 'coletada', 'entregador')} />}
         {!pickup && next && (
-          <Swipe key={next.id} tone="green" label={next.collect !== 'nada' ? `Deslize: entregue e recebi ${money(next.collectAmount)}` : 'Deslize: pedido entregue'} onConfirm={() => deliverStop(r.id, next.id)} />
+          <Swipe key={next.id} tone="green" label={next.collect !== 'nada' ? `Entregue · recebi ${money(next.collectAmount)}` : 'Pedido entregue'} onConfirm={() => deliverStop(r.id, next.id)} />
         )}
       </div>
     </div>
