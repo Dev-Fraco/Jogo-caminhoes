@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assignCourier, createRequest, deliverStop, editValues, getDB, login, resetDemo, saveSettings, setStatus, takeRequest } from '../src/store';
+import { assignCourier, createRequest, declineOffer, deliverStop, editValues, getDB, login, resetDemo, resetOffers, saveNeighborhood, saveSettings, setCourierLocation, setCourierOnline, setRestaurantLocation, setStatus, takeRequest, tickDispatch } from '../src/store';
+import { comboCheck, formatKm, haversineKm, parseLatLng } from '../src/dispatch';
 import type { Stop } from '../src/types';
 
 const stop = (id: string, fee: number, p: Partial<Stop> = {}): Stop => ({
@@ -9,7 +10,7 @@ const stop = (id: string, fee: number, p: Partial<Stop> = {}): Stop => ({
 describe('fluxo de uma corrida', () => {
   it('restaurante chama, entregador aceita, coleta e entrega cada parada', () => {
     resetDemo();
-    saveSettings({ ...getDB().settings, courierPayMode: 'percentual', courierPayValue: 80 });
+    saveSettings({ ...getDB().settings, courierPayMode: 'percentual', courierPayValue: 80, dispatchMode: 'todos' });
     expect(typeof login('lanchonete', '1234')).toBe('object');
     expect(login('lanchonete', '0000')).toBe('Usuário ou senha incorretos');
 
@@ -92,7 +93,7 @@ describe('novas opções', () => {
 
   it('limite de corridas e distribuição só pelo dono', () => {
     resetDemo();
-    saveSettings({ ...getDB().settings, maxActivePerCourier: 1 });
+    saveSettings({ ...getDB().settings, maxActivePerCourier: 1, dispatchMode: 'todos' });
     const a = createRequest({ restaurantId: 'r1', stops: [stop('a', 500)], readyInMin: 0, notes: '' });
     const b = createRequest({ restaurantId: 'r1', stops: [stop('b', 500)], readyInMin: 0, notes: '' });
     expect(takeRequest(a.id, 'c1')).toBe(true);
@@ -139,5 +140,92 @@ describe('novas opções', () => {
     const old = createRequest({ restaurantId: 'r1', stops: [stop('a', 500)], readyInMin: 0, notes: '' });
     setStatus(old.id, 'cancelada', 'dono');
     expect(purgeOld(30)).toBe(0); // é de hoje
+  });
+});
+
+describe('distribuição por proximidade', () => {
+  const req = (id: string) => getDB().requests.find((x) => x.id === id)!;
+  const setup = () => {
+    resetDemo();
+    setCourierOnline('c2', true);
+    // Lanchonete do Zé (r1) no Centro; Carlos perto, João a uns 3 km
+    setRestaurantLocation('r1', { lat: -4.9708, lng: -39.0153 });
+    setCourierLocation('c1', -4.972, -39.016);
+    setCourierLocation('c2', -4.995, -39.03);
+  };
+
+  it('oferece ao mais perto; se recusar vai para o próximo; ninguém → dono oferece de novo', () => {
+    setup();
+    const r = createRequest({ restaurantId: 'r1', stops: [stop('a', 500, { neighborhoodId: 'centro' })], readyInMin: 0, notes: '' });
+    expect(req(r.id).offer?.courierId).toBe('c1');
+    expect(req(r.id).offer?.distance).toMatch(/m$/);
+    expect(takeRequest(r.id, 'c2')).toBe(false); // não está oferecida a ele
+    declineOffer(r.id, 'c1');
+    expect(req(r.id).offer?.courierId).toBe('c2');
+    declineOffer(r.id, 'c2');
+    expect(req(r.id).offer).toBeUndefined(); // todos recusaram
+    expect(req(r.id).declines!.map((d) => d.courierId)).toEqual(['c1', 'c2']);
+    resetOffers(r.id);
+    expect(req(r.id).offer?.courierId).toBe('c1');
+    expect(takeRequest(r.id, 'c1')).toBe(true);
+    expect(req(r.id).offer).toBeUndefined();
+  });
+
+  it('tempo esgotado passa para o próximo; quem desiste não recebe de novo', () => {
+    setup();
+    const r = createRequest({ restaurantId: 'r1', stops: [stop('a', 500, { neighborhoodId: 'centro' })], readyInMin: 0, notes: '' });
+    tickDispatch(Date.now() + 10_000);
+    expect(req(r.id).offer?.courierId).toBe('c1'); // ainda no prazo
+    tickDispatch(Date.now() + 46_000);
+    expect(req(r.id).offer?.courierId).toBe('c2');
+    expect(req(r.id).declines![0].reason).toBe('tempo');
+    expect(takeRequest(r.id, 'c2')).toBe(true);
+    setStatus(r.id, 'aguardando', 'entregador', 'desistiu');
+    expect(req(r.id).offer).toBeUndefined(); // c1 deixou vencer, c2 desistiu
+  });
+
+  it('sem GPS usa o bairro: mesmo bairro do restaurante vem primeiro', () => {
+    resetDemo();
+    setCourierOnline('c2', true); // João: último bairro Campo Novo; Carlos: Centro
+    const r = createRequest({ restaurantId: 'r2', stops: [stop('a', 500, { neighborhoodId: 'centro' })], readyInMin: 0, notes: '' }); // Pizzaria no Campo Novo
+    expect(req(r.id).offer).toMatchObject({ courierId: 'c2', distance: 'mesmo bairro' });
+  });
+
+  it('segunda corrida só se combinar (até 2)', () => {
+    setup();
+    setCourierOnline('c2', false);
+    const a = createRequest({ restaurantId: 'r1', stops: [stop('a', 500, { neighborhoodId: 'cedro' })], readyInMin: 0, notes: '' });
+    expect(takeRequest(a.id, 'c1')).toBe(true);
+    // mesmo restaurante, mesmo bairro de entrega → combina e é oferecida
+    const b = createRequest({ restaurantId: 'r1', stops: [stop('b', 500, { neighborhoodId: 'cedro' })], readyInMin: 0, notes: '' });
+    expect(comboCheck(getDB(), 'c1', req(b.id))).toMatchObject({ ok: true, withNumber: a.number });
+    expect(req(b.id).offer?.courierId).toBe('c1');
+    // outro bairro (não vizinho) → não combina
+    const c = createRequest({ restaurantId: 'r1', stops: [stop('c', 500, { neighborhoodId: 'combate' })], readyInMin: 0, notes: '' });
+    expect(comboCheck(getDB(), 'c1', req(c.id))).toMatchObject({ ok: false, reason: 'entregas em outra direção' });
+    // o dono marca Cedro e Combate como vizinhos → passa a combinar
+    const cedro = getDB().neighborhoods.find((n) => n.id === 'cedro')!;
+    saveNeighborhood({ ...cedro, neighbors: ['combate'] });
+    expect(comboCheck(getDB(), 'c1', req(c.id)).ok).toBe(true);
+    // pegou a 2ª → limite de 2 atingido
+    expect(takeRequest(b.id, 'c1')).toBe(true);
+    expect(comboCheck(getDB(), 'c1', req(c.id))).toMatchObject({ ok: false });
+    // restaurante longe (Pizzaria no Campo Novo, sem localização e não vizinho) não combina
+    setStatus(b.id, 'aguardando', 'entregador');
+    const d = createRequest({ restaurantId: 'r2', stops: [stop('d', 500, { neighborhoodId: 'cedro' })], readyInMin: 0, notes: '' });
+    expect(comboCheck(getDB(), 'c1', req(d.id))).toMatchObject({ ok: false, reason: 'restaurante fora do caminho' });
+    // depois que saiu para entregar não pega mais nada
+    setStatus(a.id, 'coletada', 'entregador');
+    expect(comboCheck(getDB(), 'c1', req(c.id))).toMatchObject({ ok: false, reason: 'já saiu para entregar' });
+  });
+
+  it('distância e leitura de coordenadas', () => {
+    expect(haversineKm({ lat: -4.97, lng: -39.01 }, { lat: -4.97, lng: -39.01 })).toBe(0);
+    expect(Math.round(haversineKm({ lat: -4.97, lng: -39.01 }, { lat: -4.88, lng: -39.01 }))).toBe(10);
+    expect(formatKm(0.31)).toBe('300 m');
+    expect(formatKm(2.46)).toBe('2,5 km');
+    expect(parseLatLng('https://www.google.com/maps/@-4.9708,-39.0153,17z')).toEqual({ lat: -4.9708, lng: -39.0153 });
+    expect(parseLatLng('-4.97, -39.01')).toEqual({ lat: -4.97, lng: -39.01 });
+    expect(parseLatLng('Rua tal')).toBeNull();
   });
 });

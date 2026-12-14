@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { CollectedDestination, CourierPayMode, DB, DeliveryRequest, RequestStatus, Role, Settings } from '../types';
 import { COLLECTED_LABEL, PAY_MODE_LABEL, PROBLEM_LABEL, STATUS_LABEL, activeOf, buildReport, hasProblem, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
-import { assignCourier, changeOwnPin, editValues, saveSettings, setStatus } from '../store';
+import { assignCourier, changeOwnPin, editValues, resetOffers, saveSettings, setStatus } from '../store';
+import { rankCouriers } from '../dispatch';
 import { Empty, Field, Modal, RequestCard, Stat, Tabs, Toggle, WhatsButton, download, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 import { Couriers, PriceTable, Restaurants } from './Registry';
@@ -48,11 +49,38 @@ export function OwnerPanel({ db, role, userId }: { db: DB; role: Role; userId: s
   );
 }
 
+/** Onde está a corrida na distribuição automática: oferecida a quem, quem recusou. */
+function OfferStatus({ r, db }: { r: DeliveryRequest; db: DB }) {
+  if (r.status !== 'aguardando' || db.settings.dispatchMode !== 'proximidade') return null;
+  const name = (id: string) => db.couriers.find((c) => c.id === id)?.name ?? '?';
+  const left = r.offer ? Math.max(0, Math.ceil((r.offer.at + db.settings.offerSeconds * 1000 - Date.now()) / 1000)) : 0;
+  const declines = r.declines ?? [];
+  const none = !r.offer && !rankCouriers(db, r).length;
+  return (
+    <div className="offer-status">
+      {r.offer ? (
+        <span>📡 Oferecida a <b>{name(r.offer.courierId)}</b>{r.offer.distance && ` (${r.offer.distance})`} · {left}s para responder</span>
+      ) : none ? (
+        <span className="error">🚫 {declines.length ? 'Todos os entregadores disponíveis recusaram.' : 'Nenhum entregador online disponível.'} Escolha um abaixo{declines.length ? ' ou ofereça de novo' : ''}.</span>
+      ) : (
+        <span>Procurando o entregador mais perto…</span>
+      )}
+      {declines.length > 0 && (
+        <small className="muted">
+          {' '}Recusaram: {declines.map((d) => `${name(d.courierId)} (${d.reason === 'tempo' ? 'não respondeu' : d.reason})`).join(', ')}
+          {none && <button className="light" onClick={() => resetOffers(r.id)}>Oferecer de novo</button>}
+        </small>
+      )}
+    </div>
+  );
+}
+
 function OwnerActions({ r, db, role }: { r: DeliveryRequest; db: DB; role: Role }) {
   const c = db.couriers.find((x) => x.id === r.courierId);
   const [editing, setEditing] = useState(false);
   return (
     <>
+      <OfferStatus r={r} db={db} />
       {r.status !== 'cancelada' && (
         <button className="light" onClick={() => setEditing(true)}>
           Alterar valores{!r.courierPay && <span className="dot">!</span>}
@@ -130,7 +158,11 @@ function Live({ db, role }: { db: DB; role: Role }) {
       {waiting.length > 0 && <p className="note">⏳ {waiting.length} corrida(s) esperando entregador{late.length ? `, ${late.length} há mais de ${db.settings.lateMinutes} min` : ''}.{db.settings.dispatchMode === 'dono' && ' Escolha quem leva.'}</p>}
       {online.length > 0 && (
         <div className="chips">
-          {online.map((c) => <span key={c.id} className="chip">🟢 {c.name} · {activeOf(db, c.id)} corrida(s)</span>)}
+          {online.map((c) => {
+            const fresh = c.locAt && Date.now() - c.locAt < 15 * 60000;
+            const nb = db.neighborhoods.find((n) => n.id === c.lastNeighborhoodId)?.name;
+            return <span key={c.id} className="chip">🟢 {c.name} · {activeOf(db, c.id)} corrida(s){fresh ? ' · 📍 GPS' : nb ? ` · ${nb}` : ''}</span>;
+          })}
         </div>
       )}
       <div className="chips">
@@ -283,11 +315,23 @@ function SettingsForm({ db, userId }: { db: DB; userId: string }) {
       <h4>Distribuição das corridas</h4>
       <Field label="Quem escolhe o entregador?">
         <select value={s.dispatchMode} onChange={(e) => set({ dispatchMode: e.target.value as Settings['dispatchMode'] })}>
+          <option value="proximidade">Automático: o mais perto do restaurante; se recusar, vai para o próximo</option>
           <option value="todos">Todos os entregadores online veem a chamada; o primeiro que aceitar leva</option>
           <option value="dono">Só o Rap10 escolhe quem leva cada corrida</option>
         </select>
       </Field>
+      {s.dispatchMode === 'proximidade' && (
+        <p className="muted small">
+          "Perto" usa o GPS do celular do entregador e a localização da loja (cadastre em Restaurantes). Sem GPS, usa o bairro
+          onde o entregador está (o último em que entregou ou o que ele escolheu no app).
+        </p>
+      )}
       <div className="grid2">
+        {s.dispatchMode === 'proximidade' && (
+          <Field label="Segundos para o entregador aceitar">
+            <input type="number" min={10} value={s.offerSeconds} onChange={(e) => set({ offerSeconds: Math.max(10, Number(e.target.value) || 45) })} />
+          </Field>
+        )}
         <Field label="Corridas ao mesmo tempo por entregador" hint="0 = sem limite">
           <input type="number" min={0} value={s.maxActivePerCourier} onChange={(e) => set({ maxActivePerCourier: Math.max(0, Number(e.target.value) || 0) })} />
         </Field>
@@ -295,6 +339,19 @@ function SettingsForm({ db, userId }: { db: DB; userId: string }) {
           <input type="number" min={1} value={s.lateMinutes} onChange={(e) => set({ lateMinutes: Math.max(1, Number(e.target.value) || 1) })} />
         </Field>
       </div>
+      <Toggle on={s.comboEnabled} onChange={(v) => set({ comboEnabled: v })} label="Segunda corrida só se combinar" />
+      {s.comboEnabled && (
+        <>
+          <p className="muted small">
+            Quem já tem uma corrida só recebe outra se ainda não saiu do restaurante, a retirada é no mesmo restaurante (ou perto)
+            e as entregas vão para os mesmos bairros ou bairros vizinhos (marque os vizinhos em "Bairros e preços").
+          </p>
+          <Field label="Distância máxima entre os dois restaurantes (km)" hint="Vale quando os dois têm localização; sem localização, precisam ser do mesmo bairro ou vizinhos.">
+            <input type="number" step="0.1" min={0} value={s.comboKm} onChange={(e) => set({ comboKm: Math.max(0, Number(e.target.value) || 0) })} />
+          </Field>
+        </>
+      )}
+      {!s.comboEnabled && <p className="muted small">Desligado: o entregador só recebe outra corrida depois de terminar a que está levando.</p>}
       <h4>Funcionamento</h4>
       <Toggle on={s.acceptingRequests} onChange={(v) => set({ acceptingRequests: v })} label={s.acceptingRequests ? 'Recebendo chamadas' : 'Chamadas pausadas'} />
       <Field label="Mensagem para os restaurantes quando as chamadas estiverem pausadas">

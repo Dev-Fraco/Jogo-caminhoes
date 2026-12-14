@@ -62,9 +62,10 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 
 **Entregador** (app próprio, tela cheia em tema escuro — `src/ui/courier/`)
 - *Início*: ganhos de hoje e botão grande **Ficar online** (radar animado enquanto procura corridas); avisos do Rap10.
-- **Nova corrida** sobe em tela cheia com contagem regressiva de 45 s e alarme repetido: quanto vai ganhar,
-  nº de entregas, quando fica pronto, quanto cobrar e a rota (restaurante → bairros). *Aceitar* ou *Pular*
-  (as puladas ficam listadas no Início para aceitar depois, se ainda estiverem livres).
+- **Nova corrida** sobe em tela cheia com contagem regressiva e alarme repetido: quanto vai ganhar, a distância,
+  nº de entregas, quando fica pronto, quanto cobrar e a rota (restaurante → bairros). *Aceitar* ou *Recusar*.
+  Segunda corrida combinada aparece como "Mais uma corrida — junta com a sua corrida #N".
+- GPS ligado enquanto está online; sem GPS, ele escolhe o bairro onde está.
 - **Corrida em andamento** passo a passo, com barra de progresso: destino em destaque, botões Maps, Waze,
   WhatsApp e Ligar; cartão amarelo com o valor a cobrar e o troco a levar; linha do tempo da rota.
   Confirmações por **deslizar** (evita toque sem querer): *cheguei no restaurante* → *peguei os pedidos* → *entregue*.
@@ -74,6 +75,25 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 - *Corridas* (histórico) e *Perfil* (avaliação, entregas, falar com o Rap10, sair).
 
 **No app Android**, "baixar backup/planilha" abre o *Compartilhar* do celular (WhatsApp, Drive, e-mail…).
+
+## Distribuição das corridas (automática, pelo mais perto)
+Padrão: **Configurações → Quem escolhe o entregador → Automático**.
+1. A corrida é oferecida a **um entregador por vez: o mais perto do restaurante**. Ele vê a tela de *Nova corrida*
+   com contagem regressiva (45 s, ajustável).
+2. **Recusou ou o tempo acabou → vai para o próximo mais perto.** Quem recusou não recebe a mesma corrida de novo.
+   Se todos recusarem, o dono vê o aviso no *Ao vivo* e escolhe alguém ou toca em *Oferecer de novo*.
+3. **Até 2 corridas ao mesmo tempo, só se combinarem**: o entregador ainda não saiu do restaurante, a retirada é no
+   mesmo restaurante (ou em outro a até 1 km / do mesmo bairro ou vizinho) e as entregas vão para os mesmos bairros
+   ou bairros vizinhos. Na oferta aparece "Junta com a sua corrida #N".
+
+Como o sistema sabe quem está perto:
+- **GPS** do celular do entregador (enquanto o app está aberto e ele está online) + **localização da loja**
+  (o dono cola o link do Google Maps no cadastro, ou o restaurante toca em *Usar a localização deste celular* em *Minha conta*).
+- **Sem GPS**: usa o bairro — o último onde o entregador entregou, ou o que ele escolhe no app. Mesmo bairro do
+  restaurante vem primeiro, depois bairro vizinho. Os **bairros vizinhos** o dono marca em *Bairros e preços*.
+- Empate: vai para quem está há mais tempo sem corrida.
+
+As regras ficam em `src/dispatch.ts` (funções puras, com testes) — com servidor, rodam lá do mesmo jeito.
 
 ## Valores (só o dono do Rap10 e o ADM mexem)
 - **Preço da entrega por bairro** (aba *Bairros e preços*): já vem com os bairros e distritos de Quixadá.

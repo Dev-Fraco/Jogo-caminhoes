@@ -20,6 +20,8 @@ export interface Restaurant {
   phone: string;
   address: string; // onde o entregador retira
   neighborhoodId?: string; // bairro do restaurante: define a tabela de preços usada
+  lat?: number; // localização da loja (GPS) — usada para achar o entregador mais perto
+  lng?: number;
   active: boolean;
   createdAt: number;
 }
@@ -35,12 +37,20 @@ export interface Courier {
   online: boolean;
   active: boolean;
   createdAt: number;
+  /** Última posição do GPS do celular do entregador (enquanto o app está aberto e online). */
+  lat?: number;
+  lng?: number;
+  locAt?: number;
+  /** Último bairro conhecido (onde entregou por último ou o que ele informou). Usado quando não há GPS. */
+  lastNeighborhoodId?: string;
 }
 
 export interface Neighborhood {
   id: string;
   name: string;
   fee: number; // valor padrão para entregar neste bairro (vale quando não há preço específico para a origem); 0 = sem valor
+  /** Bairros vizinhos: entregas para bairros vizinhos podem ir juntas na mesma viagem. */
+  neighbors?: string[];
 }
 
 /** De onde veio o pedido que o restaurante recebeu. */
@@ -71,6 +81,8 @@ export type ProblemReason = 'cliente_ausente' | 'endereco_errado' | 'cliente_rec
 
 export type RequestStatus = 'aguardando' | 'aceita' | 'coletada' | 'entregue' | 'cancelada';
 
+export type DeclineReason = 'recusou' | 'tempo' | 'desistiu';
+
 export interface StatusChange {
   status: RequestStatus;
   at: number;
@@ -95,6 +107,10 @@ export interface DeliveryRequest {
   readyAt?: number; // restaurante avisou que o pedido ficou pronto
   arrivedAt?: number; // entregador avisou que chegou no restaurante
   rating?: { stars: number; comment: string; at: number }; // restaurante avalia o entregador
+  /** Distribuição automática: a quem a corrida está oferecida agora (um entregador por vez, o mais perto). */
+  offer?: { courierId: string; at: number; distance: string };
+  /** Entregadores que já recusaram, deixaram o tempo acabar ou desistiram — não recebem esta corrida de novo. */
+  declines?: { courierId: string; at: number; reason: DeclineReason }[];
   history: StatusChange[];
   createdAt: number;
 }
@@ -143,8 +159,18 @@ export interface Settings {
   minFee: number; // valor mínimo de qualquer entrega (centavos)
   acceptingRequests: boolean;
   closedMessage: string; // aparece para o restaurante quando as chamadas estão pausadas
-  dispatchMode: 'todos' | 'dono'; // chamada vai para todos os entregadores online, ou o dono escolhe quem leva
+  /**
+   * proximidade: o sistema oferece a corrida ao entregador mais perto do restaurante; se ele recusar
+   *              (ou o tempo acabar) passa para o próximo mais perto.
+   * todos:       todos os entregadores online veem; o primeiro que aceitar leva.
+   * dono:        só o Rap10 escolhe quem leva.
+   */
+  dispatchMode: 'proximidade' | 'todos' | 'dono';
+  offerSeconds: number; // tempo que o entregador tem para aceitar a oferta
   maxActivePerCourier: number; // corridas ao mesmo tempo por entregador (0 = sem limite)
+  /** Segunda corrida só se combinar: restaurante igual/perto e entregas nos mesmos bairros (ou vizinhos). */
+  comboEnabled: boolean;
+  comboKm: number; // distância máxima entre os dois restaurantes (quando os dois têm localização)
   lateMinutes: number; // depois de quantos minutos sem entregador a corrida fica em alerta
   maintenance: boolean; // ADM: bloqueia o acesso de todos menos o ADM
   maintenanceMessage: string;

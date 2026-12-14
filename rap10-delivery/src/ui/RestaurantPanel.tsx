@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { DB, DeliveryRequest, RequestStatus, Stop, User } from '../types';
 import { PERIOD_LABEL, STATUS_LABEL, balances, buildReport, collectedDest, formatPhone, isActive, money, noticesFor, periodRange, requestText, type PeriodKey } from '../logic';
-import { markReady, rateRequest, setStatus } from '../store';
-import { Empty, Modal, NoticeBanner, RequestCard, Stars, Stat, Tabs, WhatsButton, useAlertOnNew, useTick } from './common';
+import { markReady, rateRequest, setRestaurantLocation, setStatus } from '../store';
+import { Empty, LocationPicker, Modal, NoticeBanner, RequestCard, Stars, Stat, Tabs, WhatsButton, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 
 type Tab = 'chamar' | 'andamento' | 'historico' | 'loja';
@@ -57,6 +57,9 @@ function Active({ db, list }: { db: DB; list: DeliveryRequest[] }) {
         const c = db.couriers.find((y) => y.id === x.courierId);
         return (
           <RequestCard key={x.id} req={x} db={db} showRestaurant={false}>
+            {x.status === 'aguardando' && db.settings.dispatchMode === 'proximidade' && (
+              <p className="offer-status">{x.offer ? '📡 Oferecida ao entregador mais perto, aguardando ele aceitar…' : '🔎 Procurando o entregador mais perto…'}</p>
+            )}
             {!x.readyAt && (x.status === 'aguardando' || x.status === 'aceita') && (
               <button className="primary" onClick={() => markReady(x.id)}>✅ Pedido pronto</button>
             )}
@@ -165,6 +168,9 @@ function Account({ db, restaurantId }: { db: DB; restaurantId: string }) {
         <p>{r.phone ? formatPhone(r.phone) : '—'}</p>
         <div className="small muted">Endereço de retirada</div>
         <p>{r.address}{n ? ` — ${n.name}` : ''}</p>
+        <div className="small muted">Localização da loja</div>
+        <p className="muted small">Salve estando dentro da loja: assim o Rap10 manda o entregador que estiver mais perto.</p>
+        <LocationPicker value={r} onChange={(p) => setRestaurantLocation(r.id, p)} />
         <p className="muted small">Seus dados, preços e senha são definidos pelo Rap10. Para alterar, fale com o Rap10.</p>
         {db.settings.ownerWhatsapp && <WhatsButton phone={db.settings.ownerWhatsapp} label="Falar com o Rap10" />}
       </section>

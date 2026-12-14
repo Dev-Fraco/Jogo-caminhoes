@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { User } from '../types';
 import { ROLE_LABEL } from '../logic';
-import { getSession, login, saveSession, setActor, useDB, type Session } from '../store';
+import { getSession, login, saveSession, setActor, tickDispatch, useDB, type Session } from '../store';
 import { AdminPanel } from './AdminPanel';
 import { CourierApp } from './courier/CourierApp';
 import { OwnerPanel } from './OwnerPanel';
@@ -18,6 +18,13 @@ export function App() {
 
   const user = db.users.find((u) => u.id === session?.userId && u.active);
   setActor(session?.adminId ?? user?.id);
+
+  // Distribuição automática: passa a oferta adiante quando o tempo do entregador acaba.
+  useEffect(() => {
+    if (!user) return;
+    const t = setInterval(() => tickDispatch(), 2000);
+    return () => clearInterval(t);
+  }, [user?.id]);
 
   if (!user) return <Login appName={db.settings.appName} onLogin={(u) => setSession({ userId: u.id })} />;
 

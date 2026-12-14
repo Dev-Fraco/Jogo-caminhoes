@@ -1,3 +1,4 @@
+import { parseLatLng } from '../dispatch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { DB, DeliveryRequest, Notice, RequestStatus } from '../types';
@@ -251,6 +252,41 @@ export function NoticeBanner({ notices }: { notices: Notice[] }) {
   return (
     <div className="notices">
       {notices.map((n) => <div key={n.id} className="notice">📢 {n.text}</div>)}
+    </div>
+  );
+}
+
+/**
+ * Localização de uma loja: "usar a localização deste celular" (estando na loja) ou colar o link do Google Maps.
+ * Usada para o sistema achar o entregador mais perto.
+ */
+export function LocationPicker({ value, onChange }: { value: { lat?: number; lng?: number }; onChange: (pos: { lat: number; lng: number } | null) => void }) {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const has = typeof value.lat === 'number' && typeof value.lng === 'number';
+  const fromDevice = () => {
+    if (!('geolocation' in navigator)) return setMsg('Este aparelho não tem GPS.');
+    setMsg('Buscando GPS…');
+    navigator.geolocation.getCurrentPosition(
+      (p) => { onChange({ lat: p.coords.latitude, lng: p.coords.longitude }); setMsg(`Localização salva (precisão de ${Math.round(p.coords.accuracy)} m).`); },
+      () => setMsg('Não foi possível pegar o GPS. Ligue a localização do celular e permita o acesso.'),
+      { enableHighAccuracy: true, timeout: 20000 },
+    );
+  };
+  return (
+    <div className="loc-picker">
+      <p className="small">
+        {has ? <>📍 <b>Localização salva</b> · <a href={`https://www.google.com/maps?q=${value.lat},${value.lng}`} target="_blank" rel="noreferrer">ver no mapa</a></> : '⚠️ Sem localização: o sistema usa só o bairro para achar o entregador mais perto.'}
+      </p>
+      <div className="row wrap">
+        <button type="button" className="light" onClick={fromDevice}>📍 Usar a localização deste celular</button>
+        {has && <button type="button" className="ghost" onClick={() => { onChange(null); setMsg(''); }}>Remover</button>}
+      </div>
+      <div className="row">
+        <input placeholder="ou cole o link do Google Maps / coordenadas" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="button" className="light" onClick={() => { const p = parseLatLng(text); if (!p) return setMsg('Não achei as coordenadas. No Google Maps, toque e segure no local e copie os números (ex.: -4.9708, -39.0153).'); onChange(p); setText(''); setMsg('Localização salva.'); }}>Usar</button>
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
     </div>
   );
 }

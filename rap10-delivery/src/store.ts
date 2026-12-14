@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import type { Audience, Courier, DB, DeliveryRequest, Neighborhood, ProblemReason, RequestStatus, Restaurant, Role, Settings, Settlement, Stop, User } from './types';
-import { activeOf, canEditValues, canTransition, courierPayFor, stopDone, sumFees } from './logic';
+import type { Audience, Courier, DeclineReason, DB, DeliveryRequest, Neighborhood, ProblemReason, RequestStatus, Restaurant, Role, Settings, Settlement, Stop, User } from './types';
+import { canEditValues, canTransition, courierPayFor, stopDone, sumFees } from './logic';
 import { quixadaNeighborhoods, seedDB } from './seed';
+import { comboCheck, runDispatch } from './dispatch';
 
 /**
  * Banco de dados LOCAL (fica no aparelho, no localStorage).
@@ -43,8 +44,15 @@ function migrate(d: DB): DB {
   d.settlements ??= [];
   d.notices ??= [];
   s.closedMessage ??= 'O Rap10 está fechado no momento. Voltamos em breve!';
-  s.dispatchMode ??= 'todos';
-  s.maxActivePerCourier ??= 0;
+  // Distribuição por proximidade (pedido do dono): vira o padrão; limite padrão de 2 corridas que combinem.
+  if (s.offerSeconds === undefined) {
+    if (!s.dispatchMode || (s.dispatchMode as string) === 'todos') s.dispatchMode = 'proximidade';
+    if (!s.maxActivePerCourier || s.maxActivePerCourier === 3) s.maxActivePerCourier = 2;
+    s.offerSeconds = 45;
+  }
+  s.comboEnabled ??= true;
+  s.comboKm ??= 1;
+  s.maxActivePerCourier ??= 2;
   s.lateMinutes ??= 5;
   s.maintenance ??= false;
   s.maintenanceMessage ??= 'App em manutenção. Volte em alguns minutos.';
@@ -90,10 +98,13 @@ export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toS
 function update(fn: (d: DB) => void, log?: string) {
   const next = structuredClone(db);
   fn(next);
-  if (log) {
-    next.logs.unshift({ id: uid(), at: Date.now(), userId: actorId, text: log });
-    next.logs = next.logs.slice(0, 1000);
-  }
+  // Toda mudança pode liberar/ocupar entregadores: a distribuição automática anda junto.
+  commit(next, [log ?? '', ...runDispatch(next, Date.now())]);
+}
+
+function commit(next: DB, logs: string[]) {
+  for (const text of logs.filter(Boolean)) next.logs.unshift({ id: uid(), at: Date.now(), userId: actorId, text });
+  next.logs = next.logs.slice(0, 1000);
   db = next;
   try {
     storage.set(KEY, JSON.stringify(db));
@@ -182,11 +193,26 @@ export function setStatus(id: string, to: RequestStatus, role: Role, reason?: st
     const x = find(d, id);
     x.status = to;
     if (to === 'cancelada') x.cancelReason = reason || 'Sem motivo informado';
-    if (to === 'aguardando') x.courierId = undefined;
+    if (to === 'aguardando' && x.courierId) {
+      (x.declines ??= []).push({ courierId: x.courierId, at: Date.now(), reason: 'desistiu' }); // não volta para ele
+      x.courierId = undefined;
+      x.arrivedAt = undefined;
+    }
+    if (to === 'cancelada') x.offer = undefined;
     if (to === 'entregue') x.stops.forEach((s) => (s.deliveredAt ??= Date.now()));
     x.history.push({ status: to, at: Date.now(), by: actorId, note: reason });
   }, `Corrida #${r.number}: ${r.status} → ${to}${reason ? ` (${reason})` : ''}`);
   return true;
+}
+
+/**
+ * Roda a distribuição automática (ofertas que venceram passam para o próximo).
+ * Os aparelhos abertos chamam a cada poucos segundos; só grava se algo mudou.
+ */
+export function tickDispatch(now = Date.now()) {
+  const next = structuredClone(db);
+  const logs = runDispatch(next, now);
+  if (logs.length) commit(next, logs);
 }
 
 /** Entregador aceita uma corrida livre. Falha se outro pegou antes. */
@@ -194,11 +220,13 @@ export function takeRequest(id: string, courierId: string): boolean {
   const r = db.requests.find((x) => x.id === id);
   if (!r || r.status !== 'aguardando' || r.courierId) return false;
   if (db.settings.dispatchMode === 'dono') return false; // só o dono distribui
-  if (db.settings.maxActivePerCourier && activeOf(db, courierId) >= db.settings.maxActivePerCourier) return false;
+  if (db.settings.dispatchMode === 'proximidade' && r.offer?.courierId !== courierId) return false; // está oferecida a outro
+  if (!comboCheck(db, courierId, r).ok) return false; // limite de corridas / segunda corrida não combina
   const c = db.couriers.find((x) => x.id === courierId);
   update((d) => {
     const x = find(d, id);
     x.courierId = courierId;
+    x.offer = undefined;
     x.status = 'aceita';
     x.history.push({ status: 'aceita', at: Date.now(), by: actorId });
   }, `Corrida #${r.number}: ${c?.name ?? 'entregador'} aceitou`);
@@ -213,6 +241,7 @@ export function assignCourier(id: string, courierId: string | undefined) {
   update((d) => {
     const x = find(d, id);
     x.courierId = courierId;
+    x.offer = undefined;
     if (courierId && x.status === 'aguardando') {
       x.status = 'aceita';
       x.history.push({ status: 'aceita', at: Date.now(), by: actorId });
@@ -251,7 +280,11 @@ export function markArrived(id: string) {
   const r = db.requests.find((x) => x.id === id);
   if (!r || r.arrivedAt || r.status !== 'aceita') return;
   update((d) => {
-    find(d, id).arrivedAt = Date.now();
+    const x = find(d, id);
+    x.arrivedAt = Date.now();
+    const c = d.couriers.find((y) => y.id === x.courierId);
+    const nb = d.restaurants.find((y) => y.id === x.restaurantId)?.neighborhoodId;
+    if (c && nb) c.lastNeighborhoodId = nb;
   }, `Corrida #${r.number}: entregador chegou no restaurante`);
 }
 
@@ -297,12 +330,64 @@ export function deliverStop(id: string, stopId: string): boolean {
     const x = find(d, id);
     const s = x.stops.find((y) => y.id === stopId);
     if (s && !s.deliveredAt) s.deliveredAt = Date.now();
+    const c = d.couriers.find((y) => y.id === x.courierId);
+    if (c && s?.neighborhoodId) c.lastNeighborhoodId = s.neighborhoodId; // sem GPS: sabemos onde ele está
     if (x.stops.every(stopDone)) {
       x.status = 'entregue';
       x.history.push({ status: 'entregue', at: Date.now(), by: actorId });
     }
   }, `Corrida #${r.number}: entrega ${r.stops.findIndex((y) => y.id === stopId) + 1} feita`);
   return true;
+}
+
+/** Entregador recusou a oferta (ou deixou o tempo acabar): passa para o próximo mais perto. */
+export function declineOffer(id: string, courierId: string, reason: DeclineReason = 'recusou') {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.offer?.courierId !== courierId) return;
+  const c = db.couriers.find((x) => x.id === courierId);
+  update((d) => {
+    const x = find(d, id);
+    x.offer = undefined;
+    (x.declines ??= []).push({ courierId, at: Date.now(), reason });
+  }, `Corrida #${r.number}: ${c?.name ?? 'entregador'} ${reason === 'tempo' ? 'não respondeu' : 'recusou'}`);
+}
+
+/** Dono: oferecer de novo a quem já recusou (ex.: todos recusaram). */
+export function resetOffers(id: string) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'aguardando') return;
+  update((d) => {
+    const x = find(d, id);
+    x.declines = [];
+    x.offer = undefined;
+  }, `Corrida #${r.number}: oferecida de novo a todos`);
+}
+
+/** Posição do GPS do entregador (o app manda enquanto ele está online). */
+export function setCourierLocation(courierId: string, lat: number, lng: number) {
+  update((d) => {
+    const c = d.couriers.find((x) => x.id === courierId);
+    if (c) Object.assign(c, { lat, lng, locAt: Date.now() });
+  });
+}
+
+/** Entregador sem GPS informa em que bairro está. */
+export function setCourierNeighborhood(courierId: string, neighborhoodId: string | undefined) {
+  update((d) => {
+    const c = d.couriers.find((x) => x.id === courierId);
+    if (c) c.lastNeighborhoodId = neighborhoodId;
+  });
+}
+
+/** Localização da loja (o restaurante salva estando na loja, ou o dono cola do Google Maps). */
+export function setRestaurantLocation(restaurantId: string, pos: { lat: number; lng: number } | null) {
+  const r = db.restaurants.find((x) => x.id === restaurantId);
+  if (!r) return;
+  update((d) => {
+    const x = d.restaurants.find((y) => y.id === restaurantId)!;
+    x.lat = pos?.lat;
+    x.lng = pos?.lng;
+  }, `Localização de ${r.name} ${pos ? 'salva' : 'removida'}`);
 }
 
 // ---------- Cadastros ----------
@@ -345,8 +430,25 @@ export function setCourierOnline(id: string, online: boolean) {
 export function saveNeighborhood(n: Neighborhood) {
   update((d) => upsert(d.neighborhoods, n), `Bairro salvo: ${n.name}`);
 }
+/** Marca/desmarca dois bairros como vizinhos (vale nos dois sentidos). */
+export function setNeighbors(a: string, b: string, on: boolean) {
+  if (a === b) return;
+  const na = db.neighborhoods.find((n) => n.id === a);
+  const nb = db.neighborhoods.find((n) => n.id === b);
+  if (!na || !nb) return;
+  update((d) => {
+    for (const [x, y] of [[a, b], [b, a]]) {
+      const n = d.neighborhoods.find((z) => z.id === x)!;
+      const set = new Set(n.neighbors ?? []);
+      if (on) set.add(y);
+      else set.delete(y);
+      n.neighbors = [...set];
+    }
+  }, `Bairros ${na.name} e ${nb.name}: ${on ? 'vizinhos' : 'não vizinhos'}`);
+}
 export function deleteNeighborhood(id: string) {
   update((d) => {
+    d.neighborhoods.forEach((n) => (n.neighbors = n.neighbors?.filter((x) => x !== id)));
     d.neighborhoods = d.neighborhoods.filter((x) => x.id !== id);
     for (const k of Object.keys(d.prices)) if (k.startsWith(`${id}>`) || k.endsWith(`>${id}`)) delete d.prices[k];
   }, 'Bairro removido');

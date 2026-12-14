@@ -1,18 +1,48 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { DB, DeliveryRequest, ProblemReason, Stop, User } from '../../types';
+import type { DB, DeclineReason, DeliveryRequest, ProblemReason, Stop, User } from '../../types';
 import {
-  COLLECT_LABEL, DAY, PLATFORM_LABEL, PROBLEM_LABEL, VEHICLE_LABEL, activeOf, balances, buildReport, cashToCollect, collectedDest,
+  COLLECT_LABEL, DAY, PLATFORM_LABEL, PROBLEM_LABEL, VEHICLE_LABEL, balances, buildReport, cashToCollect, collectedDest,
   courierRating, dateTime, fullAddress, gmapsNavLink, money, noticesFor, periodRange, routeLink, startOfDay, stopDone, time, toCollect, waLink,
   waitingRequests, wazeLink,
 } from '../../logic';
-import { deliverStop, markArrived, reportProblem, returnStop, setCourierOnline, setStatus, takeRequest } from '../../store';
+import { declineOffer, deliverStop, markArrived, reportProblem, returnStop, setCourierLocation, setCourierNeighborhood, setCourierOnline, setStatus, takeRequest } from '../../store';
+import { comboCheck, haversineKm } from '../../dispatch';
 import { beep, useAlertOnNew, useTick } from '../common';
 import { Icon } from './icons';
 import { Swipe } from './Swipe';
 import './courier.css';
 
 type Tab = 'inicio' | 'corridas' | 'ganhos' | 'perfil';
-const OFFER_SECONDS = 45;
+type GpsState = 'ok' | 'sem' | 'buscando';
+
+/**
+ * Manda a posição do GPS enquanto o entregador está online (o sistema usa para achar o mais perto).
+ * Só grava quando andou ~40 m ou passou 1 min, para não pesar.
+ */
+function useCourierLocation(courierId: string | undefined, online: boolean): GpsState {
+  const [state, setState] = useState<GpsState>('buscando');
+  const last = useRef<{ lat: number; lng: number; at: number } | null>(null);
+  useEffect(() => {
+    if (!courierId || !online) return;
+    if (!('geolocation' in navigator)) { setState('sem'); return; }
+    setState('buscando');
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        setState('ok');
+        const cur = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
+        const prev = last.current;
+        if (!prev || haversineKm(prev, cur) > 0.04 || cur.at - prev.at > 60000) {
+          last.current = cur;
+          setCourierLocation(courierId, cur.lat, cur.lng);
+        }
+      },
+      () => setState('sem'),
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, [courierId, online]);
+  return state;
+}
 
 /** App do entregador: tela cheia, tema escuro, feito para usar na rua com uma mão. */
 export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User; onExit: () => void; exitLabel: string }) {
@@ -23,28 +53,31 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
   const [declined, setDeclined] = useState<string[]>(() => JSON.parse(sessionStorage.getItem(declinedKey) ?? '[]'));
   const [problem, setProblem] = useState<{ r: DeliveryRequest; s: Stop } | null>(null);
   const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const gps = useCourierLocation(c?.id, !!c?.online);
 
-  const byOwner = db.settings.dispatchMode === 'dono';
-  const offers = c?.online && !byOwner ? waitingRequests(db.requests) : [];
+  const mode = db.settings.dispatchMode;
   const mine = db.requests.filter((r) => r.courierId === c?.id && (r.status === 'aceita' || r.status === 'coletada'));
-  const incoming = offers.find((r) => r.id === openOffer) ?? offers.find((r) => !declined.includes(r.id));
+  // proximidade: só vê a corrida que o sistema ofereceu a ele; todos: vê todas as livres
+  const offers = !c?.online || mode === 'dono' ? [] : mode === 'proximidade'
+    ? waitingRequests(db.requests).filter((r) => r.offer?.courierId === c.id)
+    : waitingRequests(db.requests);
+  const incoming = mode === 'proximidade' ? offers[0] : offers.find((r) => r.id === openOffer) ?? offers.find((r) => !declined.includes(r.id));
   useAlertOnNew(mine.map((r) => `m-${r.id}`));
 
-  const decline = (id: string) => {
-    const next = [...declined, id].slice(-100);
+  if (!c) return <div className="cx"><div className="cx-empty">Cadastro de entregador não encontrado. Fale com o Rap10.</div></div>;
+
+  const decline = (r: DeliveryRequest, reason: DeclineReason) => {
+    if (mode === 'proximidade') return declineOffer(r.id, c.id, reason);
+    const next = [...declined, r.id].slice(-100);
     setDeclined(next);
     sessionStorage.setItem(declinedKey, JSON.stringify(next));
     setOpenOffer(null);
   };
-
-  if (!c) return <div className="cx"><div className="cx-empty">Cadastro de entregador não encontrado. Fale com o Rap10.</div></div>;
-
-  const max = db.settings.maxActivePerCourier;
-  const full = !!max && activeOf(db, c.id) >= max;
   const accept = (r: DeliveryRequest) => {
     if (takeRequest(r.id, c.id)) { setOpenOffer(null); setTab('inicio'); }
-    else alert(full ? `Você já está com ${max} corrida(s).` : 'Outro entregador já pegou esta corrida.');
+    else alert(comboCheck(db, c.id, r).ok ? 'Outro entregador já pegou esta corrida.' : `Não dá para pegar: ${comboCheck(db, c.id, r).reason}.`);
   };
+  const deadline = incoming?.offer ? incoming.offer.at + db.settings.offerSeconds * 1000 : undefined;
 
   return (
     <div className="cx">
@@ -53,7 +86,7 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
         {tab === 'inicio' && (mine.length ? (
           <Trip db={db} courierName={c.name} trips={mine} onProblem={(r, s) => setProblem({ r, s })} />
         ) : (
-          <Home db={db} courierId={c.id} offers={offers} declined={declined} byOwner={byOwner} onOpenOffer={setOpenOffer} />
+          <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} />
         ))}
         {tab === 'corridas' && <History db={db} courierId={c.id} />}
         {tab === 'ganhos' && <Earnings db={db} courierId={c.id} />}
@@ -74,8 +107,9 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
         ))}
       </nav>
 
-      {incoming && tab === 'inicio' && (
-        <Offer key={incoming.id} db={db} r={incoming} full={full} onAccept={() => accept(incoming)} onDecline={() => decline(incoming.id)} />
+      {incoming && (
+        <Offer key={incoming.id + (incoming.offer?.at ?? '')} db={db} r={incoming} courierId={c.id} deadline={deadline} seconds={mode === 'proximidade' ? db.settings.offerSeconds : 45}
+          onAccept={() => accept(incoming)} onDecline={(why) => decline(incoming, why)} />
       )}
       {problem && <ProblemSheet db={db} r={problem.r} s={problem.s} courierName={c.name} onClose={() => setProblem(null)} />}
     </div>
@@ -84,7 +118,7 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
 
 // ---------------------------------------------------------------- Início (sem corrida)
 
-function Home({ db, courierId, offers, declined, byOwner, onOpenOffer }: { db: DB; courierId: string; offers: DeliveryRequest[]; declined: string[]; byOwner: boolean; onOpenOffer: (id: string) => void }) {
+function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer }: { db: DB; courierId: string; gps: GpsState; offers: DeliveryRequest[]; declined: string[]; mode: DB['settings']['dispatchMode']; onOpenOffer: (id: string) => void }) {
   const c = db.couriers.find((x) => x.id === courierId)!;
   const today = buildReport(db, ...periodRange('hoje'), (r) => r.courierId === courierId);
   const rating = courierRating(db, courierId);
@@ -122,11 +156,29 @@ function Home({ db, courierId, offers, declined, byOwner, onOpenOffer }: { db: D
         </button>
         <p>
           {!c.online ? 'Toque para começar a receber corridas'
-            : byOwner ? 'Aguardando o Rap10 enviar uma corrida para você'
-            : offers.length ? `${offers.length} corrida(s) disponível(is)` : 'Procurando corridas perto de você…'}
+            : mode === 'dono' ? 'Aguardando o Rap10 enviar uma corrida para você'
+            : mode === 'todos' && offers.length ? `${offers.length} corrida(s) disponível(is)` : 'Procurando corridas perto de você…'}
         </p>
         {c.online && <button className="cx-link" onClick={() => setCourierOnline(c.id, false)}>Ficar offline</button>}
       </section>
+
+      {c.online && mode === 'proximidade' && (
+        gps === 'ok' ? (
+          <div className="cx-loc ok"><Icon.pin /><div><b>GPS ligado</b><small>Você recebe primeiro as corridas dos restaurantes mais perto.</small></div></div>
+        ) : (
+          <div className="cx-loc">
+            <Icon.pin />
+            <div>
+              <b>{gps === 'buscando' ? 'Procurando o GPS…' : 'Sem GPS'}</b>
+              <small>Em que bairro você está? Assim o sistema sabe quem está mais perto.</small>
+              <select className="cx-input" value={c.lastNeighborhoodId ?? ''} onChange={(e) => setCourierNeighborhood(c.id, e.target.value || undefined)}>
+                <option value="">Escolha o bairro</option>
+                {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+              </select>
+            </div>
+          </div>
+        )
+      )}
 
       {skipped.length > 0 && (
         <section className="cx-section">
@@ -150,37 +202,42 @@ function Home({ db, courierId, offers, declined, byOwner, onOpenOffer }: { db: D
 
 // ---------------------------------------------------------------- Chamada nova (tela cheia)
 
-function Offer({ db, r, full, onAccept, onDecline }: { db: DB; r: DeliveryRequest; full: boolean; onAccept: () => void; onDecline: () => void }) {
-  const [left, setLeft] = useState(OFFER_SECONDS);
+function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { db: DB; r: DeliveryRequest; courierId: string; deadline?: number; seconds: number; onAccept: () => void; onDecline: (why: DeclineReason) => void }) {
+  const [end] = useState(() => deadline ?? Date.now() + seconds * 1000);
+  const [now, setNow] = useState(Date.now());
+  const left = Math.max(0, Math.ceil((end - now) / 1000));
   const rest = db.restaurants.find((x) => x.id === r.restaurantId);
   const collect = toCollect(r.stops);
+  const combo = comboCheck(db, courierId, r);
   const declineRef = useRef(onDecline);
   declineRef.current = onDecline;
 
   useEffect(() => {
     beep();
-    const t = setInterval(() => setLeft((s) => s - 1), 1000);
+    const t = setInterval(() => setNow(Date.now()), 500);
     const alarm = setInterval(beep, 6000); // alarme insistente até responder
     return () => { clearInterval(t); clearInterval(alarm); };
   }, []);
-  useEffect(() => { if (left <= 0) declineRef.current(); }, [left]);
+  useEffect(() => { if (left <= 0) declineRef.current('tempo'); }, [left]);
 
-  const pct = Math.max(0, left / OFFER_SECONDS);
+  const pct = Math.max(0, left / seconds);
   return (
     <div className="cx-offer-bg">
       <div className="cx-offer" role="dialog" aria-label="Nova corrida">
         <div className="cx-offer-top">
-          <span className="cx-pill">Nova corrida</span>
+          <span className="cx-pill">{combo.withNumber ? 'Mais uma corrida' : 'Nova corrida'}</span>
           <div className="cx-timer" style={{ ['--p' as string]: pct }}>
             <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" /><circle className="v" cx="18" cy="18" r="16" /></svg>
             <b>{left}</b>
           </div>
         </div>
+        {combo.withNumber && <div className="cx-combo"><Icon.route /> Junta com a sua corrida #{combo.withNumber} · {combo.reason}</div>}
 
         <div className="cx-offer-pay">
           <small>Você ganha</small>
           <strong>{r.courierPay ? money(r.courierPay) : 'A definir'}</strong>
           <div className="cx-tags">
+            {r.offer?.distance && <span><Icon.pin /> {/\d/.test(r.offer.distance) ? `${r.offer.distance} de você` : r.offer.distance === 'mesmo bairro' ? 'no seu bairro' : r.offer.distance}</span>}
             <span>{r.stops.length} {r.stops.length > 1 ? 'entregas' : 'entrega'}</span>
             <span><Icon.clock /> {r.readyAt ? 'Pronto' : r.readyInMin ? `Pronto em ${Math.max(0, r.readyInMin - Math.floor((Date.now() - r.createdAt) / 60000))} min` : 'Pronto'}</span>
             {collect > 0 && <span className="warn"><Icon.cash /> Cobrar {money(collect)}</span>}
@@ -208,10 +265,10 @@ function Offer({ db, r, full, onAccept, onDecline }: { db: DB; r: DeliveryReques
         </ol>
         {r.notes && <p className="cx-obs">“{r.notes}”</p>}
 
-        {full && <p className="cx-warn">Você atingiu o limite de corridas ao mesmo tempo.</p>}
+        {!combo.ok && <p className="cx-warn">Não dá para pegar agora: {combo.reason}.</p>}
         <div className="cx-offer-actions">
-          <button className="cx-btn ghost" onClick={onDecline}>Pular</button>
-          <button className="cx-btn green" disabled={full} onClick={onAccept}>Aceitar corrida</button>
+          <button className="cx-btn ghost" onClick={() => onDecline('recusou')}>Recusar</button>
+          <button className="cx-btn green" disabled={!combo.ok} onClick={onAccept}>Aceitar corrida</button>
         </div>
       </div>
     </div>

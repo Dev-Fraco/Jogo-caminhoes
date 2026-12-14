@@ -166,3 +166,11 @@ table.prices input { padding: 6px 8px; max-width: 100px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .scroll-x { overflow-x: auto; margin: 8px 0; }
 .scroll-x table { margin: 0; min-width: 100%; white-space: nowrap; }
+.offer-status { width: 100%; font-size: 13px; background: #f6f7fb; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.offer-status button { margin-left: 8px; padding: 4px 10px; font-size: 12px; }
+.loc-picker { display: flex; flex-direction: column; gap: 6px; }
+.loc-picker p { margin: 0; }
+.nb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.nb-grid label { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.nb-grid label.on { border-color: var(--red); background: #fff1f3; }
+.nb-grid input { width: auto; }

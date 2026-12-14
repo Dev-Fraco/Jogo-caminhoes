@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Courier, DB, Neighborhood, Restaurant } from '../types';
 import { VEHICLE_LABEL, buildReport, courierRating, centsToInput, deliveryPrice, formatPhone, isActive, money, parseMoney, periodRange, priceKey } from '../logic';
-import { deleteNeighborhood, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setPrices, uid } from '../store';
+import { deleteNeighborhood, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setNeighbors, setPrices, uid } from '../store';
 import { slug } from '../seed';
-import { Empty, Field, Modal, Stars, Toggle, WhatsButton } from './common';
+import { Empty, Field, LocationPicker, Modal, Stars, Toggle, WhatsButton } from './common';
 
 /** Cadastros do dono: restaurantes, entregadores (com login e senha) e tabela de preços por bairro. */
 
@@ -76,7 +76,7 @@ export function Restaurants({ db }: { db: DB }) {
         return (
           <section className={`card ${r.active ? '' : 'off'}`} key={r.id}>
             <h4>{r.name} {!r.active && <span className="badge st-cancelada">Desativado</span>}</h4>
-            <div className="muted small">{r.address}{n ? ` — ${n.name}` : ' — ⚠️ sem bairro'} · {r.phone ? formatPhone(r.phone) : 'sem telefone'}</div>
+            <div className="muted small">{r.address}{n ? ` — ${n.name}` : ' — ⚠️ sem bairro'} · {r.phone ? formatPhone(r.phone) : 'sem telefone'} · {typeof r.lat === 'number' ? '📍 localização ok' : '⚠️ sem localização'}</div>
             <div className="muted small">Usuário: {login ? <b>{login.login}</b> : '⚠️ sem acesso'} · hoje: {rep.stops} entregas, {money(rep.fees)}</div>
             <div className="actions">
               <button className="light" onClick={() => setEdit(r)}>Editar / senha</button>
@@ -118,6 +118,9 @@ function RestaurantForm({ db, r, onClose, onCredentials }: { db: DB; r: Restaura
           <option value="">Escolha…</option>
           {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
+      </Field>
+      <Field label="Localização da loja" hint="Para o sistema mandar a corrida ao entregador mais perto. O restaurante também pode salvar pelo app dele, estando na loja.">
+        <LocationPicker value={f} onChange={(p) => setF({ ...f, lat: p?.lat, lng: p?.lng })} />
       </Field>
       <AccessFields login={login} setLogin={setLogin} pin={pin} setPin={setPin} hasAccount={!!user} />
       <Toggle on={f.active} onChange={(v) => setF({ ...f, active: v })} label={f.active ? 'Ativo no Rap10' : 'Desativado (não consegue entrar)'} />
@@ -301,6 +304,7 @@ export function PriceTable({ db }: { db: DB }) {
 
       <button className="ghost" onClick={() => setEditing(!editing)}>{editing ? 'Fechar' : 'Adicionar, renomear ou apagar bairros'}</button>
       {editing && <EditNeighborhoods db={db} />}
+      <NeighborsEditor db={db} />
     </div>
   );
 }
@@ -371,5 +375,41 @@ function NeighborhoodName({ n, used }: { n: Neighborhood; used: boolean }) {
         ✕
       </button>
     </div>
+  );
+}
+
+/** Bairros vizinhos: entregas para bairros vizinhos podem ir juntas com o mesmo entregador. */
+function NeighborsEditor({ db }: { db: DB }) {
+  const [open, setOpen] = useState(false);
+  const [base, setBase] = useState(db.neighborhoods[0]?.id ?? '');
+  const n = db.neighborhoods.find((x) => x.id === base);
+  const isNb = (id: string) => !!(n?.neighbors?.includes(id) || db.neighborhoods.find((x) => x.id === id)?.neighbors?.includes(base));
+  const count = db.neighborhoods.reduce((s, x) => s + (x.neighbors?.length ?? 0), 0) / 2;
+  return (
+    <section className="card">
+      <h4>Bairros vizinhos <span className="muted small">({count} par(es))</span></h4>
+      <p className="muted small">
+        Um entregador pode levar <b>2 corridas juntas</b> quando a retirada é no mesmo restaurante (ou perto) e as entregas
+        vão para o mesmo bairro ou para bairros marcados aqui como vizinhos.
+      </p>
+      {!open ? <button className="light" onClick={() => setOpen(true)}>Marcar bairros vizinhos</button> : (
+        <>
+          <Field label="Bairro">
+            <select value={base} onChange={(e) => setBase(e.target.value)}>
+              {db.neighborhoods.map((x) => <option key={x.id} value={x.id}>{x.name}{x.neighbors?.length ? ` (${x.neighbors.length})` : ''}</option>)}
+            </select>
+          </Field>
+          <p className="small">Vizinhos de <b>{n?.name}</b>:</p>
+          <div className="nb-grid">
+            {db.neighborhoods.filter((x) => x.id !== base).map((x) => (
+              <label key={x.id} className={isNb(x.id) ? 'on' : ''}>
+                <input type="checkbox" checked={isNb(x.id)} onChange={(e) => setNeighbors(base, x.id, e.target.checked)} /> {x.name}
+              </label>
+            ))}
+          </div>
+          <button className="ghost" onClick={() => setOpen(false)}>Fechar</button>
+        </>
+      )}
+    </section>
   );
 }
