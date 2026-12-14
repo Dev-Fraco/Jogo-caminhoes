@@ -123,6 +123,15 @@ As regras ficam em `src/dispatch.ts` (funções puras, com testes) — com servi
   (quanto deve ao Rap10 ou quanto tem a receber).
 - Lucro do Rap10 = valor das corridas − pagamento dos entregadores.
 
+## Computador (Windows)
+
+- A pasta `desktop/` transforma o mesmo app num programa de Windows (Electron). Funciona para todos os perfis, mas é feito principalmente para o dono e os restaurantes usarem no computador.
+- O GitHub Actions gera dois arquivos na mesma Release do APK:
+  - `Rap10-Delivery-Windows-instalador.exe`: instala e cria um atalho na área de trabalho.
+  - `Rap10-Delivery-Windows-portatil.exe`: abre direto, sem instalar.
+- Links do Google Maps, Waze, WhatsApp e telefone abrem no navegador do computador. Os dados ficam salvos no computador (modo local, como no celular).
+- Para gerar na sua máquina: `npm run build`, depois `cd desktop && npm install && npm run win`.
+
 ## IMPORTANTE: limite desta versão
 Os dados ficam salvos **no próprio aparelho** (localStorage). Serve para testar e mostrar o app, mas o
 entregador num celular **não** vê a chamada feita no celular do restaurante. Para uso real o próximo passo é ligar

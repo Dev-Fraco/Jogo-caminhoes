@@ -1,0 +1,43 @@
+{
+  "name": "rap10-delivery-desktop",
+  "productName": "Rap10 Delivery",
+  "version": "0.9.0",
+  "description": "Rap10 Delivery para computador",
+  "author": "Rap10",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "copy": "node -e \"const fs=require('fs');fs.rmSync('app',{recursive:true,force:true});fs.cpSync('../dist','app',{recursive:true})\"",
+    "start": "npm run copy && electron .",
+    "win": "npm run copy && electron-builder --win portable nsis --x64 --publish never",
+    "linux": "npm run copy && electron-builder --linux dir --publish never"
+  },
+  "build": {
+    "appId": "br.com.rap10.delivery",
+    "productName": "Rap10 Delivery",
+    "files": [
+      "main.cjs",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "Rap10-Delivery-Windows-portatil.exe"
+    },
+    "nsis": {
+      "artifactName": "Rap10-Delivery-Windows-instalador.exe",
+      "oneClick": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Rap10 Delivery"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}

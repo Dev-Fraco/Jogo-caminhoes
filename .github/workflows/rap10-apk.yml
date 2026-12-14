@@ -1,4 +1,4 @@
-name: Rap10 Delivery (APK)
+name: Rap10 Delivery (APK + Windows)
 
 on:
   workflow_dispatch: # botão "Run workflow" na aba Actions
@@ -50,3 +50,33 @@ jobs:
             --target "${{ github.sha }}" --prerelease \
             --title "Rap10 Delivery — build ${{ github.run_number }}" \
             --notes "APK de teste do Rap10 Delivery (debug) para instalar no celular. Commit ${{ github.sha }}."
+
+  windows:
+    needs: build # a Release já existe; aqui só anexa o programa do Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rap10-delivery
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            rap10-delivery/package-lock.json
+            rap10-delivery/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Programa para Windows (instalador + portátil)
+        working-directory: rap10-delivery/desktop
+        run: npm ci && npm run win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rap10-delivery-windows
+          path: rap10-delivery/desktop/out/*.exe
+      - name: Anexar na mesma Release do APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "rap10-build-${{ github.run_number }}" desktop/out/*.exe --clobber

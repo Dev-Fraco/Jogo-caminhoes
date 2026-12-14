@@ -174,3 +174,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .nb-grid label { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
 .nb-grid label.on { border-color: var(--red); background: #fff1f3; }
 .nb-grid input { width: auto; }
+
+/* Computador: tela larga aproveitada e abas sem rolagem escondida */
+@media (min-width: 1100px) {
+  .app { max-width: 1200px; }
+  .tabs { flex-wrap: wrap; overflow: visible; }
+}
