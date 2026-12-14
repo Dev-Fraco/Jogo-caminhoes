@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DB, DeliveryRequest, User } from '../types';
-import { PERIOD_LABEL, buildReport, isActive, money, periodRange, type PeriodKey } from '../logic';
+import { PERIOD_LABEL, buildReport, collectedDest, isActive, money, periodRange, type PeriodKey } from '../logic';
 import { saveRestaurant, setStatus } from '../store';
 import { Empty, Field, RequestCard, Stat, Tabs, WhatsButton, useTick } from './common';
 import { RequestForm } from './RequestForm';
@@ -70,8 +70,11 @@ function History({ db, list, restaurantId }: { db: DB; list: DeliveryRequest[]; 
       <PeriodPicker value={p} onChange={setP} />
       <div className="stats">
         <Stat label="Corridas" value={rep.done} sub={`${rep.stops} entregas · ${rep.cancelled} canceladas`} />
-        <Stat label="A pagar ao Rap10" value={money(rep.fees)} />
-        <Stat label="Cobrado dos clientes" value={money(rep.collected)} sub="entregador deve repassar" />
+        <Stat label="Valor das corridas" value={money(rep.fees)} />
+        <Stat label="Cobrado dos clientes" value={money(rep.collected)} sub={`entregador repassa ${collectedDest(db.settings)}`} />
+        {db.settings.collectedGoesTo === 'rap10' && (
+          <Stat label={rep.fees >= rep.collected ? 'Saldo a pagar ao Rap10' : 'Saldo a receber do Rap10'} value={money(Math.abs(rep.fees - rep.collected))} />
+        )}
         <Stat label="Tempo médio" value={`${rep.avgMinutes} min`} />
       </div>
       {list.filter((x) => x.createdAt >= from && x.createdAt < to).map((x) => <RequestCard key={x.id} req={x} db={db} showRestaurant={false} />)}

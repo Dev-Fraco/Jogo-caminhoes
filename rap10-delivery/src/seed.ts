@@ -8,7 +8,9 @@ export function seedDB(now = Date.now()): DB {
       appName: 'Rap10 Delivery',
       city: 'Minha Cidade',
       ownerWhatsapp: '',
-      courierSharePct: 80,
+      courierPayMode: 'manual',
+      courierPayValue: 0,
+      collectedGoesTo: 'a_definir',
       acceptingRequests: true,
     },
     neighborhoods: [

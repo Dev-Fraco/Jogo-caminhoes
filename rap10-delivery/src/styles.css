@@ -143,3 +143,4 @@ td.row { margin: 0; }
 .stops .actions { margin-top: 6px; }
 .collect { background: #fff7d6; border-radius: 8px; padding: 4px 8px; font-size: 13px; margin-top: 4px; display: inline-block; }
 .earn-box { flex: 1; }
+.readonly { background: #f4f4f6; color: var(--ink); font-weight: 600; }

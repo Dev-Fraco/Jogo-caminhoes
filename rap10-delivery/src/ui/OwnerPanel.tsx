@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Courier, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings } from '../types';
-import { STATUS_LABEL, VEHICLE_LABEL, buildReport, centsToInput, formatPhone, isActive, money, parseMoney, periodRange, requestText, requestsCsv, type PeriodKey } from '../logic';
-import { assignCourier, deleteNeighborhood, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setStatus, uid } from '../store';
+import type { CollectedDestination, Courier, CourierPayMode, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings } from '../types';
+import { COLLECTED_LABEL, PAY_MODE_LABEL, STATUS_LABEL, VEHICLE_LABEL, buildReport, centsToInput, courierPayFor, formatPhone, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
+import { assignCourier, deleteNeighborhood, editValues, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setStatus, uid } from '../store';
 import { Empty, Field, Modal, RequestCard, Stat, Tabs, Toggle, WhatsButton, download, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 import { PeriodPicker } from './RestaurantPanel';
@@ -42,8 +42,15 @@ export function OwnerPanel({ db, role }: { db: DB; role: Role }) {
 
 function OwnerActions({ r, db, role }: { r: DeliveryRequest; db: DB; role: Role }) {
   const c = db.couriers.find((x) => x.id === r.courierId);
+  const [editing, setEditing] = useState(false);
   return (
     <>
+      {r.status !== 'cancelada' && (
+        <button className="light" onClick={() => setEditing(true)}>
+          Alterar valores{!r.courierPay && <span className="dot">!</span>}
+        </button>
+      )}
+      {editing && <ValuesEditor r={r} db={db} role={role} onClose={() => setEditing(false)} />}
       {isActive(r) && (
         <select value={r.courierId ?? ''} onChange={(e) => assignCourier(r.id, e.target.value || undefined)}>
           <option value="">Sem entregador</option>
@@ -57,6 +64,32 @@ function OwnerActions({ r, db, role }: { r: DeliveryRequest; db: DB; role: Role 
       {isActive(r) && <button className="danger" onClick={() => { const m = prompt('Motivo do cancelamento?'); if (m !== null) setStatus(r.id, 'cancelada', role, m); }}>Cancelar</button>}
       {c && <WhatsButton phone={c.phone} text={requestText(r, db)} label={`Enviar a ${c.name}`} />}
     </>
+  );
+}
+
+/** Dono/ADM: muda o valor de cada entrega e o pagamento do entregador de uma corrida. */
+function ValuesEditor({ r, db, role, onClose }: { r: DeliveryRequest; db: DB; role: Role; onClose: () => void }) {
+  const [fees, setFees] = useState<Record<string, string>>(Object.fromEntries(r.stops.map((s) => [s.id, centsToInput(s.fee)])));
+  const [pay, setPay] = useState(centsToInput(r.courierPay));
+  const stops = r.stops.map((s) => ({ ...s, fee: parseMoney(fees[s.id] ?? '') }));
+  const total = sumFees(stops);
+  return (
+    <Modal title={`Valores da corrida #${r.number}`} onClose={onClose}>
+      {r.stops.map((s, i) => (
+        <Field key={s.id} label={`Entrega ${i + 1}: ${s.address}`}>
+          <input inputMode="decimal" value={fees[s.id]} onChange={(e) => setFees({ ...fees, [s.id]: e.target.value })} />
+        </Field>
+      ))}
+      <p>Valor da corrida: <b>{money(total)}</b></p>
+      <Field label="Pagamento do entregador (R$)" hint={`Regra atual: ${payRuleText(db.settings)}`}>
+        <div className="row">
+          <input inputMode="decimal" value={pay} onChange={(e) => setPay(e.target.value)} />
+          {db.settings.courierPayMode !== 'manual' && <button className="light" onClick={() => setPay(centsToInput(courierPayFor(stops, db.settings)))}>Usar a regra</button>}
+        </div>
+      </Field>
+      <p className="muted small">Fica para o Rap10: {money(total - parseMoney(pay))}</p>
+      <button className="primary block" onClick={() => { editValues(r.id, role, Object.fromEntries(stops.map((s) => [s.id, s.fee])), parseMoney(pay)); onClose(); }}>Salvar valores</button>
+    </Modal>
   );
 }
 
@@ -77,6 +110,7 @@ function Live({ db, role }: { db: DB; role: Role }) {
       {!db.settings.acceptingRequests && <p className="note bad">Chamadas PAUSADAS (Configurações).</p>}
       <button className="primary" onClick={() => setCreating(true)}>+ Chamar entregador para um restaurante</button>
       {waiting.length > 0 && <p className="note">⚠️ {waiting.length} corrida(s) esperando entregador.</p>}
+      {active.some((r) => !r.courierPay) && <p className="note">💲 Há corrida(s) sem pagamento do entregador definido: use "Alterar valores".</p>}
       {!active.length && <Empty>Nenhuma corrida em andamento.</Empty>}
       {active.map((r) => (
         <RequestCard key={r.id} req={r} db={db}>
@@ -85,7 +119,7 @@ function Live({ db, role }: { db: DB; role: Role }) {
       ))}
       {creating && (
         <Modal title="Chamar entregador" onClose={() => setCreating(false)}>
-          <RequestForm db={db} onDone={() => setCreating(false)} />
+          <RequestForm db={db} staff onDone={() => setCreating(false)} />
         </Modal>
       )}
     </div>
@@ -308,9 +342,12 @@ function Reports({ db }: { db: DB }) {
   const [p, setP] = useState<PeriodKey>('hoje');
   const [from, to] = periodRange(p);
   const rep = buildReport(db, from, to);
+  const viaRap10 = db.settings.collectedGoesTo === 'rap10';
+  const undefinedPay = db.requests.filter((r) => r.status === 'entregue' && !r.courierPay && r.createdAt >= from && r.createdAt < to).length;
   return (
     <div>
       <PeriodPicker value={p} onChange={setP} />
+      {undefinedPay > 0 && <p className="note">💲 {undefinedPay} corrida(s) concluída(s) sem pagamento do entregador definido. O "A pagar" e o lucro ainda não estão completos.</p>}
       <div className="stats">
         <Stat label="Corridas" value={rep.requests} sub={`${rep.done} concluídas · ${rep.cancelled} canceladas`} />
         <Stat label="Entregas feitas" value={rep.stops} />
@@ -321,11 +358,17 @@ function Reports({ db }: { db: DB }) {
       </div>
       <h3 className="group">Acerto com restaurantes</h3>
       <table>
-        <thead><tr><th>Restaurante</th><th>Entregas</th><th>Cobrado de clientes</th><th>Deve ao Rap10</th></tr></thead>
+        <thead><tr><th>Restaurante</th><th>Entregas</th><th>Valor corridas</th><th>Cobrado de clientes</th>{viaRap10 && <th>Saldo</th>}</tr></thead>
         <tbody>
-          {rep.byRestaurant.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.stops}</td><td>{money(r.collected)}</td><td><b>{money(r.fees)}</b></td></tr>)}
+          {rep.byRestaurant.map((r) => (
+            <tr key={r.id}>
+              <td>{r.name}</td><td>{r.stops}</td><td><b>{money(r.fees)}</b></td><td>{money(r.collected)}</td>
+              {viaRap10 && <td><b className={r.balance < 0 ? 'error' : ''}>{r.balance >= 0 ? `deve ${money(r.balance)}` : `receber ${money(-r.balance)}`}</b></td>}
+            </tr>
+          ))}
         </tbody>
       </table>
+      <p className="muted small">Valores cobrados dos clientes: {COLLECTED_LABEL[db.settings.collectedGoesTo].toLowerCase()}.</p>
       {!rep.byRestaurant.length && <Empty>Sem corridas no período.</Empty>}
       <h3 className="group">Acerto com entregadores</h3>
       <table>
@@ -353,11 +396,36 @@ function SettingsForm({ db }: { db: DB }) {
       <Field label="Nome do app"><input value={s.appName} onChange={(e) => set({ appName: e.target.value })} /></Field>
       <Field label="Cidade (usada no mapa)"><input value={s.city} onChange={(e) => set({ city: e.target.value })} /></Field>
       <Field label="WhatsApp do Rap10"><input inputMode="tel" value={s.ownerWhatsapp} onChange={(e) => set({ ownerWhatsapp: e.target.value })} /></Field>
-      <Field label="% do valor da entrega que vai para o entregador" hint="O resto fica com o Rap10. Vale para as próximas corridas.">
-        <input type="number" value={s.courierSharePct} onChange={(e) => set({ courierSharePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
+      <h4>Pagamento do entregador</h4>
+      <Field label="Forma de pagamento" hint="Vale para as próximas corridas. Em qualquer corrida dá para ajustar em &quot;Alterar valores&quot;.">
+        <select value={s.courierPayMode} onChange={(e) => set({ courierPayMode: e.target.value as CourierPayMode, courierPayValue: 0 })}>
+          {(Object.keys(PAY_MODE_LABEL) as CourierPayMode[]).map((m) => <option key={m} value={m}>{PAY_MODE_LABEL[m]}</option>)}
+        </select>
+      </Field>
+      {s.courierPayMode !== 'manual' && (
+        <Field label={isPercentMode(s.courierPayMode) ? 'Porcentagem (%)' : s.courierPayMode === 'menos_taxa' ? 'Taxa do Rap10 por entrega (R$)' : 'Valor (R$)'}>
+          {isPercentMode(s.courierPayMode) ? (
+            <input type="number" value={s.courierPayValue} onChange={(e) => set({ courierPayValue: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
+          ) : (
+            <MoneyInput key={s.courierPayMode} cents={s.courierPayValue} onChange={(v) => set({ courierPayValue: v })} />
+          )}
+        </Field>
+      )}
+      <p className="muted small">Regra: o entregador recebe {payRuleText(s)}.</p>
+      <h4>Valores cobrados dos clientes</h4>
+      <Field label="Quando o entregador cobra do cliente (dinheiro, maquininha, Pix), o valor vai para:">
+        <select value={s.collectedGoesTo} onChange={(e) => set({ collectedGoesTo: e.target.value as CollectedDestination })}>
+          {(Object.keys(COLLECTED_LABEL) as CollectedDestination[]).map((c) => <option key={c} value={c}>{COLLECTED_LABEL[c]}</option>)}
+        </select>
       </Field>
       <Toggle on={s.acceptingRequests} onChange={(v) => set({ acceptingRequests: v })} label={s.acceptingRequests ? 'Recebendo chamadas' : 'Chamadas pausadas'} />
       <div><button className="primary" onClick={() => { saveSettings(s); setSaved(true); }}>Salvar</button>{saved && <span className="ok"> Salvo!</span>}</div>
     </section>
   );
+}
+
+/** Campo de dinheiro que só salva o valor ao sair do campo (deixa digitar "7,5"). */
+function MoneyInput({ cents, onChange }: { cents: number; onChange: (c: number) => void }) {
+  const [t, setT] = useState(centsToInput(cents));
+  return <input inputMode="decimal" value={t} onChange={(e) => { setT(e.target.value); onChange(parseMoney(e.target.value)); }} />;
 }

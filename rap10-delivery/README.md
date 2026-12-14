@@ -1,4 +1,4 @@
-# Rap10 Delivery (versão 0.2 — protótipo)
+# Rap10 Delivery (versão 0.3 — protótipo)
 
 Central de entregadores do Rap10. Os restaurantes continuam recebendo os pedidos nas plataformas (iFood, 99Food,
 aiqfome, WhatsApp…) e usam o app só para **chamar um entregador**: informam o endereço de entrega (uma ou várias
@@ -23,7 +23,7 @@ npm test
 Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o restaurante numa aba e o entregador em outra para ver a corrida andar.
 
 ## Como funciona uma corrida
-1. **Restaurante** toca em *Chamar entregador*: endereço, bairro (sugere o valor), valor da entrega e se o
+1. **Restaurante** toca em *Chamar entregador*: endereço e bairro (o valor vem da tabela do Rap10) e se o
    entregador precisa cobrar do cliente (dinheiro com troco, maquininha ou Pix). Pode pôr várias entregas na mesma rota
    e dizer quando o pedido fica pronto. Cliente, nº do pedido e referência são opcionais.
 2. **Entregadores online** recebem a chamada com alerta sonoro e veem quanto vão ganhar. O primeiro que aceita fica com ela.
@@ -37,18 +37,29 @@ usuário para dar suporte, registro de ações, backup/restauração, apagar cor
 
 **Dono do Rap10** — painel ao vivo; chamar entregador por um restaurante; lista de corridas com filtros e planilha;
 cadastro de restaurantes (com login), entregadores (veículo, placa, login), bairros e valores sugeridos;
-relatórios por período; configurações (% do entregador, pausar chamadas, cidade do mapa).
+relatórios por período; alterar valores de qualquer corrida; configurações (forma de pagamento do entregador,
+para onde vai o valor cobrado dos clientes, pausar chamadas, cidade do mapa).
 
 **Restaurante** — chamar entregador, acompanhar corridas em andamento (com nome e WhatsApp do entregador),
-cancelar antes da coleta, histórico e quanto deve ao Rap10.
+cancelar antes da coleta, histórico das corridas. Não altera valores.
 
 **Entregador** — online/offline, chamadas disponíveis, minhas corridas, ganhos e dinheiro em mãos.
 
-## Como o dinheiro é calculado
-- O restaurante paga ao Rap10 o **valor da corrida** (soma das entregas).
-- O entregador recebe a % configurada desse valor (padrão 80%). O resto é o lucro do Rap10.
-- O que o entregador cobra dos clientes aparece separado ("dinheiro em mãos") para ele repassar ao restaurante.
-- A % fica gravada na corrida: mudar a configuração depois não altera corridas antigas.
+## Valores (só o dono do Rap10 e o ADM mexem)
+- **Valor da entrega:** vem da tabela de bairros. O restaurante só escolhe o bairro e não consegue alterar o valor.
+  Dono/ADM podem mudar o valor ao chamar um entregador ou depois, em *Alterar valores* em qualquer corrida.
+- **Pagamento do entregador:** em *Configurações* o dono escolhe a forma, e pode mudar quando quiser:
+  - definir em cada corrida (padrão, enquanto o Rap10 não decide);
+  - porcentagem do valor da corrida;
+  - valor fixo por entrega;
+  - valor fixo por corrida;
+  - valor da entrega menos uma taxa fixa do Rap10 por entrega.
+  A regra é aplicada quando a corrida é chamada. Mudar a regra depois não altera corridas antigas, e o dono/ADM
+  pode ajustar o valor de qualquer corrida. Enquanto não houver valor, o entregador vê "a definir pelo Rap10".
+- **Valores cobrados dos clientes** (dinheiro, maquininha, Pix): o dono escolhe se o entregador devolve ao
+  restaurante ou repassa ao Rap10. No segundo caso, o relatório mostra o saldo de cada restaurante
+  (quanto deve ao Rap10 ou quanto tem a receber).
+- Lucro do Rap10 = valor das corridas − pagamento dos entregadores.
 
 ## IMPORTANTE: limite desta versão
 Os dados ficam salvos **no próprio aparelho** (localStorage). Serve para testar e mostrar o app, mas o

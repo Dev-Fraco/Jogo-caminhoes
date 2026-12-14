@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CollectMethod, DB, DeliveryRequest, Platform, Stop } from '../types';
-import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, money, onlyDigits, parseMoney, pct, sumFees } from '../logic';
+import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
 import { createRequest, uid } from '../store';
 import { Field } from './common';
 
@@ -24,14 +24,19 @@ const blank = (platform: Platform = 'outro'): StopDraft => ({
   id: uid(), platform, orderCode: '', address: '', neighborhoodId: '', reference: '', customerName: '', customerPhone: '', fee: '', collect: 'nada', collectAmount: '', changeFor: '',
 });
 
-/** Restaurante (ou dono) chama um entregador: endereço(s) de entrega e valor. */
-export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; restaurantId?: string; onDone: (r: DeliveryRequest) => void }) {
+/**
+ * Chamar um entregador: endereço(s) de entrega e valor.
+ * `staff` = dono/ADM: podem mudar o valor da entrega e o pagamento do entregador.
+ * O restaurante só escolhe o bairro; o valor vem da tabela do Rap10.
+ */
+export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: { db: DB; restaurantId?: string; staff?: boolean; onDone: (r: DeliveryRequest) => void }) {
   const [restaurantId, setRestaurantId] = useState(fixed ?? '');
   const [stops, setStops] = useState<StopDraft[]>([blank()]);
   const [readyInMin, setReady] = useState(0);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [more, setMore] = useState<Record<string, boolean>>({});
+  const [payInput, setPayInput] = useState(''); // vazio = regra das configurações
 
   const set = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const parsed: Stop[] = stops.map((s) => ({
@@ -49,6 +54,7 @@ export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; resta
     changeFor: s.collect === 'dinheiro' && parseMoney(s.changeFor) ? parseMoney(s.changeFor) : undefined,
   }));
   const total = sumFees(parsed);
+  const rulePay = courierPayFor(parsed, db.settings);
 
   function submit() {
     setError('');
@@ -57,11 +63,12 @@ export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; resta
     for (const [i, s] of parsed.entries()) {
       const n = parsed.length > 1 ? ` (entrega ${i + 1})` : '';
       if (!s.address) return setError(`Informe o endereço${n}`);
-      if (!s.fee) return setError(`Informe o valor da entrega${n}`);
+      if (!staff && !s.neighborhoodId) return setError(`Escolha o bairro${n}`);
+      if (!s.fee) return setError(staff ? `Informe o valor da entrega${n}` : `Bairro sem valor cadastrado${n}. Fale com o Rap10.`);
       if (s.collect !== 'nada' && !s.collectAmount) return setError(`Informe quanto o entregador deve cobrar${n}`);
       if (s.changeFor && s.changeFor < s.collectAmount) return setError(`O troco precisa ser maior que o valor a cobrar${n}`);
     }
-    onDone(createRequest({ restaurantId, stops: parsed, readyInMin, notes: notes.trim() }));
+    onDone(createRequest({ restaurantId, stops: parsed, readyInMin, notes: notes.trim(), courierPay: staff && payInput.trim() ? parseMoney(payInput) : undefined }));
   }
 
   return (
@@ -88,14 +95,18 @@ export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; resta
                 value={s.neighborhoodId}
                 onChange={(e) => {
                   const n = db.neighborhoods.find((x) => x.id === e.target.value);
-                  set(i, { neighborhoodId: e.target.value, fee: n ? centsToInput(n.fee) : s.fee });
+                  set(i, { neighborhoodId: e.target.value, fee: n ? centsToInput(n.fee) : staff ? s.fee : '' });
                 }}
               >
                 <option value="">Escolha…</option>
                 {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
               </select>
             </Field>
-            <Field label="Valor da entrega (R$)" hint="Sugerido pelo bairro, pode mudar"><input inputMode="decimal" placeholder="0,00" value={s.fee} onChange={(e) => set(i, { fee: e.target.value })} /></Field>
+            {staff ? (
+              <Field label="Valor da entrega (R$)" hint="Sugerido pelo bairro, pode mudar"><input inputMode="decimal" placeholder="0,00" value={s.fee} onChange={(e) => set(i, { fee: e.target.value })} /></Field>
+            ) : (
+              <Field label="Valor da entrega" hint="Definido pelo Rap10 conforme o bairro"><input readOnly className="readonly" value={s.fee ? `R$ ${s.fee}` : '—'} /></Field>
+            )}
           </div>
           <Field label="Pagamento do cliente">
             <select value={s.collect} onChange={(e) => set(i, { collect: e.target.value as CollectMethod })}>
@@ -144,7 +155,11 @@ export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; resta
       <div className="summary">
         <div>{stops.length} entrega(s)</div>
         <div className="big">Valor da corrida <b>{money(total)}</b></div>
-        <div className="muted small">Entregador recebe {money(pct(total, db.settings.courierSharePct))}</div>
+        {staff && (
+          <Field label="Pagamento do entregador (R$)" hint={`Regra atual: ${payRuleText(db.settings)}. Deixe vazio para usar a regra.`}>
+            <input inputMode="decimal" placeholder={centsToInput(rulePay)} value={payInput} onChange={(e) => setPayInput(e.target.value)} />
+          </Field>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="primary block big" onClick={submit}>Chamar entregador</button>
       </div>

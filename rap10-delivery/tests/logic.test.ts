@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, canTransition, parseMoney, periodRange, routeLink, toCollect, waitingRequests, waLink } from '../src/logic';
+import { buildReport, canEditValues, canTransition, courierPayFor, parseMoney, periodRange, routeLink, toCollect, waitingRequests, waLink } from '../src/logic';
 import { seedDB } from '../src/seed';
 import type { DeliveryRequest, Stop } from '../src/types';
 
@@ -66,5 +66,32 @@ describe('relatório', () => {
     expect(rep.cash).toBe(4000);
     expect(rep.byCourier[0]).toMatchObject({ id: 'c1', stops: 3, pay: 1680, cash: 4000 });
     expect(rep.byRestaurant.find((r) => r.id === 'r1')).toMatchObject({ fees: 1400, collected: 4000 });
+  });
+});
+
+describe('regras de pagamento do entregador (escolhidas pelo dono)', () => {
+  const base = seedDB().settings;
+  const stops = [stop({ fee: 500 }), stop({ id: 's2', fee: 800 })];
+  it('cada forma de pagamento', () => {
+    expect(courierPayFor(stops, { ...base, courierPayMode: 'manual', courierPayValue: 0 })).toBe(0);
+    expect(courierPayFor(stops, { ...base, courierPayMode: 'percentual', courierPayValue: 80 })).toBe(1040);
+    expect(courierPayFor(stops, { ...base, courierPayMode: 'fixo_entrega', courierPayValue: 400 })).toBe(800);
+    expect(courierPayFor(stops, { ...base, courierPayMode: 'fixo_corrida', courierPayValue: 900 })).toBe(900);
+    expect(courierPayFor(stops, { ...base, courierPayMode: 'menos_taxa', courierPayValue: 100 })).toBe(1100);
+    expect(courierPayFor([stop({ fee: 50 })], { ...base, courierPayMode: 'menos_taxa', courierPayValue: 100 })).toBe(0);
+  });
+  it('só dono e ADM mexem em valores', () => {
+    expect(canEditValues('adm')).toBe(true);
+    expect(canEditValues('dono')).toBe(true);
+    expect(canEditValues('restaurante')).toBe(false);
+    expect(canEditValues('entregador')).toBe(false);
+  });
+  it('saldo do restaurante quando o cobrado vai para o Rap10', () => {
+    const db = seedDB();
+    db.settings.collectedGoesTo = 'rap10';
+    db.requests = [req({ status: 'entregue', fee: 700, stops: [stop({ collect: 'dinheiro', collectAmount: 4000 })] })];
+    expect(buildReport(db, ...periodRange('hoje')).byRestaurant[0].balance).toBe(700 - 4000);
+    db.settings.collectedGoesTo = 'restaurante';
+    expect(buildReport(db, ...periodRange('hoje')).byRestaurant[0].balance).toBe(700);
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DB, User } from '../types';
-import { buildReport, cashToCollect, dateTime, money, periodRange, routeLink, waitingRequests, type PeriodKey } from '../logic';
+import { buildReport, cashToCollect, collectedDest, dateTime, money, periodRange, routeLink, waitingRequests, type PeriodKey } from '../logic';
 import { deliverStop, setCourierOnline, setStatus, takeRequest } from '../store';
 import { Empty, MapsButton, RequestCard, Stat, Tabs, Toggle, WhatsButton, useAlertOnNew, useTick } from './common';
 import { PeriodPicker } from './RestaurantPanel';
@@ -39,7 +39,7 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
           {c.online && !free.length && <Empty>Nenhuma chamada agora. Você será avisado com som.</Empty>}
           {free.map((r) => (
             <RequestCard key={r.id} req={r} db={db}>
-              <div className="earn-box">Você ganha <b className="earn">{money(r.courierPay)}</b></div>
+              <div className="earn-box">Você ganha {r.courierPay ? <b className="earn">{money(r.courierPay)}</b> : <b>a definir pelo Rap10</b>}</div>
               <button className="primary" onClick={() => { if (takeRequest(r.id, c.id)) setTab('minhas'); else alert('Outro entregador já pegou esta corrida.'); }}>
                 Aceitar corrida
               </button>
@@ -94,7 +94,7 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
           <div className="stats">
             <Stat label="Entregas" value={rep.stops} sub={`${rep.done} corridas`} />
             <Stat label="Você recebe" value={money(rep.courierPay)} />
-            <Stat label="Dinheiro em mãos" value={money(rep.cash)} sub="cobrado de clientes, repassar ao restaurante" />
+            <Stat label="Dinheiro em mãos" value={money(rep.cash)} sub={`cobrado de clientes, repassar ${collectedDest(db.settings)}`} />
           </div>
           <section className="card">
             {db.requests
@@ -102,7 +102,7 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
               .map((r) => (
                 <div className="menu-row" key={r.id}>
                   <span>#{r.number} · {db.restaurants.find((x) => x.id === r.restaurantId)?.name} · {dateTime(r.createdAt)}{cashToCollect(r.stops) ? ` · 💵 ${money(cashToCollect(r.stops))}` : ''}</span>
-                  <b>{money(r.courierPay)}</b>
+                  <b>{r.courierPay ? money(r.courierPay) : 'a definir'}</b>
                 </div>
               ))}
             {!rep.done && <Empty>Nenhuma corrida no período.</Empty>}

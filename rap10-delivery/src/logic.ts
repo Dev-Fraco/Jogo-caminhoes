@@ -1,4 +1,4 @@
-import type { CollectMethod, DB, DeliveryRequest, Platform, RequestStatus, Role, Stop, Vehicle } from './types';
+import type { CollectedDestination, CollectMethod, CourierPayMode, DB, DeliveryRequest, Platform, RequestStatus, Role, Settings, Stop, Vehicle } from './types';
 
 // ---------- Formatação ----------
 
@@ -83,6 +83,49 @@ export const sumFees = (stops: Stop[]) => stops.reduce((s, x) => s + x.fee, 0);
 export const toCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'nada' ? 0 : x.collectAmount), 0);
 export const cashToCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'dinheiro' ? x.collectAmount : 0), 0);
 
+/** Só o dono do Rap10 e o ADM mexem em valores. */
+export const canEditValues = (role: Role) => role === 'adm' || role === 'dono';
+
+export const PAY_MODE_LABEL: Record<CourierPayMode, string> = {
+  manual: 'Definir em cada corrida (dono/ADM)',
+  percentual: 'Porcentagem do valor da corrida',
+  fixo_entrega: 'Valor fixo por entrega',
+  fixo_corrida: 'Valor fixo por corrida',
+  menos_taxa: 'Valor da entrega menos taxa fixa do Rap10',
+};
+export const isPercentMode = (m: CourierPayMode) => m === 'percentual';
+
+export const COLLECTED_LABEL: Record<CollectedDestination, string> = {
+  a_definir: 'Ainda não definido',
+  restaurante: 'Entregador devolve ao restaurante',
+  rap10: 'Entregador repassa ao Rap10',
+};
+export const collectedDest = (s: Settings) => (s.collectedGoesTo === 'rap10' ? 'ao Rap10' : s.collectedGoesTo === 'restaurante' ? 'ao restaurante' : 'conforme combinado');
+
+/** Quanto o entregador recebe por uma corrida, pela regra atual do dono. */
+export function courierPayFor(stops: Stop[], s: Settings): number {
+  const total = sumFees(stops);
+  const v = s.courierPayValue;
+  switch (s.courierPayMode) {
+    case 'percentual': return pct(total, v);
+    case 'fixo_entrega': return v * stops.length;
+    case 'fixo_corrida': return stops.length ? v : 0;
+    case 'menos_taxa': return Math.max(0, total - v * stops.length);
+    case 'manual': return 0;
+  }
+}
+
+export function payRuleText(s: Settings): string {
+  const v = s.courierPayValue;
+  switch (s.courierPayMode) {
+    case 'percentual': return `${v}% do valor da corrida`;
+    case 'fixo_entrega': return `${money(v)} por entrega`;
+    case 'fixo_corrida': return `${money(v)} por corrida`;
+    case 'menos_taxa': return `valor da entrega menos ${money(v)} por entrega`;
+    case 'manual': return 'definido pelo Rap10 em cada corrida';
+  }
+}
+
 /** Quem pode levar a corrida para qual status. Dono e ADM podem tudo (menos reabrir entregue/cancelada). */
 export function canTransition(r: DeliveryRequest, to: RequestStatus, role: Role): boolean {
   const from = r.status;
@@ -159,7 +202,8 @@ export interface Report {
   collected: number; // cobrado de clientes pelos entregadores
   cash: number; // em dinheiro
   avgMinutes: number; // tempo médio da chamada até a última entrega
-  byRestaurant: { id: string; name: string; requests: number; stops: number; fees: number; collected: number }[];
+  /** balance > 0: restaurante deve ao Rap10; < 0: Rap10 deve ao restaurante (quando o cobrado vai para o Rap10). */
+  byRestaurant: { id: string; name: string; requests: number; stops: number; fees: number; collected: number; balance: number }[];
   byCourier: { id: string; name: string; requests: number; stops: number; pay: number; cash: number }[];
 }
 
@@ -172,7 +216,9 @@ export function buildReport(db: DB, from: number, to: number, filter?: (r: Deliv
   const byRestaurant = db.restaurants
     .map((x) => {
       const rs = done.filter((r) => r.restaurantId === x.id);
-      return { id: x.id, name: x.name, requests: rs.length, stops: sum((r) => r.stops.length, rs), fees: sum((r) => r.fee, rs), collected: sum((r) => toCollect(r.stops), rs) };
+      const fees = sum((r) => r.fee, rs);
+      const collected = sum((r) => toCollect(r.stops), rs);
+      return { id: x.id, name: x.name, requests: rs.length, stops: sum((r) => r.stops.length, rs), fees, collected, balance: fees - (db.settings.collectedGoesTo === 'rap10' ? collected : 0) };
     })
     .filter((x) => x.requests > 0)
     .sort((a, b) => b.fees - a.fees);

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Courier, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings, Stop, User } from './types';
-import { canTransition, pct, sumFees } from './logic';
+import { canEditValues, canTransition, courierPayFor, sumFees } from './logic';
 import { seedDB } from './seed';
 
 /**
@@ -21,12 +21,24 @@ function load(): DB {
     const raw = storage.get(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
-      if (parsed && parsed.version === 2) return parsed;
+      if (parsed && parsed.version === 2) return migrate(parsed);
     }
   } catch {
     /* dado corrompido: volta para a demonstração */
   }
   return seedDB();
+}
+
+/** Ajusta dados salvos por versões anteriores do app. */
+function migrate(d: DB): DB {
+  const s = d.settings as DB['settings'] & { courierSharePct?: number };
+  if (!s.courierPayMode) {
+    s.courierPayMode = s.courierSharePct !== undefined ? 'percentual' : 'manual';
+    s.courierPayValue = s.courierSharePct ?? 0;
+    delete s.courierSharePct;
+  }
+  s.collectedGoesTo ??= 'a_definir';
+  return d;
 }
 
 let db: DB = load();
@@ -119,18 +131,20 @@ export interface NewRequest {
   stops: Stop[];
   readyInMin: number;
   notes: string;
+  courierPay?: number; // dono/ADM pode definir na hora; senão vale a regra das configurações
 }
 
 export function createRequest(input: NewRequest): DeliveryRequest {
   const r = db.restaurants.find((x) => x.id === input.restaurantId);
   const fee = sumFees(input.stops);
+  const { courierPay, ...rest } = input;
   const req: DeliveryRequest = {
-    ...input,
+    ...rest,
     id: uid(),
     number: db.nextNumber,
     status: 'aguardando',
     fee,
-    courierPay: pct(fee, db.settings.courierSharePct),
+    courierPay: courierPay ?? courierPayFor(input.stops, db.settings),
     history: [{ status: 'aguardando', at: Date.now(), by: actorId }],
     createdAt: Date.now(),
   };
@@ -189,6 +203,19 @@ export function assignCourier(id: string, courierId: string | undefined) {
       x.history.push({ status: 'aguardando', at: Date.now(), by: actorId });
     }
   }, `Corrida #${r.number}: entregador ${c ? c.name : 'removido'}`);
+}
+
+/** Dono/ADM ajusta o valor de cada entrega e o pagamento do entregador. */
+export function editValues(id: string, role: Role, stopFees: Record<string, number>, courierPay: number): boolean {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || !canEditValues(role) || r.status === 'cancelada') return false;
+  update((d) => {
+    const x = find(d, id);
+    x.stops.forEach((s) => (s.fee = stopFees[s.id] ?? s.fee));
+    x.fee = sumFees(x.stops);
+    x.courierPay = courierPay;
+  }, `Corrida #${r.number}: valores alterados (corrida ${(sumFees(r.stops.map((s) => ({ ...s, fee: stopFees[s.id] ?? s.fee }))) / 100).toFixed(2)}, entregador ${(courierPay / 100).toFixed(2)})`);
+  return true;
 }
 
 /** Entregador marca uma parada como entregue; na última a corrida termina. */
@@ -277,7 +304,7 @@ export function importJSON(text: string): string | null {
   try {
     const parsed = JSON.parse(text) as DB;
     if (parsed.version !== 2 || !Array.isArray(parsed.users) || !Array.isArray(parsed.requests)) return 'Arquivo não é um backup do Rap10';
-    update((d) => Object.assign(d, parsed), 'Backup importado');
+    update((d) => Object.assign(d, migrate(parsed)), 'Backup importado');
     return null;
   } catch {
     return 'Arquivo inválido';

@@ -85,17 +85,31 @@ export interface DeliveryRequest {
   courierId?: string;
   /** Guardados na hora da chamada: mudar a configuração depois não altera corridas antigas. */
   fee: number; // total da corrida (soma das paradas) — o restaurante paga ao Rap10
-  courierPay: number; // quanto o entregador recebe
+  courierPay: number; // quanto o entregador recebe (pode ser ajustado pelo dono/ADM)
   cancelReason?: string;
   history: StatusChange[];
   createdAt: number;
 }
 
+/**
+ * Como o entregador é pago (o dono escolhe e pode mudar quando quiser):
+ *  - percentual:   % do valor da corrida
+ *  - fixo_entrega: valor fixo por entrega (parada)
+ *  - fixo_corrida: valor fixo por corrida
+ *  - menos_taxa:   recebe o valor da entrega e o Rap10 fica com um valor fixo por entrega
+ *  - manual:       o dono/ADM define o valor em cada corrida
+ */
+export type CourierPayMode = 'percentual' | 'fixo_entrega' | 'fixo_corrida' | 'menos_taxa' | 'manual';
+/** Para quem vai o que o entregador cobra dos clientes. */
+export type CollectedDestination = 'restaurante' | 'rap10' | 'a_definir';
+
 export interface Settings {
   appName: string;
   city: string;
   ownerWhatsapp: string;
-  courierSharePct: number; // % do valor da entrega que vai para o entregador
+  courierPayMode: CourierPayMode;
+  courierPayValue: number; // % (modo percentual) ou centavos (modos fixos)
+  collectedGoesTo: CollectedDestination;
   acceptingRequests: boolean;
 }
 
