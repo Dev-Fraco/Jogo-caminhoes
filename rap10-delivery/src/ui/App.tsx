@@ -3,7 +3,7 @@ import type { User } from '../types';
 import { ROLE_LABEL } from '../logic';
 import { getSession, login, saveSession, setActor, useDB, type Session } from '../store';
 import { AdminPanel } from './AdminPanel';
-import { CourierPanel } from './CourierPanel';
+import { CourierApp } from './courier/CourierApp';
 import { OwnerPanel } from './OwnerPanel';
 import { RestaurantPanel } from './RestaurantPanel';
 import { Field } from './common';
@@ -20,6 +20,11 @@ export function App() {
   setActor(session?.adminId ?? user?.id);
 
   if (!user) return <Login appName={db.settings.appName} onLogin={(u) => setSession({ userId: u.id })} />;
+
+  if (user.role === 'entregador') {
+    const back = session?.adminId;
+    return <CourierApp db={db} user={user} exitLabel={back ? 'Voltar ao ADM' : 'Sair'} onExit={() => setSession(back ? { userId: back } : null)} />;
+  }
 
   return (
     <div className="app">
@@ -39,7 +44,6 @@ export function App() {
         {user.role === 'adm' && <AdminPanel db={db} userId={user.id} onImpersonate={(u: User) => setSession({ userId: u.id, adminId: user.id })} />}
         {user.role === 'dono' && <OwnerPanel db={db} role="dono" userId={user.id} />}
         {user.role === 'restaurante' && <RestaurantPanel db={db} user={user} />}
-        {user.role === 'entregador' && <CourierPanel db={db} user={user} />}
       </main>
     </div>
   );

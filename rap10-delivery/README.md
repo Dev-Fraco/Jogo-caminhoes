@@ -60,12 +60,18 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 - Histórico com busca e filtro, **Chamar de novo** (repete os endereços) e **avaliar o entregador** (1 a 5 estrelas).
 - *Minha conta*: saldo com o Rap10 e acertos feitos. Não altera valores, dados nem senha.
 
-**Entregador**
-- Online/offline; chamadas disponíveis (respeitando o limite de corridas); avisos do Rap10.
-- **Cheguei no restaurante**, *Peguei os pedidos*, Maps/Waze em cada endereço, rota completa.
+**Entregador** (app próprio, tela cheia em tema escuro — `src/ui/courier/`)
+- *Início*: ganhos de hoje e botão grande **Ficar online** (radar animado enquanto procura corridas); avisos do Rap10.
+- **Nova corrida** sobe em tela cheia com contagem regressiva de 45 s e alarme repetido: quanto vai ganhar,
+  nº de entregas, quando fica pronto, quanto cobrar e a rota (restaurante → bairros). *Aceitar* ou *Pular*
+  (as puladas ficam listadas no Início para aceitar depois, se ainda estiverem livres).
+- **Corrida em andamento** passo a passo, com barra de progresso: destino em destaque, botões Maps, Waze,
+  WhatsApp e Ligar; cartão amarelo com o valor a cobrar e o troco a levar; linha do tempo da rota.
+  Confirmações por **deslizar** (evita toque sem querer): *cheguei no restaurante* → *peguei os pedidos* → *entregue*.
 - **Problema na entrega** (cliente ausente, endereço errado, recusou, pagamento, pedido danificado, acidente…),
-  avisar restaurante/Rap10 pelo WhatsApp, **Devolvi ao restaurante**.
-- *Ganhos*: por período, dinheiro em mãos, saldo a receber do Rap10, pagamentos recebidos e a própria avaliação.
+  avisar restaurante/Rap10 pelo WhatsApp, **Devolvi ao restaurante**, desistir antes de pegar.
+- *Ganhos*: hoje / 7 dias / mês, gráfico dos últimos 7 dias, a receber do Rap10, dinheiro em mãos, pagamentos.
+- *Corridas* (histórico) e *Perfil* (avaliação, entregas, falar com o Rap10, sair).
 
 **No app Android**, "baixar backup/planilha" abre o *Compartilhar* do celular (WhatsApp, Drive, e-mail…).
 
