@@ -199,7 +199,7 @@ function Data({ db }: { db: DB }) {
           <button className="danger" onClick={() => { if (confirm('Voltar tudo para os dados de demonstração? (logins voltam a adm/1234)')) resetDemo(); }}>Resetar para demonstração</button>
         </div>
       </section>
-      <p className="muted small">Versão 0.8 · dados salvos neste aparelho (modo local).</p>
+      <p className="muted small">Versão 0.9 · dados salvos neste aparelho (modo local).</p>
     </div>
   );
 }

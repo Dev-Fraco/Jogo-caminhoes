@@ -46,9 +46,9 @@ export function seedDB(now = Date.now()): DB {
     neighborhoods: quixadaNeighborhoods(),
     prices: {},
     restaurants: [
-      { id: 'r1', name: 'Lanchonete do Zé', phone: '', address: 'Rua Principal, 100', neighborhoodId: 'centro', active: true, createdAt: now },
-      { id: 'r2', name: 'Pizzaria Bella', phone: '', address: 'Av. Brasil, 250', neighborhoodId: 'campo-novo', active: true, createdAt: now },
-      { id: 'r3', name: 'Açaí Point', phone: '', address: 'Praça da Matriz, 12', neighborhoodId: 'centro', active: true, createdAt: now },
+      { id: 'r1', name: 'Lanchonete do Zé', phone: '', address: 'Rua Principal, 100', neighborhoodId: 'centro', lat: -4.9712, lng: -39.0148, active: true, createdAt: now },
+      { id: 'r2', name: 'Pizzaria Bella', phone: '', address: 'Av. Brasil, 250', neighborhoodId: 'campo-novo', lat: -4.9598, lng: -39.0236, active: true, createdAt: now },
+      { id: 'r3', name: 'Açaí Point', phone: '', address: 'Praça da Matriz, 12', neighborhoodId: 'centro', lat: -4.9701, lng: -39.0161, active: true, createdAt: now },
     ],
     couriers: [
       { id: 'c1', name: 'Carlos', phone: '', vehicle: 'moto', plate: 'ABC1D23', online: true, active: true, createdAt: now, lastNeighborhoodId: 'centro' },

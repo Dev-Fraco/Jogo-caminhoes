@@ -340,6 +340,15 @@ export function deliverStop(id: string, stopId: string): boolean {
   return true;
 }
 
+/** Guarda a posição (no mapa) de uma parada, achada pelo endereço. Não entra no registro de atividades. */
+export function setStopLocation(id: string, stopId: string, pos: { lat: number; lng: number }) {
+  if (!db.requests.some((x) => x.id === id)) return;
+  update((d) => {
+    const s = find(d, id).stops.find((y) => y.id === stopId);
+    if (s) Object.assign(s, pos);
+  });
+}
+
 /** Entregador recusou a oferta (ou deixou o tempo acabar): passa para o próximo mais perto. */
 export function declineOffer(id: string, courierId: string, reason: DeclineReason = 'recusou') {
   const r = db.requests.find((x) => x.id === id);

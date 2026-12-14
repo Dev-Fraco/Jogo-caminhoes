@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CollectMethod, DB, DeliveryRequest, Platform, Stop } from '../types';
 import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, deliveryPrice, knownAddresses, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
 import { createRequest, uid } from '../store';
+import { locateStops } from '../geocode';
 import { Field } from './common';
 
 /** Valores digitados ficam como texto até salvar (para o usuário poder digitar "7,5"). */
@@ -88,7 +89,9 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, template, 
       if (s.collect !== 'nada' && !s.collectAmount) return setError(`Informe quanto o entregador deve cobrar${n}`);
       if (s.changeFor && s.changeFor < s.collectAmount) return setError(`O troco precisa ser maior que o valor a cobrar${n}`);
     }
-    onDone(createRequest({ restaurantId, stops: parsed, readyInMin, notes: notes.trim(), courierPay: staff && payInput.trim() ? parseMoney(payInput) : undefined }));
+    const req = createRequest({ restaurantId, stops: parsed, readyInMin, notes: notes.trim(), courierPay: staff && payInput.trim() ? parseMoney(payInput) : undefined });
+    locateStops(db, req);
+    onDone(req);
   }
 
   return (

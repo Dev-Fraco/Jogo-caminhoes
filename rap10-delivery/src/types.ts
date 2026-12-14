@@ -75,6 +75,8 @@ export interface Stop {
   /** Ocorrência informada pelo entregador (cliente ausente, endereço errado…). */
   problem?: { reason: ProblemReason; note: string; at: number };
   returnedAt?: number; // pedido devolvido ao restaurante (conta como parada encerrada)
+  lat?: number; // posição no mapa (achada pelo endereço quando a corrida é chamada)
+  lng?: number;
 }
 
 export type ProblemReason = 'cliente_ausente' | 'endereco_errado' | 'cliente_recusou' | 'pagamento' | 'pedido_danificado' | 'acidente' | 'outro';

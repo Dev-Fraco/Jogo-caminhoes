@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { DB, DeclineReason, DeliveryRequest, ProblemReason, Stop, User } from '../../types';
+import type { Courier, DB, DeclineReason, DeliveryRequest, ProblemReason, Stop, User } from '../../types';
 import {
   COLLECT_LABEL, DAY, PLATFORM_LABEL, PROBLEM_LABEL, VEHICLE_LABEL, balances, buildReport, cashToCollect, collectedDest,
   courierRating, dateTime, fullAddress, gmapsNavLink, money, noticesFor, periodRange, routeLink, startOfDay, stopDone, time, toCollect, waLink,
@@ -10,7 +10,9 @@ import { comboCheck, haversineKm } from '../../dispatch';
 import { beep, useAlertOnNew, useTick } from '../common';
 import { Icon } from './icons';
 import { Swipe } from './Swipe';
-import { MAP_BG } from './mapArt';
+import { LiveMap, type Pin } from './LiveMap';
+import { QUIXADA, addrQueries, cityQuery, useGeocode, useGeocodeMany, type LatLng } from '../../geocode';
+import { GPS_FRESH_MS } from '../../dispatch';
 import './courier.css';
 
 type Tab = 'inicio' | 'corridas' | 'ganhos' | 'perfil';
@@ -43,6 +45,32 @@ function useCourierLocation(courierId: string | undefined, online: boolean): Gps
     return () => navigator.geolocation.clearWatch(id);
   }, [courierId, online]);
   return state;
+}
+
+/** Centro da cidade (buscado uma vez) — usado quando não sabemos onde o entregador está. */
+function useCityCenter(db: DB): LatLng {
+  return useGeocode([cityQuery(db.settings.city)]) ?? QUIXADA;
+}
+
+/** Onde mostrar o entregador: GPS recente; senão, o centro do bairro onde ele está; senão, nada. */
+function useMyPos(db: DB, c: Courier | undefined): LatLng | null {
+  const nb = db.neighborhoods.find((n) => n.id === c?.lastNeighborhoodId)?.name;
+  const approx = useGeocode([nb && `${nb}, ${cityQuery(db.settings.city)}`]);
+  if (c && typeof c.lat === 'number' && typeof c.lng === 'number' && c.locAt && Date.now() - c.locAt < GPS_FRESH_MS) return { lat: c.lat, lng: c.lng };
+  return approx;
+}
+
+/** Posição de cada entrega: a guardada na corrida ou, se ainda não tiver, buscada pelo endereço. */
+function useStopsPos(db: DB, stops: Stop[]): (LatLng | null)[] {
+  const found = useGeocodeMany(stops.map((s) => (typeof s.lat === 'number' ? [] : addrQueries(db, s.address, s.neighborhoodId))));
+  return stops.map((s, i) => (typeof s.lat === 'number' && typeof s.lng === 'number' ? { lat: s.lat, lng: s.lng } : found[i] ?? null));
+}
+
+/** Posição da loja: a salva no cadastro ou, se não tiver, buscada pelo endereço. */
+function useStorePos(db: DB, restaurantId: string | undefined): LatLng | null {
+  const rest = db.restaurants.find((x) => x.id === restaurantId);
+  const found = useGeocode(rest && typeof rest.lat !== 'number' ? addrQueries(db, rest.address, rest.neighborhoodId) : []);
+  return rest && typeof rest.lat === 'number' && typeof rest.lng === 'number' ? { lat: rest.lat, lng: rest.lng } : found;
 }
 
 /** App do entregador: tela cheia, tema escuro, feito para usar na rua com uma mão. */
@@ -85,7 +113,7 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
       {exitLabel !== 'Sair' && <div className="cx-imp">Modo ADM: vendo como {c.name} · <button onClick={onExit}>{exitLabel}</button></div>}
       <div className="cx-screen">
         {tab === 'inicio' && (mine.length ? (
-          <Trip db={db} courierName={c.name} trips={mine} onProblem={(r, s) => setProblem({ r, s })} />
+          <Trip db={db} courier={c} courierName={c.name} trips={mine} onProblem={(r, s) => setProblem({ r, s })} />
         ) : (
           <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} onNav={setTab} />
         ))}
@@ -125,6 +153,12 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
   const rating = courierRating(db, courierId);
   const notices = noticesFor(db.notices, 'entregador');
   const skipped = offers.filter((r) => declined.includes(r.id));
+  const me = useMyPos(db, c);
+  const city = useCityCenter(db);
+  const pins: Pin[] = [
+    ...db.restaurants.filter((r) => r.active && typeof r.lat === 'number').map((r) => ({ id: `r-${r.id}`, kind: 'store-sm' as const, lat: r.lat!, lng: r.lng! })),
+    ...(me ? [{ id: 'me', kind: (c.online ? 'me' : 'me-off') as Pin['kind'], ...me }] : []),
+  ];
   const title = !c.online ? 'Você está offline' : mode === 'dono' ? 'Aguardando o Rap10' : 'Procurando corridas';
   const sub = !c.online
     ? 'Fique online para começar a receber corridas.'
@@ -132,7 +166,8 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
     : mode === 'todos' && offers.length ? `${offers.length} corrida(s) disponível(is) agora.`
     : 'As corridas dos restaurantes mais perto chegam primeiro para você.';
   return (
-    <div className="cx-home" style={{ backgroundImage: MAP_BG }}>
+    <div className="cx-home">
+      <LiveMap pins={pins} center={me ?? city} zoom={me ? 15 : 13.5} fit={false} padding={{ top: 90, bottom: 360, left: 30, right: 30 }} />
       <div className="cx-home-shade" />
       <header className="cx-top">
         <button className="cx-glass round" onClick={() => onNav('perfil')} aria-label="Perfil"><span className="cx-avatar sm">{c.name.slice(0, 1)}</span></button>
@@ -143,8 +178,6 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
         <span className="cx-glass round cx-rate" aria-label="Avaliação"><Icon.star /><b>{rating.count ? rating.avg.toFixed(1) : 'novo'}</b></span>
       </header>
       {notices.slice(0, 2).map((n) => <div className="cx-toast" key={n.id}><Icon.alert /> {n.text}</div>)}
-
-      <div className={`cx-puck ${c.online ? 'on' : ''}`} aria-hidden><i /><i /><b /></div>
 
       <section className="cx-panel">
         <div className="cx-handle" />
@@ -226,6 +259,15 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
   }, []);
   useEffect(() => { if (left <= 0) declineRef.current('tempo'); }, [left]);
 
+  const me = useMyPos(db, db.couriers.find((x) => x.id === courierId));
+  const city = useCityCenter(db);
+  const storePos = useStorePos(db, r.restaurantId);
+  const stopPos = useStopsPos(db, r.stops);
+  const pins: Pin[] = [
+    ...(me ? [{ id: 'me', kind: 'me' as const, ...me }] : []),
+    ...(storePos ? [{ id: 'store', kind: 'store' as const, ...storePos }] : []),
+    ...r.stops.flatMap((s, i) => (stopPos[i] ? [{ id: s.id, kind: 'drop' as const, label: r.stops.length > 1 ? String(i + 1) : undefined, ...stopPos[i]! }] : [])),
+  ];
   const pct = Math.max(0, Math.min(1, (end - now) / (seconds * 1000)));
   const d = r.offer?.distance;
   const restNb = db.neighborhoods.find((x) => x.id === rest?.neighborhoodId)?.name;
@@ -235,6 +277,7 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
     <div className="cx-offer-bg">
       <div className="cx-offer" role="dialog" aria-label="Nova corrida">
         <div className="cx-drain"><i className={left <= 10 ? 'low' : ''} style={{ transform: `scaleX(${pct})` }} /></div>
+        <LiveMap pins={pins} center={city} padding={{ top: 64, bottom: 24, left: 40, right: 40 }} className="offer" />
         <div className="cx-offer-top">
           <span className="cx-pill">{combo.withNumber ? 'Mais uma corrida' : 'Nova corrida'}</span>
           <span className={`cx-secs ${left <= 10 ? 'low' : ''}`}>{left}s</span>
@@ -287,7 +330,7 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
 
 // ---------------------------------------------------------------- Corrida em andamento
 
-function Trip({ db, courierName, trips, onProblem }: { db: DB; courierName: string; trips: DeliveryRequest[]; onProblem: (r: DeliveryRequest, s: Stop) => void }) {
+function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier: Courier; courierName: string; trips: DeliveryRequest[]; onProblem: (r: DeliveryRequest, s: Stop) => void }) {
   const [sel, setSel] = useState(trips[0].id);
   const r = trips.find((x) => x.id === sel) ?? trips[0];
   const rest = db.restaurants.find((x) => x.id === r.restaurantId);
@@ -300,13 +343,28 @@ function Trip({ db, courierName, trips, onProblem }: { db: DB; courierName: stri
   const nb = next && db.neighborhoods.find((x) => x.id === next.neighborhoodId);
   const current = pickup ? 0 : 1 + doneCount;
   const pending = r.stops.filter((s) => !stopDone(s));
+  // mapa: eu, a loja e as entregas
+  const me = useMyPos(db, courier);
+  const cityCenter = useCityCenter(db);
+  const storePos = useStorePos(db, r.restaurantId);
+  const stopPos = useStopsPos(db, r.stops);
+  const tripPins: Pin[] = [];
+  if (me) tripPins.push({ id: 'me', kind: 'me', ...me });
+  if (pickup && storePos) tripPins.push({ id: 'store', kind: 'store', ...storePos });
+  r.stops.forEach((s, i) => {
+    const pos = stopPos[i];
+    if (!pos || s.returnedAt) return;
+    if (s.deliveredAt) tripPins.push({ id: s.id, kind: 'drop-done', ...pos });
+    else tripPins.push({ id: s.id, kind: 'drop', label: r.stops.length > 1 ? String(i + 1) : undefined, ...pos });
+  });
   const msg = pickup
     ? `Olá! Sou ${courierName}, entregador do ${db.settings.appName}. Estou indo buscar a corrida #${r.number}.`
     : `Olá${next?.customerName ? ` ${next.customerName}` : ''}! Sou ${courierName}, entregador do ${db.settings.appName}. Estou a caminho com seu pedido.`;
 
   return (
     <div className="cx-trip">
-      <div className="cx-trip-map" style={{ backgroundImage: MAP_BG }}>
+      <div className="cx-trip-map">
+        <LiveMap key={r.id} pins={tripPins} center={cityCenter} padding={{ top: 95, bottom: 125, left: 50, right: 60 }} />
         <div className="cx-trip-top">
           {trips.length > 1 ? (
             <div className="cx-switch">
@@ -317,7 +375,6 @@ function Trip({ db, courierName, trips, onProblem }: { db: DB; courierName: stri
           )}
           <span className="cx-glass cx-tag money">{r.courierPay ? money(r.courierPay) : 'a definir'}</span>
         </div>
-        <div className={`cx-dest ${pickup ? 'pick' : ''}`}><i>{pickup ? <Icon.store /> : <Icon.pin />}</i></div>
         <div className="cx-fabs">
           <a className="cx-fab waze" href={wazeLink(target)} target="_blank" rel="noreferrer" aria-label="Abrir no Waze"><Icon.waze /></a>
           <a className="cx-fab main" href={gmapsNavLink(target)} target="_blank" rel="noreferrer"><Icon.nav /> Navegar</a>

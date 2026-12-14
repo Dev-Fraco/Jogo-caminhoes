@@ -95,6 +95,14 @@ Como o sistema sabe quem está perto:
 
 As regras ficam em `src/dispatch.ts` (funções puras, com testes) — com servidor, rodam lá do mesmo jeito.
 
+## Mapa real
+
+- O app do entregador usa um mapa de verdade (ruas e bairros de Quixadá) com o estilo escuro do **OpenFreeMap** (dados © OpenStreetMap). É gratuito, não precisa de chave e pode ser usado comercialmente.
+- O endereço das entregas vira ponto no mapa pelo **Nominatim (OpenStreetMap)**. Isso é feito uma vez por parada, no aparelho do restaurante, na hora de pedir o entregador. Quando o número da casa não existe no mapa, o ponto fica na rua ou no centro do bairro.
+- Para a loja aparecer no lugar exato, o dono (Cadastros → restaurante) ou o próprio restaurante (Minha conta) salva a localização pelo GPS ou colando um link do Google Maps.
+- A posição do entregador vem do GPS do celular enquanto o app está aberto.
+- Sem internet, o mapa mostra um fundo ilustrado. A navegação continua pelo Google Maps e pelo Waze.
+
 ## Valores (só o dono do Rap10 e o ADM mexem)
 - **Preço da entrega por bairro** (aba *Bairros e preços*): já vem com os bairros e distritos de Quixadá.
   O dono escolhe "Saindo de" (o bairro onde está o restaurante) e coloca o preço para entregar em cada bairro.
