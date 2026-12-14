@@ -4,7 +4,6 @@ import { ROLE_LABEL } from '../logic';
 import { getSession, login, saveSession, setActor, useDB, type Session } from '../store';
 import { AdminPanel } from './AdminPanel';
 import { CourierPanel } from './CourierPanel';
-import { CustomerShop } from './CustomerShop';
 import { OwnerPanel } from './OwnerPanel';
 import { RestaurantPanel } from './RestaurantPanel';
 import { Field } from './common';
@@ -12,12 +11,6 @@ import { Field } from './common';
 export function App() {
   const db = useDB();
   const [session, setSessionState] = useState<Session | null>(getSession);
-  const [customer, setCustomerState] = useState(() => sessionStorage.getItem('rap10.customer') === '1');
-  const setCustomer = (v: boolean) => {
-    if (v) sessionStorage.setItem('rap10.customer', '1');
-    else sessionStorage.removeItem('rap10.customer');
-    setCustomerState(v);
-  };
   const setSession = (s: Session | null) => {
     saveSession(s);
     setSessionState(s);
@@ -26,8 +19,7 @@ export function App() {
   const user = db.users.find((u) => u.id === session?.userId && u.active);
   setActor(session?.adminId ?? user?.id);
 
-  if (customer) return <CustomerShop db={db} onBack={() => setCustomer(false)} />;
-  if (!user) return <Login appName={db.settings.appName} onLogin={(u) => setSession({ userId: u.id })} onCustomer={() => setCustomer(true)} />;
+  if (!user) return <Login appName={db.settings.appName} onLogin={(u) => setSession({ userId: u.id })} />;
 
   return (
     <div className="app">
@@ -53,7 +45,7 @@ export function App() {
   );
 }
 
-function Login({ appName, onLogin, onCustomer }: { appName: string; onLogin: (u: User) => void; onCustomer: () => void }) {
+function Login({ appName, onLogin }: { appName: string; onLogin: (u: User) => void }) {
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
@@ -62,9 +54,8 @@ function Login({ appName, onLogin, onCustomer }: { appName: string; onLogin: (u:
       <div className="brand">
         <img src="./icon.svg" alt="" />
         <h1>{appName}</h1>
-        <p>Peça comida da sua cidade</p>
+        <p>Central de entregadores</p>
       </div>
-      <button className="primary block big" onClick={onCustomer}>Quero fazer um pedido</button>
       <form
         className="card"
         onSubmit={(e) => {
@@ -74,11 +65,11 @@ function Login({ appName, onLogin, onCustomer }: { appName: string; onLogin: (u:
           else onLogin(r);
         }}
       >
-        <h4>Acesso para parceiros</h4>
+        <h4>Entrar</h4>
         <Field label="Usuário"><input autoCapitalize="none" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Senha"><input type="password" inputMode="numeric" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} /></Field>
         {err && <p className="error">{err}</p>}
-        <button className="dark block" type="submit">Entrar</button>
+        <button className="primary block big" type="submit">Entrar</button>
         <details className="small muted">
           <summary>Acessos de demonstração (senha 1234)</summary>
           adm · dono · lanchonete · pizzaria · acai · carlos · joao

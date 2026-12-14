@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { DB, Role, User } from '../types';
 import { ROLE_LABEL, dateTime } from '../logic';
-import { clearOrders, deleteUser, exportJSON, importJSON, loginTaken, resetDemo, saveUser, uid } from '../store';
+import { clearRequests, deleteUser, exportJSON, importJSON, loginTaken, resetDemo, saveUser, uid } from '../store';
 import { Field, Modal, Stat, Tabs, Toggle, download } from './common';
 import { OwnerPanel } from './OwnerPanel';
 
@@ -135,9 +135,8 @@ function Data({ db }: { db: DB }) {
       <div className="stats">
         <Stat label="Usuários" value={db.users.length} />
         <Stat label="Restaurantes" value={db.restaurants.length} />
-        <Stat label="Itens de cardápio" value={db.menu.length} />
         <Stat label="Entregadores" value={db.couriers.length} />
-        <Stat label="Pedidos" value={db.orders.length} />
+        <Stat label="Corridas" value={db.requests.length} />
         <Stat label="Tamanho dos dados" value={`${(size / 1024).toFixed(1)} KB`} />
       </div>
       <section className="card">
@@ -164,7 +163,7 @@ function Data({ db }: { db: DB }) {
       <section className="card">
         <h4>Zona de perigo</h4>
         <div className="row wrap">
-          <button className="danger" onClick={() => { if (confirm('Apagar TODOS os pedidos?')) clearOrders(); }}>Apagar pedidos</button>
+          <button className="danger" onClick={() => { if (confirm('Apagar TODAS as corridas?')) clearRequests(); }}>Apagar corridas</button>
           <button className="danger" onClick={() => { if (confirm('Voltar tudo para os dados de demonstração? (logins voltam a adm/1234)')) resetDemo(); }}>Resetar para demonstração</button>
         </div>
       </section>

@@ -89,12 +89,11 @@ main { padding: 12px 14px 60px; }
 .earn { color: var(--ok); font-size: 20px; }
 
 .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eee; }
-.st-novo { background: #ffe6ea; color: var(--red-dark); }
-.st-aceito, .st-preparando { background: #fff1cc; color: #8a5a00; }
-.st-pronto { background: #e0ecff; color: #0b4fb3; }
-.st-em_rota { background: #efe2ff; color: #6a1bb3; }
+.st-aguardando { background: #ffe6ea; color: var(--red-dark); }
+.st-aceita { background: #fff1cc; color: #8a5a00; }
+.st-coletada { background: #efe2ff; color: #6a1bb3; }
 .st-entregue { background: #dcf5e5; color: #116b33; }
-.st-cancelado { background: #ececec; color: #666; }
+.st-cancelada { background: #ececec; color: #666; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .stat { background: #fff; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
@@ -136,3 +135,11 @@ td.row { margin: 0; }
 
 .shop { display: flex; gap: 12px; align-items: center; width: 100%; background: #fff; text-align: left; padding: 12px; margin: 8px 0; border-radius: 14px; white-space: normal; font-weight: 400; }
 .logo { width: 52px; height: 52px; border-radius: 12px; background: var(--red); color: #fff; font-size: 24px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+
+.stops { margin: 10px 0; padding-left: 22px; }
+.stops li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.stops li:last-child { border-bottom: 0; }
+.stops li.done { opacity: .6; }
+.stops .actions { margin-top: 6px; }
+.collect { background: #fff7d6; border-radius: 8px; padding: 4px 8px; font-size: 13px; margin-top: 4px; display: inline-block; }
+.earn-box { flex: 1; }

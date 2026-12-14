@@ -1,4 +1,4 @@
-import type { DB, Order, OrderItem, OrderStatus, Payment, OrderSource, Role, Vehicle } from './types';
+import type { CollectMethod, DB, DeliveryRequest, Platform, RequestStatus, Role, Stop, Vehicle } from './types';
 
 // ---------- Formatação ----------
 
@@ -35,6 +35,15 @@ export function mapsLink(address: string, city: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${address}, ${city}`)}`;
 }
 
+/** Rota completa no Google Maps: restaurante → paradas na ordem. */
+export function routeLink(origin: string, stops: string[], city: string): string {
+  const q = (s: string) => encodeURIComponent(`${s}, ${city}`);
+  if (!stops.length) return mapsLink(origin, city);
+  const dest = stops[stops.length - 1];
+  const way = stops.slice(0, -1).map(q).join('%7C');
+  return `https://www.google.com/maps/dir/?api=1&origin=${q(origin)}&destination=${q(dest)}${way ? `&waypoints=${way}` : ''}&travelmode=driving`;
+}
+
 export function time(at: number): string {
   return new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
@@ -49,82 +58,66 @@ export function minutesSince(at: number, now = Date.now()): number {
 
 // ---------- Rótulos ----------
 
-export const STATUS_LABEL: Record<OrderStatus, string> = {
-  novo: 'Novo',
-  aceito: 'Aceito',
-  preparando: 'Em preparo',
-  pronto: 'Pronto p/ retirada',
-  em_rota: 'Saiu p/ entrega',
+export const STATUS_LABEL: Record<RequestStatus, string> = {
+  aguardando: 'Procurando entregador',
+  aceita: 'Entregador a caminho',
+  coletada: 'Em rota de entrega',
   entregue: 'Entregue',
-  cancelado: 'Cancelado',
+  cancelada: 'Cancelada',
 };
 
-export const PAYMENT_LABEL: Record<Payment, string> = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão (maquininha)' };
-export const SOURCE_LABEL: Record<OrderSource, string> = { app: 'App', whatsapp: 'WhatsApp', telefone: 'Telefone', balcao: 'Balcão' };
+export const PLATFORM_LABEL: Record<Platform, string> = { ifood: 'iFood', '99food': '99Food', aiqfome: 'aiqfome', whatsapp: 'WhatsApp', telefone: 'Telefone', outro: 'Outro' };
+export const COLLECT_LABEL: Record<CollectMethod, string> = { nada: 'Já está pago', dinheiro: 'Cobrar em dinheiro', cartao: 'Cobrar no cartão (maquininha)', pix: 'Cobrar no Pix' };
 export const ROLE_LABEL: Record<Role, string> = { adm: 'ADM (desenvolvedor)', dono: 'Dono Rap10', restaurante: 'Restaurante', entregador: 'Entregador' };
 export const VEHICLE_LABEL: Record<Vehicle, string> = { moto: 'Moto', bike: 'Bicicleta', carro: 'Carro' };
+export const READY_OPTIONS: [number, string][] = [[0, 'Já está pronto'], [5, 'Em 5 min'], [10, 'Em 10 min'], [15, 'Em 15 min'], [20, 'Em 20 min'], [30, 'Em 30 min']];
 
-export const ACTIVE_STATUSES: OrderStatus[] = ['novo', 'aceito', 'preparando', 'pronto', 'em_rota'];
-export const isActive = (o: Order) => ACTIVE_STATUSES.includes(o.status);
+export const ACTIVE: RequestStatus[] = ['aguardando', 'aceita', 'coletada'];
+export const isActive = (r: DeliveryRequest) => ACTIVE.includes(r.status);
 
-// ---------- Pedido ----------
-
-export function calcTotals(items: OrderItem[], deliveryFee: number) {
-  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  return { subtotal, total: subtotal + deliveryFee };
-}
+// ---------- Corrida ----------
 
 export const pct = (value: number, percent: number) => Math.round((value * percent) / 100);
+export const sumFees = (stops: Stop[]) => stops.reduce((s, x) => s + x.fee, 0);
+/** Quanto o entregador precisa cobrar dos clientes nesta corrida. */
+export const toCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'nada' ? 0 : x.collectAmount), 0);
+export const cashToCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'dinheiro' ? x.collectAmount : 0), 0);
 
-/** Quem pode levar o pedido para qual status. ADM e dono podem tudo (exceto voltar de entregue/cancelado). */
-export function canTransition(order: Order, to: OrderStatus, role: Role): boolean {
-  const from = order.status;
-  if (from === 'entregue' || from === 'cancelado' || from === to) return false;
+/** Quem pode levar a corrida para qual status. Dono e ADM podem tudo (menos reabrir entregue/cancelada). */
+export function canTransition(r: DeliveryRequest, to: RequestStatus, role: Role): boolean {
+  const from = r.status;
+  if (from === 'entregue' || from === 'cancelada' || from === to) return false;
   if (role === 'adm' || role === 'dono') return true;
-  if (to === 'cancelado') return role === 'restaurante' && ['novo', 'aceito', 'preparando'].includes(from);
-  if (role === 'restaurante') {
-    return (from === 'novo' && to === 'aceito') || (from === 'aceito' && to === 'preparando') || (from === 'preparando' && to === 'pronto');
-  }
+  if (role === 'restaurante') return to === 'cancelada' && (from === 'aguardando' || from === 'aceita');
   if (role === 'entregador') {
-    return (from === 'pronto' && to === 'em_rota' && !!order.courierId) || (from === 'em_rota' && to === 'entregue');
+    return (
+      (from === 'aguardando' && to === 'aceita') ||
+      (from === 'aceita' && to === 'aguardando') || // desistir
+      (from === 'aceita' && to === 'coletada') ||
+      (from === 'coletada' && to === 'entregue' && r.stops.every((s) => s.deliveredAt))
+    );
   }
   return false;
 }
 
-/** Próximo passo do restaurante (botão principal). */
-export function restaurantNextStep(o: Order): { to: OrderStatus; label: string } | null {
-  if (o.status === 'novo') return { to: 'aceito', label: 'Aceitar pedido' };
-  if (o.status === 'aceito') return { to: 'preparando', label: 'Iniciar preparo' };
-  if (o.status === 'preparando') return { to: 'pronto', label: 'Pedido pronto' };
-  return null;
-}
+/** Corridas sem entregador, mais antigas primeiro. */
+export const waitingRequests = (list: DeliveryRequest[]) =>
+  list.filter((r) => r.status === 'aguardando' && !r.courierId).sort((a, b) => a.createdAt - b.createdAt);
 
-/** Pedidos que ainda não têm entregador e já foram aceitos pelo restaurante. */
-export function availableForCourier(orders: Order[]): Order[] {
-  return orders
-    .filter((o) => !o.courierId && ['aceito', 'preparando', 'pronto'].includes(o.status))
-    .sort((a, b) => a.createdAt - b.createdAt);
-}
-
-export function orderText(o: Order, db: DB): string {
-  const r = db.restaurants.find((x) => x.id === o.restaurantId);
-  const n = db.neighborhoods.find((x) => x.id === o.neighborhoodId);
-  const lines = [
-    `*${db.settings.appName} — Pedido #${o.number}*`,
-    `Restaurante: ${r?.name ?? '-'}`,
-    '',
-    ...o.items.map((i) => `${i.qty}x ${i.name} — ${money(i.price * i.qty)}${i.note ? ` (${i.note})` : ''}`),
-    '',
-    `Produtos: ${money(o.subtotal)}`,
-    `Entrega: ${money(o.deliveryFee)}`,
-    `*Total: ${money(o.total)}*`,
-    `Pagamento: ${PAYMENT_LABEL[o.payment]}${o.payment === 'dinheiro' && o.changeFor ? ` (troco p/ ${money(o.changeFor)})` : ''}`,
-    '',
-    `Endereço: ${o.address}${n ? ` — ${n.name}` : ''}`,
-    o.reference ? `Referência: ${o.reference}` : '',
-    o.notes ? `Obs: ${o.notes}` : '',
-    `Status: ${STATUS_LABEL[o.status]}`,
-  ];
+export function requestText(r: DeliveryRequest, db: DB): string {
+  const rest = db.restaurants.find((x) => x.id === r.restaurantId);
+  const lines = [`*${db.settings.appName} — Corrida #${r.number}*`, `Retirar em: ${rest?.name} — ${rest?.address}`];
+  r.stops.forEach((s, i) => {
+    const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
+    lines.push(
+      '',
+      `*Entrega ${i + 1}*${s.platform !== 'outro' ? ` (${PLATFORM_LABEL[s.platform]}${s.orderCode ? ` #${s.orderCode}` : ''})` : s.orderCode ? ` (pedido #${s.orderCode})` : ''}`,
+      `${s.address}${n ? ` — ${n.name}` : ''}${s.reference ? ` (${s.reference})` : ''}`,
+      s.customerName ? `Cliente: ${s.customerName}` : '',
+      s.collect !== 'nada' ? `${COLLECT_LABEL[s.collect]}: ${money(s.collectAmount)}${s.changeFor ? ` (troco p/ ${money(s.changeFor)})` : ''}` : 'Pago',
+    );
+  });
+  if (r.notes) lines.push('', `Obs: ${r.notes}`);
   return lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
 
@@ -156,82 +149,82 @@ export function periodRange(p: PeriodKey, now = Date.now()): [number, number] {
 }
 
 export interface Report {
-  orders: number;
-  delivered: number;
+  requests: number;
+  done: number;
   cancelled: number;
-  active: number;
-  sales: number; // produtos vendidos (entregues)
-  deliveryFees: number;
-  commission: number; // receita do Rap10 vinda dos restaurantes
+  stops: number; // entregas (paradas) feitas
+  fees: number; // total cobrado dos restaurantes
   courierPay: number;
-  platformRevenue: number; // comissão + parte da taxa de entrega que fica com o Rap10
-  avgTicket: number;
-  byRestaurant: { id: string; name: string; orders: number; sales: number; commission: number; net: number }[];
-  byCourier: { id: string; name: string; deliveries: number; fees: number; pay: number }[];
+  profit: number; // fica com o Rap10
+  collected: number; // cobrado de clientes pelos entregadores
+  cash: number; // em dinheiro
+  avgMinutes: number; // tempo médio da chamada até a última entrega
+  byRestaurant: { id: string; name: string; requests: number; stops: number; fees: number; collected: number }[];
+  byCourier: { id: string; name: string; requests: number; stops: number; pay: number; cash: number }[];
 }
 
-export function buildReport(db: DB, from: number, to: number, filter?: (o: Order) => boolean): Report {
-  const list = db.orders.filter((o) => o.createdAt >= from && o.createdAt < to && (!filter || filter(o)));
-  const done = list.filter((o) => o.status === 'entregue');
-  const sum = (f: (o: Order) => number, arr = done) => arr.reduce((s, o) => s + f(o), 0);
+export function buildReport(db: DB, from: number, to: number, filter?: (r: DeliveryRequest) => boolean): Report {
+  const list = db.requests.filter((r) => r.createdAt >= from && r.createdAt < to && (!filter || filter(r)));
+  const done = list.filter((r) => r.status === 'entregue');
+  const sum = (f: (r: DeliveryRequest) => number, arr = done) => arr.reduce((s, r) => s + f(r), 0);
+  const durations = done.map((r) => (r.history.find((h) => h.status === 'entregue')?.at ?? r.createdAt) - r.createdAt);
 
   const byRestaurant = db.restaurants
-    .map((r) => {
-      const ro = done.filter((o) => o.restaurantId === r.id);
-      const sales = sum((o) => o.subtotal, ro);
-      const commission = sum((o) => o.commission, ro);
-      return { id: r.id, name: r.name, orders: ro.length, sales, commission, net: sales - commission };
+    .map((x) => {
+      const rs = done.filter((r) => r.restaurantId === x.id);
+      return { id: x.id, name: x.name, requests: rs.length, stops: sum((r) => r.stops.length, rs), fees: sum((r) => r.fee, rs), collected: sum((r) => toCollect(r.stops), rs) };
     })
-    .filter((x) => x.orders > 0)
-    .sort((a, b) => b.sales - a.sales);
+    .filter((x) => x.requests > 0)
+    .sort((a, b) => b.fees - a.fees);
 
   const byCourier = db.couriers
     .map((c) => {
-      const co = done.filter((o) => o.courierId === c.id);
-      return { id: c.id, name: c.name, deliveries: co.length, fees: sum((o) => o.deliveryFee, co), pay: sum((o) => o.courierPay, co) };
+      const rs = done.filter((r) => r.courierId === c.id);
+      return { id: c.id, name: c.name, requests: rs.length, stops: sum((r) => r.stops.length, rs), pay: sum((r) => r.courierPay, rs), cash: sum((r) => cashToCollect(r.stops), rs) };
     })
-    .filter((x) => x.deliveries > 0)
-    .sort((a, b) => b.deliveries - a.deliveries);
+    .filter((x) => x.requests > 0)
+    .sort((a, b) => b.stops - a.stops);
 
-  const sales = sum((o) => o.subtotal);
-  const deliveryFees = sum((o) => o.deliveryFee);
-  const commission = sum((o) => o.commission);
-  const courierPay = sum((o) => o.courierPay);
+  const fees = sum((r) => r.fee);
+  const courierPay = sum((r) => r.courierPay);
   return {
-    orders: list.length,
-    delivered: done.length,
-    cancelled: list.filter((o) => o.status === 'cancelado').length,
-    active: list.filter(isActive).length,
-    sales,
-    deliveryFees,
-    commission,
+    requests: list.length,
+    done: done.length,
+    cancelled: list.filter((r) => r.status === 'cancelada').length,
+    stops: sum((r) => r.stops.length),
+    fees,
     courierPay,
-    platformRevenue: commission + deliveryFees - courierPay,
-    avgTicket: done.length ? Math.round(sum((o) => o.total) / done.length) : 0,
+    profit: fees - courierPay,
+    collected: sum((r) => toCollect(r.stops)),
+    cash: sum((r) => cashToCollect(r.stops)),
+    avgMinutes: durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length / 60000) : 0,
     byRestaurant,
     byCourier,
   };
 }
 
-export function ordersCsv(db: DB, orders: Order[]): string {
+export function requestsCsv(db: DB, list: DeliveryRequest[]): string {
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const head = ['Numero', 'Data', 'Restaurante', 'Cliente', 'Telefone', 'Bairro', 'Status', 'Origem', 'Pagamento', 'Produtos', 'Entrega', 'Total', 'Comissao Rap10', 'Entregador', 'Pago ao entregador'];
-  const rows = orders.map((o) => [
-    o.number,
-    dateTime(o.createdAt),
-    db.restaurants.find((r) => r.id === o.restaurantId)?.name ?? '',
-    o.customerName,
-    o.customerPhone,
-    db.neighborhoods.find((n) => n.id === o.neighborhoodId)?.name ?? '',
-    STATUS_LABEL[o.status],
-    SOURCE_LABEL[o.source],
-    PAYMENT_LABEL[o.payment],
-    centsToInput(o.subtotal),
-    centsToInput(o.deliveryFee),
-    centsToInput(o.total),
-    centsToInput(o.commission),
-    db.couriers.find((c) => c.id === o.courierId)?.name ?? '',
-    centsToInput(o.courierPay),
-  ]);
+  const head = ['Corrida', 'Data', 'Restaurante', 'Status', 'Entregador', 'Parada', 'Plataforma', 'Pedido', 'Endereco', 'Bairro', 'Cliente', 'Valor entrega', 'Cobrar', 'Forma', 'Total corrida', 'Pago ao entregador'];
+  const rows = list.flatMap((r) =>
+    r.stops.map((s, i) => [
+      r.number,
+      dateTime(r.createdAt),
+      db.restaurants.find((x) => x.id === r.restaurantId)?.name ?? '',
+      STATUS_LABEL[r.status],
+      db.couriers.find((c) => c.id === r.courierId)?.name ?? '',
+      i + 1,
+      PLATFORM_LABEL[s.platform],
+      s.orderCode,
+      s.address,
+      db.neighborhoods.find((n) => n.id === s.neighborhoodId)?.name ?? '',
+      s.customerName,
+      centsToInput(s.fee),
+      s.collect === 'nada' ? '' : centsToInput(s.collectAmount),
+      s.collect === 'nada' ? 'Pago' : COLLECT_LABEL[s.collect],
+      i === 0 ? centsToInput(r.fee) : '',
+      i === 0 ? centsToInput(r.courierPay) : '',
+    ]),
+  );
   return [head, ...rows].map((r) => r.map(esc).join(';')).join('\n');
 }

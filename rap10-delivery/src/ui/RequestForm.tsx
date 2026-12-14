@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import type { CollectMethod, DB, DeliveryRequest, Platform, Stop } from '../types';
+import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, money, onlyDigits, parseMoney, pct, sumFees } from '../logic';
+import { createRequest, uid } from '../store';
+import { Field } from './common';
+
+/** Valores digitados ficam como texto até salvar (para o usuário poder digitar "7,5"). */
+interface StopDraft {
+  id: string;
+  platform: Platform;
+  orderCode: string;
+  address: string;
+  neighborhoodId: string;
+  reference: string;
+  customerName: string;
+  customerPhone: string;
+  fee: string;
+  collect: CollectMethod;
+  collectAmount: string;
+  changeFor: string;
+}
+
+const blank = (platform: Platform = 'outro'): StopDraft => ({
+  id: uid(), platform, orderCode: '', address: '', neighborhoodId: '', reference: '', customerName: '', customerPhone: '', fee: '', collect: 'nada', collectAmount: '', changeFor: '',
+});
+
+/** Restaurante (ou dono) chama um entregador: endereço(s) de entrega e valor. */
+export function RequestForm({ db, restaurantId: fixed, onDone }: { db: DB; restaurantId?: string; onDone: (r: DeliveryRequest) => void }) {
+  const [restaurantId, setRestaurantId] = useState(fixed ?? '');
+  const [stops, setStops] = useState<StopDraft[]>([blank()]);
+  const [readyInMin, setReady] = useState(0);
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [more, setMore] = useState<Record<string, boolean>>({});
+
+  const set = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, k) => (k === i ? { ...s, ...patch } : s)));
+  const parsed: Stop[] = stops.map((s) => ({
+    id: s.id,
+    platform: s.platform,
+    orderCode: s.orderCode.trim(),
+    address: s.address.trim(),
+    neighborhoodId: s.neighborhoodId || undefined,
+    reference: s.reference.trim(),
+    customerName: s.customerName.trim(),
+    customerPhone: onlyDigits(s.customerPhone),
+    fee: parseMoney(s.fee),
+    collect: s.collect,
+    collectAmount: s.collect === 'nada' ? 0 : parseMoney(s.collectAmount),
+    changeFor: s.collect === 'dinheiro' && parseMoney(s.changeFor) ? parseMoney(s.changeFor) : undefined,
+  }));
+  const total = sumFees(parsed);
+
+  function submit() {
+    setError('');
+    if (!restaurantId) return setError('Escolha o restaurante');
+    if (!db.settings.acceptingRequests) return setError('O Rap10 não está recebendo chamadas agora');
+    for (const [i, s] of parsed.entries()) {
+      const n = parsed.length > 1 ? ` (entrega ${i + 1})` : '';
+      if (!s.address) return setError(`Informe o endereço${n}`);
+      if (!s.fee) return setError(`Informe o valor da entrega${n}`);
+      if (s.collect !== 'nada' && !s.collectAmount) return setError(`Informe quanto o entregador deve cobrar${n}`);
+      if (s.changeFor && s.changeFor < s.collectAmount) return setError(`O troco precisa ser maior que o valor a cobrar${n}`);
+    }
+    onDone(createRequest({ restaurantId, stops: parsed, readyInMin, notes: notes.trim() }));
+  }
+
+  return (
+    <div className="builder">
+      {!fixed && (
+        <Field label="Restaurante">
+          <select value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)}>
+            <option value="">Escolha…</option>
+            {db.restaurants.filter((r) => r.active).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        </Field>
+      )}
+
+      {stops.map((s, i) => (
+        <section className="card" key={s.id}>
+          <div className="hero">
+            <h4>{stops.length > 1 ? `Entrega ${i + 1}` : 'Para onde vai?'}</h4>
+            {stops.length > 1 && <button className="ghost" onClick={() => setStops(stops.filter((_, k) => k !== i))}>remover</button>}
+          </div>
+          <Field label="Endereço de entrega (rua, número)"><input value={s.address} onChange={(e) => set(i, { address: e.target.value })} /></Field>
+          <div className="grid2">
+            <Field label="Bairro">
+              <select
+                value={s.neighborhoodId}
+                onChange={(e) => {
+                  const n = db.neighborhoods.find((x) => x.id === e.target.value);
+                  set(i, { neighborhoodId: e.target.value, fee: n ? centsToInput(n.fee) : s.fee });
+                }}
+              >
+                <option value="">Escolha…</option>
+                {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Valor da entrega (R$)" hint="Sugerido pelo bairro, pode mudar"><input inputMode="decimal" placeholder="0,00" value={s.fee} onChange={(e) => set(i, { fee: e.target.value })} /></Field>
+          </div>
+          <Field label="Pagamento do cliente">
+            <select value={s.collect} onChange={(e) => set(i, { collect: e.target.value as CollectMethod })}>
+              {(Object.keys(COLLECT_LABEL) as CollectMethod[]).map((c) => <option key={c} value={c}>{COLLECT_LABEL[c]}</option>)}
+            </select>
+          </Field>
+          {s.collect !== 'nada' && (
+            <div className="grid2">
+              <Field label="Valor a cobrar (R$)"><input inputMode="decimal" value={s.collectAmount} onChange={(e) => set(i, { collectAmount: e.target.value })} /></Field>
+              {s.collect === 'dinheiro' && <Field label="Troco para (R$)"><input inputMode="decimal" placeholder="Sem troco" value={s.changeFor} onChange={(e) => set(i, { changeFor: e.target.value })} /></Field>}
+            </div>
+          )}
+          {more[s.id] ? (
+            <>
+              <Field label="Ponto de referência"><input value={s.reference} onChange={(e) => set(i, { reference: e.target.value })} /></Field>
+              <div className="grid2">
+                <Field label="Pedido veio do">
+                  <select value={s.platform} onChange={(e) => set(i, { platform: e.target.value as Platform })}>
+                    {(Object.keys(PLATFORM_LABEL) as Platform[]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+                  </select>
+                </Field>
+                <Field label="Nº do pedido (opcional)"><input value={s.orderCode} onChange={(e) => set(i, { orderCode: e.target.value })} /></Field>
+              </div>
+              <div className="grid2">
+                <Field label="Nome do cliente (opcional)"><input value={s.customerName} onChange={(e) => set(i, { customerName: e.target.value })} /></Field>
+                <Field label="Telefone do cliente (opcional)"><input inputMode="tel" value={s.customerPhone} onChange={(e) => set(i, { customerPhone: e.target.value })} /></Field>
+              </div>
+            </>
+          ) : (
+            <button className="ghost" onClick={() => setMore({ ...more, [s.id]: true })}>+ Mais detalhes (cliente, nº do pedido, referência)</button>
+          )}
+        </section>
+      ))}
+
+      <button className="light block" onClick={() => setStops([...stops, blank(stops[stops.length - 1].platform)])}>+ Adicionar outra entrega na mesma rota</button>
+
+      <section className="card">
+        <Field label="Quando o entregador pode retirar?">
+          <select value={readyInMin} onChange={(e) => setReady(Number(e.target.value))}>
+            {READY_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Observação para o entregador"><input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ex.: levar bag térmica, 2 pizzas" /></Field>
+      </section>
+
+      <div className="summary">
+        <div>{stops.length} entrega(s)</div>
+        <div className="big">Valor da corrida <b>{money(total)}</b></div>
+        <div className="muted small">Entregador recebe {money(pct(total, db.settings.courierSharePct))}</div>
+        {error && <p className="error">{error}</p>}
+        <button className="primary block big" onClick={submit}>Chamar entregador</button>
+      </div>
+    </div>
+  );
+}

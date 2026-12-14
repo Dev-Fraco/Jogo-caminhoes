@@ -17,25 +17,11 @@ export interface User {
 export interface Restaurant {
   id: string;
   name: string;
-  category: string;
   phone: string;
-  address: string;
+  address: string; // onde o entregador retira
   neighborhoodId?: string;
-  commissionPct: number; // % que o Rap10 cobra sobre o valor dos produtos
-  prepMinutes: number;
-  open: boolean;
   active: boolean;
   createdAt: number;
-}
-
-export interface MenuItem {
-  id: string;
-  restaurantId: string;
-  name: string;
-  description: string;
-  category: string;
-  price: number;
-  available: boolean;
 }
 
 export type Vehicle = 'moto' | 'bike' | 'carro';
@@ -54,48 +40,51 @@ export interface Courier {
 export interface Neighborhood {
   id: string;
   name: string;
-  fee: number; // taxa de entrega cobrada do cliente
+  fee: number; // valor sugerido da entrega para este bairro
 }
 
-export interface OrderItem {
-  menuItemId?: string;
-  name: string;
-  price: number;
-  qty: number;
+/** De onde veio o pedido que o restaurante recebeu. */
+export type Platform = 'ifood' | '99food' | 'aiqfome' | 'whatsapp' | 'telefone' | 'outro';
+export type CollectMethod = 'nada' | 'dinheiro' | 'cartao' | 'pix';
+
+/** Uma parada da rota: um endereço onde o entregador deixa um pedido. */
+export interface Stop {
+  id: string;
+  platform: Platform;
+  orderCode: string; // nº do pedido na plataforma
+  address: string;
+  neighborhoodId?: string;
+  reference: string;
+  customerName: string;
+  customerPhone: string;
+  fee: number; // valor da entrega desta parada
+  collect: CollectMethod; // o entregador precisa cobrar do cliente?
+  collectAmount: number; // quanto cobrar
+  changeFor?: number; // troco para quanto (dinheiro)
+  deliveredAt?: number;
+}
+
+export type RequestStatus = 'aguardando' | 'aceita' | 'coletada' | 'entregue' | 'cancelada';
+
+export interface StatusChange {
+  status: RequestStatus;
+  at: number;
+  by?: string; // id do usuário
   note?: string;
 }
 
-export type OrderStatus = 'novo' | 'aceito' | 'preparando' | 'pronto' | 'em_rota' | 'entregue' | 'cancelado';
-export type Payment = 'pix' | 'dinheiro' | 'cartao';
-export type OrderSource = 'app' | 'whatsapp' | 'telefone' | 'balcao';
-
-export interface StatusChange {
-  status: OrderStatus;
-  at: number;
-  by?: string; // id do usuário
-}
-
-export interface Order {
+/** Chamada de entregador feita por um restaurante. */
+export interface DeliveryRequest {
   id: string;
   number: number;
   restaurantId: string;
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  reference: string;
-  neighborhoodId?: string;
-  items: OrderItem[];
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  payment: Payment;
-  changeFor?: number; // troco para quanto (dinheiro)
+  stops: Stop[];
+  readyInMin: number; // 0 = já está pronto
   notes: string;
-  source: OrderSource;
-  status: OrderStatus;
+  status: RequestStatus;
   courierId?: string;
-  /** Guardados no momento do pedido: mudar a configuração depois não altera pedidos antigos. */
-  commission: number; // quanto o restaurante deve ao Rap10
+  /** Guardados na hora da chamada: mudar a configuração depois não altera corridas antigas. */
+  fee: number; // total da corrida (soma das paradas) — o restaurante paga ao Rap10
   courierPay: number; // quanto o entregador recebe
   cancelReason?: string;
   history: StatusChange[];
@@ -106,9 +95,8 @@ export interface Settings {
   appName: string;
   city: string;
   ownerWhatsapp: string;
-  courierSharePct: number; // % da taxa de entrega que vai para o entregador
-  defaultCommissionPct: number;
-  acceptingOrders: boolean;
+  courierSharePct: number; // % do valor da entrega que vai para o entregador
+  acceptingRequests: boolean;
 }
 
 export interface LogEntry {
@@ -119,14 +107,13 @@ export interface LogEntry {
 }
 
 export interface DB {
-  version: 1;
+  version: 2;
   users: User[];
   restaurants: Restaurant[];
-  menu: MenuItem[];
   couriers: Courier[];
   neighborhoods: Neighborhood[];
-  orders: Order[];
+  requests: DeliveryRequest[];
   settings: Settings;
   logs: LogEntry[];
-  nextOrderNumber: number;
+  nextNumber: number;
 }

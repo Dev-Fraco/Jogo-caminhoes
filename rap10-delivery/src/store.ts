@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { Courier, DB, MenuItem, Neighborhood, Order, OrderItem, OrderSource, OrderStatus, Payment, Restaurant, Role, Settings, User } from './types';
-import { calcTotals, canTransition, pct } from './logic';
+import type { Courier, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings, Stop, User } from './types';
+import { canTransition, pct, sumFees } from './logic';
 import { seedDB } from './seed';
 
 /**
@@ -9,7 +9,7 @@ import { seedDB } from './seed';
  * (restaurante ↔ entregador ↔ dono) este arquivo é trocado por um servidor online
  * (ex.: Supabase/Firebase) mantendo as mesmas funções — as telas não mudam.
  */
-const KEY = 'rap10.db.v1';
+const KEY = 'rap10.db.v2';
 const mem = new Map<string, string>();
 const storage = {
   get: (k: string) => (typeof localStorage !== 'undefined' ? localStorage.getItem(k) : mem.get(k) ?? null),
@@ -21,7 +21,7 @@ function load(): DB {
     const raw = storage.get(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
-      if (parsed && parsed.version === 1) return parsed;
+      if (parsed && parsed.version === 2) return parsed;
     }
   } catch {
     /* dado corrompido: volta para a demonstração */
@@ -112,75 +112,98 @@ export function loginTaken(loginName: string, exceptUserId?: string) {
   return db.users.some((u) => u.login === l && u.id !== exceptUserId);
 }
 
-// ---------- Pedidos ----------
+// ---------- Corridas ----------
 
-export interface NewOrder {
+export interface NewRequest {
   restaurantId: string;
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  reference: string;
-  neighborhoodId?: string;
-  deliveryFee: number;
-  items: OrderItem[];
-  payment: Payment;
-  changeFor?: number;
+  stops: Stop[];
+  readyInMin: number;
   notes: string;
-  source: OrderSource;
 }
 
-export function createOrder(input: NewOrder): Order {
+export function createRequest(input: NewRequest): DeliveryRequest {
   const r = db.restaurants.find((x) => x.id === input.restaurantId);
-  const { subtotal, total } = calcTotals(input.items, input.deliveryFee);
-  const order: Order = {
+  const fee = sumFees(input.stops);
+  const req: DeliveryRequest = {
     ...input,
     id: uid(),
-    number: db.nextOrderNumber,
-    subtotal,
-    total,
-    status: 'novo',
-    commission: pct(subtotal, r?.commissionPct ?? db.settings.defaultCommissionPct),
-    courierPay: pct(input.deliveryFee, db.settings.courierSharePct),
-    history: [{ status: 'novo', at: Date.now(), by: actorId }],
+    number: db.nextNumber,
+    status: 'aguardando',
+    fee,
+    courierPay: pct(fee, db.settings.courierSharePct),
+    history: [{ status: 'aguardando', at: Date.now(), by: actorId }],
     createdAt: Date.now(),
   };
   update((d) => {
-    d.orders.unshift(order);
-    d.nextOrderNumber++;
-  }, `Pedido #${order.number} criado (${r?.name ?? '?'})`);
-  return order;
+    d.requests.unshift(req);
+    d.nextNumber++;
+  }, `Corrida #${req.number} chamada (${r?.name ?? '?'}, ${input.stops.length} entrega(s))`);
+  return req;
 }
 
-export function setStatus(orderId: string, to: OrderStatus, role: Role, reason?: string): boolean {
-  const o = db.orders.find((x) => x.id === orderId);
-  if (!o || !canTransition(o, to, role)) return false;
+const find = (d: DB, id: string) => d.requests.find((y) => y.id === id)!;
+
+export function setStatus(id: string, to: RequestStatus, role: Role, reason?: string): boolean {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || !canTransition(r, to, role)) return false;
+  if (to === 'aceita' && !r.courierId) return false; // precisa de entregador
   update((d) => {
-    const x = d.orders.find((y) => y.id === orderId)!;
+    const x = find(d, id);
     x.status = to;
-    if (to === 'cancelado') x.cancelReason = reason || 'Sem motivo informado';
-    x.history.push({ status: to, at: Date.now(), by: actorId });
-  }, `Pedido #${o.number}: ${o.status} → ${to}${reason ? ` (${reason})` : ''}`);
+    if (to === 'cancelada') x.cancelReason = reason || 'Sem motivo informado';
+    if (to === 'aguardando') x.courierId = undefined;
+    if (to === 'entregue') x.stops.forEach((s) => (s.deliveredAt ??= Date.now()));
+    x.history.push({ status: to, at: Date.now(), by: actorId, note: reason });
+  }, `Corrida #${r.number}: ${r.status} → ${to}${reason ? ` (${reason})` : ''}`);
+  return true;
+}
+
+/** Entregador aceita uma corrida livre. Falha se outro pegou antes. */
+export function takeRequest(id: string, courierId: string): boolean {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'aguardando' || r.courierId) return false;
+  const c = db.couriers.find((x) => x.id === courierId);
+  update((d) => {
+    const x = find(d, id);
+    x.courierId = courierId;
+    x.status = 'aceita';
+    x.history.push({ status: 'aceita', at: Date.now(), by: actorId });
+  }, `Corrida #${r.number}: ${c?.name ?? 'entregador'} aceitou`);
   return true;
 }
 
 /** Dono/ADM escolhe (ou tira) o entregador. */
-export function assignCourier(orderId: string, courierId: string | undefined) {
-  const o = db.orders.find((x) => x.id === orderId);
-  if (!o) return;
+export function assignCourier(id: string, courierId: string | undefined) {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || !['aguardando', 'aceita', 'coletada'].includes(r.status)) return;
   const c = db.couriers.find((x) => x.id === courierId);
   update((d) => {
-    d.orders.find((y) => y.id === orderId)!.courierId = courierId;
-  }, `Pedido #${o.number}: entregador ${c ? c.name : 'removido'}`);
+    const x = find(d, id);
+    x.courierId = courierId;
+    if (courierId && x.status === 'aguardando') {
+      x.status = 'aceita';
+      x.history.push({ status: 'aceita', at: Date.now(), by: actorId });
+    }
+    if (!courierId && x.status === 'aceita') {
+      x.status = 'aguardando';
+      x.history.push({ status: 'aguardando', at: Date.now(), by: actorId });
+    }
+  }, `Corrida #${r.number}: entregador ${c ? c.name : 'removido'}`);
 }
 
-/** Entregador pega uma entrega livre. Falha se outro entregador pegou antes. */
-export function takeDelivery(orderId: string, courierId: string): boolean {
-  const o = db.orders.find((x) => x.id === orderId);
-  if (!o || o.courierId || o.status === 'cancelado' || o.status === 'entregue') return false;
-  const c = db.couriers.find((x) => x.id === courierId);
+/** Entregador marca uma parada como entregue; na última a corrida termina. */
+export function deliverStop(id: string, stopId: string): boolean {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'coletada') return false;
   update((d) => {
-    d.orders.find((y) => y.id === orderId)!.courierId = courierId;
-  }, `Pedido #${o.number}: ${c?.name ?? 'entregador'} aceitou a entrega`);
+    const x = find(d, id);
+    const s = x.stops.find((y) => y.id === stopId);
+    if (s && !s.deliveredAt) s.deliveredAt = Date.now();
+    if (x.stops.every((y) => y.deliveredAt)) {
+      x.status = 'entregue';
+      x.history.push({ status: 'entregue', at: Date.now(), by: actorId });
+    }
+  }, `Corrida #${r.number}: entrega ${r.stops.findIndex((y) => y.id === stopId) + 1} feita`);
   return true;
 }
 
@@ -206,13 +229,6 @@ export function saveRestaurant(r: Restaurant, account?: { login: string; pin: st
   }, `Restaurante salvo: ${r.name}`);
 }
 
-export function setRestaurantOpen(id: string, open: boolean) {
-  const r = db.restaurants.find((x) => x.id === id);
-  update((d) => {
-    d.restaurants.find((x) => x.id === id)!.open = open;
-  }, `${r?.name}: loja ${open ? 'aberta' : 'fechada'}`);
-}
-
 export function saveCourier(c: Courier, account?: { login: string; pin: string }) {
   update((d) => {
     upsert(d.couriers, c);
@@ -226,16 +242,6 @@ export function setCourierOnline(id: string, online: boolean) {
   update((d) => {
     d.couriers.find((x) => x.id === id)!.online = online;
   }, `${c?.name}: ${online ? 'online' : 'offline'}`);
-}
-
-export function saveMenuItem(m: MenuItem) {
-  update((d) => upsert(d.menu, m), `Cardápio: ${m.name} salvo`);
-}
-export function deleteMenuItem(id: string) {
-  const m = db.menu.find((x) => x.id === id);
-  update((d) => {
-    d.menu = d.menu.filter((x) => x.id !== id);
-  }, `Cardápio: ${m?.name} removido`);
 }
 
 export function saveNeighborhood(n: Neighborhood) {
@@ -270,7 +276,7 @@ export const exportJSON = () => JSON.stringify(db, null, 2);
 export function importJSON(text: string): string | null {
   try {
     const parsed = JSON.parse(text) as DB;
-    if (parsed.version !== 1 || !Array.isArray(parsed.users) || !Array.isArray(parsed.orders)) return 'Arquivo não é um backup do Rap10';
+    if (parsed.version !== 2 || !Array.isArray(parsed.users) || !Array.isArray(parsed.requests)) return 'Arquivo não é um backup do Rap10';
     update((d) => Object.assign(d, parsed), 'Backup importado');
     return null;
   } catch {
@@ -282,8 +288,8 @@ export function resetDemo() {
   update((d) => Object.assign(d, seedDB()), 'Dados resetados para a demonstração');
 }
 
-export function clearOrders() {
+export function clearRequests() {
   update((d) => {
-    d.orders = [];
-  }, 'Todos os pedidos apagados');
+    d.requests = [];
+  }, 'Todas as corridas apagadas');
 }

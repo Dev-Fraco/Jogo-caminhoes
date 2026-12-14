@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { DB, Order, OrderStatus } from '../types';
-import { PAYMENT_LABEL, SOURCE_LABEL, STATUS_LABEL, dateTime, mapsLink, minutesSince, money, orderText, time, waLink, formatPhone } from '../logic';
+import type { DB, DeliveryRequest, RequestStatus } from '../types';
+import { COLLECT_LABEL, PLATFORM_LABEL, STATUS_LABEL, dateTime, formatPhone, mapsLink, minutesSince, money, time, toCollect, waLink } from '../logic';
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string, number?][]; value: T; onChange: (t: T) => void }) {
   return (
@@ -48,7 +48,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   );
 }
 
-export function StatusBadge({ status }: { status: OrderStatus }) {
+export function StatusBadge({ status }: { status: RequestStatus }) {
   return <span className={`badge st-${status}`}>{STATUS_LABEL[status]}</span>;
 }
 
@@ -103,54 +103,67 @@ export function useAlertOnNew(ids: string[]) {
   }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function OrderCard({ order: o, db, children, showRestaurant = true, showCustomer = true }: { order: Order; db: DB; children?: ReactNode; showRestaurant?: boolean; showCustomer?: boolean }) {
+/** Cartão de uma corrida: restaurante, paradas, valores e entregador. `stopAction` permite um botão por parada. */
+export function RequestCard({ req: r, db, children, showRestaurant = true, stopAction }: { req: DeliveryRequest; db: DB; children?: ReactNode; showRestaurant?: boolean; stopAction?: (stopId: string) => ReactNode }) {
   const [open, setOpen] = useState(false);
-  const r = db.restaurants.find((x) => x.id === o.restaurantId);
-  const n = db.neighborhoods.find((x) => x.id === o.neighborhoodId);
-  const c = db.couriers.find((x) => x.id === o.courierId);
-  const mins = minutesSince(o.createdAt);
-  const late = ['novo', 'aceito', 'preparando'].includes(o.status) && r && mins > r.prepMinutes + 10;
+  const rest = db.restaurants.find((x) => x.id === r.restaurantId);
+  const c = db.couriers.find((x) => x.id === r.courierId);
+  const mins = minutesSince(r.createdAt);
+  const late = r.status === 'aguardando' && mins >= 5;
+  const collect = toCollect(r.stops);
   return (
     <article className={`order ${late ? 'late' : ''}`}>
       <header onClick={() => setOpen(!open)}>
         <div>
-          <b>#{o.number}</b> {showRestaurant && <span className="muted">· {r?.name ?? '?'}</span>}
+          <b>#{r.number}</b> {showRestaurant && <span>· {rest?.name ?? '?'}</span>}
           <div className="muted small">
-            {time(o.createdAt)} · há {mins} min · {SOURCE_LABEL[o.source]}
+            {time(r.createdAt)} · há {mins} min · {r.readyInMin ? `pronto em ${r.readyInMin} min` : 'pronto p/ retirar'}
           </div>
         </div>
         <div className="right">
-          <StatusBadge status={o.status} />
-          <b>{money(o.total)}</b>
+          <StatusBadge status={r.status} />
+          <b>{money(r.fee)}</b>
         </div>
       </header>
-      <ul className="items">
-        {o.items.map((i, k) => (
-          <li key={k}>
-            <b>{i.qty}x</b> {i.name}
-            {i.note && <em> — {i.note}</em>}
-          </li>
-        ))}
-      </ul>
-      {showCustomer && (
-        <div className="small">
-          👤 {o.customerName} {o.customerPhone && `· ${formatPhone(o.customerPhone)}`}
-          <br />📍 {o.address}
-          {n && ` — ${n.name}`}
-          {o.reference && <span className="muted"> ({o.reference})</span>}
-        </div>
-      )}
+      {showRestaurant && <div className="small muted">🏪 Retirar: {rest?.address}</div>}
+      <ol className="stops">
+        {r.stops.map((s) => {
+          const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);
+          return (
+            <li key={s.id} className={s.deliveredAt ? 'done' : ''}>
+              <div>
+                <b>{s.address}</b>
+                {n && ` — ${n.name}`}
+                {s.reference && <span className="muted"> ({s.reference})</span>}
+              </div>
+              <div className="small muted">
+                {s.platform !== 'outro' && `${PLATFORM_LABEL[s.platform]} · `}
+                {s.orderCode && `pedido #${s.orderCode} · `}
+                {s.customerName && `${s.customerName} · `}
+                {s.customerPhone && `${formatPhone(s.customerPhone)} · `}entrega {money(s.fee)}
+              </div>
+              {s.collect !== 'nada' ? (
+                <div className="collect">
+                  💰 {COLLECT_LABEL[s.collect]}: <b>{money(s.collectAmount)}</b>
+                  {s.collect === 'dinheiro' && s.changeFor ? ` · troco p/ ${money(s.changeFor)} (levar ${money(s.changeFor - s.collectAmount)})` : ''}
+                </div>
+              ) : (
+                <div className="small ok">✓ Já pago</div>
+              )}
+              {s.deliveredAt ? <div className="small ok">Entregue às {time(s.deliveredAt)}</div> : stopAction?.(s.id)}
+            </li>
+          );
+        })}
+      </ol>
       <div className="small">
-        💳 {PAYMENT_LABEL[o.payment]}
-        {o.payment === 'dinheiro' && o.changeFor ? ` · troco p/ ${money(o.changeFor)} (levar ${money(o.changeFor - o.total)})` : ''}
-        {c && <> · 🛵 {c.name}</>}
+        {c ? <>🛵 {c.name}{c.phone && ` · ${formatPhone(c.phone)}`}</> : <span className="muted">Sem entregador</span>}
+        {collect > 0 && <> · cobrar no total {money(collect)}</>}
       </div>
-      {o.notes && <div className="note">Obs: {o.notes}</div>}
-      {o.cancelReason && <div className="note bad">Cancelado: {o.cancelReason}</div>}
+      {r.notes && <div className="note">Obs: {r.notes}</div>}
+      {r.cancelReason && <div className="note bad">Cancelada: {r.cancelReason}</div>}
       {open && (
         <div className="small muted details">
-          Produtos {money(o.subtotal)} + entrega {money(o.deliveryFee)}
-          {o.history.map((h, k) => (
+          {r.history.map((h, k) => (
             <div key={k}>
               {dateTime(h.at)} — {STATUS_LABEL[h.status]}
             </div>
@@ -177,10 +190,6 @@ export function MapsButton({ address, city, label = 'Mapa' }: { address: string;
       {label}
     </a>
   );
-}
-
-export function SendOrderToCustomer({ order, db }: { order: Order; db: DB }) {
-  return <WhatsButton phone={order.customerPhone} text={orderText(order, db)} label="Enviar ao cliente" />;
 }
 
 export function download(filename: string, content: string, type = 'text/plain') {
