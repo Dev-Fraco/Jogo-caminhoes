@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DB, DeliveryRequest, RequestStatus } from '../types';
-import { COLLECT_LABEL, PLATFORM_LABEL, STATUS_LABEL, dateTime, formatPhone, mapsLink, minutesSince, money, time, toCollect, waLink } from '../logic';
+import { COLLECT_LABEL, PLATFORM_LABEL, STATUS_LABEL, dateTime, formatPhone, gmapsNavLink, minutesSince, money, time, toCollect, waLink, wazeLink } from '../logic';
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string, number?][]; value: T; onChange: (t: T) => void }) {
   return (
@@ -184,11 +184,13 @@ export function WhatsButton({ phone, text, label = 'WhatsApp' }: { phone: string
   );
 }
 
-export function MapsButton({ address, city, label = 'Mapa' }: { address: string; city: string; label?: string }) {
+/** Abre o endereço direto no app Google Maps ou Waze, já em modo navegação. */
+export function NavButtons({ full }: { full: string }) {
   return (
-    <a className="btn light" href={mapsLink(address, city)} target="_blank" rel="noreferrer">
-      {label}
-    </a>
+    <>
+      <a className="btn nav gmaps" href={gmapsNavLink(full)} target="_blank" rel="noreferrer">📍 Maps</a>
+      <a className="btn nav waze" href={wazeLink(full)} target="_blank" rel="noreferrer">🚗 Waze</a>
+    </>
   );
 }
 

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { CollectedDestination, Courier, CourierPayMode, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings } from '../types';
-import { COLLECTED_LABEL, PAY_MODE_LABEL, STATUS_LABEL, VEHICLE_LABEL, buildReport, centsToInput, courierPayFor, formatPhone, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
-import { assignCourier, deleteNeighborhood, editValues, loginTaken, saveCourier, saveNeighborhood, saveRestaurant, saveSettings, setStatus, uid } from '../store';
+import type { CollectedDestination, CourierPayMode, DB, DeliveryRequest, RequestStatus, Role, Settings } from '../types';
+import { COLLECTED_LABEL, PAY_MODE_LABEL, STATUS_LABEL, buildReport, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
+import { assignCourier, editValues, saveSettings, setStatus } from '../store';
 import { Empty, Field, Modal, RequestCard, Stat, Tabs, Toggle, WhatsButton, download, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
+import { Couriers, PriceTable, Restaurants } from './Registry';
 import { PeriodPicker } from './RestaurantPanel';
 
 type Tab = 'painel' | 'corridas' | 'restaurantes' | 'entregadores' | 'bairros' | 'relatorios' | 'config';
@@ -24,7 +25,7 @@ export function OwnerPanel({ db, role }: { db: DB; role: Role }) {
           ['corridas', 'Corridas'],
           ['restaurantes', 'Restaurantes'],
           ['entregadores', 'Entregadores'],
-          ['bairros', 'Bairros e valores'],
+          ['bairros', 'Bairros e preços'],
           ['relatorios', 'Relatórios'],
           ['config', 'Configurações'],
         ]}
@@ -33,7 +34,7 @@ export function OwnerPanel({ db, role }: { db: DB; role: Role }) {
       {tab === 'corridas' && <AllRequests db={db} role={role} />}
       {tab === 'restaurantes' && <Restaurants db={db} />}
       {tab === 'entregadores' && <Couriers db={db} />}
-      {tab === 'bairros' && <Neighborhoods db={db} />}
+      {tab === 'bairros' && <PriceTable db={db} />}
       {tab === 'relatorios' && <Reports db={db} />}
       {tab === 'config' && <SettingsForm db={db} />}
     </div>
@@ -165,173 +166,6 @@ function AllRequests({ db, role }: { db: DB; role: Role }) {
         </RequestCard>
       ))}
       {list.length > limit && <button className="ghost" onClick={() => setLimit(limit + 50)}>Mostrar mais</button>}
-    </div>
-  );
-}
-
-// ---------- Restaurantes ----------
-
-function Restaurants({ db }: { db: DB }) {
-  const [edit, setEdit] = useState<Restaurant | null>(null);
-  const blank = (): Restaurant => ({ id: uid(), name: '', phone: '', address: '', active: true, createdAt: Date.now() });
-  const today = periodRange('hoje');
-  return (
-    <div>
-      <button className="primary" onClick={() => setEdit(blank())}>+ Cadastrar restaurante</button>
-      {!db.restaurants.length && <Empty>Nenhum restaurante cadastrado.</Empty>}
-      {db.restaurants.map((r) => {
-        const login = db.users.find((u) => u.restaurantId === r.id);
-        const rep = buildReport(db, ...today, (x) => x.restaurantId === r.id);
-        return (
-          <section className={`card ${r.active ? '' : 'off'}`} key={r.id}>
-            <h4>{r.name} {!r.active && <span className="badge st-cancelada">Desativado</span>}</h4>
-            <div className="muted small">{r.address} · {r.phone ? formatPhone(r.phone) : 'sem telefone'}</div>
-            <div className="muted small">Login: {login ? login.login : '— sem acesso —'} · hoje: {rep.stops} entregas, {money(rep.fees)}</div>
-            <div className="actions">
-              <button className="light" onClick={() => setEdit(r)}>Editar</button>
-              <WhatsButton phone={r.phone} />
-            </div>
-          </section>
-        );
-      })}
-      {edit && <RestaurantForm db={db} r={edit} onClose={() => setEdit(null)} />}
-    </div>
-  );
-}
-
-function RestaurantForm({ db, r, onClose }: { db: DB; r: Restaurant; onClose: () => void }) {
-  const user = db.users.find((u) => u.restaurantId === r.id);
-  const [f, setF] = useState(r);
-  const [login, setLogin] = useState(user?.login ?? '');
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState('');
-  const isNew = !db.restaurants.some((x) => x.id === r.id);
-  function save() {
-    if (!f.name.trim()) return setErr('Informe o nome');
-    if (!f.address.trim()) return setErr('Informe o endereço de retirada');
-    if (login && loginTaken(login, user?.id)) return setErr('Esse login já está em uso');
-    if (login && !user && pin.length < 4) return setErr('Crie uma senha de pelo menos 4 números para o restaurante');
-    saveRestaurant({ ...f, name: f.name.trim(), address: f.address.trim() }, login ? { login, pin } : undefined);
-    onClose();
-  }
-  return (
-    <Modal title={isNew ? 'Novo restaurante' : `Editar ${r.name}`} onClose={onClose}>
-      <Field label="Nome"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-      <Field label="Telefone / WhatsApp"><input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-      <Field label="Endereço de retirada"><input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-      <Field label="Bairro">
-        <select value={f.neighborhoodId ?? ''} onChange={(e) => setF({ ...f, neighborhoodId: e.target.value || undefined })}>
-          <option value="">—</option>
-          {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-        </select>
-      </Field>
-      <h4>Acesso do restaurante ao app</h4>
-      <div className="grid2">
-        <Field label="Login"><input autoCapitalize="none" value={login} onChange={(e) => setLogin(e.target.value)} placeholder="ex.: pizzariabella" /></Field>
-        <Field label={user ? 'Nova senha (vazio = manter)' : 'Senha (números)'}><input inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
-      </div>
-      <Toggle on={f.active} onChange={(v) => setF({ ...f, active: v })} label={f.active ? 'Ativo no Rap10' : 'Desativado'} />
-      {err && <p className="error">{err}</p>}
-      <button className="primary block" onClick={save}>Salvar</button>
-    </Modal>
-  );
-}
-
-// ---------- Entregadores ----------
-
-function Couriers({ db }: { db: DB }) {
-  const [edit, setEdit] = useState<Courier | null>(null);
-  const blank = (): Courier => ({ id: uid(), name: '', phone: '', vehicle: 'moto', plate: '', online: false, active: true, createdAt: Date.now() });
-  const today = periodRange('hoje');
-  return (
-    <div>
-      <button className="primary" onClick={() => setEdit(blank())}>+ Cadastrar entregador</button>
-      {db.couriers.map((c) => {
-        const rep = buildReport(db, ...today, (r) => r.courierId === c.id);
-        const busy = db.requests.filter((r) => r.courierId === c.id && isActive(r)).length;
-        return (
-          <section className={`card ${c.active ? '' : 'off'}`} key={c.id}>
-            <h4>{c.name} <span className={`badge ${c.online ? 'st-entregue' : 'st-cancelada'}`}>{c.online ? 'Online' : 'Offline'}</span></h4>
-            <div className="muted small">{VEHICLE_LABEL[c.vehicle]} {c.plate} · {c.phone ? formatPhone(c.phone) : 'sem telefone'}</div>
-            <div className="muted small">Hoje: {rep.stops} entregas · a pagar {money(rep.courierPay)} · em andamento: {busy}</div>
-            <div className="actions">
-              <button className="light" onClick={() => setEdit(c)}>Editar</button>
-              <WhatsButton phone={c.phone} />
-            </div>
-          </section>
-        );
-      })}
-      {edit && <CourierForm db={db} c={edit} onClose={() => setEdit(null)} />}
-    </div>
-  );
-}
-
-function CourierForm({ db, c, onClose }: { db: DB; c: Courier; onClose: () => void }) {
-  const user = db.users.find((u) => u.courierId === c.id);
-  const [f, setF] = useState(c);
-  const [login, setLogin] = useState(user?.login ?? '');
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState('');
-  function save() {
-    if (!f.name.trim()) return setErr('Informe o nome');
-    if (login && loginTaken(login, user?.id)) return setErr('Esse login já está em uso');
-    if (login && !user && pin.length < 4) return setErr('Crie uma senha de pelo menos 4 números');
-    saveCourier({ ...f, name: f.name.trim() }, login ? { login, pin } : undefined);
-    onClose();
-  }
-  return (
-    <Modal title={user ? `Editar ${c.name}` : 'Novo entregador'} onClose={onClose}>
-      <div className="grid2">
-        <Field label="Nome"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="WhatsApp"><input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-      </div>
-      <div className="grid2">
-        <Field label="Veículo">
-          <select value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value as Courier['vehicle'] })}>
-            {Object.entries(VEHICLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </Field>
-        <Field label="Placa"><input value={f.plate} onChange={(e) => setF({ ...f, plate: e.target.value.toUpperCase() })} /></Field>
-      </div>
-      <h4>Acesso do entregador ao app</h4>
-      <div className="grid2">
-        <Field label="Login"><input autoCapitalize="none" value={login} onChange={(e) => setLogin(e.target.value)} /></Field>
-        <Field label={user ? 'Nova senha (vazio = manter)' : 'Senha (números)'}><input inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
-      </div>
-      <Toggle on={f.active} onChange={(v) => setF({ ...f, active: v })} label={f.active ? 'Ativo' : 'Desativado'} />
-      {err && <p className="error">{err}</p>}
-      <button className="primary block" onClick={save}>Salvar</button>
-    </Modal>
-  );
-}
-
-// ---------- Bairros ----------
-
-function Neighborhoods({ db }: { db: DB }) {
-  const [name, setName] = useState('');
-  const [fee, setFee] = useState('');
-  return (
-    <div>
-      <p className="muted">Valor sugerido da entrega por bairro. O restaurante vê esse valor ao chamar o entregador.</p>
-      <section className="card">
-        {db.neighborhoods.map((n) => <NeighborhoodRow key={n.id} n={n} />)}
-        <div className="row">
-          <input placeholder="Novo bairro" value={name} onChange={(e) => setName(e.target.value)} />
-          <input placeholder="Valor" inputMode="decimal" style={{ maxWidth: 90 }} value={fee} onChange={(e) => setFee(e.target.value)} />
-          <button className="primary" onClick={() => { if (!name.trim()) return; saveNeighborhood({ id: uid(), name: name.trim(), fee: parseMoney(fee) }); setName(''); setFee(''); }}>Adicionar</button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function NeighborhoodRow({ n }: { n: Neighborhood }) {
-  const [fee, setFee] = useState(centsToInput(n.fee));
-  return (
-    <div className="menu-row">
-      <span style={{ flex: 1 }}>{n.name}</span>
-      <input inputMode="decimal" style={{ maxWidth: 90 }} value={fee} onChange={(e) => setFee(e.target.value)} onBlur={() => saveNeighborhood({ ...n, fee: parseMoney(fee) })} />
-      <button className="ghost" onClick={() => { if (confirm(`Remover ${n.name}?`)) deleteNeighborhood(n.id); }}>✕</button>
     </div>
   );
 }

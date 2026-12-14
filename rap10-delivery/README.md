@@ -1,4 +1,4 @@
-# Rap10 Delivery (versão 0.3 — protótipo)
+# Rap10 Delivery (versão 0.4 — protótipo)
 
 Central de entregadores do Rap10. Os restaurantes continuam recebendo os pedidos nas plataformas (iFood, 99Food,
 aiqfome, WhatsApp…) e usam o app só para **chamar um entregador**: informam o endereço de entrega (uma ou várias
@@ -29,6 +29,7 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 2. **Entregadores online** recebem a chamada com alerta sonoro e veem quanto vão ganhar. O primeiro que aceita fica com ela.
 3. Entregador vai ao restaurante → *Peguei os pedidos* → entrega cada parada (*Entreguei*). Tem mapa de cada endereço,
    rota completa no Google Maps, botão de WhatsApp e ligar para o cliente. Pode *desistir* antes de coletar.
+   Cada endereço tem botões **Maps** e **Waze**, que abrem o app já navegando até lá (rua + bairro + cidade).
 4. **Dono** acompanha tudo ao vivo, pode escolher/trocar o entregador, cancelar e mandar a corrida pelo WhatsApp.
 
 ## O que cada perfil faz
@@ -36,18 +37,23 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 usuário para dar suporte, registro de ações, backup/restauração, apagar corridas, resetar demonstração.
 
 **Dono do Rap10** — painel ao vivo; chamar entregador por um restaurante; lista de corridas com filtros e planilha;
-cadastro de restaurantes (com login), entregadores (veículo, placa, login), bairros e valores sugeridos;
+cadastro de restaurantes e entregadores com **usuário e senha criados pelo dono** (senha gerada na hora e enviada
+pelo WhatsApp), tabela de preços por bairro e valor mínimo;
 relatórios por período; alterar valores de qualquer corrida; configurações (forma de pagamento do entregador,
 para onde vai o valor cobrado dos clientes, pausar chamadas, cidade do mapa).
 
 **Restaurante** — chamar entregador, acompanhar corridas em andamento (com nome e WhatsApp do entregador),
-cancelar antes da coleta, histórico das corridas. Não altera valores.
+cancelar antes da coleta, histórico das corridas. Não altera valores, dados nem senha.
 
 **Entregador** — online/offline, chamadas disponíveis, minhas corridas, ganhos e dinheiro em mãos.
 
 ## Valores (só o dono do Rap10 e o ADM mexem)
-- **Valor da entrega:** vem da tabela de bairros. O restaurante só escolhe o bairro e não consegue alterar o valor.
-  Dono/ADM podem mudar o valor ao chamar um entregador ou depois, em *Alterar valores* em qualquer corrida.
+- **Preço da entrega por bairro** (aba *Bairros e preços*): já vem com os bairros e distritos de Quixadá.
+  O dono escolhe "Saindo de" (o bairro onde está o restaurante) e coloca o preço para entregar em cada bairro.
+  Ordem usada: preço específico daquela origem → valor padrão do bairro de destino → **valor mínimo**.
+- **Valor mínimo por entrega:** ajustável na mesma aba. Nenhuma entrega sai por menos.
+- O restaurante só escolhe o bairro de entrega; o valor aparece travado. Dono/ADM podem mudar o valor de qualquer
+  corrida em *Alterar valores*.
 - **Pagamento do entregador:** em *Configurações* o dono escolhe a forma, e pode mudar quando quiser:
   - definir em cada corrida (padrão, enquanto o Rap10 não decide);
   - porcentagem do valor da corrida;

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Courier, DB, DeliveryRequest, Neighborhood, RequestStatus, Restaurant, Role, Settings, Stop, User } from './types';
 import { canEditValues, canTransition, courierPayFor, sumFees } from './logic';
-import { seedDB } from './seed';
+import { quixadaNeighborhoods, seedDB } from './seed';
 
 /**
  * Banco de dados LOCAL (fica no aparelho, no localStorage).
@@ -38,6 +38,14 @@ function migrate(d: DB): DB {
     delete s.courierSharePct;
   }
   s.collectedGoesTo ??= 'a_definir';
+  s.minFee ??= 0;
+  d.prices ??= {};
+  // Dados de demonstração antigos (bairros genéricos) → bairros de Quixadá
+  if (d.neighborhoods.some((n) => n.name === 'Jardim América')) {
+    d.neighborhoods = quixadaNeighborhoods();
+    d.restaurants.forEach((r) => (r.neighborhoodId = 'centro'));
+    if (s.city === 'Minha Cidade') s.city = 'Quixadá - CE';
+  }
   return d;
 }
 
@@ -277,7 +285,28 @@ export function saveNeighborhood(n: Neighborhood) {
 export function deleteNeighborhood(id: string) {
   update((d) => {
     d.neighborhoods = d.neighborhoods.filter((x) => x.id !== id);
+    for (const k of Object.keys(d.prices)) if (k.startsWith(`${id}>`) || k.endsWith(`>${id}`)) delete d.prices[k];
   }, 'Bairro removido');
+}
+
+/** Dono/ADM: preço saindo de `origin` para `dest`. `undefined` apaga (volta ao valor padrão do bairro). */
+export function setPrice(origin: string, dest: string, cents: number | undefined) {
+  update((d) => {
+    const k = `${origin}>${dest}`;
+    if (cents === undefined) delete d.prices[k];
+    else d.prices[k] = cents;
+  });
+}
+
+/** Dono/ADM: preencher vários preços de uma vez (mesma origem). */
+export function setPrices(origin: string, values: Record<string, number | undefined>, log: string) {
+  update((d) => {
+    for (const [dest, cents] of Object.entries(values)) {
+      const k = `${origin}>${dest}`;
+      if (cents === undefined) delete d.prices[k];
+      else d.prices[k] = cents;
+    }
+  }, log);
 }
 
 export function saveSettings(s: Settings) {

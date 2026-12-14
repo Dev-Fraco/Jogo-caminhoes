@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, canEditValues, canTransition, courierPayFor, parseMoney, periodRange, routeLink, toCollect, waitingRequests, waLink } from '../src/logic';
+import { buildReport, canEditValues, deliveryPrice, fullAddress, gmapsNavLink, wazeLink, canTransition, courierPayFor, parseMoney, periodRange, routeLink, toCollect, waitingRequests, waLink } from '../src/logic';
 import { seedDB } from '../src/seed';
 import type { DeliveryRequest, Stop } from '../src/types';
 
@@ -19,7 +19,7 @@ describe('formatação', () => {
   });
   it('link do WhatsApp com DDI 55', () => expect(waLink('(11) 99999-8888')).toBe('https://wa.me/5511999998888'));
   it('rota com paradas intermediárias', () => {
-    const url = routeLink('Rua R, 1', ['Rua A, 1', 'Rua B, 2'], 'Cidade');
+    const url = routeLink('Rua R, 1', ['Rua A, 1', 'Rua B, 2']);
     expect(url).toContain('origin=Rua%20R');
     expect(url).toContain('destination=Rua%20B');
     expect(url).toContain('waypoints=Rua%20A');
@@ -93,5 +93,39 @@ describe('regras de pagamento do entregador (escolhidas pelo dono)', () => {
     expect(buildReport(db, ...periodRange('hoje')).byRestaurant[0].balance).toBe(700 - 4000);
     db.settings.collectedGoesTo = 'restaurante';
     expect(buildReport(db, ...periodRange('hoje')).byRestaurant[0].balance).toBe(700);
+  });
+});
+
+describe('preço por bairro (origem → destino) com mínimo', () => {
+  it('específico da origem > padrão do destino > mínimo', () => {
+    const db = seedDB();
+    db.settings.minFee = 500;
+    db.neighborhoods.find((n) => n.id === 'campo-novo')!.fee = 700;
+    db.prices['centro>campo-novo'] = 600;
+    db.prices['centro>combate'] = 300; // abaixo do mínimo
+    expect(deliveryPrice(db, 'centro', 'campo-novo')).toBe(600);
+    expect(deliveryPrice(db, 'baviera', 'campo-novo')).toBe(700); // sem preço específico: padrão
+    expect(deliveryPrice(db, 'centro', 'combate')).toBe(500); // mínimo
+    expect(deliveryPrice(db, 'centro', 'herval')).toBe(500); // sem nada: mínimo
+    expect(deliveryPrice(db, 'centro', undefined)).toBe(0);
+    db.settings.minFee = 0;
+    expect(deliveryPrice(db, 'centro', 'herval')).toBe(0);
+  });
+  it('tem os bairros e distritos de Quixadá', () => {
+    const names = seedDB().neighborhoods.map((n) => n.name);
+    expect(names).toContain('Planalto Universitário');
+    expect(names).toContain('Distrito Juatama');
+    expect(new Set(seedDB().neighborhoods.map((n) => n.id)).size).toBe(names.length);
+  });
+});
+
+describe('Maps e Waze', () => {
+  it('endereço completo e links de navegação', () => {
+    const db = seedDB();
+    const full = fullAddress(db, 'Rua José Jucá, 100', 'campo-novo');
+    expect(full).toBe('Rua José Jucá, 100, Campo Novo, Quixadá - CE');
+    expect(gmapsNavLink(full)).toMatch(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=Rua%20Jos/);
+    expect(wazeLink(full)).toMatch(/^https:\/\/waze\.com\/ul\?q=.*&navigate=yes$/);
+    expect(fullAddress(db, 'Sítio X', 'juatama')).toBe('Sítio X, Juatama, Quixadá - CE');
   });
 });

@@ -144,3 +144,11 @@ td.row { margin: 0; }
 .collect { background: #fff7d6; border-radius: 8px; padding: 4px 8px; font-size: 13px; margin-top: 4px; display: inline-block; }
 .earn-box { flex: 1; }
 .readonly { background: #f4f4f6; color: var(--ink); font-weight: 600; }
+.nav { color: #fff; }
+.gmaps { background: #1a73e8; }
+.waze { background: #33ccff; color: #0b2a3a; }
+.block-label { width: 100%; }
+.access { background: #f7f7fa; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.cred { background: #fff; border-radius: 12px; padding: 14px; font-size: 18px; line-height: 1.8; }
+table.prices td { padding: 4px 8px; }
+table.prices input { padding: 6px 8px; max-width: 100px; }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { DB, DeliveryRequest, User } from '../types';
-import { PERIOD_LABEL, buildReport, collectedDest, isActive, money, periodRange, type PeriodKey } from '../logic';
-import { saveRestaurant, setStatus } from '../store';
-import { Empty, Field, RequestCard, Stat, Tabs, WhatsButton, useTick } from './common';
+import { PERIOD_LABEL, buildReport, collectedDest, formatPhone, isActive, money, periodRange, type PeriodKey } from '../logic';
+import { setStatus } from '../store';
+import { Empty, RequestCard, Stat, Tabs, WhatsButton, useTick } from './common';
 import { RequestForm } from './RequestForm';
 
 type Tab = 'chamar' | 'andamento' | 'historico' | 'loja';
@@ -84,14 +84,15 @@ function History({ db, list, restaurantId }: { db: DB; list: DeliveryRequest[]; 
 
 function StoreSettings({ db, restaurantId }: { db: DB; restaurantId: string }) {
   const r = db.restaurants.find((x) => x.id === restaurantId)!;
-  const [f, setF] = useState(r);
-  const [saved, setSaved] = useState(false);
+  const n = db.neighborhoods.find((x) => x.id === r.neighborhoodId);
   return (
     <section className="card">
-      <Field label="Telefone / WhatsApp"><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-      <Field label="Endereço de retirada (onde o entregador busca)"><input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-      <button className="primary" onClick={() => { saveRestaurant({ ...r, phone: f.phone, address: f.address }); setSaved(true); }}>Salvar</button>
-      {saved && <span className="ok"> Salvo!</span>}
+      <div className="small muted">Telefone</div>
+      <p>{r.phone ? formatPhone(r.phone) : '—'}</p>
+      <div className="small muted">Endereço de retirada</div>
+      <p>{r.address}{n ? ` — ${n.name}` : ''}</p>
+      <p className="muted small">Seus dados, preços e senha são definidos pelo Rap10. Para alterar, fale com o Rap10.</p>
+      {db.settings.ownerWhatsapp && <WhatsButton phone={db.settings.ownerWhatsapp} label="Falar com o Rap10" />}
     </section>
   );
 }

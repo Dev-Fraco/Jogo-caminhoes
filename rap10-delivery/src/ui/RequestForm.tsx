@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CollectMethod, DB, DeliveryRequest, Platform, Stop } from '../types';
-import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
+import { COLLECT_LABEL, PLATFORM_LABEL, READY_OPTIONS, centsToInput, courierPayFor, deliveryPrice, money, onlyDigits, parseMoney, payRuleText, sumFees } from '../logic';
 import { createRequest, uid } from '../store';
 import { Field } from './common';
 
@@ -14,7 +14,7 @@ interface StopDraft {
   reference: string;
   customerName: string;
   customerPhone: string;
-  fee: string;
+  fee: string; // só dono/ADM: valor digitado à mão (vazio = tabela)
   collect: CollectMethod;
   collectAmount: string;
   changeFor: string;
@@ -38,6 +38,8 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
   const [more, setMore] = useState<Record<string, boolean>>({});
   const [payInput, setPayInput] = useState(''); // vazio = regra das configurações
 
+  const origin = db.restaurants.find((r) => r.id === restaurantId)?.neighborhoodId;
+  const tableFee = (s: StopDraft) => deliveryPrice(db, origin, s.neighborhoodId || undefined);
   const set = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const parsed: Stop[] = stops.map((s) => ({
     id: s.id,
@@ -48,7 +50,7 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
     reference: s.reference.trim(),
     customerName: s.customerName.trim(),
     customerPhone: onlyDigits(s.customerPhone),
-    fee: parseMoney(s.fee),
+    fee: staff && s.fee.trim() ? parseMoney(s.fee) : tableFee(s),
     collect: s.collect,
     collectAmount: s.collect === 'nada' ? 0 : parseMoney(s.collectAmount),
     changeFor: s.collect === 'dinheiro' && parseMoney(s.changeFor) ? parseMoney(s.changeFor) : undefined,
@@ -65,6 +67,7 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
       if (!s.address) return setError(`Informe o endereço${n}`);
       if (!staff && !s.neighborhoodId) return setError(`Escolha o bairro${n}`);
       if (!s.fee) return setError(staff ? `Informe o valor da entrega${n}` : `Bairro sem valor cadastrado${n}. Fale com o Rap10.`);
+      if (staff && s.fee < db.settings.minFee) return setError(`Valor abaixo do mínimo de ${money(db.settings.minFee)}${n}`);
       if (s.collect !== 'nada' && !s.collectAmount) return setError(`Informe quanto o entregador deve cobrar${n}`);
       if (s.changeFor && s.changeFor < s.collectAmount) return setError(`O troco precisa ser maior que o valor a cobrar${n}`);
     }
@@ -93,19 +96,16 @@ export function RequestForm({ db, restaurantId: fixed, staff = false, onDone }: 
             <Field label="Bairro">
               <select
                 value={s.neighborhoodId}
-                onChange={(e) => {
-                  const n = db.neighborhoods.find((x) => x.id === e.target.value);
-                  set(i, { neighborhoodId: e.target.value, fee: n ? centsToInput(n.fee) : staff ? s.fee : '' });
-                }}
+                onChange={(e) => set(i, { neighborhoodId: e.target.value })}
               >
                 <option value="">Escolha…</option>
                 {db.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
               </select>
             </Field>
             {staff ? (
-              <Field label="Valor da entrega (R$)" hint="Sugerido pelo bairro, pode mudar"><input inputMode="decimal" placeholder="0,00" value={s.fee} onChange={(e) => set(i, { fee: e.target.value })} /></Field>
+              <Field label="Valor da entrega (R$)" hint="Vazio = valor da tabela"><input inputMode="decimal" placeholder={tableFee(s) ? centsToInput(tableFee(s)) : '0,00'} value={s.fee} onChange={(e) => set(i, { fee: e.target.value })} /></Field>
             ) : (
-              <Field label="Valor da entrega" hint="Definido pelo Rap10 conforme o bairro"><input readOnly className="readonly" value={s.fee ? `R$ ${s.fee}` : '—'} /></Field>
+              <Field label="Valor da entrega" hint="Definido pelo Rap10 conforme o bairro"><input readOnly className="readonly" value={s.neighborhoodId && tableFee(s) ? money(tableFee(s)) : '—'} /></Field>
             )}
           </div>
           <Field label="Pagamento do cliente">

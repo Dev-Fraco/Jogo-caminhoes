@@ -19,7 +19,7 @@ export interface Restaurant {
   name: string;
   phone: string;
   address: string; // onde o entregador retira
-  neighborhoodId?: string;
+  neighborhoodId?: string; // bairro do restaurante: define a tabela de preços usada
   active: boolean;
   createdAt: number;
 }
@@ -40,7 +40,7 @@ export interface Courier {
 export interface Neighborhood {
   id: string;
   name: string;
-  fee: number; // valor sugerido da entrega para este bairro
+  fee: number; // valor padrão para entregar neste bairro (vale quando não há preço específico para a origem); 0 = sem valor
 }
 
 /** De onde veio o pedido que o restaurante recebeu. */
@@ -110,6 +110,7 @@ export interface Settings {
   courierPayMode: CourierPayMode;
   courierPayValue: number; // % (modo percentual) ou centavos (modos fixos)
   collectedGoesTo: CollectedDestination;
+  minFee: number; // valor mínimo de qualquer entrega (centavos)
   acceptingRequests: boolean;
 }
 
@@ -126,6 +127,8 @@ export interface DB {
   restaurants: Restaurant[];
   couriers: Courier[];
   neighborhoods: Neighborhood[];
+  /** Tabela do dono: preço da entrega saindo do bairro A para o bairro B. Chave `origem>destino`. */
+  prices: Record<string, number>;
   requests: DeliveryRequest[];
   settings: Settings;
   logs: LogEntry[];

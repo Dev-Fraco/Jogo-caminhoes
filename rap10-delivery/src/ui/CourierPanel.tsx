@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { DB, User } from '../types';
-import { buildReport, cashToCollect, collectedDest, dateTime, money, periodRange, routeLink, waitingRequests, type PeriodKey } from '../logic';
+import { buildReport, cashToCollect, collectedDest, dateTime, fullAddress, money, periodRange, routeLink, waitingRequests, type PeriodKey } from '../logic';
 import { deliverStop, setCourierOnline, setStatus, takeRequest } from '../store';
-import { Empty, MapsButton, RequestCard, Stat, Tabs, Toggle, WhatsButton, useAlertOnNew, useTick } from './common';
+import { Empty, NavButtons, RequestCard, Stat, Tabs, Toggle, WhatsButton, useAlertOnNew, useTick } from './common';
 import { PeriodPicker } from './RestaurantPanel';
 
 type Tab = 'livres' | 'minhas' | 'ganhos';
@@ -20,7 +20,6 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
   const [from, to] = periodRange(p);
   const rep = buildReport(db, from, to, (r) => r.courierId === c.id);
   const today = buildReport(db, ...periodRange('hoje'), (r) => r.courierId === c.id);
-  const city = db.settings.city;
 
   return (
     <div>
@@ -63,7 +62,7 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
                   const s = r.stops.find((x) => x.id === stopId)!;
                   return r.status === 'coletada' ? (
                     <div className="actions">
-                      <MapsButton address={s.address} city={city} label="Mapa" />
+                      <NavButtons full={fullAddress(db, s.address, s.neighborhoodId)} />
                       {s.customerPhone && <WhatsButton phone={s.customerPhone} text={`Olá${s.customerName ? ` ${s.customerName}` : ''}, sou ${c.name}, entregador do ${db.settings.appName}. Estou a caminho com seu pedido!`} label="Avisar cliente" />}
                       {s.customerPhone && <a className="btn light" href={`tel:${s.customerPhone}`}>Ligar</a>}
                       <button className="primary" onClick={() => { if (confirm(`Confirmar entrega em ${s.address}?${s.collect !== 'nada' ? `\nCobrar ${money(s.collectAmount)}.` : ''}`)) deliverStop(r.id, s.id); }}>Entreguei</button>
@@ -73,14 +72,15 @@ export function CourierPanel({ db, user }: { db: DB; user: User }) {
               >
                 {r.status === 'aceita' && (
                   <>
-                    <MapsButton address={rest?.address ?? ''} city={city} label="Mapa do restaurante" />
+                    <span className="small muted block-label">Ir até o restaurante:</span>
+                    <NavButtons full={fullAddress(db, rest?.address ?? '', rest?.neighborhoodId)} />
                     {rest?.phone && <WhatsButton phone={rest.phone} label="Falar c/ restaurante" />}
                     <button className="primary" onClick={() => setStatus(r.id, 'coletada', 'entregador')}>Peguei os pedidos</button>
                     <button className="ghost" onClick={() => { if (confirm('Desistir desta corrida? Ela volta para os outros entregadores.')) setStatus(r.id, 'aguardando', 'entregador', `${c.name} desistiu`); }}>Desistir</button>
                   </>
                 )}
                 {r.status === 'coletada' && pending.length > 1 && (
-                  <a className="btn light" href={routeLink(rest?.address ?? '', pending.map((s) => s.address), city)} target="_blank" rel="noreferrer">Rota completa no mapa</a>
+                  <a className="btn light" href={routeLink(fullAddress(db, rest?.address ?? '', rest?.neighborhoodId), pending.map((s) => fullAddress(db, s.address, s.neighborhoodId)))} target="_blank" rel="noreferrer">Rota com todas as entregas (Maps)</a>
                 )}
               </RequestCard>
             );

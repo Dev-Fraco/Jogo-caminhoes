@@ -36,9 +36,10 @@ export function mapsLink(address: string, city: string): string {
 }
 
 /** Rota completa no Google Maps: restaurante → paradas na ordem. */
-export function routeLink(origin: string, stops: string[], city: string): string {
-  const q = (s: string) => encodeURIComponent(`${s}, ${city}`);
-  if (!stops.length) return mapsLink(origin, city);
+/** Rota completa no Google Maps (endereços já completos). */
+export function routeLink(origin: string, stops: string[]): string {
+  const q = (s: string) => encodeURIComponent(s);
+  if (!stops.length) return gmapsNavLink(origin);
   const dest = stops[stops.length - 1];
   const way = stops.slice(0, -1).map(q).join('%7C');
   return `https://www.google.com/maps/dir/?api=1&origin=${q(origin)}&destination=${q(dest)}${way ? `&waypoints=${way}` : ''}&travelmode=driving`;
@@ -82,6 +83,32 @@ export const sumFees = (stops: Stop[]) => stops.reduce((s, x) => s + x.fee, 0);
 /** Quanto o entregador precisa cobrar dos clientes nesta corrida. */
 export const toCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'nada' ? 0 : x.collectAmount), 0);
 export const cashToCollect = (stops: Stop[]) => stops.reduce((s, x) => s + (x.collect === 'dinheiro' ? x.collectAmount : 0), 0);
+
+/** Chave da tabela de preços (origem → destino). */
+export const priceKey = (origin: string, dest: string) => `${origin}>${dest}`;
+
+/**
+ * Valor da entrega pela tabela do dono:
+ * preço específico saindo do bairro do restaurante → senão valor padrão do bairro de destino → nunca abaixo do mínimo.
+ * Retorna 0 se não houver bairro de destino.
+ */
+export function deliveryPrice(db: DB, originId: string | undefined, destId: string | undefined): number {
+  if (!destId) return 0;
+  const specific = originId ? db.prices[priceKey(originId, destId)] : undefined;
+  const base = specific ?? db.neighborhoods.find((n) => n.id === destId)?.fee ?? 0;
+  return Math.max(base, db.settings.minFee);
+}
+
+/** Endereço completo para os apps de mapa (rua, bairro, cidade). */
+export function fullAddress(db: DB, address: string, neighborhoodId?: string): string {
+  const n = db.neighborhoods.find((x) => x.id === neighborhoodId);
+  return [address, n?.name.replace(/^Distrito /, ''), db.settings.city].filter(Boolean).join(', ');
+}
+
+/** Abre o app Google Maps já navegando até o endereço. */
+export const gmapsNavLink = (full: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(full)}&travelmode=driving`;
+/** Abre o app Waze já navegando até o endereço. */
+export const wazeLink = (full: string) => `https://waze.com/ul?q=${encodeURIComponent(full)}&navigate=yes`;
 
 /** Só o dono do Rap10 e o ADM mexem em valores. */
 export const canEditValues = (role: Role) => role === 'adm' || role === 'dono';
