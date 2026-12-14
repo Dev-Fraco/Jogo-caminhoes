@@ -37,7 +37,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'geolocation' || perm === 'clipboard-sanitized-write'));
   // O serviço de endereços (OpenStreetMap) pede que o app se identifique.
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://nominatim.openstreetmap.org/*'] }, (d, cb) => {
-    d.requestHeaders['User-Agent'] = 'Rap10Delivery-Desktop/0.9';
+    d.requestHeaders['User-Agent'] = 'Rap10Delivery-Desktop/1.0';
     cb({ requestHeaders: d.requestHeaders });
   });
   createWindow();

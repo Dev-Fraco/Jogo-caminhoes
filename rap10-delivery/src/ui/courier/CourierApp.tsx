@@ -5,8 +5,11 @@ import {
   courierRating, dateTime, fullAddress, gmapsNavLink, money, noticesFor, periodRange, routeLink, startOfDay, stopDone, time, toCollect, waLink,
   waitingRequests, wazeLink,
 } from '../../logic';
-import { declineOffer, deliverStop, markArrived, reportProblem, returnStop, setCourierLocation, setCourierNeighborhood, setCourierOnline, setStatus, takeRequest } from '../../store';
-import { comboCheck, haversineKm } from '../../dispatch';
+import { declineOffer, deliverStop, markArrived, pauseCourier, reportProblem, returnStop, setCourierLocation, setCourierNeighborhood, setCourierOnline, setStatus, takeRequest } from '../../store';
+import { comboCheck, haversineKm, isPaused } from '../../dispatch';
+import {
+  AppPrefsSheet, DataSheet, HelpSheet, MenuRow, MessageSheet, NoticesSheet, PauseSheet, RidePrefsSheet, ShiftSheet, SosSheet, TripDetail, usePrefs, useWakeLock, type Prefs,
+} from './More';
 import { beep, useAlertOnNew, useTick } from '../common';
 import { Icon } from './icons';
 import { Swipe } from './Swipe';
@@ -17,6 +20,7 @@ import './courier.css';
 
 type Tab = 'inicio' | 'corridas' | 'ganhos' | 'perfil';
 type GpsState = 'ok' | 'sem' | 'buscando';
+type SheetKind = 'dados' | 'corrida' | 'app' | 'pausa' | 'turno' | 'sos' | 'avisos' | 'ajuda';
 
 /**
  * Manda a posição do GPS enquanto o entregador está online (o sistema usa para achar o mais perto).
@@ -83,15 +87,19 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
   const [problem, setProblem] = useState<{ r: DeliveryRequest; s: Stop } | null>(null);
   const [openOffer, setOpenOffer] = useState<string | null>(null);
   const gps = useCourierLocation(c?.id, !!c?.online);
+  const [prefs, setPrefs] = usePrefs(user.courierId ?? 'x');
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const myPos = useMyPos(db, c);
 
   const mode = db.settings.dispatchMode;
   const mine = db.requests.filter((r) => r.courierId === c?.id && (r.status === 'aceita' || r.status === 'coletada'));
   // proximidade: só vê a corrida que o sistema ofereceu a ele; todos: vê todas as livres
-  const offers = !c?.online || mode === 'dono' ? [] : mode === 'proximidade'
+  const offers = !c?.online || isPaused(c) || mode === 'dono' ? [] : mode === 'proximidade'
     ? waitingRequests(db.requests).filter((r) => r.offer?.courierId === c.id)
     : waitingRequests(db.requests);
   const incoming = mode === 'proximidade' ? offers[0] : offers.find((r) => r.id === openOffer) ?? offers.find((r) => !declined.includes(r.id));
   useAlertOnNew(mine.map((r) => `m-${r.id}`));
+  useWakeLock(prefs.keepAwake && (!!c?.online || mine.length > 0));
 
   if (!c) return <div className="cx"><div className="cx-empty">Cadastro de entregador não encontrado. Fale com o Rap10.</div></div>;
 
@@ -113,13 +121,13 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
       {exitLabel !== 'Sair' && <div className="cx-imp">Modo ADM: vendo como {c.name} · <button onClick={onExit}>{exitLabel}</button></div>}
       <div className="cx-screen">
         {tab === 'inicio' && (mine.length ? (
-          <Trip db={db} courier={c} courierName={c.name} trips={mine} onProblem={(r, s) => setProblem({ r, s })} />
+          <Trip db={db} courier={c} courierName={c.name} trips={mine} prefs={prefs} onProblem={(r, s) => setProblem({ r, s })} onSos={() => setSheet('sos')} />
         ) : (
-          <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} onNav={setTab} />
+          <Home db={db} courierId={c.id} gps={gps} offers={offers} declined={mode === 'todos' ? declined : []} mode={mode} onOpenOffer={setOpenOffer} onNav={setTab} onSheet={setSheet} />
         ))}
         {tab === 'corridas' && <History db={db} courierId={c.id} />}
         {tab === 'ganhos' && <Earnings db={db} courierId={c.id} />}
-        {tab === 'perfil' && <Profile db={db} courierId={c.id} onExit={onExit} exitLabel={exitLabel} />}
+        {tab === 'perfil' && <Profile db={db} courierId={c.id} onExit={onExit} exitLabel={exitLabel} onSheet={setSheet} />}
       </div>
 
       <nav className="cx-nav">
@@ -137,17 +145,25 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
       </nav>
 
       {incoming && (
-        <Offer key={incoming.id + (incoming.offer?.at ?? '')} db={db} r={incoming} courierId={c.id} deadline={deadline} seconds={mode === 'proximidade' ? db.settings.offerSeconds : 45}
+        <Offer key={incoming.id + (incoming.offer?.at ?? '')} db={db} r={incoming} prefs={prefs} courierId={c.id} deadline={deadline} seconds={mode === 'proximidade' ? db.settings.offerSeconds : 45}
           onAccept={() => accept(incoming)} onDecline={(why) => decline(incoming, why)} />
       )}
       {problem && <ProblemSheet db={db} r={problem.r} s={problem.s} courierName={c.name} onClose={() => setProblem(null)} />}
+      {sheet === 'dados' && <DataSheet c={c} userId={user.id} onClose={() => setSheet(null)} />}
+      {sheet === 'corrida' && <RidePrefsSheet db={db} c={c} onClose={() => setSheet(null)} />}
+      {sheet === 'app' && <AppPrefsSheet prefs={prefs} setPrefs={setPrefs} onClose={() => setSheet(null)} />}
+      {sheet === 'pausa' && <PauseSheet c={c} onClose={() => setSheet(null)} />}
+      {sheet === 'turno' && <ShiftSheet db={db} c={c} onClose={() => setSheet(null)} />}
+      {sheet === 'sos' && <SosSheet db={db} c={c} pos={c.locAt && Date.now() - c.locAt < GPS_FRESH_MS && typeof c.lat === 'number' ? { lat: c.lat, lng: c.lng! } : myPos} onClose={() => setSheet(null)} />}
+      {sheet === 'avisos' && <NoticesSheet db={db} onClose={() => setSheet(null)} />}
+      {sheet === 'ajuda' && <HelpSheet db={db} onClose={() => setSheet(null)} />}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Início (sem corrida)
 
-function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }: { db: DB; courierId: string; gps: GpsState; offers: DeliveryRequest[]; declined: string[]; mode: DB['settings']['dispatchMode']; onOpenOffer: (id: string) => void; onNav: (t: Tab) => void }) {
+function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav, onSheet }: { db: DB; courierId: string; gps: GpsState; offers: DeliveryRequest[]; declined: string[]; mode: DB['settings']['dispatchMode']; onOpenOffer: (id: string) => void; onNav: (t: Tab) => void; onSheet: (k: SheetKind) => void }) {
   const c = db.couriers.find((x) => x.id === courierId)!;
   const today = buildReport(db, ...periodRange('hoje'), (r) => r.courierId === courierId);
   const rating = courierRating(db, courierId);
@@ -159,9 +175,12 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
     ...db.restaurants.filter((r) => r.active && typeof r.lat === 'number').map((r) => ({ id: `r-${r.id}`, kind: 'store-sm' as const, lat: r.lat!, lng: r.lng! })),
     ...(me ? [{ id: 'me', kind: (c.online ? 'me' : 'me-off') as Pin['kind'], ...me }] : []),
   ];
-  const title = !c.online ? 'Você está offline' : mode === 'dono' ? 'Aguardando o Rap10' : 'Procurando corridas';
+  const paused = c.online && isPaused(c);
+  const goalPct = c.dailyGoal ? Math.min(100, Math.round((today.courierPay / c.dailyGoal) * 100)) : 0;
+  const title = !c.online ? 'Você está offline' : paused ? 'Em pausa' : mode === 'dono' ? 'Aguardando o Rap10' : 'Procurando corridas';
   const sub = !c.online
     ? 'Fique online para começar a receber corridas.'
+    : paused ? `Você volta a receber corridas às ${time(c.pauseUntil!)}.`
     : mode === 'dono' ? 'O Rap10 vai te enviar a próxima corrida.'
     : mode === 'todos' && offers.length ? `${offers.length} corrida(s) disponível(is) agora.`
     : 'As corridas dos restaurantes mais perto chegam primeiro para você.';
@@ -175,19 +194,22 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
           <small>Hoje</small>
           <b>{money(today.courierPay)}</b>
         </button>
-        <span className="cx-glass round cx-rate" aria-label="Avaliação"><Icon.star /><b>{rating.count ? rating.avg.toFixed(1) : 'novo'}</b></span>
+        <div className="cx-top-r">
+          <span className="cx-glass round cx-rate" aria-label="Avaliação"><Icon.star /><b>{rating.count ? rating.avg.toFixed(1) : 'novo'}</b></span>
+          <button className="cx-glass round cx-sos-btn" onClick={() => onSheet('sos')} aria-label="Emergência"><Icon.shield /></button>
+        </div>
       </header>
       {notices.slice(0, 2).map((n) => <div className="cx-toast" key={n.id}><Icon.alert /> {n.text}</div>)}
 
       <section className="cx-panel">
         <div className="cx-handle" />
-        {c.online && <div className="cx-scan"><i /></div>}
+        {c.online && !paused && <div className="cx-scan"><i /></div>}
         <div className="cx-panel-head">
           <div>
             <h2>{title}</h2>
             <p>{sub}</p>
           </div>
-          {c.online && <span className="cx-live"><i />Online</span>}
+          {c.online && (paused ? <span className="cx-live pause"><i />Pausa</span> : <span className="cx-live"><i />Online</span>)}
         </div>
 
         {!c.online && (
@@ -196,7 +218,9 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
           </button>
         )}
 
-        {c.online && mode === 'proximidade' && (
+        {paused && <button className="cx-go" onClick={() => pauseCourier(c.id, null)}><Icon.power /> Voltar agora</button>}
+
+        {c.online && !paused && mode === 'proximidade' && (
           gps === 'ok' ? (
             <div className="cx-locline ok"><i /><span><b>GPS ligado</b> · sua localização é usada para achar corridas perto</span></div>
           ) : (
@@ -217,6 +241,14 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
           <button onClick={() => onNav('ganhos')}><b>{today.cash ? money(today.cash) : 'R$ 0'}</b><small>em mãos</small></button>
         </div>
 
+        {c.dailyGoal ? (
+          <button className="cx-goal" onClick={() => onSheet('corrida')}>
+            <span><b>Meta do dia</b> · {money(today.courierPay)} de {money(c.dailyGoal)}</span>
+            <em>{goalPct >= 100 ? 'Batida! 🎉' : `${goalPct}%`}</em>
+            <i><u style={{ width: `${goalPct}%` }} /></i>
+          </button>
+        ) : null}
+
         {skipped.length > 0 && (
           <div className="cx-section">
             <h3>Ainda disponíveis</h3>
@@ -233,7 +265,12 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
           </div>
         )}
 
-        {c.online && <button className="cx-off" onClick={() => setCourierOnline(c.id, false)}><Icon.power /> Ficar offline</button>}
+        {c.online && (
+          <div className="cx-row-btns">
+            {!paused && <button className="cx-off" onClick={() => onSheet('pausa')}><Icon.clock /> Pausa</button>}
+            <button className="cx-off" onClick={() => onSheet('turno')}><Icon.power /> Encerrar turno</button>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -241,7 +278,7 @@ function Home({ db, courierId, gps, offers, declined, mode, onOpenOffer, onNav }
 
 // ---------------------------------------------------------------- Chamada nova (tela cheia)
 
-function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { db: DB; r: DeliveryRequest; courierId: string; deadline?: number; seconds: number; onAccept: () => void; onDecline: (why: DeclineReason) => void }) {
+function Offer({ db, r, prefs, courierId, deadline, seconds, onAccept, onDecline }: { db: DB; r: DeliveryRequest; prefs: Prefs; courierId: string; deadline?: number; seconds: number; onAccept: () => void; onDecline: (why: DeclineReason) => void }) {
   const [end] = useState(() => deadline ?? Date.now() + seconds * 1000);
   const [now, setNow] = useState(Date.now());
   const left = Math.max(0, Math.ceil((end - now) / 1000));
@@ -252,9 +289,9 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
   declineRef.current = onDecline;
 
   useEffect(() => {
-    beep();
+    beep(prefs);
     const t = setInterval(() => setNow(Date.now()), 250);
-    const alarm = setInterval(beep, 6000); // alarme insistente até responder
+    const alarm = setInterval(() => beep(prefs), 6000); // alarme insistente até responder
     return () => { clearInterval(t); clearInterval(alarm); };
   }, []);
   useEffect(() => { if (left <= 0) declineRef.current('tempo'); }, [left]);
@@ -330,8 +367,10 @@ function Offer({ db, r, courierId, deadline, seconds, onAccept, onDecline }: { d
 
 // ---------------------------------------------------------------- Corrida em andamento
 
-function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier: Courier; courierName: string; trips: DeliveryRequest[]; onProblem: (r: DeliveryRequest, s: Stop) => void }) {
+function Trip({ db, courier, courierName, trips, prefs, onProblem, onSos }: { db: DB; courier: Courier; courierName: string; trips: DeliveryRequest[]; prefs: Prefs; onProblem: (r: DeliveryRequest, s: Stop) => void; onSos: () => void }) {
   const [sel, setSel] = useState(trips[0].id);
+  const [msgOpen, setMsgOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const r = trips.find((x) => x.id === sel) ?? trips[0];
   const rest = db.restaurants.find((x) => x.id === r.restaurantId);
   const pickup = r.status === 'aceita';
@@ -357,9 +396,15 @@ function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier:
     if (s.deliveredAt) tripPins.push({ id: s.id, kind: 'drop-done', ...pos });
     else tripPins.push({ id: s.id, kind: 'drop', label: r.stops.length > 1 ? String(i + 1) : undefined, ...pos });
   });
-  const msg = pickup
-    ? `Olá! Sou ${courierName}, entregador do ${db.settings.appName}. Estou indo buscar a corrida #${r.number}.`
-    : `Olá${next?.customerName ? ` ${next.customerName}` : ''}! Sou ${courierName}, entregador do ${db.settings.appName}. Estou a caminho com seu pedido.`;
+  const hi = `Olá${!pickup && next?.customerName ? ` ${next.customerName}` : ''}! Sou ${courierName}, entregador do ${db.settings.appName}.`;
+  const templates = pickup
+    ? [`${hi} Estou indo buscar a corrida #${r.number}.`, `${hi} Cheguei para retirar a corrida #${r.number}.`, `${hi} Vou atrasar alguns minutos para a corrida #${r.number}.`, `${hi} O pedido da corrida #${r.number} já está pronto?`]
+    : [`${hi} Estou a caminho com seu pedido.`, `${hi} Cheguei! Pode vir receber?`, `${hi} Não estou achando o endereço, pode me mandar a localização?`, `${hi} Estou chegando em 5 minutos.`];
+  const navMain = prefs.navApp === 'waze' ? wazeLink(target) : gmapsNavLink(target);
+  const navAlt = prefs.navApp === 'waze' ? gmapsNavLink(target) : wazeLink(target);
+  const copy = () => {
+    navigator.clipboard?.writeText(target).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
+  };
 
   return (
     <div className="cx-trip">
@@ -376,8 +421,8 @@ function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier:
           <span className="cx-glass cx-tag money">{r.courierPay ? money(r.courierPay) : 'a definir'}</span>
         </div>
         <div className="cx-fabs">
-          <a className="cx-fab waze" href={wazeLink(target)} target="_blank" rel="noreferrer" aria-label="Abrir no Waze"><Icon.waze /></a>
-          <a className="cx-fab main" href={gmapsNavLink(target)} target="_blank" rel="noreferrer"><Icon.nav /> Navegar</a>
+          <a className="cx-fab waze" href={navAlt} target="_blank" rel="noreferrer" aria-label={prefs.navApp === 'waze' ? 'Abrir no Google Maps' : 'Abrir no Waze'}>{prefs.navApp === 'waze' ? <Icon.pin /> : <Icon.waze />}</a>
+          <a className="cx-fab main" href={navMain} target="_blank" rel="noreferrer"><Icon.nav /> Navegar</a>
         </div>
       </div>
 
@@ -396,8 +441,9 @@ function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier:
         {pickup && <div className={`cx-ready ${r.readyAt ? 'fin' : ''}`}><Icon.clock /> {r.readyAt ? `Pedido pronto desde ${time(r.readyAt)}` : r.readyInMin ? `Fica pronto por volta de ${time(r.createdAt + r.readyInMin * 60000)}` : 'Pedido pronto para retirar'}</div>}
 
         <div className="cx-quick">
-          {phone && <a href={waLink(phone, msg)} target="_blank" rel="noreferrer"><i className="green"><Icon.chat /></i><span>Mensagem</span></a>}
+          {phone && <button onClick={() => setMsgOpen(true)}><i className="green"><Icon.chat /></i><span>Mensagem</span></button>}
           {phone && <a href={`tel:${phone}`}><i><Icon.phone /></i><span>Ligar</span></a>}
+          <button onClick={copy}><i>{copied ? <Icon.check /> : <Icon.copy />}</i><span>{copied ? 'Copiado' : 'Copiar end.'}</span></button>
           {!pickup && next && <button onClick={() => onProblem(r, next)}><i className="warn"><Icon.alert /></i><span>Problema</span></button>}
           {!pickup && pending.length > 1 && (
             <a href={routeLink(city(rest?.address ?? '', rest?.neighborhoodId), pending.map((s) => city(s.address, s.neighborhoodId)))} target="_blank" rel="noreferrer"><i><Icon.route /></i><span>Rota toda</span></a>
@@ -442,11 +488,13 @@ function Trip({ db, courier, courierName, trips, onProblem }: { db: DB; courier:
         </div>
 
         <div className="cx-secondary">
+          <button onClick={onSos}><Icon.shield /> Emergência</button>
           {pickup && <button onClick={() => { if (confirm('Desistir desta corrida? Ela volta para os outros entregadores.')) setStatus(r.id, 'aguardando', 'entregador', `${courierName} desistiu`); }}>Desistir da corrida</button>}
           {!pickup && next?.problem && <button className="red" onClick={() => { if (confirm('Confirmar que devolveu este pedido ao restaurante?')) returnStop(r.id, next.id); }}><Icon.back /> Devolvi ao restaurante</button>}
         </div>
       </div>
 
+      {msgOpen && phone && <MessageSheet phone={phone} who={pickup ? rest?.name ?? 'restaurante' : next?.customerName || 'cliente'} options={templates} onClose={() => setMsgOpen(false)} />}
       <div className="cx-dock">
         {pickup && !r.arrivedAt && <Swipe key="arr" label="Cheguei no restaurante" onConfirm={() => markArrived(r.id)} />}
         {pickup && r.arrivedAt && <Swipe key="pick" label="Peguei os pedidos" onConfirm={() => setStatus(r.id, 'coletada', 'entregador')} />}
@@ -490,24 +538,38 @@ function ProblemSheet({ db, r, s, courierName, onClose }: { db: DB; r: DeliveryR
 // ---------------------------------------------------------------- Corridas (histórico)
 
 function History({ db, courierId }: { db: DB; courierId: string }) {
-  const list = db.requests.filter((r) => r.courierId === courierId && (r.status === 'entregue' || r.status === 'cancelada')).slice(0, 100);
+  const [filter, setFilter] = useState<'todas' | 'entregue' | 'cancelada'>('todas');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const all = db.requests.filter((r) => r.courierId === courierId && (r.status === 'entregue' || r.status === 'cancelada'));
+  const term = q.trim().toLowerCase();
+  const list = all
+    .filter((r) => filter === 'todas' || r.status === filter)
+    .filter((r) => !term || String(r.number) === term.replace('#', '') || (db.restaurants.find((x) => x.id === r.restaurantId)?.name ?? '').toLowerCase().includes(term) || r.stops.some((s) => s.address.toLowerCase().includes(term)))
+    .slice(0, 100);
+  const sel = all.find((r) => r.id === open);
   return (
     <div className="cx-page">
       <h1>Corridas</h1>
-      {!list.length && <div className="cx-empty">Suas corridas concluídas aparecem aqui.</div>}
+      <div className="cx-seg">
+        {([['todas', `Todas (${all.length})`], ['entregue', 'Entregues'], ['cancelada', 'Canceladas']] as const).map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
+      </div>
+      <input className="cx-input cx-search" placeholder="Buscar restaurante, endereço ou nº" value={q} onChange={(e) => setQ(e.target.value)} />
+      {!list.length && <div className="cx-empty">{all.length ? 'Nada encontrado.' : 'Suas corridas concluídas aparecem aqui.'}</div>}
       {list.map((r) => {
         const rest = db.restaurants.find((x) => x.id === r.restaurantId);
         return (
-          <div key={r.id} className="cx-row static">
+          <button key={r.id} className="cx-row" onClick={() => setOpen(r.id)}>
             <div className={`cx-row-ic ${r.status === 'cancelada' ? 'off' : ''}`}>{r.status === 'cancelada' ? <Icon.x /> : <Icon.check />}</div>
             <div className="cx-row-main">
               <b>{rest?.name}</b>
               <small>{dateTime(r.createdAt)} · {r.stops.length} entrega(s){r.rating && <> · <Icon.star /> {r.rating.stars}</>}</small>
             </div>
             <b className="cx-money">{r.status === 'cancelada' ? 'Cancelada' : r.courierPay ? money(r.courierPay) : 'a definir'}</b>
-          </div>
+          </button>
         );
       })}
+      {sel && <TripDetail db={db} r={sel} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -515,6 +577,7 @@ function History({ db, courierId }: { db: DB; courierId: string }) {
 // ---------------------------------------------------------------- Ganhos
 
 function Earnings({ db, courierId }: { db: DB; courierId: string }) {
+  const c = db.couriers.find((x) => x.id === courierId)!;
   const [period, setPeriod] = useState<'hoje' | '7d' | 'mes'>('7d');
   const rep = buildReport(db, ...periodRange(period), (r) => r.courierId === courierId);
   const bal = balances(db).couriers.find((x) => x.id === courierId);
@@ -550,6 +613,13 @@ function Earnings({ db, courierId }: { db: DB; courierId: string }) {
         <div className="cx-tile"><small>A receber do Rap10</small><b>{money(Math.max(0, bal?.balance ?? 0))}</b></div>
         <div className="cx-tile"><small>Dinheiro em mãos</small><b>{money(rep.cash)}</b><em>repassar {collectedDest(db.settings)}</em></div>
       </div>
+      {db.settings.ownerWhatsapp && (
+        <a className="cx-btn outline" target="_blank" rel="noreferrer"
+          href={waLink(db.settings.ownerWhatsapp, `Olá! Sou ${c.name}. Queria fazer o acerto: meu saldo no app é ${money(Math.max(0, bal?.balance ?? 0))}.${c.pix ? ` Meu Pix: ${c.pix}` : ''}`)}>
+          <Icon.wallet /> Pedir acerto ao Rap10
+        </a>
+      )}
+      {!c.pix && <p className="cx-muted small center">Cadastre sua chave Pix em Perfil → Meus dados.</p>}
       {paid.length > 0 && (
         <section className="cx-section">
           <h3>Pagamentos recebidos</h3>
@@ -577,7 +647,7 @@ function Earnings({ db, courierId }: { db: DB; courierId: string }) {
 
 // ---------------------------------------------------------------- Perfil
 
-function Profile({ db, courierId, onExit, exitLabel }: { db: DB; courierId: string; onExit: () => void; exitLabel: string }) {
+function Profile({ db, courierId, onExit, exitLabel, onSheet }: { db: DB; courierId: string; onExit: () => void; exitLabel: string; onSheet: (k: SheetKind) => void }) {
   const c = db.couriers.find((x) => x.id === courierId)!;
   const rating = courierRating(db, courierId);
   const total = db.requests.filter((r) => r.courierId === courierId && r.status === 'entregue').reduce((s, r) => s + r.stops.length, 0);
@@ -601,6 +671,16 @@ function Profile({ db, courierId, onExit, exitLabel }: { db: DB; courierId: stri
         </section>
       )}
       <section className="cx-section">
+        <h3>Conta</h3>
+        <MenuRow icon={<Icon.user />} title="Meus dados" sub={[c.phone, VEHICLE_LABEL[c.vehicle], c.pix ? 'Pix cadastrado' : 'sem Pix'].filter(Boolean).join(' · ')} onClick={() => onSheet('dados')} />
+        <MenuRow icon={<Icon.bike />} title="Preferências de corrida" sub={[c.noCombo ? 'uma corrida por vez' : 'aceita 2 juntas', c.maxKm ? `até ${c.maxKm} km` : 'sem limite de distância', c.dailyGoal ? `meta ${money(c.dailyGoal)}` : ''].filter(Boolean).join(' · ')} onClick={() => onSheet('corrida')} />
+        <MenuRow icon={<Icon.settings />} title="App e alertas" sub="Navegação, som, vibração, tela ligada" onClick={() => onSheet('app')} />
+      </section>
+      <section className="cx-section">
+        <h3>Suporte</h3>
+        <MenuRow icon={<Icon.alert />} title="Avisos do Rap10" sub={`${noticesFor(db.notices, 'entregador').length} aviso(s)`} onClick={() => onSheet('avisos')} />
+        <MenuRow icon={<Icon.help />} title="Ajuda" sub="Perguntas frequentes" onClick={() => onSheet('ajuda')} />
+        <MenuRow icon={<Icon.shield />} tone="red" title="Emergência" sub="SAMU, polícia e enviar localização" onClick={() => onSheet('sos')} />
         {db.settings.ownerWhatsapp && (
           <a className="cx-row" href={waLink(db.settings.ownerWhatsapp)} target="_blank" rel="noreferrer">
             <div className="cx-row-ic green"><Icon.chat /></div><div className="cx-row-main"><b>Falar com o Rap10</b><small>Suporte pelo WhatsApp</small></div><Icon.chevron />

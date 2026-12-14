@@ -43,6 +43,15 @@ export interface Courier {
   locAt?: number;
   /** Último bairro conhecido (onde entregou por último ou o que ele informou). Usado quando não há GPS. */
   lastNeighborhoodId?: string;
+  /** Pausa (intervalo): continua online, mas não recebe corridas novas até esta hora. */
+  pauseUntil?: number;
+  /** Quando ficou online pela última vez (início do turno). */
+  onlineSince?: number;
+  /** Preferências do próprio entregador. */
+  pix?: string; // chave Pix para receber os acertos
+  noCombo?: boolean; // prefere pegar uma corrida por vez
+  maxKm?: number; // só receber corridas de restaurantes até esta distância (0/undefined = sem limite)
+  dailyGoal?: number; // meta de ganhos do dia (centavos)
 }
 
 export interface Neighborhood {

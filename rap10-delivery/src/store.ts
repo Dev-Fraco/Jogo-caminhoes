@@ -432,8 +432,28 @@ export function saveCourier(c: Courier, account?: { login: string; pin: string }
 export function setCourierOnline(id: string, online: boolean) {
   const c = db.couriers.find((x) => x.id === id);
   update((d) => {
-    d.couriers.find((x) => x.id === id)!.online = online;
+    const x = d.couriers.find((y) => y.id === id)!;
+    if (online && !x.online) x.onlineSince = Date.now();
+    x.online = online;
+    x.pauseUntil = undefined;
   }, `${c?.name}: ${online ? 'online' : 'offline'}`);
+}
+
+/** Intervalo: continua online mas sai da fila por alguns minutos (null = voltar agora). */
+export function pauseCourier(id: string, minutes: number | null) {
+  const c = db.couriers.find((x) => x.id === id);
+  update((d) => {
+    d.couriers.find((x) => x.id === id)!.pauseUntil = minutes ? Date.now() + minutes * 60000 : undefined;
+  }, minutes ? `${c?.name}: pausa de ${minutes} min` : `${c?.name}: voltou da pausa`);
+}
+
+/** O próprio entregador muda os dados dele (telefone, veículo, Pix e preferências de corrida). */
+export type CourierSelfPatch = Partial<Pick<Courier, 'phone' | 'vehicle' | 'plate' | 'pix' | 'noCombo' | 'maxKm' | 'dailyGoal'>>;
+export function updateCourierSelf(id: string, patch: CourierSelfPatch) {
+  const c = db.couriers.find((x) => x.id === id);
+  update((d) => {
+    Object.assign(d.couriers.find((x) => x.id === id)!, patch);
+  }, `${c?.name} atualizou o próprio cadastro`);
 }
 
 export function saveNeighborhood(n: Neighborhood) {

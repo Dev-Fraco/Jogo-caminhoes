@@ -76,7 +76,10 @@ export function useTick(ms = 30000) {
 }
 
 let audioCtx: AudioContext | null = null;
-export function beep() {
+export function beep(opts: { sound?: boolean; vibrate?: boolean } = {}) {
+  const { sound = true, vibrate = true } = opts;
+  if (vibrate) navigator.vibrate?.([200, 100, 200]);
+  if (!sound) return;
   try {
     audioCtx ??= new AudioContext();
     const ctx = audioCtx;
@@ -90,7 +93,6 @@ export function beep() {
       o.start(ctx.currentTime + t);
       o.stop(ctx.currentTime + t + 0.2);
     });
-    navigator.vibrate?.([200, 100, 200]);
   } catch {
     /* sem som */
   }

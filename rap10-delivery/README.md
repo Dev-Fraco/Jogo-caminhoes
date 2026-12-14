@@ -76,6 +76,26 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 
 **No app Android**, "baixar backup/planilha" abre o *Compartilhar* do celular (WhatsApp, Drive, e-mail…).
 
+## Opções do entregador
+
+- **Tela inicial:**
+  - **Pausa** de 10 a 60 min: continua online, mas não recebe corridas novas. O dono vê "⏸️ pausa até…".
+  - **Encerrar turno:** resumo do turno (corridas, entregas, ganhos, dinheiro em mãos), que pode ser enviado ao Rap10 pelo WhatsApp.
+  - **Meta do dia** com barra de progresso.
+  - **Botão de emergência.**
+- **Durante a corrida:**
+  - **Mensagens prontas** pelo WhatsApp ("estou a caminho", "cheguei", "não acho o endereço"…).
+  - **Ligar** e **Copiar endereço.**
+  - O **Navegar** abre no app preferido (Google Maps ou Waze).
+  - **Emergência.**
+- **Corridas:** filtro (entregues/canceladas), busca e detalhe de cada corrida (horários, paradas, cobranças, avaliação).
+- **Ganhos:** botão **Pedir acerto ao Rap10**, que manda pelo WhatsApp o saldo e a chave Pix.
+- **Perfil:**
+  - **Meus dados:** telefone, veículo, placa, chave Pix e troca de senha.
+  - **Preferências de corrida:** aceitar ou não 2 corridas juntas, distância máxima até a loja, meta do dia. A distribuição automática respeita essas escolhas.
+  - **App e alertas:** app de navegação, som, vibração, tela sempre ligada e testar alerta.
+  - **Avisos**, **Ajuda (perguntas frequentes)** e **Emergência:** 192/190/193 e enviar a localização ao Rap10.
+
 ## Distribuição das corridas (automática, pelo mais perto)
 Padrão: **Configurações → Quem escolhe o entregador → Automático**.
 1. A corrida é oferecida a **um entregador por vez: o mais perto do restaurante**. Ele vê a tela de *Nova corrida*

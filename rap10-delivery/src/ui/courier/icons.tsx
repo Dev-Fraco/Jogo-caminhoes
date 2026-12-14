@@ -23,5 +23,9 @@ export const Icon = {
   x: () => <svg viewBox="0 0 24 24" {...base}><path d="M6 6l12 12M18 6 6 18" /></svg>,
   back: () => <svg viewBox="0 0 24 24" {...base}><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>,
   logout: () => <svg viewBox="0 0 24 24" {...base}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
+  shield: () => <svg viewBox="0 0 24 24" {...base}><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z" /><path d="M12 8v5M12 16v.5" /></svg>,
+  copy: () => <svg viewBox="0 0 24 24" {...base}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>,
+  settings: () => <svg viewBox="0 0 24 24" {...base}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>,
+  help: () => <svg viewBox="0 0 24 24" {...base}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.5" /></svg>,
   bike: () => <svg viewBox="0 0 24 24" {...base}><circle cx="5.5" cy="17" r="3.5" /><circle cx="18.5" cy="17" r="3.5" /><path d="M8 17h6l-3-7h4l3.5 7M11 10l-1.5-3H7" /></svg>,
 };

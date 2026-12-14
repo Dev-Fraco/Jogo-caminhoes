@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { CollectedDestination, CourierPayMode, DB, DeliveryRequest, RequestStatus, Role, Settings } from '../types';
-import { COLLECTED_LABEL, PAY_MODE_LABEL, PROBLEM_LABEL, STATUS_LABEL, activeOf, buildReport, hasProblem, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, type PeriodKey } from '../logic';
+import { COLLECTED_LABEL, PAY_MODE_LABEL, PROBLEM_LABEL, STATUS_LABEL, activeOf, buildReport, hasProblem, centsToInput, courierPayFor, isActive, isPercentMode, money, parseMoney, payRuleText, periodRange, requestText, requestsCsv, sumFees, time, type PeriodKey } from '../logic';
 import { assignCourier, changeOwnPin, editValues, resetOffers, saveSettings, setStatus } from '../store';
-import { rankCouriers } from '../dispatch';
+import { isPaused, rankCouriers } from '../dispatch';
 import { Empty, Field, Modal, RequestCard, Stat, Tabs, Toggle, WhatsButton, download, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 import { Couriers, PriceTable, Restaurants } from './Registry';
@@ -161,7 +161,7 @@ function Live({ db, role }: { db: DB; role: Role }) {
           {online.map((c) => {
             const fresh = c.locAt && Date.now() - c.locAt < 15 * 60000;
             const nb = db.neighborhoods.find((n) => n.id === c.lastNeighborhoodId)?.name;
-            return <span key={c.id} className="chip">🟢 {c.name} · {activeOf(db, c.id)} corrida(s){fresh ? ' · 📍 GPS' : nb ? ` · ${nb}` : ''}</span>;
+            return <span key={c.id} className="chip">{isPaused(c) ? `⏸️ ${c.name} · pausa até ${time(c.pauseUntil!)}` : `🟢 ${c.name} · ${activeOf(db, c.id)} corrida(s)`}{fresh ? ' · 📍 GPS' : nb ? ` · ${nb}` : ''}</span>;
           })}
         </div>
       )}

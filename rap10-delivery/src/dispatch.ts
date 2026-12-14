@@ -81,6 +81,7 @@ export function comboCheck(db: DB, courierId: string, req: DeliveryRequest): { o
   if (max && mine.length >= max) return { ok: false, reason: `já está com ${mine.length} corrida(s)` };
   if (!mine.length) return { ok: true, reason: '' };
   if (!db.settings.comboEnabled) return { ok: false, reason: 'já está em uma corrida' };
+  if (db.couriers.find((c) => c.id === courierId)?.noCombo) return { ok: false, reason: 'pega uma corrida por vez' };
   const rest = db.restaurants.find((x) => x.id === req.restaurantId);
   for (const a of mine) {
     if (a.status !== 'aceita') return { ok: false, reason: 'já saiu para entregar' };
@@ -100,13 +101,29 @@ export interface Candidate {
   combo: ReturnType<typeof comboCheck>;
 }
 
+/** Online, ativo e fora de pausa: pode receber corridas novas. */
+export function isPaused(c: Courier, now = Date.now()) {
+  return !!c.pauseUntil && c.pauseUntil > now;
+}
+export function canReceive(c: Courier, now = Date.now()) {
+  return c.active && c.online && !isPaused(c, now);
+}
+
+/** Passa do limite de distância que o próprio entregador escolheu? (só quando a distância é medida pelo GPS) */
+function beyondMaxKm(db: DB, c: Courier, req: DeliveryRequest, now: number) {
+  if (!c.maxKm) return false;
+  const rest = db.restaurants.find((x) => x.id === req.restaurantId);
+  if (!(rest && hasPos(rest) && hasPos(c) && c.locAt && now - c.locAt < GPS_FRESH_MS)) return false;
+  return haversineKm(c, rest) > c.maxKm;
+}
+
 /** Entregadores que podem receber a corrida, do mais perto para o mais longe. */
 export function rankCouriers(db: DB, req: DeliveryRequest, now = Date.now(), busyWithOffer = new Set<string>()): Candidate[] {
   const rest = db.restaurants.find((x) => x.id === req.restaurantId);
   const declined = new Set((req.declines ?? []).map((d) => d.courierId));
   const lastDone = (id: string) => db.requests.find((r) => r.courierId === id && r.status === 'entregue')?.history.slice(-1)[0]?.at ?? 0;
   return db.couriers
-    .filter((c) => c.active && c.online && !declined.has(c.id) && !busyWithOffer.has(c.id))
+    .filter((c) => canReceive(c, now) && !declined.has(c.id) && !busyWithOffer.has(c.id) && !beyondMaxKm(db, c, req, now))
     .map((c) => ({ courier: c, ...courierDistance(db, c, rest, now), combo: comboCheck(db, c.id, req) }))
     .filter((x) => x.combo.ok)
     .map(({ courier, score, label, combo }) => ({ courier, score, distance: label, combo }))
@@ -137,7 +154,7 @@ export function runDispatch(d: DB, now = Date.now()): string[] {
       (r.declines ??= []).push({ courierId: r.offer.courierId, at: now, reason: 'tempo' });
       logs.push(`Corrida #${r.number}: ${name(r.offer.courierId)} não respondeu`);
       r.offer = undefined;
-    } else if (!c || !c.online || !c.active || holding.has(c.id) || !comboCheck(d, c.id, r).ok) {
+    } else if (!c || !canReceive(c, now) || beyondMaxKm(d, c, r, now) || holding.has(c.id) || !comboCheck(d, c.id, r).ok) {
       r.offer = undefined; // ficou offline, pegou outra… passa adiante sem contar como recusa
       logs.push('');
     } else holding.add(c.id);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignCourier, createRequest, declineOffer, deliverStop, editValues, getDB, login, resetDemo, resetOffers, saveNeighborhood, saveSettings, setCourierLocation, setCourierOnline, setRestaurantLocation, setStatus, takeRequest, tickDispatch } from '../src/store';
+import { assignCourier, pauseCourier, updateCourierSelf, createRequest, declineOffer, deliverStop, editValues, getDB, login, resetDemo, resetOffers, saveNeighborhood, saveSettings, setCourierLocation, setCourierOnline, setRestaurantLocation, setStatus, takeRequest, tickDispatch } from '../src/store';
 import { comboCheck, formatKm, haversineKm, parseLatLng } from '../src/dispatch';
 import type { Stop } from '../src/types';
 
@@ -217,6 +217,33 @@ describe('distribuição por proximidade', () => {
     // depois que saiu para entregar não pega mais nada
     setStatus(a.id, 'coletada', 'entregador');
     expect(comboCheck(getDB(), 'c1', req(c.id))).toMatchObject({ ok: false, reason: 'já saiu para entregar' });
+  });
+
+  it('pausa, uma corrida por vez e distância máxima escolhidas pelo entregador', () => {
+    setup();
+    // em pausa: pula para o próximo
+    pauseCourier('c1', 15);
+    const a = createRequest({ restaurantId: 'r1', stops: [stop('a', 500, { neighborhoodId: 'centro' })], readyInMin: 0, notes: '' });
+    expect(req(a.id).offer?.courierId).toBe('c2');
+    expect(getDB().couriers.find((c) => c.id === 'c1')!.online).toBe(true);
+    // pausa acabou (tempo passou): volta a receber
+    tickDispatch(Date.now() + 16 * 60000);
+    declineOffer(a.id, 'c2');
+    pauseCourier('c1', null);
+    expect(req(a.id).offer?.courierId).toBe('c1');
+    expect(takeRequest(a.id, 'c1')).toBe(true);
+    // prefere uma corrida por vez: a segunda do mesmo restaurante não vem para ele
+    updateCourierSelf('c1', { noCombo: true });
+    const b = createRequest({ restaurantId: 'r1', stops: [stop('b', 500, { neighborhoodId: 'centro' })], readyInMin: 0, notes: '' });
+    expect(comboCheck(getDB(), 'c1', req(b.id)).ok).toBe(false);
+    expect(req(b.id).offer?.courierId).toBe('c2');
+    // limite de distância: João a ~3 km não quer corridas a mais de 2 km
+    declineOffer(b.id, 'c2');
+    resetOffers(b.id);
+    updateCourierSelf('c2', { maxKm: 2 });
+    expect(req(b.id).offer).toBeUndefined();
+    updateCourierSelf('c2', { maxKm: 5 });
+    expect(req(b.id).offer?.courierId).toBe('c2');
   });
 
   it('distância e leitura de coordenadas', () => {
