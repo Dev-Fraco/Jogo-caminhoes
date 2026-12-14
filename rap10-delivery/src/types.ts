@@ -117,6 +117,11 @@ export interface DeliveryRequest {
   cancelReason?: string;
   readyAt?: number; // restaurante avisou que o pedido ficou pronto
   arrivedAt?: number; // entregador avisou que chegou no restaurante
+  /**
+   * Retirada confirmada pelos dois lados: o entregador diz que pegou e o restaurante libera.
+   * Só com as duas confirmações a corrida passa para "coletada" (saiu para entrega).
+   */
+  pickup?: { courierAt?: number; restaurantAt?: number };
   rating?: { stars: number; comment: string; at: number }; // restaurante avalia o entregador
   /** Distribuição automática: a quem a corrida está oferecida agora (um entregador por vez, o mais perto). */
   offer?: { courierId: string; at: number; distance: string };

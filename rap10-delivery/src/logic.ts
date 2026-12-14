@@ -232,7 +232,7 @@ export function canTransition(r: DeliveryRequest, to: RequestStatus, role: Role)
     return (
       (from === 'aguardando' && to === 'aceita') ||
       (from === 'aceita' && to === 'aguardando') || // desistir
-      (from === 'aceita' && to === 'coletada') ||
+      // aceita → coletada só pela confirmação dupla (confirmPickup), com o restaurante liberando
       (from === 'coletada' && to === 'entregue' && r.stops.every(stopDone))
     );
   }

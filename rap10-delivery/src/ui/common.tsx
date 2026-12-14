@@ -132,6 +132,8 @@ export function RequestCard({ req: r, db, children, showRestaurant = true, stopA
       </header>
       {showRestaurant && <div className="small muted">🏪 Retirar: {rest?.address}</div>}
       {r.arrivedAt && r.status === 'aceita' && <div className="small ok">🛵 Entregador chegou no restaurante às {time(r.arrivedAt)}</div>}
+      {r.status === 'aceita' && r.pickup?.courierAt && !r.pickup.restaurantAt && <div className="small warn-t">⏳ Entregador diz que pegou · aguardando o restaurante liberar</div>}
+      {r.status === 'aceita' && r.pickup?.restaurantAt && !r.pickup.courierAt && <div className="small ok">✅ Restaurante liberou · aguardando o entregador confirmar</div>}
       <ol className="stops">
         {r.stops.map((s) => {
           const n = db.neighborhoods.find((x) => x.id === s.neighborhoodId);

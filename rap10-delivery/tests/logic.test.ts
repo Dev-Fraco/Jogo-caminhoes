@@ -35,9 +35,9 @@ describe('status da corrida', () => {
     expect(canTransition(req({ status: 'coletada' }), 'cancelada', 'restaurante')).toBe(false);
     expect(canTransition(req(), 'aceita', 'restaurante')).toBe(false);
   });
-  it('entregador: aceita, desiste, coleta; só termina com todas as paradas entregues', () => {
+  it('entregador: aceita, desiste; coleta só com o restaurante; só termina com todas as paradas entregues', () => {
     expect(canTransition(req({ status: 'aceita' }), 'aguardando', 'entregador')).toBe(true);
-    expect(canTransition(req({ status: 'aceita' }), 'coletada', 'entregador')).toBe(true);
+    expect(canTransition(req({ status: 'aceita' }), 'coletada', 'entregador')).toBe(false); // precisa da liberação do restaurante
     expect(canTransition(req({ status: 'coletada' }), 'entregue', 'entregador')).toBe(false);
     expect(canTransition(req({ status: 'coletada', stops: [stop({ deliveredAt: 1 })] }), 'entregue', 'entregador')).toBe(true);
   });

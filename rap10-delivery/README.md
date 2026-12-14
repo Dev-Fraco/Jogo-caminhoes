@@ -76,6 +76,15 @@ Dica: cada aba do navegador pode estar logada com um perfil diferente: abra o re
 
 **No app Android**, "baixar backup/planilha" abre o *Compartilhar* do celular (WhatsApp, Drive, e-mail…).
 
+## Retirada no restaurante (confirmação dos dois lados)
+
+1. O entregador desliza **"Cheguei no restaurante"**.
+2. Ao receber os pedidos, ele desliza **"Peguei os pedidos"**. A corrida **ainda não sai para entrega**: a tela dele mostra "Aguardando o restaurante liberar".
+3. O restaurante recebe um alerta e confirma em **"✅ Confirmar: entreguei os pedidos"**, ou responde **"Ainda não entreguei"**, que devolve o botão ao entregador.
+4. Só com as duas confirmações a corrida vira **"Saiu para entrega"** e aparece o botão "Pedido entregue".
+
+O restaurante também pode liberar primeiro, com "Entreguei os pedidos ao entregador". Nesse caso a corrida sai assim que o entregador confirmar. O dono/ADM pode liberar em caso de problema, com "Liberar retirada (Rap10)".
+
 ## Opções do entregador
 
 - **Tela inicial:**

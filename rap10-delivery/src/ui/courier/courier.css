@@ -356,3 +356,12 @@
 .cx-search { margin-bottom: 12px; }
 .cx-page > .cx-row { width: 100%; text-align: left; }
 .cx-quick > a, .cx-quick > button { flex: 1 1 0; min-width: 0; }
+/* aguardando o restaurante liberar a retirada */
+.cx-wait { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; background: var(--s1); border: 1px solid rgba(255,210,63,.35); border-radius: var(--r-md); padding: 14px 16px; box-shadow: var(--shadow); }
+.cx-wait b { display: block; font-size: 16px; }
+.cx-wait small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.cx-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,210,63,.2); border-top-color: var(--yellow); animation: cx-rot 0.9s linear infinite; }
+@keyframes cx-rot { to { transform: rotate(360deg); } }
+.cx-wait-act { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; }
+.cx-wait-act > * { flex: 1; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 14px; border: 1px solid var(--line2) !important; color: var(--text) !important; text-decoration: none; }
+.cx-wait-act svg { width: 16px; height: 16px; color: var(--green); }

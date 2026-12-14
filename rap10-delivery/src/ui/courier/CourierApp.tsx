@@ -5,7 +5,7 @@ import {
   courierRating, dateTime, fullAddress, gmapsNavLink, money, noticesFor, periodRange, routeLink, startOfDay, stopDone, time, toCollect, waLink,
   waitingRequests, wazeLink,
 } from '../../logic';
-import { declineOffer, deliverStop, markArrived, pauseCourier, reportProblem, returnStop, setCourierLocation, setCourierNeighborhood, setCourierOnline, setStatus, takeRequest } from '../../store';
+import { confirmPickup, declineOffer, deliverStop, undoPickup, markArrived, pauseCourier, reportProblem, returnStop, setCourierLocation, setCourierNeighborhood, setCourierOnline, setStatus, takeRequest } from '../../store';
 import { comboCheck, haversineKm, isPaused } from '../../dispatch';
 import {
   AppPrefsSheet, DataSheet, HelpSheet, MenuRow, MessageSheet, NoticesSheet, PauseSheet, RidePrefsSheet, ShiftSheet, SosSheet, TripDetail, usePrefs, useWakeLock, type Prefs,
@@ -98,7 +98,8 @@ export function CourierApp({ db, user, onExit, exitLabel }: { db: DB; user: User
     ? waitingRequests(db.requests).filter((r) => r.offer?.courierId === c.id)
     : waitingRequests(db.requests);
   const incoming = mode === 'proximidade' ? offers[0] : offers.find((r) => r.id === openOffer) ?? offers.find((r) => !declined.includes(r.id));
-  useAlertOnNew(mine.map((r) => `m-${r.id}`));
+  // som quando chega corrida nova e quando o restaurante libera a retirada
+  useAlertOnNew(mine.flatMap((r) => [`m-${r.id}`, r.pickup?.restaurantAt ? `p-${r.id}` : '']).filter(Boolean));
   useWakeLock(prefs.keepAwake && (!!c?.online || mine.length > 0));
 
   if (!c) return <div className="cx"><div className="cx-empty">Cadastro de entregador não encontrado. Fale com o Rap10.</div></div>;
@@ -382,6 +383,8 @@ function Trip({ db, courier, courierName, trips, prefs, onProblem, onSos }: { db
   const nb = next && db.neighborhoods.find((x) => x.id === next.neighborhoodId);
   const current = pickup ? 0 : 1 + doneCount;
   const pending = r.stops.filter((s) => !stopDone(s));
+  const waitingRelease = pickup && !!r.pickup?.courierAt; // ele confirmou; falta o restaurante
+  const released = pickup && !!r.pickup?.restaurantAt;
   // mapa: eu, a loja e as entregas
   const me = useMyPos(db, courier);
   const cityCenter = useCityCenter(db);
@@ -432,13 +435,14 @@ function Trip({ db, courier, courierName, trips, prefs, onProblem, onSos }: { db
             <i key={i} className={i < current ? 'done' : i === current ? 'now' : ''} title={l} />
           ))}
         </div>
-        <small className="cx-kicker">{pickup ? (r.arrivedAt ? 'Você chegou · retire os pedidos' : 'Retirar em') : `Entrega ${doneCount + 1} de ${r.stops.length}`}</small>
+        <small className="cx-kicker">{pickup ? (waitingRelease ? 'Aguardando o restaurante liberar' : r.arrivedAt ? 'Você chegou · retire os pedidos' : 'Retirar em') : `Entrega ${doneCount + 1} de ${r.stops.length}`}</small>
         <h2>{pickup ? rest?.name : next?.address}</h2>
         <p className="cx-sub">{pickup ? rest?.address : [nb?.name, next?.reference].filter(Boolean).join(' · ')}</p>
         {!pickup && next && (next.customerName || next.orderCode) && (
           <p className="cx-meta"><Icon.user /> {next.customerName || 'Cliente'}{next.orderCode && <span> · {PLATFORM_LABEL[next.platform]} #{next.orderCode}</span>}</p>
         )}
-        {pickup && <div className={`cx-ready ${r.readyAt ? 'fin' : ''}`}><Icon.clock /> {r.readyAt ? `Pedido pronto desde ${time(r.readyAt)}` : r.readyInMin ? `Fica pronto por volta de ${time(r.createdAt + r.readyInMin * 60000)}` : 'Pedido pronto para retirar'}</div>}
+        {pickup && released && !waitingRelease && <div className="cx-ready fin"><Icon.check /> O restaurante já liberou os pedidos · confirme quando pegar</div>}
+        {pickup && !released && <div className={`cx-ready ${r.readyAt ? 'fin' : ''}`}><Icon.clock /> {r.readyAt ? `Pedido pronto desde ${time(r.readyAt)}` : r.readyInMin ? `Fica pronto por volta de ${time(r.createdAt + r.readyInMin * 60000)}` : 'Pedido pronto para retirar'}</div>}
 
         <div className="cx-quick">
           {phone && <button onClick={() => setMsgOpen(true)}><i className="green"><Icon.chat /></i><span>Mensagem</span></button>}
@@ -497,7 +501,20 @@ function Trip({ db, courier, courierName, trips, prefs, onProblem, onSos }: { db
       {msgOpen && phone && <MessageSheet phone={phone} who={pickup ? rest?.name ?? 'restaurante' : next?.customerName || 'cliente'} options={templates} onClose={() => setMsgOpen(false)} />}
       <div className="cx-dock">
         {pickup && !r.arrivedAt && <Swipe key="arr" label="Cheguei no restaurante" onConfirm={() => markArrived(r.id)} />}
-        {pickup && r.arrivedAt && <Swipe key="pick" label="Peguei os pedidos" onConfirm={() => setStatus(r.id, 'coletada', 'entregador')} />}
+        {pickup && r.arrivedAt && !waitingRelease && <Swipe key="pick" label="Peguei os pedidos" onConfirm={() => confirmPickup(r.id, 'entregador')} />}
+        {waitingRelease && (
+          <div className="cx-wait">
+            <span className="cx-spin" />
+            <div>
+              <b>Aguardando {rest?.name ?? 'o restaurante'} liberar</b>
+              <small>A entrega começa quando o restaurante confirmar no app que entregou os pedidos.</small>
+            </div>
+            <div className="cx-wait-act">
+              {rest?.phone && <a href={waLink(rest.phone, `Olá! Sou ${courierName}, entregador do ${db.settings.appName}. Já peguei os pedidos da corrida #${r.number}, pode confirmar no app, por favor?`)} target="_blank" rel="noreferrer"><Icon.chat /> Avisar</a>}
+              <button onClick={() => undoPickup(r.id, 'entregador')}>Ainda não peguei</button>
+            </div>
+          </div>
+        )}
         {!pickup && next && (
           <Swipe key={next.id} tone="green" label={next.collect !== 'nada' ? `Entregue · recebi ${money(next.collectAmount)}` : 'Pedido entregue'} onConfirm={() => deliverStop(r.id, next.id)} />
         )}

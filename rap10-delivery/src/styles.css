@@ -180,3 +180,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .app { max-width: 1200px; }
   .tabs { flex-wrap: wrap; overflow: visible; }
 }
+
+/* Retirada confirmada pelos dois lados */
+.pickup-box { display: flex; flex-direction: column; gap: 6px; background: #f6f7f9; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0; font-size: 14px; }
+.pickup-box.hot { background: #fff7e0; border-color: #f3c34a; animation: pickup-pulse 1.6s ease-in-out infinite; }
+.pickup-box b { font-size: 15px; }
+.pickup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.pickup-actions button { flex: 1 1 auto; }
+@keyframes pickup-pulse { 50% { box-shadow: 0 0 0 4px rgba(243,195,74,.35); } }
+.warn-t { color: #a86b00; font-weight: 600; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignCourier, pauseCourier, updateCourierSelf, createRequest, declineOffer, deliverStop, editValues, getDB, login, resetDemo, resetOffers, saveNeighborhood, saveSettings, setCourierLocation, setCourierOnline, setRestaurantLocation, setStatus, takeRequest, tickDispatch } from '../src/store';
+import { confirmPickup, undoPickup, assignCourier, pauseCourier, updateCourierSelf, createRequest, declineOffer, deliverStop, editValues, getDB, login, resetDemo, resetOffers, saveNeighborhood, saveSettings, setCourierLocation, setCourierOnline, setRestaurantLocation, setStatus, takeRequest, tickDispatch } from '../src/store';
 import { comboCheck, formatKm, haversineKm, parseLatLng } from '../src/dispatch';
 import type { Stop } from '../src/types';
 
@@ -26,7 +26,16 @@ describe('fluxo de uma corrida', () => {
     expect(takeRequest(r.id, 'c2')).toBe(true);
 
     expect(deliverStop(r.id, 'a')).toBe(false); // ainda não coletou
-    expect(setStatus(r.id, 'coletada', 'entregador')).toBe(true);
+    // retirada: o entregador sozinho não libera; precisa do restaurante
+    expect(setStatus(r.id, 'coletada', 'entregador')).toBe(false);
+    expect(confirmPickup(r.id, 'entregador')).toBe(false);
+    expect(getDB().requests[0].status).toBe('aceita');
+    expect(getDB().requests[0].arrivedAt).toBeTruthy();
+    expect(deliverStop(r.id, 'a')).toBe(false);
+    undoPickup(r.id, 'entregador'); // restaurante disse que ainda não entregou
+    expect(getDB().requests[0].pickup?.courierAt).toBeUndefined();
+    expect(confirmPickup(r.id, 'restaurante')).toBe(false); // restaurante pode liberar antes
+    expect(confirmPickup(r.id, 'entregador')).toBe(true); // agora os dois confirmaram
     expect(deliverStop(r.id, 'a')).toBe(true);
     expect(getDB().requests[0].status).toBe('coletada');
     expect(deliverStop(r.id, 'b')).toBe(true);
@@ -78,7 +87,8 @@ describe('novas opções', () => {
     takeRequest(r.id, 'c1');
     markArrived(r.id);
     expect(getDB().requests[0].arrivedAt).toBeTruthy();
-    setStatus(r.id, 'coletada', 'entregador');
+    confirmPickup(r.id, 'entregador');
+    confirmPickup(r.id, 'restaurante');
     deliverStop(r.id, 'a');
     reportProblem(r.id, 'b', 'cliente_ausente', 'ninguém atende');
     expect(hasProblem(getDB().requests[0])).toBe(true);
@@ -215,7 +225,8 @@ describe('distribuição por proximidade', () => {
     const d = createRequest({ restaurantId: 'r2', stops: [stop('d', 500, { neighborhoodId: 'cedro' })], readyInMin: 0, notes: '' });
     expect(comboCheck(getDB(), 'c1', req(d.id))).toMatchObject({ ok: false, reason: 'restaurante fora do caminho' });
     // depois que saiu para entregar não pega mais nada
-    setStatus(a.id, 'coletada', 'entregador');
+    confirmPickup(a.id, 'restaurante');
+    confirmPickup(a.id, 'entregador');
     expect(comboCheck(getDB(), 'c1', req(c.id))).toMatchObject({ ok: false, reason: 'já saiu para entregar' });
   });
 

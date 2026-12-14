@@ -95,7 +95,7 @@ function OwnerActions({ r, db, role }: { r: DeliveryRequest; db: DB; role: Role 
           ))}
         </select>
       )}
-      {r.status === 'aceita' && <button className="light" onClick={() => setStatus(r.id, 'coletada', role)}>Marcar coletada</button>}
+      {r.status === 'aceita' && <button className="light" onClick={() => setStatus(r.id, 'coletada', role)} title="Libera a retirada sem esperar a confirmação do restaurante">Liberar retirada (Rap10)</button>}
       {r.status === 'coletada' && <button className="light" onClick={() => setStatus(r.id, 'entregue', role)}>Marcar entregue</button>}
       {isActive(r) && <button className="danger" onClick={() => { const m = prompt('Motivo do cancelamento?'); if (m !== null) setStatus(r.id, 'cancelada', role, m); }}>Cancelar</button>}
       {c && <WhatsButton phone={c.phone} text={requestText(r, db)} label={`Enviar a ${c.name}`} />}

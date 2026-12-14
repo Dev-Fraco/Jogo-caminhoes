@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DB, DeliveryRequest, RequestStatus, Stop, User } from '../types';
-import { PERIOD_LABEL, STATUS_LABEL, balances, buildReport, collectedDest, formatPhone, isActive, money, noticesFor, periodRange, requestText, type PeriodKey } from '../logic';
-import { markReady, rateRequest, setRestaurantLocation, setStatus } from '../store';
+import { PERIOD_LABEL, STATUS_LABEL, balances, buildReport, collectedDest, formatPhone, isActive, money, noticesFor, periodRange, requestText, time, type PeriodKey } from '../logic';
+import { confirmPickup, undoPickup, markReady, rateRequest, setRestaurantLocation, setStatus } from '../store';
 import { Empty, LocationPicker, Modal, NoticeBanner, RequestCard, Stars, Stat, Tabs, WhatsButton, useAlertOnNew, useTick } from './common';
 import { RequestForm } from './RequestForm';
 
@@ -15,7 +15,7 @@ export function RestaurantPanel({ db, user }: { db: DB; user: User }) {
   const [tab, setTab] = useState<Tab>(active.length ? 'andamento' : 'chamar');
   const [template, setTemplate] = useState<{ stops: Stop[]; key: number } | null>(null);
   // Som quando um entregador aceita, chega ou há ocorrência
-  useAlertOnNew(active.flatMap((x) => [x.courierId ? `${x.id}-c` : '', x.arrivedAt ? `${x.id}-a` : '', ...x.stops.map((s) => (s.problem ? `${s.id}-p` : ''))]).filter(Boolean));
+  useAlertOnNew(active.flatMap((x) => [x.courierId ? `${x.id}-c` : '', x.arrivedAt ? `${x.id}-a` : '', x.pickup?.courierAt ? `${x.id}-k` : '', ...x.stops.map((s) => (s.problem ? `${s.id}-p` : ''))]).filter(Boolean));
   if (!r) return <Empty>Restaurante não encontrado. Fale com o Rap10.</Empty>;
 
   const again = (stops: Stop[]) => {
@@ -60,7 +60,30 @@ function Active({ db, list }: { db: DB; list: DeliveryRequest[] }) {
             {x.status === 'aguardando' && db.settings.dispatchMode === 'proximidade' && (
               <p className="offer-status">{x.offer ? '📡 Oferecida ao entregador mais perto, aguardando ele aceitar…' : '🔎 Procurando o entregador mais perto…'}</p>
             )}
-            {!x.readyAt && (x.status === 'aguardando' || x.status === 'aceita') && (
+            {x.status === 'aceita' && c && (
+              x.pickup?.courierAt && !x.pickup.restaurantAt ? (
+                <div className="pickup-box hot">
+                  <b>🛵 {c.name} diz que pegou os pedidos.</b>
+                  <span>Confirme para liberar a entrega. Sem a sua confirmação ele não pode sair.</span>
+                  <div className="pickup-actions">
+                    <button className="primary" onClick={() => confirmPickup(x.id, 'restaurante')}>✅ Confirmar: entreguei os pedidos</button>
+                    <button className="light" onClick={() => undoPickup(x.id, 'entregador')}>Ainda não entreguei</button>
+                  </div>
+                </div>
+              ) : x.pickup?.restaurantAt ? (
+                <div className="pickup-box">
+                  <b>✅ Você liberou a retirada às {time(x.pickup.restaurantAt)}.</b>
+                  <span>Falta {c.name} confirmar no app dele que pegou.</span>
+                  <div className="pickup-actions"><button className="light" onClick={() => undoPickup(x.id, 'restaurante')}>Desfazer</button></div>
+                </div>
+              ) : (
+                <div className="pickup-box">
+                  <span>{x.arrivedAt ? `🛵 ${c.name} chegou. Quando entregar os pedidos, confirme aqui.` : `Quando ${c.name} chegar e você entregar os pedidos, confirme aqui.`}</span>
+                  <div className="pickup-actions"><button className="primary" onClick={() => confirmPickup(x.id, 'restaurante')}>✅ Entreguei os pedidos ao entregador</button></div>
+                </div>
+              )
+            )}
+            {!x.readyAt && !x.pickup && (x.status === 'aguardando' || x.status === 'aceita') && (
               <button className="primary" onClick={() => markReady(x.id)}>✅ Pedido pronto</button>
             )}
             {c && <WhatsButton phone={c.phone} text={requestText(x, db)} label={`Falar com ${c.name}`} />}

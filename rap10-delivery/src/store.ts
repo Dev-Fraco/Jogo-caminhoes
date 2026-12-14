@@ -197,6 +197,7 @@ export function setStatus(id: string, to: RequestStatus, role: Role, reason?: st
       (x.declines ??= []).push({ courierId: x.courierId, at: Date.now(), reason: 'desistiu' }); // não volta para ele
       x.courierId = undefined;
       x.arrivedAt = undefined;
+      x.pickup = undefined;
     }
     if (to === 'cancelada') x.offer = undefined;
     if (to === 'entregue') x.stops.forEach((s) => (s.deliveredAt ??= Date.now()));
@@ -225,6 +226,7 @@ export function takeRequest(id: string, courierId: string): boolean {
   const c = db.couriers.find((x) => x.id === courierId);
   update((d) => {
     const x = find(d, id);
+    if (x.courierId !== courierId) { x.pickup = undefined; x.arrivedAt = undefined; }
     x.courierId = courierId;
     x.offer = undefined;
     x.status = 'aceita';
@@ -286,6 +288,43 @@ export function markArrived(id: string) {
     const nb = d.restaurants.find((y) => y.id === x.restaurantId)?.neighborhoodId;
     if (c && nb) c.lastNeighborhoodId = nb;
   }, `Corrida #${r.number}: entregador chegou no restaurante`);
+}
+
+/**
+ * Confirmação da retirada. O entregador confirma que pegou os pedidos e o restaurante confirma que entregou;
+ * a corrida só sai para entrega (coletada) quando os dois confirmaram. Devolve true se liberou agora.
+ */
+export function confirmPickup(id: string, side: 'entregador' | 'restaurante'): boolean {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'aceita' || !r.courierId) return false;
+  const now = Date.now();
+  const both = side === 'entregador' ? !!r.pickup?.restaurantAt : !!r.pickup?.courierAt;
+  const courier = db.couriers.find((c) => c.id === r.courierId)?.name ?? 'entregador';
+  update((d) => {
+    const x = find(d, id);
+    x.pickup ??= {};
+    if (side === 'entregador') { x.pickup.courierAt ??= now; x.arrivedAt ??= now; }
+    else { x.pickup.restaurantAt ??= now; x.readyAt ??= now; }
+    if (x.pickup.courierAt && x.pickup.restaurantAt) {
+      x.status = 'coletada';
+      x.history.push({ status: 'coletada', at: now, by: actorId, note: 'retirada confirmada pelo entregador e pelo restaurante' });
+    }
+  }, both
+    ? `Corrida #${r.number}: retirada confirmada pelos dois, saiu para entrega`
+    : side === 'entregador' ? `Corrida #${r.number}: ${courier} diz que pegou os pedidos (aguardando o restaurante)` : `Corrida #${r.number}: restaurante liberou a retirada`);
+  return both;
+}
+
+/** Desfaz uma confirmação de retirada (o restaurante diz que ainda não entregou, ou o entregador se enganou). */
+export function undoPickup(id: string, side: 'entregador' | 'restaurante') {
+  const r = db.requests.find((x) => x.id === id);
+  if (!r || r.status !== 'aceita' || !r.pickup) return;
+  update((d) => {
+    const x = find(d, id);
+    if (!x.pickup) return;
+    if (side === 'entregador') x.pickup.courierAt = undefined;
+    else x.pickup.restaurantAt = undefined;
+  }, `Corrida #${r.number}: confirmação de retirada desfeita (${side})`);
 }
 
 /** Entregador informa uma ocorrência numa parada (ou limpa com reason undefined). */
