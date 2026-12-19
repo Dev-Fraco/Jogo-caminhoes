@@ -11,6 +11,7 @@ import { DealerApp } from './DealerApp';
 import { NewsApp } from './NewsApp';
 import { MessagesApp } from './MessagesApp';
 import { pendingCount } from '../engine/inbox';
+import { balanceOf } from '../engine/bank';
 import { RealtorApp } from './RealtorApp';
 import { CalcApp, QuickPanel } from './QuickPanel';
 import { ChipApp } from './ChipApp';
@@ -242,16 +243,37 @@ function LockScreen({ onChange, game, now, onSubmit, firstPin, err, shake, onRes
   );
 }
 
+/** Cartão de início: hora, próximo jogo e saldo, como o widget de um celular de verdade. */
+function PhoneWidget({ game }: { game: GameState }) {
+  const next = upcomingMatches(game, 1)[0];
+  const today = calOf(game).day;
+  const money = Math.round(balanceOf(game));
+  return (
+    <div className="ph-widget" aria-label="Resumo">
+      <div className="ph-wd-top"><b>{formatDayLong(today)}</b><span>{clock()}</span></div>
+      <div className="ph-wd-row">
+        <span className="ph-wd-ico" aria-hidden="true">⚽</span>
+        <div><small>Próximo jogo</small><strong>{next ? `${clubOf(game, next.homeId).shortName} x ${clubOf(game, next.awayId).shortName}` : 'Sem jogo marcado'}</strong>{next && <em>{next.day === today ? 'Hoje' : formatDayShort(next.day)} • {matchTimeOf(next.day)}</em>}</div>
+      </div>
+      <div className="ph-wd-row">
+        <span className="ph-wd-ico" aria-hidden="true">💰</span>
+        <div><small>Sua conta</small><strong>R$ {money.toLocaleString('pt-BR')}</strong></div>
+      </div>
+    </div>
+  );
+}
+
 function HomeScreen({ game, onOpen }: { game: GameState; onOpen: (id: string) => void }) {
   const apps = installedApps(game);
   const ph = phoneOf(game);
   const unread = ph.notifications.filter((n) => !n.read).length;
   return (
     <div className="ph-home">
+      <PhoneWidget game={game} />
       <div className="ph-grid">
-        {apps.map((a) => (
+        {apps.map((a, i) => (
           <button key={a.id} className="ph-app" onClick={() => onOpen(a.id)}>
-            <span className="ph-ico"><AppIco a={a} />{a.id === 'banco' && unread > 0 && <em>{unread}</em>}{a.id === 'mensagens' && pendingCount(game) > 0 && <em>{pendingCount(game)}</em>}</span>
+            <span className="ph-ico" data-app={a.id} style={{ animationDelay: `${i * 45}ms` }}><AppIco a={a} />{a.id === 'banco' && unread > 0 && <em>{unread}</em>}{a.id === 'mensagens' && pendingCount(game) > 0 && <em>{pendingCount(game)}</em>}</span>
             <small>{a.name}</small>
           </button>
         ))}

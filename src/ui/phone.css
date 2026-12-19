@@ -343,3 +343,71 @@
 .cam-gal img { width: 54px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; border: 2px solid transparent; }
 .cam-gal img.on { border-color: var(--gold, #ffd45c); }
 .ph-camover { position: absolute; inset: 0; z-index: 30; background: #0a0c14; overflow: auto; padding: 36px 8px 12px; display: grid; align-content: start; justify-items: center; gap: 6px; }
+
+/* ===== Visual novo: vidro, gradientes por app e animações ===== */
+.ph-device { box-shadow: 0 30px 80px rgba(0, 0, 0, .65), 0 0 0 2px #1a1b20, inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.ph-screen::after { content: ''; position: absolute; inset: 0; z-index: 7; pointer-events: none; border-radius: inherit; background: linear-gradient(120deg, rgba(255, 255, 255, .09) 0%, transparent 28%, transparent 70%, rgba(255, 255, 255, .04) 100%); }
+.ph-wall { animation: ph-drift 18s ease-in-out infinite alternate; background-size: 140% 140% !important; }
+.ph-wall::after { content: ''; position: absolute; width: 70%; aspect-ratio: 1; left: -15%; top: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .22), transparent 65%); filter: blur(28px); animation: ph-orb 14s ease-in-out infinite alternate; }
+@keyframes ph-drift { from { background-position: 0% 0% } to { background-position: 100% 100% } }
+@keyframes ph-orb { from { transform: translate(0, 0) scale(1) } to { transform: translate(90%, 70%) scale(1.3) } }
+
+/* tela de bloqueio */
+.ph-time { font: 200 76px/1 system-ui, sans-serif; letter-spacing: -2px; background: linear-gradient(180deg, #fff, rgba(255, 255, 255, .7)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .35)); animation: ph-rise .6s cubic-bezier(.2, .9, .3, 1) both; }
+.ph-date { animation: ph-rise .6s .08s cubic-bezier(.2, .9, .3, 1) both; font-weight: 500; letter-spacing: .02em; }
+.ph-notif { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); backdrop-filter: blur(18px) saturate(1.4); border-radius: 18px; animation: ph-slide-in .5s cubic-bezier(.2, .9, .3, 1) both; }
+.ph-notif:nth-child(2) { animation-delay: .08s } .ph-notif:nth-child(3) { animation-delay: .16s } .ph-notif:nth-child(4) { animation-delay: .24s }
+.ph-next { backdrop-filter: blur(18px) saturate(1.4); }
+.ph-keys button { background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(14px); transition: transform .12s, background .12s; }
+.ph-keys button:active { transform: scale(.9); background: rgba(255, 255, 255, .42); }
+.ph-dots i { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), background .18s; }
+.ph-dots i.on { transform: scale(1.15); }
+
+/* início */
+.ph-widget { margin: 2px 2px 20px; padding: 14px 16px; border-radius: 24px; background: rgba(255, 255, 255, .15); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); display: grid; gap: 10px; animation: ph-rise .55s cubic-bezier(.2, .9, .3, 1) both; }
+.ph-wd-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; opacity: .92; }
+.ph-wd-top span { font: 300 28px/1 system-ui; letter-spacing: -1px; }
+.ph-wd-row { display: flex; gap: 11px; align-items: center; }
+.ph-wd-row > div { display: grid; line-height: 1.25; }
+.ph-wd-row small { opacity: .7; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.ph-wd-row strong { font-size: 15px; }
+.ph-wd-row em { font-style: normal; font-size: 12px; opacity: .8; }
+.ph-wd-ico { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .18); font-size: 18px; }
+.ph-ico { border-radius: 16px; background: linear-gradient(145deg, #ffffff, #dfe6f2); box-shadow: 0 8px 16px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .8); animation: ph-pop .5s cubic-bezier(.3, 1.5, .5, 1) both; transition: transform .15s; }
+.ph-app:active .ph-ico { transform: scale(.88); }
+.ph-ico[data-app="banco"] { background: linear-gradient(145deg, #3ddc84, #0a8f4a); }
+.ph-ico[data-app="mensagens"] { background: linear-gradient(145deg, #5ee08a, #1f9d4f); }
+.ph-ico[data-app="camera"] { background: linear-gradient(145deg, #9aa3b2, #3b4252); }
+.ph-ico[data-app="config"] { background: linear-gradient(145deg, #b4bcc9, #5a6272); }
+.ph-ico[data-app="loja"] { background: linear-gradient(145deg, #5aa9ff, #1b5fd6); }
+.ph-ico[data-app="linstagra"] { background: linear-gradient(145deg, #feda75, #fa7e1e 35%, #d62976 65%, #4f5bd5); }
+.ph-ico[data-app="tikiteko"] { background: linear-gradient(145deg, #25f4ee, #111 55%, #fe2c55); }
+.ph-ico[data-app="noticias"] { background: linear-gradient(145deg, #ff6b6b, #c0262d); }
+.ph-ico[data-app="concessionaria"] { background: linear-gradient(145deg, #ffb347, #e0661a); }
+.ph-ico[data-app="corretor"] { background: linear-gradient(145deg, #7ed6c4, #1f8f7a); }
+.ph-ico[data-app="internetchip"] { background: linear-gradient(145deg, #b18cff, #5b34d6); }
+.ph-ico[data-app="netfibra"] { background: linear-gradient(145deg, #4fd1ff, #1670c9); }
+.ph-ico em { box-shadow: 0 2px 8px rgba(229, 57, 53, .6); animation: ph-badge 1.8s ease-in-out infinite; }
+
+/* aplicativos */
+.ph-app-screen { backdrop-filter: blur(24px) saturate(1.3); border: 1px solid rgba(255, 255, 255, .08); border-bottom: 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .35); transform-origin: 50% 100%; animation: ph-open .38s cubic-bezier(.2, .9, .3, 1) both; }
+.ph-home { animation: ph-fade .3s ease both; }
+.ph-card { border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.ph-btn { transition: transform .12s, filter .15s; }
+.ph-btn:active { transform: scale(.95); filter: brightness(1.15); }
+.ph-btn.pri { background: linear-gradient(135deg, #5aa9ff, #1b5fd6); box-shadow: 0 6px 16px rgba(27, 95, 214, .45); }
+.ph-sw::after { transition: transform .28s cubic-bezier(.3, 1.6, .5, 1); }
+.ph-prog { overflow: hidden; border-radius: 99px; }
+.ph-prog i { background: linear-gradient(90deg, #5aa9ff, #7ee0ff, #5aa9ff); background-size: 200% 100%; animation: ph-shine 1.1s linear infinite; }
+.ph-toast { background: rgba(30, 32, 40, .82); border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(18px); border-radius: 18px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); animation: ph-drop .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+.ph-homebar { transition: width .2s, background .2s; }
+.ph-homebar:active { width: 150px; margin-left: -75px; }
+
+@keyframes ph-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+@keyframes ph-slide-in { from { opacity: 0; transform: translateX(-26px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes ph-pop { from { opacity: 0; transform: scale(.4) translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes ph-open { from { opacity: 0; transform: translateY(36px) scale(.94) } to { opacity: 1; transform: none } }
+@keyframes ph-drop { from { opacity: 0; transform: translateY(-30px) scale(.94) } to { opacity: 1; transform: none } }
+@keyframes ph-badge { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.18) } }
+@keyframes ph-shine { from { background-position: 0 0 } to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) { .ph-wall, .ph-wall::after, .ph-ico, .ph-ico em, .ph-app-screen, .ph-widget, .ph-notif, .ph-time, .ph-date, .ph-prog i { animation: none !important; } }
