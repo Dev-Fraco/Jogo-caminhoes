@@ -3,6 +3,7 @@ import { priceIndex } from './economy';
 import { computeTable } from './table';
 import { autoLineup } from './squad';
 import { divisionIndexOf } from './transfers';
+import { presidentPlan, type Plan } from './president';
 import type { GameState, Position, TeamState } from './types';
 
 /* =====================================================================
@@ -40,6 +41,8 @@ export interface ClubProfile {
   /** Posições que mais precisam de reforço, da maior para a menor necessidade. */
   needs: { pos: Position; gap: number }[];
   label: string; traits: string[];
+  /** plano do presidente do clube (estratégia e por quê) */
+  plan?: Plan;
 }
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATT'];
@@ -146,12 +149,22 @@ export function clubProfile(g: GameState, clubId: string, ctx: ProfileCtx = prof
   const fanBase = clamp01(0.15 + 0.15 * rep + (di === 0 ? 0.1 : 0) + (moment === 'embalado' ? 0.05 : 0) + Math.min(0.1, titles * 0.03));
 
   const baseShare = { rico: 0.55, saudavel: 0.4, apertado: 0.22, crise: 0.08 }[financial];
-  const spendShare = Math.min(0.65, baseShare * (0.8 + 0.4 * ambition) * (tier === 'pequeno' ? 0.9 : 1));
-  const minUpgrade = tier === 'gigante' ? 5 : tier === 'medio' ? 3 : 2;
-  const maxAge = tier === 'gigante' ? 33 : tier === 'medio' ? 32 : 30;
-  const prefersYouth = tier === 'gigante' ? 0.15 : tier === 'medio' ? 0.5 : 0.85;
-  const prefersLoans = clamp01((tier === 'gigante' ? 0.1 : tier === 'medio' ? 0.4 : 0.8) + (financial === 'crise' ? 0.15 : 0));
-  const sellPressure = clamp01({ rico: 0.05, saudavel: 0.2, apertado: 0.55, crise: 0.9 }[financial] * (tier === 'gigante' ? 0.6 : tier === 'pequeno' ? 1.15 : 1));
+  const spendShare0 = Math.min(0.65, baseShare * (0.8 + 0.4 * ambition) * (tier === 'pequeno' ? 0.9 : 1));
+  const minUpgrade0 = tier === 'gigante' ? 5 : tier === 'medio' ? 3 : 2;
+  const maxAge0 = tier === 'gigante' ? 33 : tier === 'medio' ? 32 : 30;
+  const prefersYouth0 = tier === 'gigante' ? 0.15 : tier === 'medio' ? 0.5 : 0.85;
+  const prefersLoans0 = clamp01((tier === 'gigante' ? 0.1 : tier === 'medio' ? 0.4 : 0.8) + (financial === 'crise' ? 0.15 : 0));
+  const sellPressure0 = clamp01({ rico: 0.05, saudavel: 0.2, apertado: 0.55, crise: 0.9 }[financial] * (tier === 'gigante' ? 0.6 : tier === 'pequeno' ? 1.15 : 1));
+  // presidente: escolhe a estratégia do clube e ajusta o jeito de comprar e vender
+  const payroll = team ? team.players.reduce((a, p) => a + (p.contract?.wage ?? 0), 0) : 0;
+  const plan = presidentPlan({ tier, financial, moment, ambition, squadQuality, avgAge, trajectory: traj, wageLoad: payroll / Math.max(1, revenue) });
+  const tw = plan.tweaks;
+  const spendShare = Math.min(0.65, spendShare0 * tw.spendMul);
+  const minUpgrade = Math.max(1, minUpgrade0 + tw.minUpgradeAdd);
+  const maxAge = Math.max(27, maxAge0 + tw.maxAgeAdd);
+  const prefersYouth = clamp01(prefersYouth0 + tw.youthAdd);
+  const prefersLoans = clamp01(prefersLoans0 + tw.loansAdd);
+  const sellPressure = clamp01(sellPressure0 + tw.sellAdd);
   const coachDemand = clamp01((tier === 'gigante' ? 0.85 : tier === 'medio' ? 0.55 : 0.3) + (objective === 'titulo' ? 0.1 : objective === 'evitar-queda' ? -0.05 : 0));
 
   // necessidades: titular mais fraco da posição e falta de gente (profundidade)
@@ -165,11 +178,11 @@ export function clubProfile(g: GameState, clubId: string, ctx: ProfileCtx = prof
     }
     needs.sort((a, b) => b.gap - a.gap);
   }
-  const traits = [LABEL_OBJ[objective], LABEL_FIN[financial]];
+  const traits = [LABEL_OBJ[objective], LABEL_FIN[financial], `plano: ${plan.label}`];
   if (prefersYouth >= 0.8) traits.push('aposta em jovens baratos');
   if (sellPressure >= 0.5) traits.push('precisa vender para fechar as contas');
   if (moment === 'embalado') traits.push('embalado'); else if (moment === 'em-crise') traits.push('em má fase');
-  return { clubId, size, tier, financial, objective, moment, ambition, squadQuality, avgAge, titles, infrastructure, fanBase, revenue, spendShare, minUpgrade, maxAge, prefersYouth, prefersLoans, sellPressure, coachDemand, needs, label: `${LABEL_TIER[tier]} · ${traits.join(' · ')}`, traits };
+  return { clubId, size, tier, financial, objective, moment, ambition, squadQuality, avgAge, titles, infrastructure, fanBase, revenue, spendShare, minUpgrade, maxAge, prefersYouth, prefersLoans, sellPressure, coachDemand, needs, plan, label: `${LABEL_TIER[tier]} · ${traits.join(' · ')}`, traits };
 }
 
 /** Pontuação de um reforço para este clube: gigantes querem qualidade; médios, equilíbrio entre qualidade e preço; pequenos, o melhor custo-benefício (com garotos em alta). */
