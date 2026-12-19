@@ -1,45 +1,78 @@
 import { useRef, useState } from 'react';
 import { bringClub, canEditWorld, championsByYear, foreignClubs, giveMoney, godSimulate, MAX_YEARS_PER_BATCH, newGodWorld, swapDivision, titleRanking, type SimProgress } from '../engine/god';
 import { simLeagues } from '../engine/sim';
+import { anyClubName } from '../engine/market';
 import { formatBudget } from '../newgame/format';
 import type { GameState } from '../engine/types';
 import { ClubBadge } from './ClubBadge';
 import { Screen } from './Screen';
+import { Cups, Estaduais, Players, Squad, Standings } from './GodExplorer';
 
-const KEY = 'vrfc-god-v1';
-const load = (): GameState | null => { try { const s = localStorage.getItem(KEY); return s ? (JSON.parse(s) as GameState) : null; } catch { return null; } };
-const store = (g: GameState | null) => { try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); else localStorage.removeItem(KEY); } catch { /* sem espaço: segue sem salvar */ } };
+const IDX = 'vrfc-god-index', LEGACY = 'vrfc-god-v1';
+const wkey = (id: string) => `vrfc-god-w:${id}`;
+const rd = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+const worldIds = (): string[] => { try { const l = JSON.parse(rd(IDX) ?? '[]') as string[]; if (!l.length && rd(LEGACY)) return ['antigo']; return l; } catch { return []; } };
+const loadWorld = (id: string): GameState | null => { try { const s = rd(wkey(id)) ?? (id === 'antigo' ? rd(LEGACY) : null); return s ? (JSON.parse(s) as GameState) : null; } catch { return null; } };
+/** Salva o mundo; devolve false se o aparelho não tiver espaço. */
+const storeWorld = (id: string, g: GameState | null): boolean => {
+  try {
+    const ids = worldIds().filter((x) => x !== id);
+    if (g) { localStorage.setItem(wkey(id), JSON.stringify(g)); ids.push(id); } else { localStorage.removeItem(wkey(id)); if (id === 'antigo') localStorage.removeItem(LEGACY); }
+    localStorage.setItem(IDX, JSON.stringify(ids));
+    return true;
+  } catch { return false; }
+};
 
-type Tab = 'clubes' | 'simular' | 'campeoes' | 'trazer';
+type Tab = 'tabela' | 'estaduais' | 'copas' | 'jogadores' | 'clubes' | 'trazer' | 'simular' | 'campeoes';
 const MONEY = [[1_000_000, '+R$ 1 mi'], [10_000_000, '+R$ 10 mi'], [100_000_000, '+R$ 100 mi'], [1_000_000_000, '+R$ 1 bi']] as const;
 const power = (g: GameState, id: string) => { const s = (g.teams[id]?.players ?? []).map((p) => p.strength).sort((a, b) => b - a).slice(0, 14); return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : 0; };
 
 export function GodScreen({ onBack }: { onBack: () => void }) {
-  const [g, setG] = useState<GameState | null>(() => load());
-  const [tab, setTab] = useState<Tab>('clubes');
-  const [lg, setLg] = useState(0);
   const leagues = simLeagues();
-  const set = (n: GameState | null) => { setG(n); store(n); };
+  const [ids, setIds] = useState<string[]>(() => worldIds());
+  const [cur, setCur] = useState<string | null>(() => worldIds()[0] ?? null);
+  const [g, setG] = useState<GameState | null>(() => { const i = worldIds()[0]; return i ? loadWorld(i) : null; });
+  const [tab, setTab] = useState<Tab>('tabela');
+  const [lg, setLg] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [warn, setWarn] = useState(false);
+  const set = (n: GameState | null) => { setG(n); if (cur) { setWarn(!storeWorld(cur, n)); setIds(worldIds()); } };
+  const open = (id: string) => { setCur(id); setG(loadWorld(id)); setCreating(false); setTab('tabela'); };
+  const label = (id: string) => leagues.find((l) => `${l.countryId}:${l.leagueId}` === id)?.label ?? (id === 'antigo' ? 'Mundo salvo' : id);
 
-  if (!g) return (
-    <Screen title="Modo Deus" onBack={onBack}>
+  if (!g || creating) return (
+    <Screen title="Modo Deus" onBack={creating && g ? () => setCreating(false) : onBack}>
       <div className="card god-card">
-        <p className="hint">Você não tem clube: vê e mexe em todos. Dá dinheiro, troca clubes de divisão e país e simula até 100 anos por vez. Contratar jogadores não é permitido.</p>
+        <p className="hint">Você não tem clube: vê e mexe em todos. Dá dinheiro, troca clubes de divisão e país, vê classificações, estaduais, copas e jogadores e simula até 100 anos por vez. Contratar não é permitido. Cada país/liga é um mundo separado; crie quantos quiser.</p>
         <label className="god-lbl">Liga do mundo
-          <select value={lg} onChange={(e) => setLg(Number(e.target.value))}>{leagues.map((l, i) => <option key={l.leagueId} value={i}>{l.label}</option>)}</select>
+          <select value={lg} onChange={(e) => setLg(Number(e.target.value))}>{leagues.map((l, i) => <option key={l.leagueId} value={i}>{l.label}{ids.includes(`${l.countryId}:${l.leagueId}`) ? ' ✔' : ''}</option>)}</select>
         </label>
-        <button className="btn primary" onClick={() => set(newGodWorld(leagues[lg].countryId, leagues[lg].leagueId))}>Criar mundo</button>
+        <button className="btn primary" onClick={() => {
+          const id = `${leagues[lg].countryId}:${leagues[lg].leagueId}`;
+          if (ids.includes(id) && !window.confirm('Esse mundo já existe. Recomeçar do zero?')) { open(id); return; }
+          const w = newGodWorld(leagues[lg].countryId, leagues[lg].leagueId);
+          setWarn(!storeWorld(id, w)); setIds(worldIds()); setCur(id); setG(w); setCreating(false); setTab('tabela');
+        }}>Criar mundo</button>
       </div>
     </Screen>
   );
 
   return (
     <Screen title="Modo Deus" onBack={onBack}>
-      <div className="god-top"><b>Temporada {g.season}</b><small>{g.history.length} temporadas simuladas</small>
-        <button className="btn small" onClick={() => { if (window.confirm('Apagar este mundo e começar outro?')) set(null); }}>Novo mundo</button></div>
-      <div className="chips" role="tablist" aria-label="Modo Deus">
-        {([['clubes', 'Clubes'], ['trazer', 'Trazer clube'], ['simular', 'Simular anos'], ['campeoes', 'Campeões']] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}
+      <div className="god-top">
+        <select value={cur ?? ''} onChange={(e) => open(e.target.value)} aria-label="Mundo">{ids.map((id) => <option key={id} value={id}>{label(id)}</option>)}</select>
+        <button className="btn small" onClick={() => setCreating(true)}>➕ Mundo</button>
+        <button className="btn small" onClick={() => { if (cur && window.confirm('Apagar este mundo?')) { storeWorld(cur, null); const rest = worldIds(); setIds(rest); if (rest[0]) open(rest[0]); else { setCur(null); setG(null); } } }}>🗑️</button>
       </div>
+      <p className="hint"><b>Temporada {g.season}</b> · {g.history.length} simuladas</p>
+      {warn && <div className="card"><p className="hint">⚠️ Sem espaço no aparelho: este mundo não foi salvo. Apague outros mundos.</p></div>}
+      <div className="chips" role="tablist" aria-label="Modo Deus">
+        {([['tabela', 'Classificação'], ['estaduais', 'Estaduais'], ['copas', 'Copas'], ['jogadores', 'Jogadores'], ['clubes', 'Clubes'], ['trazer', 'Trazer clube'], ['simular', 'Simular anos'], ['campeoes', 'Campeões']] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}
+      </div>
+      {tab === 'tabela' && <Standings g={g} />}
+      {tab === 'estaduais' && <Estaduais g={g} />}
+      {tab === 'copas' && <Cups g={g} />}
+      {tab === 'jogadores' && <Players g={g} />}
       {tab === 'clubes' && <Clubs g={g} onChange={set} />}
       {tab === 'trazer' && <Bring g={g} onChange={set} />}
       {tab === 'simular' && <Simulate g={g} onChange={set} />}
@@ -53,6 +86,7 @@ function Clubs({ g, onChange }: { g: GameState; onChange: (g: GameState) => void
   const [sel, setSel] = useState<string | null>(null);
   const [custom, setCustom] = useState('');
   const [swap, setSwap] = useState('');
+  const [squad, setSquad] = useState(false);
   const d = g.divisions[div];
   const ids = [...d.clubIds].sort((a, b) => power(g, b) - power(g, a));
   const club = sel ? g.clubs[sel] : null;
@@ -71,6 +105,8 @@ function Clubs({ g, onChange }: { g: GameState; onChange: (g: GameState) => void
         <div className="card god-card">
           <h3>{club.name}</h3>
           <p className="hint">{club.city} · Força {power(g, sel)} · Caixa {formatBudget(g.budgets[sel] ?? 0)}</p>
+          <button className="btn small" onClick={() => setSquad(!squad)}>{squad ? 'Esconder elenco' : 'Ver elenco'}</button>
+          {squad && <Squad g={g} id={sel} />}
           <div className="god-money">{MONEY.map(([v, l]) => <button key={v} className="btn small" onClick={() => onChange(giveMoney(g, sel, v))}>{l}</button>)}</div>
           <div className="god-row"><input inputMode="numeric" placeholder="Outro valor em R$ mi" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d.,]/g, ''))} />
             <button className="btn small primary" disabled={!custom} onClick={() => { const v = Number(custom.replace(',', '.')); if (v > 0) { onChange(giveMoney(g, sel, v * 1_000_000)); setCustom(''); } }}>Dar</button></div>
@@ -122,22 +158,55 @@ function Simulate({ g, onChange }: { g: GameState; onChange: (g: GameState) => v
   return (
     <div className="card god-card">
       <p className="hint">Até {MAX_YEARS_PER_BATCH} anos por vez; depois pode simular mais, sem limite. Cada ano leva alguns segundos.</p>
-      <div className="god-row"><input type="number" min={1} max={MAX_YEARS_PER_BATCH} value={years} disabled={!!prog} onChange={(e) => setYears(Math.max(1, Math.min(MAX_YEARS_PER_BATCH, Math.floor(Number(e.target.value) || 1))))} />
-        <button className="btn primary" disabled={!!prog} onClick={run}>Simular {years} {years === 1 ? 'ano' : 'anos'}</button></div>
+      <div className="god-slider">
+        <div className="god-years-n"><b>{years}</b> {years === 1 ? 'ano' : 'anos'}</div>
+        <input type="range" min={1} max={MAX_YEARS_PER_BATCH} step={1} value={years} disabled={!!prog} aria-label="Quantos anos simular" onChange={(e) => setYears(Math.max(1, Math.min(MAX_YEARS_PER_BATCH, Math.floor(Number(e.target.value) || 1))))} />
+        <div className="god-slider-ends"><span>◀ 1</span><span>{MAX_YEARS_PER_BATCH} ▶</span></div>
+      </div>
+      <button className="btn primary" disabled={!!prog} onClick={run}>Simular {years} {years === 1 ? 'ano' : 'anos'}</button>
       {prog && <><div className="god-bar"><i style={{ width: `${(prog.done / prog.total) * 100}%` }} /></div><p className="hint">Ano {prog.done} de {prog.total}…</p><button className="btn small" onClick={() => { stop.current = true; }}>Parar</button></>}
     </div>
   );
 }
 
-function Champions({ g }: { g: GameState }) {
-  const years = championsByYear(g), rank = titleRanking(g);
-  if (!years.length) return <div className="card center"><p className="hint">Simule alguns anos para ver os campeões.</p></div>;
+export function Champions({ g }: { g: GameState }) {
+  const [year, setYear] = useState<number | null>(null);
+  const rank = titleRanking(g);
+  const list = [...g.history].reverse();
+  if (!list.length) return <div className="card center"><p className="hint">Simule alguns anos para ver os campeões.</p></div>;
+  const h = list.find((x) => x.season === year);
+  const nm = (id: string) => g.clubs[id]?.name ?? anyClubName(g, id);
+  if (h) {
+    const cups = championsByYear(g).find((y) => y.season === h.season)?.rows.slice(h.divisions.length) ?? [];
+    return (
+      <>
+        <button className="btn small" onClick={() => setYear(null)}>← Todos os anos</button>
+        <div className="card god-card"><h3>Temporada {h.season}</h3>
+          <ul className="hv-champs">
+            {h.divisions.map((d, i) => <li key={d.id}><span>{g.divisions[i]?.name ?? d.id}</span><b>🏆 {nm(d.championId)}</b></li>)}
+            {cups.map((r) => <li key={r.label}><span>{r.label}</span><b>🏆 {nm(r.clubId)}</b></li>)}
+          </ul>
+          {h.divisions.map((d) => (d.promoted.length || d.relegated.length) ? <p key={d.id} className="hint">{g.divisions.find((x) => x.id === d.id)?.name ?? d.id}: {d.promoted.length ? `⬆️ ${d.promoted.map(nm).join(', ')}` : ''} {d.relegated.length ? `⬇️ ${d.relegated.map(nm).join(', ')}` : ''}</p> : null)}
+        </div>
+        {h.estadualChampions && h.estadualChampions.length > 0 && <details className="card god-card"><summary><b>Campeões estaduais</b></summary>
+          <ul className="hv-champs">{h.estadualChampions.map((c) => <li key={c.uf}><span>{c.name}</span><b>{c.divisions.map((d) => `${d.name}: ${d.championId ? nm(d.championId) : '—'}`).join(' · ')}</b></li>)}</ul></details>}
+        {(h.tables ?? []).map((t, i) => (
+          <details key={t.id} className="card god-card" open={i === 0}><summary><b>Classificação — {g.divisions.find((x) => x.id === t.id)?.name ?? t.id}</b></summary>
+            <div className="god-scroll"><table className="tb god-tb"><thead><tr><th>#</th><th>Clube</th><th>Pts</th><th>J</th><th>SG</th></tr></thead>
+              <tbody>{t.rows.map((r, k) => <tr key={r[0]}><td>{k + 1}</td><td className="l">{nm(r[0])}</td><td><b>{r[1]}</b></td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div></details>
+        ))}
+        {!h.tables && <p className="hint">As tabelas deste ano não foram guardadas (simulação antiga).</p>}
+        {(h.topScorers ?? []).map((t) => <details key={t.divisionId} className="card god-card"><summary><b>Artilheiros — {g.divisions.find((x) => x.id === t.divisionId)?.name ?? t.divisionId}</b></summary>
+          <ol className="god-rank">{t.rows.map((r, k) => <li key={k}><b>{r[0]}</b> · {nm(r[1])} <span>{r[2]} gols</span></li>)}</ol></details>)}
+      </>
+    );
+  }
   return (
     <>
-      <div className="card god-card"><h3>Maiores campeões (1ª divisão)</h3>
-        <ol className="god-rank">{rank.map((r) => <li key={r.clubId}><b>{g.clubs[r.clubId]?.name ?? r.clubId}</b> <span>{r.titles}×🏆</span></li>)}</ol></div>
-      {years.map((y) => <details key={y.season} className="card god-card"><summary><b>{y.season}</b> — {g.clubs[y.rows[0]?.clubId]?.name}</summary>
-        <ul className="hv-champs">{y.rows.map((r) => <li key={r.label}><span>{r.label}</span><b>🏆 {g.clubs[r.clubId]?.name ?? r.clubId}</b></li>)}</ul></details>)}
+      <p className="hint">Toque num ano para ver campeões, classificações, estaduais e artilheiros.</p>
+      <div className="god-years">{list.map((y) => <button key={y.season} className="btn" onClick={() => setYear(y.season)}>{y.season}</button>)}</div>
+      <details className="card god-card"><summary><b>Ver maiores campeões (1ª divisão)</b></summary>
+        <ol className="god-rank">{rank.map((r) => <li key={r.clubId}><b>{nm(r.clubId)}</b> <span>{r.titles}×🏆</span></li>)}</ol></details>
     </>
   );
 }

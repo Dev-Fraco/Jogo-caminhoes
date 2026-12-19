@@ -20,6 +20,6 @@ describe('GodScreen', () => {
     const html = renderToStaticMarkup(createElement(GodScreen, { onBack: () => {} }));
     expect(html).toContain('Trazer clube');
     expect(html).toContain('Simular anos');
-    expect(html).toContain('god-list');
+    expect(html).toContain('god-tb');
   });
 });

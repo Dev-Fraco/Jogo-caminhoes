@@ -101,3 +101,12 @@ h3::before { content: ''; position: absolute; left: 0; top: 10%; height: 80%; wi
 .god-list button.on{border-color:#00f5a0}.god-list small{margin-left:auto;opacity:.7}
 .god-bar{height:10px;background:#10173f;border-radius:5px;overflow:hidden}.god-bar i{display:block;height:100%;background:#00f5a0}
 .god-rank{margin:0;padding-left:20px}
+.god-top{gap:6px}.god-top select{flex:1;min-width:0;padding:8px;background:#10173f;color:inherit;border:1px solid #2a3470;border-radius:6px}
+.god-scroll{overflow-x:auto}.god-tb td.l,.god-tb th:nth-child(2){text-align:left}.god-tb tr.up td:first-child{border-left:3px solid #00f5a0}.god-tb tr.down td:first-child{border-left:3px solid #ff3d9a}
+.god-search{width:100%;padding:10px;border-radius:6px;background:#10173f;color:inherit;border:1px solid #2a3470;margin:6px 0}
+.god-pl{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#10173f;border:1px solid #2a3470}.god-pl b{min-width:28px;color:#00f5a0}.god-pl small{margin-left:auto;opacity:.7;text-align:right}
+.god-years{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:8px}
+.god-slider{display:flex;flex-direction:column;gap:6px;padding:8px 2px}
+.god-years-n{text-align:center;font-size:14px}.god-years-n b{font-size:34px;color:#00f5a0;font-style:italic}
+.god-slider input[type=range]{width:100%;height:34px;accent-color:#00f5a0;touch-action:pan-x}
+.god-slider-ends{display:flex;justify-content:space-between;font-size:12px;opacity:.7}

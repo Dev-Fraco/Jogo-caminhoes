@@ -100,10 +100,9 @@ export function titleRanking(g: GameState): { clubId: string; titles: number }[]
   return Object.entries(n).map(([clubId, titles]) => ({ clubId, titles })).sort((x, y) => y.titles - x.titles).slice(0, 10);
 }
 
-/** Mantém o save leve em simulações longas: tabelas e artilheiros só das últimas temporadas. */
+/** Mantém o save leve em simulações longas: guarda todas as classificações, campeões e artilheiros de cada ano; descarta só o que não aparece no histórico. */
 function slim(g: GameState): GameState {
-  const keep = g.season - 3;
-  return { ...g, news: g.news.slice(0, 40), history: g.history.map((h) => (h.season >= keep ? h : { ...h, tables: undefined, topScorers: undefined, promotion: undefined, estadualChampions: h.estadualChampions?.slice(0, 0) })) };
+  return { ...g, news: g.news.slice(0, 40), history: g.history.map((h) => (h.promotion ? { ...h, promotion: undefined } : h)) };
 }
 
 export interface SimProgress { done: number; total: number }
