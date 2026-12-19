@@ -12,6 +12,7 @@ export const MENU_OPTIONS = [
   { id: 'carregar-jogo', label: 'Carregar Jogo', hint: 'Abrir um jogo salvo' },
   { id: 'opcoes', label: 'Opções', hint: 'Idioma, áudio e backups' },
   { id: 'mods', label: 'Mods da Comunidade', hint: 'Ligas, elencos, escudos e mais' },
+  { id: 'modo-deus', label: 'Modo Deus', hint: 'Sem clube: mexa em todos' },
   { id: 'salao-campeoes', label: 'Salão de Campeões', hint: 'Todos os campeões do jogo' },
   { id: 'creditos', label: 'Créditos', hint: 'Equipe e desenvolvimento' },
   { id: 'sair', label: 'Sair', hint: 'Fechar o jogo' },

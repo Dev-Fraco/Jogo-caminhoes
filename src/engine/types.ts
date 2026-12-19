@@ -563,6 +563,8 @@ export interface GameState {
   inflation?: { index: number; rate: number; history: { season: number; rate: number }[] };
   /** Mundo só para assistir (Simular Anos): ninguém é o treinador. */
   observer?: boolean;
+  /** Modo Deus: sem clube, com acesso a todos (dar dinheiro, trocar de divisão/país, simular décadas). */
+  god?: boolean;
   /** Pagar boletos sozinho com o saldo (usado ao pular temporadas). */
   autoPay?: boolean;
   /** Títulos conquistados pelo treinador. */

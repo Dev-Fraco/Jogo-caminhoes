@@ -89,3 +89,15 @@ h3::before { content: ''; position: absolute; left: 0; top: 10%; height: 80%; wi
 .hub-badge { animation: none !important; }
 .app-bg .menu-bg *, .app-bg .menu-bg { animation: none !important; }
 .app-bg img, .app-bg video { mix-blend-mode: normal !important; }
+
+/* Modo Deus */
+.god-card{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.god-top{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:6px}
+.god-lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.85}
+.god-lbl select,.god-row input{width:100%;padding:10px;border-radius:6px;background:#10173f;color:inherit;border:1px solid #2a3470}
+.god-row{display:flex;gap:8px}.god-money{display:flex;flex-wrap:wrap;gap:6px}
+.god-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto}
+.god-list button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;background:#10173f;border:1px solid #2a3470;color:inherit;text-align:left}
+.god-list button.on{border-color:#00f5a0}.god-list small{margin-left:auto;opacity:.7}
+.god-bar{height:10px;background:#10173f;border-radius:5px;overflow:hidden}.god-bar i{display:block;height:100%;background:#00f5a0}
+.god-rank{margin:0;padding-left:20px}

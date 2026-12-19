@@ -58,6 +58,7 @@ import { MatchSim } from './MatchSim';
 import { healUserLineup } from '../engine/injuries';
 import type { Tactic } from '../engine/match';
 import { recordHall } from '../engine/hall';
+import { GodScreen } from './GodScreen';
 import { Credits, ExitScreen, HallScreen, LoadGame, Mods } from './MenuScreens';
 import { Squad } from './Squad';
 import { Unemployed } from './Unemployed';
@@ -175,6 +176,7 @@ export function App() {
   if (screen === 'carregar-jogo') return <LoadGame onBack={toMenu} onLoaded={() => { setGame(loadGame()); autosave.checkNotice(); setLast([]); setTab('home'); setScreen('game'); }} />;
   if (screen === 'mods') return modsAllowed() ? <Mods onBack={toMenu} /> : <MenuFrame title="Mods da Comunidade" onBack={toMenu}><PremiumPreview feature="mods" /></MenuFrame>;
   if (screen === 'creditos') return <Credits onBack={toMenu} />;
+  if (screen === 'modo-deus') return <>{bg}<GodScreen onBack={toMenu} /></>;
   if (screen === 'hall') return <HallScreen onBack={toMenu} />;
   if (screen === 'sair') return <ExitScreen onBack={toMenu} />;
 
