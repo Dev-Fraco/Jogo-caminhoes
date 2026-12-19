@@ -1,10 +1,11 @@
 import { startNextSeason } from '../src/premium/season';
 import { startNextSeason } from '../src/premium/season';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { inflate } from '../src/engine/economy';
 import { CLUBS_DATA } from '../src/data/clubs';
 import { isSeasonOver, playRound, seasonIncome } from '../src/engine/game';
 import { isValidSave, loadGame, migrateSave } from '../src/engine/save';
-import { BUY_BLOCK_TEXT, buyPlayer, checkBuy, divisionIndexOf, marketEntries, MAX_SQUAD, MIN_BY_POS, MIN_SQUAD, playerValue } from '../src/engine/transfers';
+import { BUY_BLOCK_TEXT, buyPlayer, checkBuy, divisionIndexOf, contractFactor, marketEntries, MAX_SQUAD, MIN_BY_POS, MIN_SQUAD, playerValue } from '../src/engine/transfers';
 import type { GameState, Player } from '../src/engine/types';
 import { makeCareer } from './helpers';
 
@@ -23,7 +24,7 @@ describe('valor de mercado', () => {
     expect(playerValue(p(60, 26))).toBeGreaterThan(550_000); expect(playerValue(p(60, 26))).toBeLessThan(700_000);
     expect(playerValue(p(70, 26))).toBeGreaterThan(2_000_000); expect(playerValue(p(70, 26))).toBeLessThan(3_000_000);
     expect(playerValue(p(80, 26))).toBeGreaterThan(9_000_000); expect(playerValue(p(80, 26))).toBeLessThan(13_000_000);
-    expect(playerValue(p(90, 26))).toBeGreaterThan(40_000_000); expect(playerValue(p(90, 26))).toBeLessThan(55_000_000);
+    expect(playerValue(p(90, 26))).toBeGreaterThan(40_000_000); expect(playerValue(p(90, 26))).toBeLessThan(70_000_000); // craque 85+ custa em curva mais cara
     expect(playerValue(p(25, 38), 3)).toBe(10_000); // piso
   });
   it('o mesmo jogador vale mais na Série A do que nas divisões de baixo', () => {
@@ -48,7 +49,7 @@ describe('mercado', () => {
     const m = marketEntries(g);
     expect(m).toHaveLength(155 * 24);
     expect(m.some((e) => e.clubId === 'palmeiras')).toBe(false);
-    expect(m.every((e) => e.price === playerValue(e.player, divisionIndexOf(g, e.clubId)))).toBe(true);
+    expect(m.every((e) => e.price === (Math.round(inflate(g, playerValue(e.player, divisionIndexOf(g, e.clubId))) * contractFactor(g, e.player) / 10_000) * 10_000 || 10_000))).toBe(true);
   });
 });
 
@@ -136,7 +137,7 @@ describe('receita de fim de temporada', () => {
     const next = startNextSeason(end);
     expect(next.budgets.flamengo).toBeGreaterThan(end.budgets.flamengo);
     const sum = (b: Record<string, number>) => Object.values(b).reduce((a, v) => a + v, 0);
-    expect(sum(next.budgets)).toBeGreaterThan(sum(end.budgets));
+    expect(sum(next.budgets)).toBeGreaterThan(sum(end.budgets) * 0.97); // (os clubes da IA investem mais com o presidente: o total fica estável)
   });
 });
 

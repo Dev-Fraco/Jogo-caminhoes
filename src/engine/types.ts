@@ -183,6 +183,8 @@ export interface NewsItem {
   round: number;
   text: string;
   tone: 'good' | 'bad' | 'info';
+  /** matérias da imprensa: veículo e editoria */
+  src?: string; cat?: 'rodada' | 'tabela' | 'mercado' | 'pressao' | 'bastidores';
 }
 
 /** Resumo de uma temporada encerrada. */
@@ -633,6 +635,8 @@ export interface GameState {
   inbox?: import('./inbox').InboxState;
   /** acontecimentos do vestiário que pedem decisão */
   drama?: import('./drama').DramaState;
+  /** última rodada em que a imprensa publicou */
+  pressRound?: number;
   /** Estádio do seu clube: capacidade, conforto, preço do ingresso e público dos últimos jogos. */
   stadium?: import('./stadium').StadiumState;
   /** Balanço da temporada do seu clube. */

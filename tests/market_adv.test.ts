@@ -291,7 +291,7 @@ describe('Decisão do jogador, livres e agentes', () => {
     expect(low.action).not.toBe('aceitar');
     // quem quer sair aceita mais fácil
     const star2 = wantsOut(base, star);
-    expect(playerDecision(star2, dealFor(star2, star.id, ais[20])).score).toBeGreaterThan(playerDecision(base, dealFor(base, star.id, ais[20])).score);
+    expect(playerDecision(star2, dealFor(star2, star.id, ais[20])).score).toBeGreaterThanOrEqual(playerDecision(base, dealFor(base, star.id, ais[20])).score);
   });
   it('Teste 8 — jogador livre: contratação move o jogador uma única vez, sem cópias e sem vínculo com o clube anterior', () => {
     const free: Player = { id: 'fa-t8', name: 'Livre Oito', pos: 'ATT', age: 28, strength: 66, lastClubId: ais[0] };

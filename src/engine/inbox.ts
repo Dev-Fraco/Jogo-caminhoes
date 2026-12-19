@@ -9,6 +9,7 @@ import { teamRatings } from './squad';
 import { socialOf, totalFollowers } from './social';
 import type { GameState } from './types';
 import { dramaTick } from './drama';
+import { pressTick } from './press';
 
 /* =====================================================================
    Mensagens e metas do celular: coisas que só se resolvem pelo celular.
@@ -324,7 +325,7 @@ function bills(g: GameState, inbox: InboxState): GameState {
 
 /** Depois de cada rodada: expira o que passou, sorteia mensagens novas, renova metas e gera a fatura. */
 export function inboxTick(g: GameState, rng: Rng = makeRng(g.seed * 37 + g.season * 17 + g.round * 3)): GameState {
-  return dramaTick(phoneTick(g, rng));
+  return pressTick(dramaTick(phoneTick(g, rng)));
 }
 function phoneTick(g: GameState, rng: Rng): GameState {
   if (g.unemployed || g.phone?.noPhone) return g; // sem celular não chegam mensagens nem metas
