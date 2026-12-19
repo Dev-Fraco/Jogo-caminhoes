@@ -42,6 +42,8 @@ export interface Goal {
   reward: number; claimed: boolean; expired: boolean;
 }
 export interface InboxState { msgs: InboxMsg[]; goals: Goal[]; seq: number; answered: number; lastBill: number; /** quantas vezes cada meta já foi cumprida (cada repetição fica mais difícil) */ claims?: Record<string, number> }
+/** Metas mais exigentes e bônus bem menores: o dinheiro das metas é um extra, não a renda do treinador. */
+export const REWARD_SCALE = 0.25, GOAL_HARDNESS = 1.4, WINDOW_SCALE = 0.8;
 /** Sempre existem 30 metas abertas, todas diferentes. */
 export const GOALS_OPEN = 30;
 
@@ -158,7 +160,7 @@ function newMessage(g: GameState, inbox: InboxState, rng: Rng): { inbox: InboxSt
   const r = rep(g);
   switch (kind) {
     case 'sponsor': {
-      const amount = Math.round(inflate(g, 120_000 + rng() * 280_000) * (0.7 + 0.25 * r) / 1_000) * 1_000;
+      const amount = Math.round(inflate(g, 40_000 + rng() * 100_000) * (0.7 + 0.25 * r) / 1_000) * 1_000;
       const brand = BRANDS[Math.floor(rng() * BRANDS.length)];
       return mk(g, inbox, { kind, from: AGENTS[Math.floor(rng() * AGENTS.length)], title: `Patrocínio pessoal: ${brand}`, body: `A ${brand} quer o seu rosto em uma campanha e oferece ${brl(amount)} (cachê único, na sua conta). Dá para tentar pedir mais, mas eles podem desistir.`, amount, lifetime: 3, options: [{ id: 'accept', label: 'Aceitar', hint: 'Receber o valor agora' }, { id: 'push', label: 'Pedir 40% a mais', hint: 'Pode render mais ou perder o negócio' }, { id: 'decline', label: 'Recusar', hint: 'Sem efeito' }] });
     }
@@ -300,11 +302,11 @@ function newGoal(g: GameState, inbox: InboxState, rng: Rng): Goal | null {
   if (pool.length === 0) return null;
   const kind = pool[Math.floor(rng() * pool.length)];
   const spec = GOAL_SPECS[kind];
-  const k = 1 + 0.2 * Math.min(5, inbox.claims?.[kind] ?? 0); // cada vez que você cumpre uma meta, a próxima versão dela fica mais difícil
+  const k = GOAL_HARDNESS + 0.25 * Math.min(5, inbox.claims?.[kind] ?? 0); // cada vez que você cumpre uma meta, a próxima versão dela fica mais difícil
   const startAbs = absRound(g);
   const m = spec.make(g, inbox, k);
-  const reward = Math.round((inflate(g, spec.reward) * (0.7 + 0.2 * rep(g))) / 1_000) * 1_000;
-  return { id: `G${inbox.seq}-${kind}`, kind, text: m.text, target: m.target, base: m.base, startAbs, expires: startAbs + spec.window, reward, claimed: false, expired: false };
+  const reward = Math.max(1_000, Math.round((inflate(g, spec.reward) * REWARD_SCALE * (0.7 + 0.2 * rep(g))) / 1_000) * 1_000);
+  return { id: `G${inbox.seq}-${kind}`, kind, text: m.text, target: m.target, base: m.base, startAbs, expires: startAbs + Math.max(3, Math.round(spec.window * WINDOW_SCALE)), reward, claimed: false, expired: false };
 }
 
 export function claimGoal(g: GameState, goalId: string): GameState {
