@@ -53,7 +53,7 @@ describe('virada de temporada no grátis', () => {
   it('Grátis: depois da 1ª temporada ficam só as divisões do clube; as outras competições somem, o save é mantido e o jogo continua por várias temporadas', async () => {
     setFreePreview(true);
     const pack = await loadSeasonPack();
-    let g = finish(career());
+    let g = finish(career('csa', 14));
     expect(g.cup).toBeTruthy(); expect(g.lib?.championId).toBeTruthy(); expect(g.regionais).toBeTruthy();   // a 1ª temporada foi completa
     const history = g.history.length, titles = (g.titles ?? []).length;
     g = pack.startNextSeason(g);
