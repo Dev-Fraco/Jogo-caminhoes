@@ -631,6 +631,8 @@ export interface GameState {
   played?: PlayedMatch[];
   /** Mensagens (patrocínios, coletivas, diretoria, torcida) e metas do celular. */
   inbox?: import('./inbox').InboxState;
+  /** acontecimentos do vestiário que pedem decisão */
+  drama?: import('./drama').DramaState;
   /** Estádio do seu clube: capacidade, conforto, preço do ingresso e público dos últimos jogos. */
   stadium?: import('./stadium').StadiumState;
   /** Balanço da temporada do seu clube. */

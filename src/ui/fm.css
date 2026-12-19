@@ -789,3 +789,17 @@ button.home-tile { width: 100%; font: inherit; color: inherit; text-align: cente
 .sf-years b { color: var(--gold); }
 @keyframes sf-slide { to { transform: translateX(6px); opacity: .9; } }
 .sf-trans { z-index: 80; background: rgba(0,0,0,.85); }
+
+/* Vestiário: acontecimentos com decisão */
+.drama { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; background: rgba(0, 0, 0, .66); padding: 16px; animation: drama-in .25s ease-out; }
+.drama-card { max-width: 380px; width: 100%; max-height: 92vh; overflow: auto; background: #201f1c; border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 10px; text-align: center; animation: drama-pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.drama-card h2 { margin: 0; font: 700 18px var(--font-head); }
+.drama-card p { margin: 0; line-height: 1.45; opacity: .9; }
+.drama-ico { font-size: 44px; line-height: 1; }
+.drama-opts { display: grid; gap: 8px; margin-top: 4px; }
+.drama-opt { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); color: inherit; font: inherit; cursor: pointer; }
+.drama-opt:active { transform: scale(.98); }
+.drama-opt span { font-size: 12px; opacity: .7; }
+.drama-res { font-size: 15px; }
+@keyframes drama-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes drama-pop { from { transform: scale(.88) translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }

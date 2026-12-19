@@ -36,6 +36,7 @@ import { YouthScreen } from './YouthScreen';
 import { DEFAULT_PHONE, ownsPhone } from '../engine/phone';
 import { Phone } from './Phone';
 import { unreadCount } from '../engine/phone';
+import { DramaModal } from './Drama';
 import { absRound, pendingCount, urgentMessages } from '../engine/inbox';
 import { Lineup } from './Lineup';
 import { LiveMatch } from './LiveMatch';
@@ -306,6 +307,7 @@ export function App() {
             </div>
           </div>
         )}
+        {!live && !phoneOpen && !phoneGate && !trans && !simEst && !askEst && <DramaModal game={game} onChange={setGame} />}
         {phoneOpen && <Phone game={game} onChange={setGame} onClose={() => setPhoneOpen(false)} />}
       </div>
     </>
