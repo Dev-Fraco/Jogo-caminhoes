@@ -1,3 +1,4 @@
+import { starAccepts } from './starpower';
 import { CLUBS_DATA, type ClubData } from '../data/clubs';
 import { estadualClub } from '../data/estaduais_clubs';
 import { COUNTRY_ORDER, WORLD_DATA } from '../data/world';
@@ -13,7 +14,7 @@ import { transferBlock } from './windows';
 import { FREE_AGENT_MAX, mayBeFree } from './freeagents';
 import { logContract } from './contractwatch';
 import { autoLineup, randomName } from './squad';
-import { divisionIndexOf, MAX_SQUAD, MIN_BY_POS, MIN_SQUAD, playerValue } from './transfers';
+import { contractFactor, divisionIndexOf, MAX_SQUAD, MIN_BY_POS, MIN_SQUAD, playerValue } from './transfers';
 import type { ClubInfo, GameState, NewsItem, Player, Position, TeamState } from './types';
 
 /* ---------- diretório de clubes (da sua liga e do mundo) ---------- */
@@ -112,7 +113,7 @@ export function quote(g: GameState, clubId: string, playerId: string): Quote | n
   const ranked = [...squad].sort((a, b) => b.strength - a.strength);
   const idx = ranked.findIndex((p) => p.id === playerId);
   const role = idx === 0 ? 'best' : idx < 11 ? 'starter' : 'reserve';
-  const price = Math.round(inflate(g, playerValue(player, club.divIndex)) * (international ? 1.1 : 1) / 10_000) * 10_000;
+  const price = Math.round(inflate(g, playerValue(player, club.divIndex)) * contractFactor(g, player) * (international ? 1.1 : 1) / 10_000) * 10_000;
   const askFee = Math.round(price * (role === 'best' ? 1.25 : role === 'starter' ? 1.05 : 1) / 10_000) * 10_000;
   const minFee = Math.round(price * (role === 'best' ? 1.1 : role === 'starter' ? 0.97 : 0.88) / 10_000) * 10_000;
   const myScore = leagueScore(mine.countryId, divisionIndexOf(g, g.userClubId));
@@ -120,7 +121,8 @@ export function quote(g: GameState, clubId: string, playerId: string): Quote | n
   const gap = Math.max(0, theirScore - myScore);
   const wageDemand = Math.round(baseWage(g, g.userClubId, player) * (1.1 + 0.9 * gap) / 1_000) * 1_000;
   const [yearsMin, yearsMax] = yearsFor(player.age);
-  const refuses = player.strength >= 85 && gap > 0.35 ? 'Ele só aceitaria jogar numa liga mais forte.' : player.strength >= 88 && g.clubs[g.userClubId].reputation <= 2 ? 'Um craque desse nível não aceita um clube tão pequeno.' : undefined;
+  const star = starAccepts(g, player, g.userClubId, 1);
+  const refuses = !star.ok ? `Estrela na melhor fase: ${star.why}.` : player.strength >= 85 && gap > 0.35 ? 'Ele só aceitaria jogar numa liga mais forte.' : player.strength >= 88 && g.clubs[g.userClubId].reputation <= 2 ? 'Um craque desse nível não aceita um clube tão pequeno.' : undefined;
   return { club, player, price, askFee, minFee, wageDemand, yearsMin, yearsMax, role, refuses };
 }
 

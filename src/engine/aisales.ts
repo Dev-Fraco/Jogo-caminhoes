@@ -1,3 +1,4 @@
+import { contractFactor } from './transfers';
 import { avgXI, clubProfile, type ClubProfile, type ProfileCtx, profileCtx } from './aiprofile';
 import { RETIRING_AGE } from './aineeds';
 import { inflate } from './economy';
@@ -128,7 +129,7 @@ export function stance(g: GameState, clubId: string, p: Player, buyerId?: string
 
 /** Valor de mercado do jogador no clube que o vende (R$). */
 export const marketValue = (g: GameState, clubId: string, p: Player) => {
-  const base = inflate(g, playerValue(p, divisionIndexOf(g, clubId)));
+  const base = inflate(g, playerValue(p, divisionIndexOf(g, clubId))) * contractFactor(g, p);
   // jovem com potencial vale mais do que o overall de hoje (até +50% para os maiores potenciais)
   const prem = p.age <= 23 ? 1 + Math.min(0.5, Math.max(0, potentialOf(p) - p.strength) / 70) : 1;
   return Math.round(base * prem / 10_000) * 10_000 || base;

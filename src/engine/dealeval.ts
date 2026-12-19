@@ -7,6 +7,7 @@ import { clamp, hashString } from './rng';
 import { divisionIndexOf } from './transfers';
 import type { Deal, DealTerms, GameState, Player } from './types';
 import { WAGE_LIMIT } from './aicontracts';
+import { starAccepts } from './starpower';
 
 /* =====================================================================
    Avaliação das negociações: como o clube vendedor responde (aceita, contrapropõe, recusa), como o comprador reage à contraproposta
@@ -170,6 +171,11 @@ export function playerDecision(g: GameState, d: Deal, ctx: ProfileCtx = profileC
   if (!l) return { action: 'recusar', note: 'jogador indisponível', score: -9 };
   const p = l.player;
   const from = l.clubId, to = d.buyerId;
+  { // estrela na melhor fase só aceita clube à altura (dinheiro não resolve sozinho)
+    const wr = (d.terms.wage ?? 0) / Math.max(1, p.contract?.wage ?? 1);
+    const v = starAccepts(g, p, to, wr);
+    if (!v.ok) return { action: 'recusar', score: -9, note: `${p.name} recusou: ${v.why}.` };
+  }
   const curWage = p.contract?.wage ?? (from ? baseWage(g, from, p) : baseWage(g, to, p) * 0.8);
   const offered = d.kind === 'emprestimo' ? curWage : d.terms.wage ?? newContract(g, to, p, 1).wage; // no empréstimo o contrato dele continua o mesmo
   const fair = baseWage(g, to, { ...p, contract: undefined });

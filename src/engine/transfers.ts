@@ -17,11 +17,18 @@ export const DIVISION_VALUE = [1, 0.5, 0.25, 0.1, 0.05];
  * Série A, 25–28 anos: overall 60 ≈ R$ 0,6 mi, 70 ≈ 2,6 mi, 80 ≈ 11 mi, 90 ≈ 47 mi. Série D: um décimo disso.
  */
 export function playerValue(p: Player, divisionIndex = 0): number {
-  const base = 150_000 * 1.155 ** (p.strength - 50);
+  const base = 150_000 * 1.155 ** (p.strength - 50) * (p.strength > 84 ? 1.05 ** (p.strength - 84) : 1); // craque de verdade custa muito mais que a curva simples
   const age = p.age <= 21 ? 1.5 : p.age <= 24 ? 1.25 : p.age <= 28 ? 1 : p.age <= 31 ? 0.7 : p.age <= 34 ? 0.4 : 0.25;
   const v = base * age * DIVISION_VALUE[Math.min(Math.max(divisionIndex, 0), DIVISION_VALUE.length - 1)];
   const step = v >= 10_000_000 ? 500_000 : v >= 1_000_000 ? 100_000 : v >= 200_000 ? 50_000 : 10_000;
   return Math.max(10_000, Math.round(v / step) * step);
+}
+
+/** Quanto o contrato que falta reduz o preço: quem está no último ano vale bem menos (pode sair de graça); contrato longo mantém o preço. */
+export function contractFactor(g: Pick<GameState, 'season'>, p: Player): number {
+  const until = p.contract?.until; if (until === undefined) return 1;
+  const left = until - g.season;
+  return left <= 0 ? 0.55 : left === 1 ? 0.78 : left === 2 ? 0.93 : 1;
 }
 
 /** Índice (0 = Série A) da divisão em que o clube joga. */
@@ -35,7 +42,7 @@ export function marketEntries(g: GameState): MarketEntry[] {
   for (const [clubId, team] of Object.entries(g.teams)) {
     if (clubId === g.userClubId) continue;
     const di = divisionIndexOf(g, clubId);
-    for (const player of team.players) out.push({ player, clubId, price: inflate(g, playerValue(player, di)) });
+    for (const player of team.players) out.push({ player, clubId, price: Math.round(inflate(g, playerValue(player, di)) * contractFactor(g, player) / 10_000) * 10_000 || 10_000 });
   }
   return out;
 }
