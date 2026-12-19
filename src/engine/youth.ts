@@ -60,7 +60,7 @@ export const YOUTH_SCHEMA = 5;
 
 export const MAX_LEVEL = MAX_ACADEMY_LEVEL;
 /** Limite de jovens na base (as quatro categorias juntas). Quem aguarda decisão aos 21 anos nunca é cortado. */
-export const MAX_PROSPECTS = 800; // 200 por categoria; o alojamento acrescenta vagas (youthCapacity)
+export const MAX_PROSPECTS = 200; // ~30 por categoria (a Sub-21 cabe mais); o alojamento acrescenta vagas (youthCapacity)
 const HISTORY_MAX = 24;
 const note = (p: Prospect, season: number, text: string): Prospect => ({ ...p, history: [...(p.history ?? []), { season, text }].slice(-HISTORY_MAX) });
 const POS_BAG: Position[] = ['GK', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT'];
@@ -85,12 +85,12 @@ export function capByCategory(list: Prospect[], y: Pick<YouthState, 'fac'>): Pro
 }
 
 /** Atletas com que cada categoria de base começa: assim as competições já podem começar (mínimo de 11 para inscrever). */
-export const SEED_PER_CATEGORY = 200;
+export const SEED_PER_CATEGORY = 28;
 /** Faixas de idade "da casa" de cada categoria (sem sobreposição): Sub-13, Sub-15, Sub-17 e Sub-21 (18 a 21 anos). */
 const SEED_BANDS: readonly [number, number][] = [[12, 13], [14, 15], [16, 17], [18, 20]];
 const SEED_POS: Position[] = ['GK', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'ATT']; // ~8% goleiros, 33% defensores, 33% meias, 25% atacantes
 
-/** Completa a base até 200 atletas em cada categoria (os que já existem ficam como estão; só entram os que faltam). Feito uma vez por carreira. */
+/** Completa a base até ~28 atletas em cada categoria (os que já existem ficam como estão; só entram os que faltam). Feito uma vez por carreira. */
 export function seedCategories(g: GameState, y: YouthState): YouthState {
   if (y.seeded) return y;
   const rng = makeRng(g.seed * 131 + g.season * 11 + 17);
@@ -137,7 +137,7 @@ function intake(g: GameState, y: YouthState, rng: Rng): YouthState {
     last.player = { ...last.player, contract: newContract(g, last, 3) }; // contrato de formação de 3 anos
   }
   const pending = y.prospects.filter((p) => needsDecision(p.player.age)); // quem aguarda decisão do clube nunca é cortado
-  const rest = capByCategory([...y.prospects.filter((p) => !needsDecision(p.player.age)), ...fresh], y); // 200 por categoria: ficam os de maior potencial
+  const rest = capByCategory([...y.prospects.filter((p) => !needsDecision(p.player.age)), ...fresh], y); // ~30 por categoria: ficam os de maior potencial
   return { ...y, prospects: [...pending, ...rest], seq, lastIntake: g.season, schema: YOUTH_SCHEMA };
 }
 

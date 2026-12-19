@@ -26,7 +26,7 @@ const star = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 export function YouthScreen({ game, onChange }: { game: GameState; onChange: (g: GameState) => void }) {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [cat, setCatRaw] = useState<CategoryId>('sub13');
-  const [shown, setShown] = useState(50); // 200 jovens por categoria: a lista mostra 50 por vez
+  const [shown, setShown] = useState(50); // a lista mostra 50 por vez
   const setCat = (c: CategoryId) => { setCatRaw(c); setShown(50); };
   const [open, setOpen] = useState<string | null>(null);
   type SortKey = 'ovr' | 'pot' | 'stars' | 'age' | 'pos';
@@ -51,6 +51,10 @@ export function YouthScreen({ game, onChange }: { game: GameState; onChange: (g:
   const passes = (p: Prospect) => (posF === 'ALL' || p.player.pos === posF) && stars(p.potential) >= minStars && (!onlyPro || canPromoteAge(p.player.age)) && (!q.trim() || p.player.name.toLowerCase().includes(q.trim().toLowerCase()));
   const sortList = (l: Prospect[]) => l.filter(passes).sort(SORTERS[sortBy]);
   const list = sortList(byCat[cat]);
+  // promoção rápida: os melhores de 16+ que já têm nível para brigar por vaga no profissional (overall perto do 15º do elenco)
+  const pros = [...game.teams[game.userClubId].players].map((x) => x.strength).sort((a, b) => b - a);
+  const bar = (pros[Math.min(14, pros.length - 1)] ?? 0) - 4;
+  const ready = y.prospects.filter((p) => canPromoteAge(p.player.age) && !p.loanedTo && !p.loanFrom && p.player.strength >= bar).sort(SORTERS.ovr).slice(0, 4);
   const decide = [...awaitingDecision(y.prospects)].sort(SORTERS[sortBy]); // quem aguarda decisão nunca fica escondido pelos filtros
 
   const promote = (id: string) => {
@@ -91,6 +95,12 @@ export function YouthScreen({ game, onChange }: { game: GameState; onChange: (g:
           <label className="yt-chk"><input type="checkbox" checked={onlyPro} onChange={(e) => { setOnlyPro(e.target.checked); setShown(50); }} /> Só quem já pode subir ({MIN_PRO_AGE}+ anos)</label>
           <input type="search" className="yt-search" placeholder="Buscar pelo nome" value={q} onChange={(e) => { setQ(e.target.value); setShown(50); }} />
         </div>
+        {ready.length > 0 && (
+          <div className="yt-ready" role="group" aria-label="Prontos para subir">
+            <h4>⭐ Prontos para subir ao profissional</h4>
+            {ready.map((p) => <div key={p.player.id} className="yt-ready-row"><span>{POS_ICON[p.player.pos]} <b>{p.player.name}</b> · {p.player.age} anos · {p.player.strength}/{p.potential} {star(stars(p.potential))}</span><button className="primary" onClick={() => promote(p.player.id)}>Subir</button></div>)}
+          </div>
+        )}
         <p className="hint yt-rule">{categoryDef(cat).label}: jogadores de {categoryDef(cat).minAge} a {categoryDef(cat).maxAge} anos · {byCat[cat].length} na categoria{cat === 'sub21' ? ' (inclui os de 16 e 17 anos, que também são Sub-17)' : cat === 'sub17' ? ' (os de 16 e 17 anos também podem jogar o Sub-21)' : ''}.</p>
         {(() => { const c = y.coaches?.[cat]; return <p className="hint yt-rule">🧑‍🏫 Treinador do {categoryDef(cat).label}: {c ? <><b>{c.name}</b> <span className="stars">{starsOf(c.rating)}★</span></> : <b>vaga aberta</b>} — quem decide o treino é ele; veja a aba Treinadores.</p>; })()}
         {list.length === 0 && byCat[cat].length > 0 && <p className="hint">Nenhum jovem com esses filtros. Mude os filtros acima.</p>}
