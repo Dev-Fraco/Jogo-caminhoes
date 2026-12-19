@@ -1,0 +1,85 @@
+/* =====================================================================
+   VIDA REAL FC — visual "Esporte moderno" (estilo FIFA / EA FC): azul-marinho profundo, verde-néon e violeta,
+   faixas diagonais, painéis angulares, títulos grandes em itálico e blocos em grade. Carregado por último.
+   ===================================================================== */
+:root {
+  --bg: #060a1c; --card: rgba(16, 24, 58, .86); --card-solid: #131c44;
+  --ink: #f4f7ff; --muted: #9fb0e8;
+  --gold: #00f5a0; --gold-hi: #7dffd0; --gold-ink: #04140e; --accent: #00f5a0;
+  --line: rgba(0, 245, 160, .22);
+  --good: #00f5a0; --bad: #ff4d6d;
+  --tv-yellow: #00f5a0; --tv-yellow-2: #00c8ff; --tv-graphite: #070c24; --tv-panel: #101a45; --tv-line: rgba(124, 92, 255, .45);
+  --fc-violet: #7c5cff; --fc-cyan: #00c8ff; --fc-pink: #ff3d9a;
+  --font-head: 'Arial Narrow', 'Roboto Condensed', 'Oswald', 'Inter', system-ui, sans-serif;
+}
+body { background: #060a1c; }
+.app-bg { background: radial-gradient(120% 70% at 85% -10%, rgba(124, 92, 255, .45), transparent 60%), radial-gradient(90% 60% at -10% 20%, rgba(0, 200, 255, .22), transparent 60%), linear-gradient(180deg, #0a1030, #050818 70%); }
+.app-bg::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 46px, rgba(255, 255, 255, .025) 46px 48px); animation: fc-sweep 40s linear infinite; }
+.app-bg img, .app-bg video { opacity: .22; mix-blend-mode: screen; }
+@keyframes fc-sweep { to { background-position: 480px 0 } }
+
+/* texto escuro sobre o verde-néon */
+:root:not(.x) .primary, :root:not(.x) .btn.main, :root:not(.x) .nw-btn.go, :root:not(.x) .hm-btn.primary { color: #04140e; }
+.chips button.on, .seg button.on, .tf-pos button.on, .ps-act.on, .tb tbody tr.mine td { color: #04140e; }
+
+/* cabeçalho */
+.app > header.tv-bar { background: linear-gradient(100deg, #0d1650 0%, #1a1166 55%, #2a1280 100%); border-bottom: 0; }
+.app > header.tv-bar::after { height: 4px; background: linear-gradient(90deg, var(--gold) 0 30%, var(--fc-cyan) 30% 55%, var(--fc-violet) 55% 80%, var(--fc-pink) 80%); }
+.app > header.tv-bar .tv-id strong { font-style: italic; font-weight: 900; letter-spacing: .03em; text-shadow: 0 2px 14px rgba(0, 245, 160, .35); }
+.tv-burger, .tv-phone { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px 4px 12px 4px; }
+.tv-burger i { background: var(--gold); }
+.tv-money { color: #04140e; background: linear-gradient(90deg, var(--gold), var(--fc-cyan)); font-style: italic; }
+
+/* painéis e cartões: cantos angulares e faixa lateral */
+.card, .fm-panel, .mk-card { border-radius: 4px 20px 4px 20px; border: 1px solid rgba(124, 92, 255, .38); background: linear-gradient(145deg, rgba(23, 33, 82, .92), rgba(10, 15, 44, .92)); box-shadow: 0 10px 28px rgba(0, 0, 0, .35), inset 3px 0 0 var(--gold); }
+h2, h3, .fm-title { font-family: var(--font-head); font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+h3 { position: relative; padding-left: 14px; }
+h3::before { content: ''; position: absolute; left: 0; top: 10%; height: 80%; width: 5px; transform: skewX(-18deg); background: linear-gradient(180deg, var(--gold), var(--fc-cyan)); }
+.primary, .home2-go { background: linear-gradient(100deg, #00f5a0, #00c8ff); border: 0; border-radius: 6px 18px 6px 18px; font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; box-shadow: 0 8px 22px rgba(0, 245, 160, .35); transition: transform .12s, box-shadow .2s; }
+.primary:active, .home2-go:active { transform: translateY(2px) scale(.98); }
+.btn { border-radius: 6px 16px 6px 16px; border: 1px solid rgba(124, 92, 255, .55); background: rgba(124, 92, 255, .14); }
+
+/* jogo do dia: placar de transmissão */
+.home2-match { background: linear-gradient(135deg, #14206b 0%, #2a1280 55%, #4a1a9c 100%); position: relative; overflow: hidden; }
+.home2-match::before { content: ''; position: absolute; right: -40px; top: -20px; width: 180px; height: 260px; transform: skewX(-18deg); background: linear-gradient(180deg, rgba(0, 245, 160, .22), rgba(0, 200, 255, .05)); }
+.home2-match::after { content: ''; position: absolute; left: -30px; bottom: -10px; width: 90px; height: 200px; transform: skewX(-18deg); background: rgba(255, 61, 154, .16); }
+.home2-match > * { position: relative; z-index: 1; }
+.home2-vs .vs { font-style: italic; font-weight: 900; font-size: 30px; color: var(--gold); text-shadow: 0 0 18px rgba(0, 245, 160, .8); }
+.home2-vs b { text-transform: uppercase; font-style: italic; letter-spacing: .02em; }
+
+/* painel em grade */
+.hub { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0; }
+.hub-tile { position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 14px 14px; min-height: 76px; color: var(--ink); border: 1px solid rgba(124, 92, 255, .5); border-radius: 4px 22px 4px 22px; background: linear-gradient(135deg, rgba(34, 44, 112, .95), rgba(12, 18, 54, .95)); box-shadow: 0 8px 20px rgba(0, 0, 0, .35); animation: hub-in .5s cubic-bezier(.2, .9, .3, 1) both; transition: transform .14s, box-shadow .2s, border-color .2s; }
+.hub-tile::before { content: ''; position: absolute; right: -22px; top: -10px; width: 70px; height: 130px; transform: skewX(-20deg); background: linear-gradient(180deg, rgba(0, 245, 160, .28), transparent); transition: transform .3s; }
+.hub-tile:hover::before, .hub-tile:focus-visible::before { transform: skewX(-20deg) translateX(-14px); }
+.hub-tile:active { transform: scale(.96); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.hub-tile.wide { grid-column: span 2; background: linear-gradient(120deg, #1a2a8a, #4a1a9c 70%, #7c1a9c); }
+.hub-ico { grid-row: span 2; font-size: 30px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 8px 16px 8px 16px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); transform: skewX(-6deg); }
+.hub-tile b { font: italic 900 17px/1.1 var(--font-head); text-transform: uppercase; letter-spacing: .04em; }
+.hub-tile small { color: var(--muted); font-size: 11.5px; }
+.hub-badge { position: absolute; top: 8px; right: 10px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; font: 800 12px system-ui; font-style: normal; color: #fff; background: var(--fc-pink); box-shadow: 0 0 14px rgba(255, 61, 154, .8); animation: ph-badge 1.8s ease-in-out infinite; }
+@keyframes hub-in { from { opacity: 0; transform: translateY(16px) skewX(-4deg) } to { opacity: 1; transform: none } }
+
+/* menu lateral, tabelas e abas */
+.sm-panel { background: linear-gradient(180deg, #0d1650, #060a1c); border-right: 3px solid var(--gold); }
+.tb thead th, .fm-mini thead th { color: var(--fc-cyan); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.tb tbody tr.mine td, .fm-mini tr.mine td { background: linear-gradient(90deg, var(--gold), var(--fc-cyan)); }
+.chips button, .seg button { border-radius: 4px 12px 4px 12px; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+@media (min-width: 560px) { .hub { grid-template-columns: repeat(3, 1fr); } .hub-tile.wide { grid-column: span 3; } }
+@media (prefers-reduced-motion: reduce) { .app-bg::before, .hub-tile, .hub-badge { animation: none !important; } }
+
+/* janelas e avisos */
+.drama-card, .phone-gate > div, .home-gate > div, .sf-card, .mc, .lc { background: linear-gradient(150deg, #16205e, #0a0f33); border: 1px solid rgba(124, 92, 255, .6); border-radius: 6px 26px 6px 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6), inset 4px 0 0 var(--gold); }
+.drama-card h2, .phone-gate h2 { font-style: italic; text-transform: uppercase; }
+.drama-opt { border-radius: 4px 14px 4px 14px; border: 1px solid rgba(0, 245, 160, .45); background: rgba(0, 245, 160, .08); transition: background .15s, transform .12s; }
+.drama-opt:hover, .drama-opt:active { background: rgba(0, 245, 160, .2); }
+.drama-opt b { text-transform: uppercase; font-style: italic; letter-spacing: .03em; }
+.hub-tile > b, .hub-tile > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 14px; }
+.hub-tile b { font-size: 14.5px; letter-spacing: .02em; }
+.hub-ico { width: 42px; height: 42px; font-size: 25px; }
+.hub-tile { column-gap: 10px; padding: 12px; }
+.home2-actions { flex-wrap: wrap; }
+.home2-actions > * { flex: 1 1 140px; min-width: 0; }
+.hub-tile > b, .hub-tile > small { padding-right: 0; }
+.hub-tile b { font-size: 13px; letter-spacing: 0; }
+.hub-tile small { font-size: 11px; }

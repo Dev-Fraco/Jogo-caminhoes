@@ -2,14 +2,14 @@
    VIDA REAL FC — visual "Transmissão de TV": grafite, amarelo-ouro, letras grandes e cortes retos.
    Cabeçalho tipo placar de TV, menu lateral e acabamento dos botões. Carregado por último.
    ===================================================================== */
-:root { --gold-ink: #17130a; --tv-yellow: #ffd23d; --tv-yellow-2: #ffb800; --tv-graphite: #121316; --tv-panel: #1b1d22; --tv-line: #343740; }
+:root { --gold-ink: #17130a; --tv-yellow: #00f5a0; --tv-yellow-2: #00c8ff; --tv-graphite: #121316; --tv-panel: #1b1d22; --tv-line: #343740; }
 
 /* texto escuro sobre o amarelo (antes ficava branco e ilegível) */
 :root:not(.x) .primary, :root:not(.x) .btn.main, :root:not(.x) .nw-btn.go, :root:not(.x) .hm-btn.primary { color: #17130a; text-shadow: none; }
 .chips button.on, .seg button.on, .tf-pos button.on, .ps-act.on, .tb tbody tr.mine td { color: #17130a; }
 
 /* ---------- Cabeçalho (placar de TV) ---------- */
-.app > header.tv-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 8px) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px)); background: linear-gradient(100deg, var(--club-tint, rgba(255, 210, 61, .2)) 0%, rgba(14, 15, 18, .96) 55%); border-bottom: 0; position: relative; }
+.app > header.tv-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 8px) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px)); background: linear-gradient(100deg, var(--club-tint, rgba(0, 245, 160, .2)) 0%, rgba(14, 15, 18, .96) 55%); border-bottom: 0; position: relative; }
 .app > header.tv-bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--tv-yellow) 0 32%, var(--tv-yellow-2) 32% 34%, #343740 34%); }
 .tv-burger { width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--tv-line); background: #1b1d22; display: grid; align-content: center; justify-items: center; gap: 5px; padding: 0; }
 .tv-burger i { display: block; width: 22px; height: 3px; border-radius: 2px; background: var(--tv-yellow); }
@@ -33,7 +33,7 @@
 .sm-root.open .sm-back { opacity: 1; }
 .sm-panel { position: absolute; top: 0; bottom: 0; left: 0; width: min(86vw, 340px); display: flex; flex-direction: column; background: linear-gradient(180deg, #17181c, #101114); border-right: 3px solid var(--tv-yellow); transform: translateX(-102%); transition: transform .25s ease; box-shadow: 8px 0 30px rgba(0, 0, 0, .6); padding-top: env(safe-area-inset-top); }
 .sm-root.open .sm-panel { transform: none; }
-.sm-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; border-bottom: 1px solid var(--tv-line); background: linear-gradient(100deg, rgba(255, 210, 61, .16), transparent 70%); }
+.sm-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; border-bottom: 1px solid var(--tv-line); background: linear-gradient(100deg, rgba(0, 245, 160, .16), transparent 70%); }
 .sm-head > div { min-width: 0; flex: 1; }
 .sm-head b { display: block; font: 900 18px/1.1 var(--font-head); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sm-head small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
@@ -43,7 +43,7 @@
 .sm-nav h3 { margin: 14px 6px 6px; font: 800 11px/1 var(--font-head); letter-spacing: .16em; text-transform: uppercase; color: var(--tv-yellow); }
 .sm-nav button { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; margin-bottom: 4px; border: 0; border-left: 4px solid transparent; border-radius: 0 10px 10px 0; background: transparent; color: #e9eaee; text-align: left; font: 700 15px var(--font-body); position: relative; }
 .sm-nav button:hover:not(:disabled), .sm-nav button:focus-visible { background: #202228; }
-.sm-nav button.sm-on { background: linear-gradient(90deg, rgba(255, 210, 61, .22), rgba(255, 210, 61, .04)); border-left-color: var(--tv-yellow); color: #fff; }
+.sm-nav button.sm-on { background: linear-gradient(90deg, rgba(0, 245, 160, .22), rgba(0, 245, 160, .04)); border-left-color: var(--tv-yellow); color: #fff; }
 .sm-nav button:disabled { opacity: .35; }
 .sm-ic { width: 28px; text-align: center; font-size: 20px; flex: none; }
 .sm-lb { flex: 1; min-width: 0; }
