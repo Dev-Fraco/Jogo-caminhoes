@@ -411,3 +411,13 @@
 @keyframes ph-badge { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.18) } }
 @keyframes ph-shine { from { background-position: 0 0 } to { background-position: -200% 0 } }
 @media (prefers-reduced-motion: reduce) { .ph-wall, .ph-wall::after, .ph-ico, .ph-ico em, .ph-app-screen, .ph-widget, .ph-notif, .ph-time, .ph-date, .ph-prog i { animation: none !important; } }
+
+/* estabilidade: fundo parado, sem desfoque pesado nem pulsos infinitos (a tela piscava em aparelhos mais simples) */
+.ph-wall { animation: none !important; background-size: cover !important; }
+.ph-wall::after { display: none !important; }
+.ph-screen::after { display: none !important; }
+.ph-app-screen, .ph-notif, .ph-next, .ph-keys button, .ph-widget, .ph-toast { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.ph-app-screen { background: rgba(12, 12, 18, .97); }
+.ph-device.light .ph-app-screen { background: rgba(250, 250, 253, .98); }
+.ph-notif, .ph-widget { background: rgba(30, 34, 52, .78); }
+.ph-ico em, .ph-prog i { animation: none !important; }

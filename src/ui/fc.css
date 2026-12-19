@@ -83,3 +83,9 @@ h3::before { content: ''; position: absolute; left: 0; top: 10%; height: 80%; wi
 .hub-tile > b, .hub-tile > small { padding-right: 0; }
 .hub-tile b { font-size: 13px; letter-spacing: 0; }
 .hub-tile small { font-size: 11px; }
+
+/* estabilidade: sem animações infinitas de fundo nem desfoque em tela cheia (piscavam em aparelhos mais simples) */
+.app-bg::before { animation: none !important; }
+.hub-badge { animation: none !important; }
+.app-bg .menu-bg *, .app-bg .menu-bg { animation: none !important; }
+.app-bg img, .app-bg video { mix-blend-mode: normal !important; }
