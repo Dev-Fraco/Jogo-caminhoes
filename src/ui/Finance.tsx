@@ -5,6 +5,7 @@ import type { GameState, Position } from '../engine/types';
 import { formatBudget } from '../newgame/format';
 import { Face } from './Face';
 import { ScreenTitle } from './FmParts';
+import { Sponsors } from './Sponsors';
 
 const POS: Record<Position, string> = { GK: 'GOL', DEF: 'DEF', MID: 'MEI', ATT: 'ATA' };
 
@@ -30,6 +31,7 @@ export function Finance({ game, onChange }: Props) {
         <div><small>Folha por mês</small><b>{formatBudget(perMonth)}</b></div>
         <div><small>Próx. pagamento</small><b>{formatDay(nextPayday(calOf(game).day))}</b></div>
       </div>
+      <Sponsors game={game} onChange={onChange} />
       {budget < 0 && <p className="mk-info neg"><span aria-hidden="true">⚠️</span> No vermelho: diretoria e elenco ficam insatisfeitos e você não consegue contratar.</p>}
 
       <div className="card mk-card fin-pocket">

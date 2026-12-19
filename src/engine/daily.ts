@@ -1,6 +1,7 @@
 import { monthlyContracts } from './assets';
 import { autoDebitOn, brl, debitNow, recordSalaryTx } from './bank';
 import { isPayday, payMonthlySalaries } from './finance';
+import { ensureSponsors, sponsorPay } from './sponsors';
 import { advanceDay, calOf, ensureCalendar, isMatchDay } from './calendar';
 import './dataplan';
 import { homeBlocked } from './housing';
@@ -49,11 +50,12 @@ function dayTick(g: GameState): GameState {
     }
   }
 
-  if (isPayday(today)) s = recordSalaryTx(payMonthlySalaries(s)); // salários dos atletas e do treinador, uma vez por mês (o do treinador entra no extrato do banco sem creditar de novo)
+  if (isPayday(today)) s = sponsorPay(recordSalaryTx(payMonthlySalaries(s))); // salários dos atletas e do treinador, uma vez por mês (o do treinador entra no extrato do banco sem creditar de novo)
   s = chipDay(s);
   s = windowTick(s);
   s = endLoans(s);               // empréstimos que chegaram à data de encerramento: compra pendente ou devolução
   s = dealsTick(settleDebts(s)); // negociações: respostas, prazos e parcelas vencidas
+  s = ensureSponsors(s);         // propostas de patrocínio da temporada
   s = marketTick(s);             // a IA negocia (uma vez por dia, só nos dias de decisão)
   return monthlyContracts(s);
 }

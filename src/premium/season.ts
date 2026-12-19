@@ -20,6 +20,7 @@ import { anyClubName, expireContracts } from '../engine/market';
 import { managed } from '../engine/lookup';
 import { processDays } from '../engine/daily';
 import { youthSeason } from '../engine/youth';
+import { sponsorSeasonEnd } from '../engine/sponsors';
 import { youthSeasonEnd, youthStartSeason } from '../engine/ycomp';
 import { settleSalary } from '../engine/salary';
 import { calOf, newSeasonCalendar } from '../engine/calendar';
@@ -117,7 +118,7 @@ function startNextSeasonCore(g: GameState, calNew: ReturnType<typeof newSeasonCa
   const withCup: GameState = hooks.createRegionals(createContinentals({ ...cupped, mundial: undefined, superMundial: undefined }, moves[0].table.map((r) => r.clubId), g.cup?.championId, { vice: cupVice(g), holders: ([g.lib?.championId, g.sula?.championId].filter((x): x is string => !!x)) }), g);
   const cal = calNew;
   const league = limitedAt(g, g.season + 1) ? onlyClubLeague(withCup) : withCup; // jogador do grátis depois da 1ª temporada: só a liga do clube
-  let result: GameState = freezeGoals(youthSeason({ ...league, cal, history: withCup.history.map((h, i) => (i === withCup.history.length - 1 ? { ...h, promotion } : h)) }));
+  let result: GameState = sponsorSeasonEnd(freezeGoals(youthSeason({ ...league, cal, history: withCup.history.map((h, i) => (i === withCup.history.length - 1 ? { ...h, promotion } : h)) })));
   result = { ...result, apps: {} }; // a evolução desta temporada já usou os minutos jogados: a contagem recomeça
   // carreira do treinador: pontos, demissão ou propostas de clubes maiores
   const relegatedU = out.movement === 'relegated', promotedU = out.movement === 'promoted';

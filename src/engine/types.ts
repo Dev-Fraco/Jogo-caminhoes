@@ -635,6 +635,8 @@ export interface GameState {
   inbox?: import('./inbox').InboxState;
   /** acontecimentos do vestiário que pedem decisão */
   drama?: import('./drama').DramaState;
+  /** patrocínios do uniforme (master, manga, costas, calção, meião e material) */
+  sponsors?: import('./sponsors').SponsorState;
   /** última rodada em que a imprensa publicou */
   pressRound?: number;
   /** Estádio do seu clube: capacidade, conforto, preço do ingresso e público dos últimos jogos. */

@@ -16,7 +16,7 @@ import { pendingEvent, playEvent } from './events';
 import { tickContracts } from './assets';
 import { groupFixtures, isGroups, userGroupRows, withGroups } from './groups';
 import { advancePhases, kindOf, leagueTable, rulesFor, serieBStanding, serieCFixtures, serieCStanding, serieCTotalRounds, serieDFlow, serieDStanding } from './phases';
-import { createEstaduais, estadualChampions, playEstadualStep, serieDQualifiers } from './estadual';
+import { createEstaduais, estadualOfUser, estadualChampions, playEstadualStep, serieDQualifiers } from './estadual';
 import { boardTick, seasonEndFiring } from './jobs';
 import { managed } from './lookup';
 import { socialAds, socialAfterMatch } from './social';
@@ -110,8 +110,18 @@ export function newCareer(input: CareerInput, seed = Date.now() % 2147483647): G
     clubs, budgets, transfers: [], morale: { ...MORALE_START }, transferList: [], loanList: [], offers: [], loans: [], news: [], divisions, teams, fixtures, results: [], history: [],
   };
   // a carreira já nasce completa (contratos, treinadores, base, objetivos): carregar o save depois não muda nada
-  if (!input.cup) return hooks.ensureWorld(youthStartSeason(ensureYouth(stampPayTier(ensureAiState(freezeGoals(createContinentals(career)))))));
-  return hooks.ensureWorld(youthStartSeason(ensureYouth(stampPayTier(ensureAiState(freezeGoals(hooks.createRegionals(createContinentals({ ...career, cup: createCup(career), estadual: createEstaduais(input.outside ? { id: input.outside.id, uf: input.outside.uf ?? 'SP' } : undefined) }))))))));
+  const fin = (g: GameState): GameState => outsideBudget(g, input.outside?.id);
+  if (!input.cup) return fin(hooks.ensureWorld(youthStartSeason(ensureYouth(stampPayTier(ensureAiState(freezeGoals(createContinentals(career))))))));
+  return fin(hooks.ensureWorld(youthStartSeason(ensureYouth(stampPayTier(ensureAiState(freezeGoals(hooks.createRegionals(createContinentals({ ...career, cup: createCup(career), estadual: createEstaduais(input.outside ? { id: input.outside.id, uf: input.outside.uf ?? 'SP' } : undefined) })))))))));
+}
+
+/** Clube que só joga o estadual começa com caixa bem baixo: R$ 250 mil na Série A do estadual e R$ 150 mil na Série B. */
+export const OUTSIDE_BUDGET = { a: 250_000, b: 150_000 } as const;
+function outsideBudget(g: GameState, id?: string): GameState {
+  if (!id) return g;
+  const m = estadualOfUser(g);
+  if (!m) return g;
+  return { ...g, budgets: { ...g.budgets, [id]: m.divIndex === 0 ? OUTSIDE_BUDGET.a : OUTSIDE_BUDGET.b } };
 }
 
 export const isSeasonOver = (g: GameState) => g.round > g.totalRounds && !g.mundial?.due && !g.superMundial?.due && !REGIONAL_KEYS.some((k) => g.regionais?.[k]?.due);
