@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { playNext } from '../src/engine/game';
 import { consistent, matchStats } from '../src/engine/matchstats';
 import { clubOf } from '../src/engine/lookup';
-import { MATCH_SECONDS, MS_PER_MINUTE, scoreAt } from '../src/ui/LiveMatch';
+import { scoreAt } from '../src/ui/LiveMatch';
 import { MatchChoice } from '../src/ui/MatchChoice';
 import { MatchSim } from '../src/ui/MatchSim';
 import { makeCareer } from './helpers';
@@ -24,18 +24,13 @@ describe('simular x assistir: mesma partida', () => {
       expect(st.home.onTarget).toBeGreaterThanOrEqual(st.home.goals);
     }
   });
-  it('a partida assistida não tem velocidades: 3 s por minuto de jogo (cerca de 5 minutos reais com os lances) e só dá para pular até o fim', () => {
-    expect(MS_PER_MINUTE).toBe(3000); expect(MATCH_SECONDS).toBe(270);
-    const html = renderToStaticMarkup(createElement(MatchChoice, { home: clubOf(userMatch(3).g, userMatch(3).r.homeId), away: clubOf(userMatch(3).g, userMatch(3).r.awayId), divisionName: 'x', stadium: 'y', onChoose: () => {} }));
-    expect(html).toContain('cerca de 4 minutos e meio'); expect(html).not.toMatch(/1x a 4x/);
-  });
 });
 
 describe('telas', () => {
   it('a escolha oferece as duas opções', () => {
     const { g, r } = userMatch(3);
     const html = renderToStaticMarkup(createElement(MatchChoice, { home: clubOf(g, r.homeId), away: clubOf(g, r.awayId), divisionName: 'Série A', stadium: 'Estádio', onChoose: () => {} }));
-    expect(html).toContain('Assistir partida'); expect(html).toContain('Simular partida inteira');
+    expect(html).not.toContain('Assistir'); expect(html).toContain('Simulação rápida'); expect(html).toContain('Simular com detalhes');
   });
   it('a simulação (sem animação) já mostra o placar final do resultado e as estatísticas', () => {
     vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });

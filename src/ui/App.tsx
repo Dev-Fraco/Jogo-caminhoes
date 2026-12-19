@@ -7,7 +7,6 @@ import { loadSeasonPack, premiumChunk } from '../premium/loader';
 import { pendingEvent } from '../engine/events';
 import { balanceOf } from '../engine/bank';
 import { clubOf, teamOf } from '../engine/lookup';
-import { playerMap } from '../engine/plays';
 import { loadGame, saveGame } from '../engine/save';
 import { useAutosave } from './useAutosave';
 import type { GameState, MatchResult } from '../engine/types';
@@ -39,7 +38,6 @@ import { unreadCount } from '../engine/phone';
 import { DramaModal } from './Drama';
 import { absRound, pendingCount, urgentMessages } from '../engine/inbox';
 import { Lineup } from './Lineup';
-import { LiveMatch } from './LiveMatch';
 import { PremiumGate } from './PremiumGate';
 import { recheckExtras, useExtras } from '../premium/usePremium';
 import { inTrial, isPremium, limitedAt, modsAllowed, setActiveGame } from '../premium/entitlement';
@@ -57,7 +55,7 @@ import { Intro } from './Intro';
 import { EstadualChoice, EstadualSim, SeasonTransition } from './SeasonFlow';
 import { estadualOfUser } from '../engine/estadual';
 import { MatchSim } from './MatchSim';
-import { healUserLineup, injuredSet } from '../engine/injuries';
+import { healUserLineup } from '../engine/injuries';
 import type { Tactic } from '../engine/match';
 import { recordHall } from '../engine/hall';
 import { Credits, ExitScreen, HallScreen, LoadGame, Mods } from './MenuScreens';
@@ -109,7 +107,7 @@ export function App() {
   const [trans, setTrans] = useState<{ pos?: number; offer: boolean } | null>(null);
   const [cmpSeen, setCmpSeen] = useState(false); // já viu as escalações desta partida
   const [mode, setMode] = useState<MatchMode | null>(null); // escolha antes da partida: assistir ou simular (some ao terminar)
-  const [tactics, setTactics] = useState<Tactic[]>([]); // mudanças táticas feitas na partida ao vivo
+  const [, setTactics] = useState<Tactic[]>([]); // mudanças táticas feitas na partida ao vivo
   const [last, setLast] = useState<MatchResult[]>([]);
   const [sheet, setSheet] = useState<MatchResult[] | null>(null); // resultados de todos os jogos, ao fim de cada partida
 
@@ -208,15 +206,10 @@ export function App() {
     doPlay();
   };
   const doPlay = () => { const g0 = game.luck ? game : { ...game, luck: 1 + Math.floor(Math.random() * 2147483000) }; if (g0 !== game) { setGame(g0); saveGame(g0, { urgent: true }); } const r = playNext(g0); const mine = r.results.some((x) => x.homeId === game.userClubId || x.awayId === game.userClubId); if (game.unemployed || !mine) { setLast(r.results); setGame(r.state); if (!game.unemployed && r.results.length) setSheet(r.results); } else { setTactics([]); setMode(null); setCmpSeen(false); setLive(r); } }; // sem clube (ou sem jogo seu nesta rodada, como na Série D eliminada): nada para assistir
-  /** Refaz a partida do mesmo ponto com a nova mudança: o que já passou fica igual e o resto muda conforme a mexida. */
-  const applyTactic = (t: Tactic) => { const list = [...tactics, t]; setTactics(list); setLive(playNext(game, list)); };
   const finishMatch = () => { setTactics([]); setMode(null); if (live) { setLast(live.results); setGame(live.state); setSheet(live.results); } setLive(null); };
   const liveResult = live?.results.find((r) => r.homeId === game.userClubId || r.awayId === game.userClubId);
   const ev = live ? pendingEvent(game) : undefined;
   const liveLabel = ev ? ev.label : userDivision(game).name;
-  // seu time com as mudanças táticas já feitas (formação e escalação); serve para a tela de formação e para os bonecos
-  const liveUserTeam = (() => { const t = healUserLineup(game, true).teams[game.userClubId]; const last = tactics[tactics.length - 1]; const st = [...tactics].reverse().find((x) => x.stance)?.stance; return t && last ? { ...t, formation: last.formation, lineup: last.lineup, ...(st ? { stance: st } : {}) } : t; })();
-  const liveFormation = (side: 'home' | 'away') => { const id = side === 'home' ? liveResult?.homeId : liveResult?.awayId; return id === game.userClubId && liveUserTeam ? liveUserTeam.formation : teamOf(game, id ?? game.userClubId).formation; };
   // início de temporada: pergunta se joga ou simula o estadual (uma vez por temporada)
   const estKey = `${game.seed}-${game.season}`;
   const askEst = screen === 'game' && !game.unemployed && !game.observer && !!game.estadual && game.estadual.step <= 1 && game.estadual.due && !game.estadual.done && game.round <= 1 && asked !== estKey && !!estadualOfUser(game);
@@ -258,12 +251,8 @@ export function App() {
         )}
         <main>
           {live && liveResult && !mode && !cmpSeen && <LineupCompare home={clubOf(game, liveResult.homeId)} away={clubOf(game, liveResult.awayId)} homeTeam={liveResult.homeId === game.userClubId ? (healUserLineup(game, true).teams[game.userClubId] ?? teamOf(game, liveResult.homeId)) : teamOf(game, liveResult.homeId)} awayTeam={liveResult.awayId === game.userClubId ? (healUserLineup(game, true).teams[game.userClubId] ?? teamOf(game, liveResult.awayId)) : teamOf(game, liveResult.awayId)} userId={game.userClubId} onStart={() => setCmpSeen(true)} />}
-          {live && liveResult && !mode && cmpSeen && <MatchChoice home={clubOf(game, liveResult.homeId)} away={clubOf(game, liveResult.awayId)} divisionName={liveLabel} stadium={clubOf(game, liveResult.homeId).stadium} onChoose={setMode} />}
+          {live && liveResult && !mode && cmpSeen && <MatchChoice home={clubOf(game, liveResult.homeId)} away={clubOf(game, liveResult.awayId)} divisionName={liveLabel} stadium={clubOf(game, liveResult.homeId).stadium} onChoose={(m) => (m === 'fast' ? finishMatch() : setMode(m))} />}
           {live && liveResult && mode === 'sim' && <MatchSim home={clubOf(game, liveResult.homeId)} away={clubOf(game, liveResult.awayId)} result={liveResult} userSide={liveResult.homeId === game.userClubId ? 'home' : 'away'} onFinish={finishMatch} />}
-          {live && liveResult && mode === 'watch' && (
-            <LiveMatch players={playerMap(teamOf(game, liveResult.homeId), teamOf(game, liveResult.awayId))} key={`${game.season}-${game.round}-${ev?.kind ?? 'l'}`} home={clubOf(game, liveResult.homeId)} away={clubOf(game, liveResult.awayId)} result={liveResult}
-              homeFormation={liveFormation('home')} awayFormation={liveFormation('away')} userTeam={liveUserTeam} unavailable={injuredSet(game)} tacticsUsed={tactics.length} onTactic={applyTactic} userSide={liveResult.homeId === game.userClubId ? 'home' : 'away'} divisionName={liveLabel} stadium={clubOf(game, liveResult.homeId).stadium} onFinish={finishMatch} />
-          )}
           {!live && game.unemployed && tab === 'home' && <Unemployed game={game} over={isSeasonOver(game)} onChange={setGame} onPlay={play} onAdvance={() => runAdvance(false)} onAdvanceToMatch={() => runAdvance(true)} onNextSeason={nextSeason} onSeeTables={() => { setTableView('rounds'); setTab('table'); }} />}
           {!live && !game.unemployed && tab === 'home' && <Home game={game} onChange={setGame} last={last} over={isSeasonOver(game)} onPlay={play} onNextSeason={nextSeason} onSeeTables={() => { setTableView('div'); setTab('table'); }} onSeeResults={() => { setTableView('rounds'); setTab('table'); }} onEditLineup={() => setTab('lineup')} onTab={(t) => setTab(t)} onNews={() => setPhoneOpen(true)} onSeeHist={() => { setTableView('hist'); setTab('table'); }} onSeeOffers={() => { setTfView('offers'); setTab('transfers'); }} onAdvance={() => runAdvance(false)} onAdvanceToMatch={() => runAdvance(true)} />}
           {!live && !game.unemployed && tab === 'youth' && <YouthScreen game={game} onChange={setGame} />}
