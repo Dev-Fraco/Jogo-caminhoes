@@ -31,7 +31,8 @@ export function baseWage(g: GameState, clubId: string, p: Player): number {
   const rep = g.clubs[clubId].reputation;
   const unit = (WAGE_SHARE * baseIncome(idx, rep, priceIndex(g))) / 24;
   const w = unit * 1.1 ** Math.max(-12, Math.min(12, p.strength - refStrength(idx, rep))) * ageFactor(p.age); // o salário sobe com o overall, mas com teto (senão a folha dispara quando o elenco melhora)
-  return Math.max(6_000, Math.round(w / 1_000) * 1_000);
+  const amateur = idx >= 4 ? 0.5 : 1; // clube só de estadual: elenco semiamador, com ajuda de custo em vez de salário cheio
+  return Math.max(6_000, Math.round(w * amateur / 1_000) * 1_000);
 }
 
 /** Salário anual do jogador: o do contrato negociado, se houver; senão a fórmula do clube. */
