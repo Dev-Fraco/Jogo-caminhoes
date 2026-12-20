@@ -61,7 +61,15 @@ export function avgXI(t: TeamState): number {
 export interface ProfileCtx { divAvg: Map<number, number>; xi: Map<string, number>; /** posição relativa e aproveitamento recente de cada clube (calculados uma vez por divisão) */ moments: Map<string, { frac: number | null; form: number }> }
 const CTX_CACHE = new WeakMap<object, { results: unknown; divisions: unknown; budgets: unknown; ctx: ProfileCtx }>();
 /** O contexto só depende dos elencos, da tabela e das divisões: enquanto isso não muda (mesmos objetos), todos reaproveitam o mesmo. */
+let GOD_CTX: { key: string; divisions: unknown; ctx: ProfileCtx } | null = null;
 export function profileCtx(g: GameState): ProfileCtx {
+  if (g.god) { // Modo Deus: as médias de divisão mudam pouco dentro da mesma rodada; refazer a cada negócio custa caro em 100 anos
+    const key = `${g.seed}:${g.season}:${g.round}:${g.results.length}`;
+    if (GOD_CTX && GOD_CTX.key === key && GOD_CTX.divisions === g.divisions) return GOD_CTX.ctx;
+    const ctx = buildProfileCtx(g);
+    GOD_CTX = { key, divisions: g.divisions, ctx };
+    return ctx;
+  }
   const hit = CTX_CACHE.get(g.teams);
   if (hit && hit.results === g.results && hit.divisions === g.divisions && hit.budgets === g.budgets) return hit.ctx;
   const ctx = buildProfileCtx(g);

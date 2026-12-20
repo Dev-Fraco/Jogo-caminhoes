@@ -149,7 +149,7 @@ export function playRound(g: GameState): { state: GameState; results: MatchResul
   for (const id of Object.keys(teams)) {
     if (managed(g, id)) continue;
     const t = teams[id];
-    const lineup = oppOf.has(id) ? aiLineup(g, t, inj, matchImportance(g, id, oppOf.get(id))) : lineupWithout(t, inj); // rodízio conforme desgaste e importância do jogo
+    const lineup = oppOf.has(id) ? aiLineup(g, t, inj, g.god ? 1 : matchImportance(g, id, oppOf.get(id))) : lineupWithout(t, inj); // rodízio conforme desgaste e importância do jogo
     teams[id] = { ...t, lineup };
     if (oppOf.has(id)) played.set(id, lineup);
   }

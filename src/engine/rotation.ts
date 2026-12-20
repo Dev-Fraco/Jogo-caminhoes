@@ -40,7 +40,7 @@ export function matchImportance(g: GameState, clubId: string, oppId?: string): n
 export function aiLineup(g: GameState, team: TeamState, injured: Set<string>, importance = 1): string[] {
   const base = autoLineup(team.players, team.formation, injured);
   const load = g.load;
-  if (!load) return base;
+  if (!load || g.god) return base; // Modo Deus: sem rodízio fino (velocidade)
   const strength = new Map(team.players.map((p) => [p.id, p.strength]));
   const sum = (ids: string[]) => ids.reduce((t, id) => t + (strength.get(id) ?? 0), 0);
   const pos = new Map(team.players.map((p) => [p.id, p.pos]));
@@ -61,6 +61,7 @@ export function aiLineup(g: GameState, team: TeamState, injured: Set<string>, im
 
 /** Atualiza a carga depois de uma rodada de liga: titulares acumulam, quem ficou de fora se recupera. Só clubes da IA. */
 export function updateLoad(g: GameState, lineups: Map<string, string[]>): Record<string, number> | undefined {
+  if (g.god) return undefined; // Modo Deus não faz rodízio: não precisa medir desgaste
   const next: Record<string, number> = { ...(g.load ?? {}) };
   for (const [clubId, lineup] of lineups) {
     if (managed(g, clubId)) continue;

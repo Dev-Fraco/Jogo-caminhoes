@@ -1,6 +1,8 @@
 import { COUNTRY_ORDER, WORLD_DATA } from '../data/world';
-import { clubPower, godYear, newGodWorld } from './god';
-import { loadUniverse, loadWorld, saveUniverse, saveWorld, type Universe, type WorldMeta } from './godstore';
+import { addLedger, clubPower, godYear, newGodWorld } from './god';
+import { GOD_CFG, setGodConfig } from './godecon';
+import { playCwc, reportOf } from './godreport';
+import { getRealm, loadUniverse, loadWorld, saveUniverse, saveWorld, setRealm, type Realm, type Universe, type WorldMeta } from './godstore';
 import type { GameState } from './types';
 
 /** Todas as ligas do jogo (cada uma vira um mundo do Modo Deus). */
@@ -15,12 +17,14 @@ export function metaOf(id: string, g: GameState): WorldMeta {
     id, countryId: l.countryId, leagueId: l.leagueId, country: l.country, league: l.league, flag: l.flag, season: g.season, years: g.history.length,
     divisions: pyramid.map((d) => d.name),
     clubs: pyramid.flatMap((d, i) => d.clubIds.map((c) => [c, g.clubs[c]?.name ?? c, i, clubPower(g, c)] as [string, string, number, number])),
+    rep: reportOf(g),
   };
 }
 
 /** Cria o universo com todas as ligas do mundo (uma vez; depois só carrega). */
 export async function createUniverse(onProgress?: (done: number, total: number) => void, seed = Date.now() % 2147483647): Promise<Universe> {
   const worlds: WorldMeta[] = [];
+  setGodConfig({ prizes: {} });
   for (let i = 0; i < ALL_LEAGUES.length; i++) {
     const l = ALL_LEAGUES[i];
     const g = newGodWorld(l.countryId, l.leagueId, (seed + i * 7919) % 2147483647);
@@ -29,7 +33,7 @@ export async function createUniverse(onProgress?: (done: number, total: number) 
     onProgress?.(i + 1, ALL_LEAGUES.length);
     await new Promise((r) => setTimeout(r, 0));
   }
-  const u: Universe = { v: 1, created: Date.now(), worlds };
+  const u: Universe = { v: 1, created: Date.now(), worlds, seed, realm: getRealm() };
   await saveUniverse(u);
   return u;
 }
@@ -37,6 +41,7 @@ export async function createUniverse(onProgress?: (done: number, total: number) 
 export async function openUniverse(): Promise<Universe | null> {
   const u = await loadUniverse();
   if (!u) return null;
+  setGodConfig({ prizes: u.prizes ?? {} });
   // ligas novas que entraram no jogo depois que o universo foi criado
   const missing = ALL_LEAGUES.filter((l) => !u.worlds.some((w) => w.id === l.id));
   if (!missing.length) return u;
@@ -61,6 +66,7 @@ export interface VerseProgress { done: number; total: number; label: string; thr
 export async function simulateLeague(id: string, years: number, onYear?: () => void, cancelled?: () => boolean): Promise<GameState | null> {
   let g = await loadWorld(id);
   if (!g) return null;
+  if (!g.godLeague) g = { ...g, godLeague: ALL_LEAGUES.find((x) => x.id === id)?.leagueId }; // mundos antigos
   for (let y = 0; y < years; y++) {
     if (cancelled?.()) break;
     g = await godYear(g);
@@ -107,7 +113,7 @@ export async function simulateUniverse(u: Universe, ids: string[], years: number
         const next = () => {
           current = cancelled?.() || failed ? undefined : queue.shift();
           if (!current) { clearInterval(stopTimer); w.terminate(); resolve(); return; }
-          w.postMessage({ type: 'run', id: current, years: n, extras });
+          w.postMessage({ type: 'run', id: current, years: n, extras, realm: getRealm(), prizes: GOD_CFG.prizes });
         };
         w.onmessage = (e: MessageEvent<WorkerMsg>) => {
           const m = e.data;
@@ -123,5 +129,35 @@ export async function simulateUniverse(u: Universe, ids: string[], years: number
   }
   if (!ok) await runInline(); // sem Workers (ou se algum falhar): continua no próprio processo, de onde parou
   if (metas.size) { cur = { ...cur, worlds: cur.worlds.map((w) => metas.get(w.id) ?? w) }; await saveUniverse(cur); }
+  return finishCwc(cur);
+}
+
+/** Disputa as Copas do Mundo de Clubes pendentes e paga o prêmio configurado ao campeão (no mundo dele). */
+export async function finishCwc(u: Universe): Promise<Universe> {
+  const before = new Set((u.cwc ?? []).map((c) => c.season));
+  let cur = playCwc(u);
+  const fresh = (cur.cwc ?? []).filter((c) => !before.has(c.season));
+  if (!fresh.length) return u;
+  const prize = cur.prizes?.cwc ?? 0;
+  for (const e of fresh) {
+    let g = await loadWorld(e.championWorld);
+    if (!g || !g.clubs[e.championId]) continue;
+    g = { ...g, news: [{ season: g.season, round: 1, text: `🌍🏆 ${e.champion} é campeão da Copa do Mundo de Clubes ${e.season}!`, tone: 'good' as const }, ...g.news].slice(0, 60) };
+    if (prize > 0) g = addLedger({ ...g, budgets: { ...g.budgets, [e.championId]: (g.budgets[e.championId] ?? 0) + prize } }, e.championId, [{ k: 'premio', v: prize, t: `Prêmio: Copa do Mundo de Clubes ${e.season}` }]);
+    await saveWorld(e.championWorld, g);
+    cur = { ...cur, worlds: cur.worlds.map((w) => (w.id === e.championWorld ? metaOf(w.id, g!) : w)) };
+  }
+  await saveUniverse(cur);
   return cur;
+}
+
+/** Troca de realidade (A, B ou C): cada uma tem os próprios saves. */
+export function useRealm(r: Realm) { setRealm(r); }
+/** Aplica as premiações do universo (também vão para os trabalhadores). */
+export async function setPrizes(u: Universe, prizes: Record<string, number>): Promise<Universe> {
+  const clean = Object.fromEntries(Object.entries(prizes).filter(([, v]) => Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(1e12, Math.round(v))]));
+  setGodConfig({ prizes: clean });
+  const next = { ...u, prizes: clean };
+  await saveUniverse(next);
+  return next;
 }

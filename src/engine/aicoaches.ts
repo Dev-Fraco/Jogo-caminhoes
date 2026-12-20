@@ -84,7 +84,7 @@ function qualOrder(g: GameState, d: GameState['divisions'][number]) {
   let m = qualCache.get(g.teams);
   if (!m) { m = new Map(); qualCache.set(g.teams, m); }
   let o = m.get(d.id);
-  if (!o) { o = [...d.clubIds].sort((a, b) => avgXI(g.teams[b]) - avgXI(g.teams[a])); m.set(d.id, o); }
+  if (!o) { const v = new Map(d.clubIds.map((id) => [id, avgXI(g.teams[id])])); o = [...d.clubIds].sort((a, b) => v.get(b)! - v.get(a)!); m.set(d.id, o); } // nota calculada uma vez por clube (não a cada comparação)
   return o;
 }
 

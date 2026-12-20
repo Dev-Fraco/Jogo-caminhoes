@@ -37,7 +37,8 @@ export function drainGoals(): GoalEntry[] { const l = PENDING; PENDING = []; ret
 /** Soma gols na artilharia da temporada (uma linha por jogador e competição). */
 export function addScorers(g: GameState, log: GoalEntry[]): GameState['scorers'] {
   if (!log.length) return g.scorers;
-  const sc = { ...(g.scorers ?? {}) };
+  // Modo Deus não guarda estados antigos: atualiza no lugar (copiar a artilharia inteira a cada rodada custa caro em 100 anos)
+  const sc = g.god && g.scorers ? g.scorers : { ...(g.scorers ?? {}) };
   for (const e of log) {
     const p = g.teams[e.clubId]?.players.find((x) => x.name === e.name);
     const id = `${p?.id ?? `${e.clubId}:${e.name}`}@${e.comp}`;

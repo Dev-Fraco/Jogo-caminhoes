@@ -16,6 +16,7 @@ import { aiBalanceSquads, squadLimits } from './aisquad';
 import { mayBeFree } from './freeagents';
 import { aiLoanOut, aiLoanWindow, aiPromoteYouth, developYouth, ensureAiYouth, loanedIds, returnAiLoans } from './aiyouth';
 import { aiRenewals, aiSignFreeAgents, agedFreeAgents, newContract, WAGE_LIMIT } from './aicontracts';
+import { isBanned } from './godecon';
 import { forgetClub, marketValue, roleOf, saleReasons, stance, type Stance } from './aisales';
 import type { GameState, NewsItem, Player, Position, RetiredPlayer, TeamState } from './types';
 
@@ -156,7 +157,12 @@ export const maxBuysFor = (p: ClubProfile) => (p.tier === 'gigante' ? 6 : p.tier
 /** Propostas recusadas que um mesmo jogador aguenta numa temporada antes de os outros clubes desistirem dele. */
 export const CHASE_LIMIT = 5;
 const chased = (g: GameState, id: string) => { const c = g.chase?.[id]; return !!c && c.season === g.season && c.n >= CHASE_LIMIT; };
-const noteChase = (g: GameState, id: string): GameState => { const c = g.chase?.[id]; const n = c && c.season === g.season ? c.n + 1 : 1; return { ...g, chase: { ...(c && c.season === g.season ? g.chase : Object.fromEntries(Object.entries(g.chase ?? {}).filter(([, v]) => v.season === g.season))), [id]: { season: g.season, n } } }; };
+const noteChase = (g: GameState, id: string): GameState => {
+  if (g.god) { // Modo Deus: atualiza no lugar (sem estados antigos guardados); copiar a lista a cada recusa custava segundos por ano
+    const ch = g.chase ?? {}; const c = ch[id];
+    ch[id] = { season: g.season, n: c && c.season === g.season ? c.n + 1 : 1 };
+    return g.chase ? g : { ...g, chase: ch };
+  } const c = g.chase?.[id]; const n = c && c.season === g.season ? c.n + 1 : 1; return { ...g, chase: { ...(c && c.season === g.season ? g.chase : Object.fromEntries(Object.entries(g.chase ?? {}).filter(([, v]) => v.season === g.season))), [id]: { season: g.season, n } } }; };
 const STAR_CEILING = { gigante: 22, medio: 12, pequeno: 8 } as const;
 
 /** O jogador mudou de clube nesta temporada (por uma transferência da IA)? Então não volta ao mercado agora. */
@@ -182,9 +188,11 @@ export function aiWindow(g: GameState, rng: Rng, maxBuys: number, only?: string[
   const refusals: { seller: string; buyer: string; player: Player; offer: number }[] = [];
   for (const buyerId of ai) {
     if (only && !only.includes(buyerId)) continue;
+    if (s.god && isBanned(s, buyerId)) continue; // transferban (Modo Deus)
     let bought = 0, failures = 0;
     const tried = new Set<string>();
-    const pool = ai.length > SELLER_POOL ? shuffle(ai, rng).slice(0, SELLER_POOL) : ai;
+    const poolN = s.god ? 40 : SELLER_POOL; // Modo Deus: mercado amostrado menor (velocidade em 100 anos)
+    const pool = ai.length > poolN ? shuffle(ai, rng).slice(0, poolN) : ai;
     while (bought < maxBuys) {
       // elenco cheio: dispensa o menos cotado para abrir vaga
       if (s.teams[buyerId].players.length >= AI_MAX_SQUAD) s = trimSquad(s, buyerId, AI_MAX_SQUAD - 1);
@@ -279,12 +287,13 @@ export function aiBalanceBooks(g: GameState, rng: Rng): GameState {
     // fim de contrato só vira venda para quem não é titular, ou para o titular que recusou renovar (e já está na lista): ao titular o clube oferece renovação
     const wanted = broke ? rows : rows.filter((r) => r.reasons.some((x) => (x === 'fim-contrato' && (!!s.listed?.[r.p.id] || ['reserva', 'excedente'].includes(roleOf(s, id, r.p, ctx).role))) || x === 'fora-dos-planos' || x === 'salario-alto'));
     wanted.sort((a, b) => (b.reasons.includes('fim-contrato') ? 1 : 0) - (a.reasons.includes('fim-contrato') ? 1 : 0) || b.value - a.value);
-    let sales = 0;
+    let sales = 0, tries = 0;
     const maxSales = broke ? (prof.financial === 'crise' ? 2 : 1) : 1;
     for (const { p } of wanted) {
       if (sales >= maxSales) break;
       const others = Object.keys(s.teams).filter((b) => b !== id && !managed(s, b) && divisionIndexOf(s, b) <= di + 1 && s.teams[b].players.length < AI_MAX_SQUAD && !soldByBuyer(s, p.id, b));
       let done = false, offers = 0;
+      if (s.god && ++tries > 8) break; // Modo Deus: o clube não oferece o elenco inteiro, jogador por jogador (velocidade)
       for (const b of shuffle(others, rng)) {
         if (offers >= 6 || (p.strength >= 60 && chased(s, p.id))) break;          // o clube não oferece o mesmo jogador a meio campeonato
         const st = stance(s, id, p, b, ctx, startersSold.get(id) ?? 0);
@@ -381,7 +390,7 @@ export function offseason(g: GameState, rng: Rng, input: OffseasonInput): { stat
   if (strongIds.length) s = aiWindow(s, rng, 8, strongIds);
   s = aiWindow(s, rng, 3);
   s = aiSignFreeAgents(s, rng, 2);
-  s = aiLoanWindow(s, rng, 1); // clubes que precisam de posição buscam empréstimos
+  if (!s.god) s = aiLoanWindow(s, rng, 1); // clubes que precisam de posição buscam empréstimos (Modo Deus pula: velocidade)
   s = aiLoanOut(s, rng, Object.keys(s.teams)); // clubes cedem os jovens que não têm espaço
   s = aiBalanceSquads(s, rng); // excesso numa posição: vende ou libera (ninguém é apagado)
   s = aiSignFreeAgents(s, rng, 1); // quem precisa de posição pode pegar os recém-liberados

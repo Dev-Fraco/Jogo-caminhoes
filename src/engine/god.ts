@@ -1,9 +1,12 @@
+import { FIX_FAST } from './schedule';
 import { CLUBS_DATA, type ClubData } from '../data/clubs';
 import { COUNTRY_ORDER, WORLD_DATA } from '../data/world';
-import { buildSeason, isSeasonOver, playNext } from './game';
+import { buildSeason, isSeasonOver, playNext, simulateToEnd } from './game';
+import { loadSeasonPack } from '../premium/loader';
+import { recordsTick, startOf, effectiveFor, banTick, bestOfSeason, capOnArrival, crisisTick, economyTick, enforceStars, godPriceMult, histTick, initStars, isBanned, prizeTick, repCeiling, strengthMap } from './godecon';
 import { withGroups } from './groups';
 import { ensureAiState } from './aistate';
-import { teamFromPlayers } from './squad';
+import { autoLineup, teamFromPlayers } from './squad';
 import { MAX_ACADEMY_LEVEL } from './academy';
 import { coachOf, hireBestCoach } from './aicoaches';
 import { potentialOf } from './potential';
@@ -11,17 +14,17 @@ import { playerValue } from './transfers';
 import { inflate } from './economy';
 import { makeRng } from './rng';
 import { adoptClub } from './estadual';
-import { newObserverWorld, simulateOneYear } from './sim';
+import { newObserverWorld } from './sim';
 import { marketValue } from './aisales';
 import { starAccepts } from './starpower';
-import type { DivisionState, GameState, Player, Position, SeasonSummary, Transfer } from './types';
+import type { DivisionState, GameState, GodLedgerKind, Player, Position, SeasonSummary, Transfer } from './types';
 
 /** Modo Deus: ninguém é o treinador. Dá dinheiro a clubes, troca clubes de divisão/país e simula décadas. Nunca contrata. */
 export const MAX_YEARS_PER_BATCH = 100;
 const MAX_MONEY = 1_000_000_000_000; // até R$ 1 trilhão por doação
 
 export function newGodWorld(countryId: string, leagueId: string, seed?: number): GameState {
-  return { ...newObserverWorld(countryId, leagueId, seed), ycomps: [], god: true, godCountry: countryId, saveName: `Modo Deus — ${WORLD_DATA[countryId].leagues.find((l) => l.id === leagueId)?.name ?? ''}` };
+  return startOf(initStars({ ...newObserverWorld(countryId, leagueId, seed), ycomps: [], god: true, godCountry: countryId, godLeague: leagueId, saveName: `Modo Deus — ${WORLD_DATA[countryId].leagues.find((l) => l.id === leagueId)?.name ?? ''}` }));
 }
 
 /** Dá dinheiro ao clube (o dinheiro entra no caixa; a IA gasta como quiser). */
@@ -32,7 +35,7 @@ export function giveMoney(g: GameState, clubId: string, amount: number): GameSta
 }
 
 /* ---------- Relatório de gastos de cada clube ---------- */
-export type LedgerKind = 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao';
+export type LedgerKind = GodLedgerKind;
 export interface LedgerEntry { s: number; k: LedgerKind; v: number; t: string }
 const LEDGER_MAX = 120;
 export function addLedger(g: GameState, id: string, items: Omit<LedgerEntry, 's'>[], season = g.season): GameState {
@@ -78,7 +81,7 @@ function buildMarket(g: GameState): Market {
 }
 
 function buyUpgrades(g: GameState, clubId: string, share: number, maxBuys: number, pull: number, abroad = false, market?: Market): GameState {
-  if (!g.teams[clubId]) return g;
+  if (!g.teams[clubId] || isBanned(g, clubId)) return g; // transferban: não registra reforços
   let s = g;
   let spend = (s.budgets[clubId] ?? 0) * share;
   const log: Transfer[] = [];
@@ -95,8 +98,9 @@ function buyUpgrades(g: GameState, clubId: string, share: number, maxBuys: numbe
       const taken = new Set(s.intlTaken ?? []);
       for (const x of intlPool()) {
         if (x.country === s.godCountry || x.p.pos !== weak.pos || x.p.strength <= floor + 2 || x.p.age > 33 || taken.has(x.p.id)) continue;
+        if (effectiveFor(s, clubId, x.p) <= floor + 2 || effectiveFor(s, clubId, x.p) < x.p.strength) continue; // chegaria limitado a 80: não paga preço de craque
         if (best && x.p.strength <= best.p.strength) break; // a lista está do melhor para o pior
-        const fee = Math.max(100_000, Math.round(inflate(s, playerValue(x.p, 0)) * 1.3 / 10_000) * 10_000);
+        const fee = Math.max(100_000, Math.round(inflate(s, playerValue(x.p, 0)) * godPriceMult(x.p) * 1.3 / 10_000) * 10_000);
         if (fee > spend) continue;
         const v = starAccepts(s, x.p, clubId, 3);
         if (!v.ok && v.have + pull < v.need) continue;
@@ -108,6 +112,7 @@ function buyUpgrades(g: GameState, clubId: string, share: number, maxBuys: numbe
     for (const c of mk.get(weak.pos) ?? []) {
       if (c.p.strength <= floor + 2 || (best && c.p.strength <= best.p.strength)) break; // lista do melhor para o pior: o primeiro que serve é o melhor
       if (c.sid === clubId || mk.taken.has(c.p.id) || c.p.age > 33 || !s.clubs[c.sid] || s.patron?.[c.sid]) continue; // clube com mecenas não vende seus jogadores
+      if (effectiveFor(s, clubId, c.p) <= floor + 2 || effectiveFor(s, clubId, c.p) < c.p.strength) continue; // chegaria limitado a 80
       const t = s.teams[c.sid];
       if (!t || t.players.filter((x) => x.pos === weak.pos).length <= MIN_KEEP[weak.pos] || !t.players.some((x) => x.id === c.p.id)) continue;
       const fee = Math.max(100_000, Math.round(marketValue(s, c.sid, c.p) * 1.5 / 10_000) * 10_000);
@@ -122,7 +127,7 @@ function buyUpgrades(g: GameState, clubId: string, share: number, maxBuys: numbe
     if (intl) {
       // vem de fora: o clube estrangeiro recebe o dinheiro (sai do jogo) e o reserva mais fraco da posição é dispensado se o elenco encher
       const out = mine.length + 1 > MAX_SQUAD ? mine.filter((x) => x.pos === p.pos).sort((a, b) => a.strength - b.strength)[0] : undefined;
-      s = { ...s, intlTaken: [...(s.intlTaken ?? []), intl.p.id].slice(-4000), teams: { ...s.teams, [clubId]: { ...s.teams[clubId], players: [...mine.filter((x) => x.id !== out?.id), { ...p, contract: undefined, nat: intl.country }] } }, budgets: { ...s.budgets, [clubId]: (s.budgets[clubId] ?? 0) - fee } };
+      s = { ...s, intlTaken: [...(s.intlTaken ?? []), intl.p.id].slice(-4000), teams: { ...s.teams, [clubId]: { ...s.teams[clubId], players: [...mine.filter((x) => x.id !== out?.id), capOnArrival(s, clubId, { ...p, contract: undefined, nat: intl.country })] } }, budgets: { ...s.budgets, [clubId]: (s.budgets[clubId] ?? 0) - fee } };
       spend -= fee;
       log.push({ kind: 'buy', season: s.season, round: s.round, playerId: p.id, playerName: p.name, pos: p.pos, strength: p.strength, fromClubId: '', toClubId: clubId, fee });
       names.push(`${p.name} (${p.strength})`);
@@ -131,7 +136,7 @@ function buyUpgrades(g: GameState, clubId: string, share: number, maxBuys: numbe
     }
     const outgoing = mine.filter((x) => x.pos === p.pos).sort((a, b) => a.strength - b.strength)[0];
     const sendBack = mine.length + 1 > MAX_SQUAD && outgoing && outgoing.id !== p.id;
-    const buyerPlayers = [...mine.filter((x) => !(sendBack && x.id === outgoing.id)), { ...p, contract: undefined }];
+    const buyerPlayers = [...mine.filter((x) => !(sendBack && x.id === outgoing.id)), capOnArrival(s, clubId, { ...p, contract: undefined })];
     const sellerPlayers = [...s.teams[seller].players.filter((x) => x.id !== p.id), ...(sendBack ? [outgoing] : [])];
     s = {
       ...s,
@@ -164,7 +169,7 @@ export function patronSpend(g: GameState, clubId: string, maxBuys?: number, mark
   const cash = s.budgets[clubId] ?? 0;
   if (phase === 'meio') return buyUpgrades(s, clubId, 0.25, maxBuys ?? (cash >= 200_000_000 ? 3 : 2), 1.5, true, market); // janela do meio do ano: poucos reforços
   const info = s.clubs[clubId];
-  const rep = Math.min(Math.max(info.reputation, repForCash(cash)), info.reputation + 1) as ClubRep; // cresce um patamar por temporada
+  const rep = Math.min(Math.max(info.reputation, Math.min(repForCash(cash), repCeiling(s, clubId))), info.reputation + 1) as ClubRep; // cresce um patamar por temporada, até onde a torcida sustenta
   if (rep > info.reputation) s = { ...s, clubs: { ...s.clubs, [clubId]: { ...info, reputation: rep, boardExpectation: rep >= 4 ? 'title' : info.boardExpectation } } };
   if (cash >= 50_000_000) {
     const h = hireBestCoach(s, clubId, makeRng(s.seed * 131 + s.season * 7 + clubId.length));
@@ -342,11 +347,22 @@ export function titleRanking(g: GameState): { clubId: string; titles: number }[]
 
 /** Mantém o save leve em simulações longas: guarda todas as classificações, campeões e artilheiros de cada ano; descarta só o que não aparece no histórico. */
 function slim(g: GameState): GameState {
-  return { ...g, news: g.news.slice(0, 40), history: g.history.map((h) => (h.promotion ? { ...h, promotion: undefined } : h)) };
+  // relatório detalhado: só as últimas temporadas (o resumo de cada ano fica no histórico do clube, godHist)
+  const led: NonNullable<GameState['godLedger']> = {};
+  for (const [id, l] of Object.entries(g.godLedger ?? {})) { const keep = l.filter((e) => e.s >= g.season - LEDGER_SEASONS); if (keep.length) led[id] = keep; }
+  const chase: NonNullable<GameState['chase']> = {};
+  for (const [id, c] of Object.entries(g.chase ?? {})) if (c.season >= g.season) chase[id] = c;
+  return { ...g, godLedger: led, chase, transfers: g.transfers.slice(-150), news: g.news.slice(0, 40), history: g.history.map((h) => (h.promotion ? { ...h, promotion: undefined } : h)) };
 }
+const LEDGER_SEASONS = 6;
 
 /** Um ano do Modo Deus: temporada inteira, virada, investimento dos mecenas; sem competições de base (deixa tudo bem mais rápido). */
 export async function godYear(g: GameState): Promise<GameState> {
+  FIX_FAST.on = true;
+  try { return await godYearRaw(g); } finally { FIX_FAST.on = false; }
+}
+async function godYearRaw(g: GameState): Promise<GameState> {
+  if (!g.godStart) g = startOf(initStars(g)); // mundo criado antes das regras de estrelas e do histórico
   // primeiro turno, janela do meio do ano, segundo turno e a virada (com a janela grande)
   let s = g;
   const half = Math.floor(s.totalRounds / 2);
@@ -357,8 +373,35 @@ export async function godYear(g: GameState): Promise<GameState> {
     for (const id of Object.keys(w.budgets)) { const d = (w.budgets[id] ?? 0) - (b0[id] ?? 0); if (d) mid[id] = d; }
     s = { ...w, godMid: mid };
   }
-  const after = seasonLedger(g, await simulateOneYear(s));
-  return slim({ ...richTick(after), ycomps: [] });
+  const prev = strengthMap(g);
+  const done = isSeasonOver(s) ? s : simulateToEnd(s);
+  let after = seasonLedger(g, (await loadSeasonPack()).startNextSeason(done));
+  const h = after.history[after.history.length - 1];
+  const world = `${after.godCountry ?? ''}:${after.godLeague ?? ''}`;
+  after = economyTick(after, h);          // torcida, TV e dívidas
+  after = prizeTick(after, h, world);     // premiações configuradas e investimento de quem briga por elas
+  after = banTick(after);                 // transferban
+  after = crisisTick(after, forceSale);   // crises financeiras
+  after = richTick(after);                // investimentos e reforços
+  after = enforceStars(after, prev);      // overall: metade da evolução, teto 80 e estrelas
+  after = histTick(g, after, h);          // histórico do clube
+  const best = bestOfSeason(done, h);
+  after = { ...after, godBest: [...(after.godBest ?? []), { season: g.season, rows: best }].slice(-120) };
+  after = recordsTick(g, after, h, best);  // transferências, treinadores, lendas, vagas da Copa do Mundo de Clubes
+  return slim({ ...after, ycomps: [] });
+}
+
+/** Venda forçada (crise): o clube com mais caixa (sem transferban) leva o jogador por 70% do valor. */
+function forceSale(g: GameState, from: string, p: Player): GameState {
+  const fee = Math.max(100_000, Math.round(marketValue(g, from, p) * 0.7 / 10_000) * 10_000);
+  const buyer = Object.keys(g.teams).filter((id) => id !== from && g.clubs[id] && !isBanned(g, id) && (g.budgets[id] ?? 0) >= fee * 2 && g.teams[id].players.length < MAX_SQUAD).sort((a, b) => (g.budgets[b] ?? 0) - (g.budgets[a] ?? 0))[0];
+  if (!buyer || g.teams[from].players.length <= 18) return g;
+  const left = g.teams[from].players.filter((x) => x.id !== p.id);
+  const got = [...g.teams[buyer].players, capOnArrival(g, buyer, { ...p, contract: undefined })];
+  let s: GameState = { ...g, teams: { ...g.teams, [from]: { ...g.teams[from], players: left, lineup: autoLineup(left, g.teams[from].formation) }, [buyer]: { ...g.teams[buyer], players: got, lineup: autoLineup(got, g.teams[buyer].formation) } }, budgets: { ...g.budgets, [from]: (g.budgets[from] ?? 0) + fee, [buyer]: (g.budgets[buyer] ?? 0) - fee } };
+  s = addLedger(s, from, [{ k: 'venda', v: fee, t: `Venda forçada na crise: ${p.name} ao ${g.clubs[buyer].name}` }], g.season - 1);
+  s = addLedger(s, buyer, [{ k: 'compra', v: -fee, t: `Contratou ${p.name} (${p.pos}, ${p.strength}) do ${g.clubs[from].name}, em crise` }], g.season - 1);
+  return s;
 }
 
 /** Janela do meio do ano: mecenas e clubes com caixa fazem poucas contratações (o grosso fica para a virada). */

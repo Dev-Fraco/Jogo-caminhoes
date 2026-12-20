@@ -22,6 +22,12 @@ function idb(): Promise<IDBDatabase | null> {
 let dbp: Promise<IDBDatabase | null> | null = null;
 const db = () => (dbp ??= idb());
 
+/** Realidade (universo paralelo): A usa as chaves de sempre; B e C têm saves próprios. */
+export type Realm = 'A' | 'P' | 'B' | 'C';
+let REALM: Realm = 'A';
+export const setRealm = (r: Realm) => { REALM = r; };
+export const getRealm = () => REALM;
+const k = (key: string) => (REALM === 'A' ? key : `${REALM}:${key}`);
 async function put(key: string, val: string | null): Promise<boolean> {
   const d = await db();
   if (!d) {
@@ -53,18 +59,39 @@ async function get(key: string): Promise<string | null> {
 
 /** Ficha leve de cada clube de um mundo (para listar e trocar clubes entre países sem abrir todos os mundos). */
 export type ClubRow = [id: string, name: string, divIndex: number, power: number];
-export interface WorldMeta { id: string; countryId: string; leagueId: string; country: string; league: string; flag: string; season: number; years: number; clubs: ClubRow[]; divisions: string[] }
-export interface Universe { v: 1; created: number; worlds: WorldMeta[] }
+export interface WorldMeta { id: string; countryId: string; leagueId: string; country: string; league: string; flag: string; season: number; years: number; clubs: ClubRow[]; divisions: string[]; rep?: WorldReport }
+/** Uma edição da Copa do Mundo de Clubes (48 clubes, 3 por liga). */
+export interface CwcEdition { season: number; championId: string; champion: string; championWorld: string; vice: string; viceWorld: string; semis: string[]; clubs: number; groups: { name: string; rows: [string, string, number][] }[]; ko: { round: string; games: [string, string, number, number, string?][] }[] }
+export interface Universe { v: 1; created: number; worlds: WorldMeta[]; seed?: number; prizes?: Record<string, number>; cwc?: CwcEdition[]; realm?: Realm; note?: string }
+/** Resumo de um mundo para relatórios e rankings (sem abrir o save inteiro). */
+export interface WorldReport {
+  /** por temporada: [temporada, campeão da liga, copa, continental (nome da competição: campeão)] */
+  champs: [number, string, string, string][];
+  /** artilheiros: [temporada, competição, jogador, clube, gols] */
+  scorers: [number, string, string, string, number][];
+  best: { season: number; rows: [string, string, number, string][] }[];
+  /** [id, nome, caixa, dívida, reputação, torcida, estádio, força, força inicial, reputação inicial] */
+  clubs: [string, string, number, number, number, number, number, number, number, number][];
+  top: [number, string, string, string, number][];
+  expensive: [string, string, number, number][];
+  coaches: [string, number, string][];
+  legends: [string, string, number, number][];
+  gone: string[];
+  slots: { season: number; ids: [string, string, number][] }[];
+  titles: Record<string, [number, number, number]>;
+  stars: number;
+  national: number;
+}
 
-export const loadUniverse = async (): Promise<Universe | null> => { const s = await get('universe'); try { return s ? (JSON.parse(s) as Universe) : null; } catch { return null; } };
-export const saveUniverse = (u: Universe | null) => put('universe', u ? JSON.stringify(u) : null);
+export const loadUniverse = async (): Promise<Universe | null> => { const s = await get(k('universe')); try { return s ? (JSON.parse(s) as Universe) : null; } catch { return null; } };
+export const saveUniverse = (u: Universe | null) => put(k('universe'), u ? JSON.stringify(u) : null);
 export async function loadWorld(id: string): Promise<GameState | null> {
-  const s = await get(`w:${id}`);
+  const s = await get(k(`w:${id}`));
   if (!s) return null;
   const j = decompress(s);
   try { return j ? (JSON.parse(j) as GameState) : null; } catch { return null; }
 }
-export const saveWorld = (id: string, g: GameState | null) => put(`w:${id}`, g ? compress(JSON.stringify(g)) : null);
+export const saveWorld = (id: string, g: GameState | null) => put(k(`w:${id}`), g ? compress(JSON.stringify(g)) : null);
 /** Apaga o universo inteiro. */
 export async function clearUniverse(u: Universe | null) {
   for (const w of u?.worlds ?? []) await saveWorld(w.id, null);

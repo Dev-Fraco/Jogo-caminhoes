@@ -5,7 +5,8 @@ import { canAfford, cashDue, clausesFor, debtsFor, installmentsOk, payResaleClau
 import { fairplayBlock, afterSigning } from './fairplay';
 import { baseWage } from './finance';
 import { freeAgentBlock } from './freeagents';
-import { marketValue } from './aisales';
+import { isBanned } from './godecon';
+import { forgetClub, marketValue } from './aisales';
 import { managed } from './lookup';
 import { notifyPhone } from './phone';
 import { hashString } from './rng';
@@ -141,6 +142,7 @@ export function executeDeal(g: GameState, dealId: string, opts: { force?: boolea
     if (closed) return fail(closed);
   }
   if (userIs(g, d.buyerId)) { const ban = fairplayBlock(g); if (ban) return fail(ban); }
+  if (g.god && isBanned(g, d.buyerId) && !(d.kind === 'livre' && buyer.players.length < 18)) return fail('Clube com transferban.');
   if (loanedNow(g, d.playerId)) return fail('Jogador emprestado.');
   const t = d.terms;
   if (!installmentsOk(t)) return fail('As parcelas não somam o valor negociado.');
@@ -182,6 +184,7 @@ export function executeDeal(g: GameState, dealId: string, opts: { force?: boolea
   }
   teams[d.buyerId] = userIs(g, d.buyerId) ? repairLineup({ ...buyer, players: buyerAfter.map((p) => (p.id === moved.id ? moved : p)) }) : { ...buyer, players: buyerAfter.map((p) => (p.id === moved.id ? moved : p)), lineup: autoLineup(buyerAfter.map((p) => (p.id === moved.id ? moved : p)), buyer.formation) };
   s = { ...s, teams };
+  if (g.god) { const c = profileCtx(g); for (const id of [d.buyerId, d.sellerId]) if (id && teams[id]) { forgetClub(c, id); c.xi.set(id, avgXI(teams[id])); } } // Modo Deus: o contexto vale a rodada toda, então atualiza só os dois clubes
   noteMove(d.playerId, d.buyerId); for (const sp of swapPlayers) noteMove(sp.id, d.sellerId!);
   const budgets = { ...s.budgets };
   if (cashNow > 0 && d.sellerId) { budgets[d.buyerId] = (budgets[d.buyerId] ?? 0) - cashNow; budgets[d.sellerId] = (budgets[d.sellerId] ?? 0) + cashNow; }
@@ -199,7 +202,11 @@ export function executeDeal(g: GameState, dealId: string, opts: { force?: boolea
     else s = { ...s, aiLoans: [...(s.aiLoans ?? []), { playerId: d.playerId, ownerId: d.sellerId, hostId: d.buyerId, season: s.season }] };
   }
   // anti-repetição da IA e limpeza de listas
-  if (aiIs(g, d.buyerId) || aiIs(g, d.sellerId)) s = { ...s, aiMoves: { ...(s.aiMoves ?? {}), [d.playerId]: { season: s.season, round: s.round, from: d.sellerId ?? '', to: d.buyerId } } };
+  if (aiIs(g, d.buyerId) || aiIs(g, d.sellerId)) {
+    const mv = { season: s.season, round: s.round, from: d.sellerId ?? '', to: d.buyerId };
+    if (s.god && s.aiMoves) s.aiMoves[d.playerId] = mv; // Modo Deus: sem estados antigos guardados, atualiza no lugar (copiar a cada negócio custa caro)
+    else s = { ...s, aiMoves: { ...(s.aiMoves ?? {}), [d.playerId]: mv } };
+  }
   if (s.listed?.[d.playerId]) { const { [d.playerId]: _x, ...rest } = s.listed; s = { ...s, listed: rest }; }
   if (s.mood?.[d.playerId]) { const { [d.playerId]: _x, ...rest } = s.mood; s = { ...s, mood: rest }; }
   if (userIs(g, d.sellerId)) s = { ...s, transferList: s.transferList.filter((x) => x !== d.playerId), loanList: s.loanList.filter((x) => x !== d.playerId) };

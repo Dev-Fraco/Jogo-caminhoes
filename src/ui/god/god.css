@@ -130,3 +130,23 @@
 .gv-plan b { color:var(--gv-gold); }
 .gv .pos { color:#5ff0a8 !important; }
 .gv .neg { color:#ff7a9a !important; }
+
+/* ---- relatórios, rankings, Copa do Mundo de Clubes, premiações, realidades ---- */
+.gv-panels .gv-league { min-height:84px; }
+.gv-chips.gv-wrap { flex-wrap:wrap; overflow:visible; }
+.gv-rank { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.gv-rank li { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:12px; background:rgba(7,5,26,.45); border:1px solid var(--gv-line); }
+.gv-rank li:nth-child(1) { border-color:rgba(255,211,110,.6); box-shadow:0 0 18px rgba(255,211,110,.15); }
+.gv-pos { width:26px; height:26px; flex:none; border-radius:8px; display:grid; place-items:center; font-weight:900; font-size:13px; color:#1d1302; background:linear-gradient(135deg,var(--gv-gold),var(--gv-gold2)); }
+.gv-rname { flex:1; min-width:0; display:flex; flex-direction:column; }
+.gv-rname b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gv-rname small { color:var(--gv-dim); font-size:12px; }
+.gv-val { flex:none; font-weight:900; color:var(--gv-gold); font-size:13px; text-align:right; }
+.gv-sub { margin:12px 0 6px; font-size:12px; color:var(--gv-violet); letter-spacing:.08em; text-transform:uppercase; }
+.gv-years-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px; margin-top:10px; }
+.gv-years-grid button { padding:10px 0; border-radius:12px; border:1px solid var(--gv-line); background:var(--gv-card2); color:var(--gv-text); font-weight:800; cursor:pointer; }
+.gv-years-grid button.on, .gv-money button.on { background:linear-gradient(135deg,var(--gv-gold),var(--gv-gold2)); color:#1d1302; }
+.gv-tap { cursor:pointer; }
+.gv-prize .gv-inline { justify-content:space-between; }
+.gv-field input[type=range] { width:100%; accent-color:var(--gv-gold); }
+.gv-field input[type=color] { width:56px; height:36px; border:0; background:none; padding:0; }

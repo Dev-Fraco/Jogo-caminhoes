@@ -111,17 +111,21 @@ const effective = (p: Player, slot: Spot) => p.strength * spotFit(spotOf(p), slo
  * depois, nas vagas que sobrarem, o melhor jogador da linha mesmo fora da função (rende um pouco menos).
  * `unavailable` (lesionados) fica de fora, a não ser que falte gente na linha.
  */
-const LINEUP_MEMO = new WeakMap<Player[], Map<FormationId, string[]>>();
+const LINEUP_MEMO = new WeakMap<Player[], Map<string, string[]>>();
 export function autoLineup(players: Player[], formation: FormationId, unavailable?: Set<string>): string[] {
   // sem lesionados, o resultado só depende do elenco (e da formação): guarda por elenco (a IA pergunta a mesma coisa milhares de vezes)
-  if (!unavailable || unavailable.size === 0) {
-    let m = LINEUP_MEMO.get(players);
-    if (!m) LINEUP_MEMO.set(players, (m = new Map()));
-    let hit = m.get(formation);
-    if (!hit) m.set(formation, (hit = computeLineup(players, formation)));
-    return hit.slice();
+  // o conjunto de lesionados costuma ser o do mundo inteiro: só importa quem é deste elenco (a chave do memo inclui esses ids)
+  let out = '';
+  if (unavailable && unavailable.size) for (const p of players) if (unavailable.has(p.id)) out += `${p.id},`;
+  let m = LINEUP_MEMO.get(players);
+  if (!m) LINEUP_MEMO.set(players, (m = new Map()));
+  const key = out ? `${formation}|${out}` : formation;
+  let hit = m.get(key);
+  if (!hit) {
+    if (m.size > 24) m.clear();
+    m.set(key, (hit = out ? computeLineup(players, formation, unavailable) : computeLineup(players, formation)));
   }
-  return computeLineup(players, formation, unavailable);
+  return hit.slice();
 }
 function computeLineup(players: Player[], formation: FormationId, unavailable?: Set<string>): string[] {
   const ids: string[] = [];
@@ -168,7 +172,17 @@ export function teamFromPlayers(clubId: string, players: Player[], formation: Fo
 
 export interface Ratings { gk: number; def: number; mid: number; att: number; overall: number }
 
+const RATINGS_MEMO = new WeakMap<Player[], Map<string, Ratings>>();
+/** Mesmo elenco, mesma escalação e formação => mesmas notas (a simulação pergunta isso a cada partida). */
 export function teamRatings(team: TeamState): Ratings {
+  let m = RATINGS_MEMO.get(team.players);
+  if (!m) RATINGS_MEMO.set(team.players, (m = new Map()));
+  const key = `${team.formation}|${team.lineup.join(',')}`;
+  let r = m.get(key);
+  if (!r) { if (m.size > 24) m.clear(); m.set(key, (r = teamRatingsRaw(team))); }
+  return { ...r };
+}
+function teamRatingsRaw(team: TeamState): Ratings {
   const placed = assignSlots(team);
   const avg = (pos: Position) => {
     const xs = placed.filter((x) => x.player.pos === pos).map((x) => x.player.strength * x.fit); // fora da função rende menos

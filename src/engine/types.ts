@@ -27,6 +27,12 @@ export const FORMATION_SLOTS: Record<'4-4-2' | '4-3-3' | '3-5-2' | '4-5-1' | '5-
 };
 
 export interface Player {
+  /** Modo Deus: estrela (pode passar de 80, até 100; no máximo 2 por clube). */
+  star?: boolean;
+  /** Altura em cm e pé preferido (jogadores criados no Modo Deus). */
+  height?: number; foot?: 'D' | 'E' | 'A';
+  /** Criado pelo jogador no Modo Deus. */
+  created?: boolean;
   id: string;
   name: string;
   pos: Position;
@@ -568,11 +574,37 @@ export interface GameState {
   /** Modo Deus: clubes que receberam doação (não perdem o caixa na virada e investem pesado). Valor = total doado. */
   patron?: Record<string, number>;
   /** Modo Deus: relatório de gastos de cada clube (doações, compras, vendas, base, estádio, rendimentos, operação). */
-  godLedger?: Record<string, { s: number; k: 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao'; v: number; t: string }[]>;
+  godLedger?: Record<string, { s: number; k: GodLedgerKind; v: number; t: string }[]>;
+  /** Modo Deus: torcida de cada clube (índice 1–150) e o teto que a cidade/história permite. */
+  godFans?: Record<string, { fans: number; cap: number }>;
+  /** Modo Deus: transferban (proibido de registrar reforços) até a temporada `until`, com o motivo. */
+  godBans?: Record<string, { until: number; reason: string; since: number }>;
+  /** Modo Deus: crises financeiras de cada clube (o motivo aparece ao tocar). */
+  godCrisis?: Record<string, { season: number; reason: string; loss: number; sold: string[] }[]>;
+  /** Modo Deus: dívida (empréstimos para disputar prêmios ou cobrir rombo). */
+  godDebt?: Record<string, number>;
+  /** Modo Deus: resumo de cada temporada do clube: [temporada, divisão (índice; 9 = só estadual), posição, receitas, vendas, compras, caixa no fim]. */
+  godHist?: Record<string, [number, number, number, number, number, number, number][]>;
+  /** Modo Deus: quantas vezes o clube jogou cada divisão (nome da divisão → temporadas). Nunca é apagado. */
+  godDivs?: Record<string, Record<string, number>>;
+  /** Modo Deus: prêmios e pontos do The Best acumulados por jogador (nome+clube de origem → pontos), por temporada. */
+  godBest?: { season: number; rows: [string, string, number, string][] }[];
+  /** Modo Deus: maiores transferências de todos os tempos: [temporada, jogador, de, para, valor]. */
+  godTop?: [number, string, string, string, number][];
+  /** Modo Deus: títulos de liga por treinador: nome → [títulos, último clube campeão]. */
+  godCoachT?: Record<string, [number, string]>;
+  /** Modo Deus: lendas (soma dos pontos do The Best na carreira): chave → [nome, clube, pontos, vezes no top 3]. */
+  godLegends?: Record<string, [string, string, number, number]>;
+  /** Modo Deus: força e reputação de cada clube no começo do universo (para ver quem mais evoluiu). */
+  godStart?: Record<string, [number, number, string]>;
+  /** Modo Deus: os 3 melhores da liga nos anos da Copa do Mundo de Clubes: [id, nome, força]. */
+  godSlots?: { season: number; ids: [string, string, number][] }[];
   /** Modo Deus: lugares no estádio de cada clube (obras pagas com o caixa). */
   godStadium?: Record<string, number>;
   /** Modo Deus: país do mundo e jogadores do mercado internacional já contratados (não repetem). */
   godCountry?: string;
+  /** Modo Deus: liga deste mundo (id), para as premiações. */
+  godLeague?: string;
   intlTaken?: string[];
   /** Modo Deus: premiação da temporada e excesso de caixa virado em obras, por clube (lidos pelo relatório e apagados). */
   godNotes?: Record<string, { income: number; burn: number }>;
@@ -679,3 +711,6 @@ export interface WorldState {
 
 /** Proposta de um clube de outro país por um jogador seu (pagamento à vista). */
 export interface ForeignSale { id: string; clubId: string; playerId: string; fee: number; wage: number; years: number; season: number; round: number; /** vale até esta rodada */ expires: number; countered?: boolean }
+
+/** Tipos de lançamento do relatório de gastos do Modo Deus. */
+export type GodLedgerKind = 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao' | 'tv' | 'torcida' | 'premio' | 'crise' | 'emprestimo';

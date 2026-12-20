@@ -2,7 +2,20 @@ import { makeRng } from './rng';
 import type { Fixture } from './types';
 
 /** Pontos corridos, ida e volta (método do círculo). 20 clubes => 38 rodadas. */
+/** Modo Deus liga isto durante a simulação: o calendário fica bom (uma passada de ajuste) sem as dezenas de recomeços. */
+export const FIX_FAST = { on: false };
+const FIX_CACHE = new Map<string, { fixtures: Fixture[]; totalRounds: number }>();
 export function buildFixtures(clubIds: string[], divisionId = ''): { fixtures: Fixture[]; totalRounds: number } {
+  // determinístico: a mesma lista de clubes dá sempre o mesmo calendário (muito usado ao simular dezenas de anos)
+  const key = `${FIX_FAST.on ? 1 : 0}|${divisionId}|${clubIds.join(',')}`;
+  const hit = FIX_CACHE.get(key);
+  if (hit) return { fixtures: hit.fixtures.map((f) => ({ ...f })), totalRounds: hit.totalRounds };
+  const out = buildFixturesRaw(clubIds, divisionId);
+  if (FIX_CACHE.size > 400) FIX_CACHE.clear();
+  FIX_CACHE.set(key, { fixtures: out.fixtures.map((f) => ({ ...f })), totalRounds: out.totalRounds });
+  return out;
+}
+function buildFixturesRaw(clubIds: string[], divisionId: string): { fixtures: Fixture[]; totalRounds: number } {
   const ids = [...clubIds];
   if (ids.length % 2) ids.push('__bye__');
   const n = ids.length;
@@ -62,7 +75,7 @@ export function balanceHomeAway(first: Fixture[], mirror: boolean): void {
   };
   climb();
   let best = total();
-  if (best < 1000) return;
+  if (best < 1000 || FIX_FAST.on) return;
   let bestHome = first.map((f) => f.homeId);
   for (let k = 1; k <= 40 && best >= 1000; k++) { // ainda há 3 seguidos: recomeça com alguns jogos trocados ao acaso
     const rng = makeRng(7919 * k + first.length);

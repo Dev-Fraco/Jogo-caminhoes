@@ -11,9 +11,13 @@ import { formatBudget } from '../../newgame/format';
 import type { GameState } from '../../engine/types';
 import { ClubBadge } from '../ClubBadge';
 import { Cups, Estaduais, Players, Squad, Standings } from '../GodExplorer';
+import { ClubHistory, ClubWorldCup, CreateClub, CreatePlayer, Prizes, Rankings, Realms, Reports } from './GodPanels';
+import { setPrizes } from '../../engine/godverse';
 import './god.css';
 
-type View = { k: 'home' } | { k: 'league'; id: string } | { k: 'club'; id: string; club: string } | { k: 'sim' };
+type Panel = 'reports' | 'rankings' | 'cwc' | 'prizes' | 'realms';
+type View = { k: 'home' } | { k: 'league'; id: string } | { k: 'club'; id: string; club: string } | { k: 'sim' } | { k: Panel };
+const PANELS: [Panel, string, string][] = [['reports', '📑', 'Relatórios'], ['rankings', '👑', 'Rankings das potências'], ['cwc', '🌍', 'Copa do Mundo de Clubes'], ['prizes', '🏆', 'Premiações'], ['realms', '🪐', 'Realidades paralelas']];
 type LTab = 'tabela' | 'clubes' | 'estaduais' | 'copas' | 'jogadores' | 'campeoes';
 const nm = (g: GameState, id: string) => { try { return clubOf(g, id)?.name ?? id; } catch { return id; } };
 const stars = (n: number) => '★★★★★'.slice(0, Math.max(1, Math.min(5, n))) + '☆☆☆☆☆'.slice(0, 5 - Math.max(1, Math.min(5, n)));
@@ -37,7 +41,7 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
   const create = async () => { setCreating(0); const x = await createUniverse((d) => setCreating(d)); setU(x); setCreating(null); setBoot('ready'); };
 
   const back = () => { if (view.k === 'club') setView({ k: 'league', id: view.id }); else if (view.k === 'home') onBack(); else setView({ k: 'home' }); };
-  const title = view.k === 'home' ? 'Modo Deus' : view.k === 'sim' ? 'Simular o mundo' : u?.worlds.find((w) => w.id === view.id)?.league ?? '';
+  const title = view.k === 'home' ? 'Modo Deus' : view.k === 'sim' ? 'Simular o mundo' : view.k === 'league' || view.k === 'club' ? u?.worlds.find((w) => w.id === view.id)?.league ?? '' : PANELS.find((p) => p[0] === view.k)?.[2] ?? '';
 
   return (
     <div className="gv">
@@ -59,7 +63,12 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
               : <><div className="gv-meter"><i style={{ width: `${(creating / ALL_LEAGUES.length) * 100}%` }} /></div><p className="gv-dim">Criando ligas… {creating}/{ALL_LEAGUES.length}</p></>}
           </section>
         )}
-        {boot === 'ready' && u && view.k === 'home' && <Home u={u} onOpen={(id) => setView({ k: 'league', id })} onSim={() => setView({ k: 'sim' })} onReset={async () => { if (window.confirm('Apagar o universo inteiro e começar do zero?')) { await clearUniverse(u); setU(null); setWorld(null); setBoot('empty'); } }} />}
+        {boot === 'ready' && u && view.k === 'reports' && <Reports u={u} />}
+        {boot === 'ready' && u && view.k === 'rankings' && <Rankings u={u} />}
+        {boot === 'ready' && u && view.k === 'cwc' && <ClubWorldCup u={u} />}
+        {boot === 'ready' && u && view.k === 'prizes' && <Prizes u={u} onSave={async (p) => { setU(await setPrizes(u, p)); setView({ k: 'home' }); }} />}
+        {boot === 'ready' && u && view.k === 'realms' && <Realms u={u} />}
+        {boot === 'ready' && u && view.k === 'home' && <Home u={u} onPanel={(k) => setView({ k })} onOpen={(id) => setView({ k: 'league', id })} onSim={() => setView({ k: 'sim' })} onReset={async () => { if (window.confirm('Apagar o universo inteiro e começar do zero?')) { await clearUniverse(u); setU(null); setWorld(null); setBoot('empty'); } }} />}
         {boot === 'ready' && u && view.k === 'sim' && <Sim u={u} onDone={(x) => { setU(x); setWorld(null); }} />}
         {boot === 'ready' && u && (view.k === 'league' || view.k === 'club') && (busy || !world || world.id !== view.id
           ? <div className="gv-empty"><div className="gv-spin" />Carregando liga…</div>
@@ -71,7 +80,7 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Home({ u, onOpen, onSim, onReset }: { u: Universe; onOpen: (id: string) => void; onSim: () => void; onReset: () => void }) {
+function Home({ u, onOpen, onSim, onReset, onPanel }: { u: Universe; onOpen: (id: string) => void; onSim: () => void; onReset: () => void; onPanel: (k: Panel) => void }) {
   const clubs = u.worlds.reduce((a, w) => a + w.clubs.length, 0);
   const years = Math.max(...u.worlds.map((w) => w.years), 0);
   const groups: [string, typeof u.worlds][] = [['América do Sul', u.worlds.filter((w) => SOUTH_AMERICA.has(w.countryId))], ['Europa', u.worlds.filter((w) => !SOUTH_AMERICA.has(w.countryId))]];
@@ -87,6 +96,7 @@ function Home({ u, onOpen, onSim, onReset }: { u: Universe; onOpen: (id: string)
         </div>
         <button className="gv-cta" onClick={onSim}>⏩ Simular o mundo</button>
       </section>
+      <section className="gv-grid gv-panels">{PANELS.map(([k, icon, label]) => <button key={k} className="gv-league" onClick={() => onPanel(k)}><span className="gv-flag">{icon}</span><span className="gv-lname"><b>{label}</b></span></button>)}</section>
       {groups.map(([name, list]) => (
         <section key={name}>
           <h3 className="gv-h">{name}</h3>
@@ -164,7 +174,7 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
   const [toDiv, setToDiv] = useState(0);
   const [toClub, setToClub] = useState('');
   const [msg, setMsg] = useState('');
-  const [page, setPage] = useState<'acoes' | 'plano' | 'gastos' | 'elenco'>('acoes');
+  const [page, setPage] = useState<'acoes' | 'plano' | 'gastos' | 'elenco' | 'historia' | 'criar'>('acoes');
   const pyramid = g.divisions.filter((d) => d.format !== 'outside');
   const divIdx = pyramid.findIndex((d) => d.clubIds.includes(club));
   const inPyramid = divIdx >= 0;
@@ -203,7 +213,11 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
         <button className={page === 'plano' ? 'on' : ''} onClick={() => setPage('plano')}>Plano do clube</button>
         <button className={page === 'gastos' ? 'on' : ''} onClick={() => setPage('gastos')}>Relatório de gastos</button>
         <button className={page === 'elenco' ? 'on' : ''} onClick={() => setPage('elenco')}>Elenco</button>
+        <button className={page === 'historia' ? 'on' : ''} onClick={() => setPage('historia')}>Finanças e história</button>
+        <button className={page === 'criar' ? 'on' : ''} onClick={() => setPage('criar')}>Criar</button>
       </nav>
+      {page === 'historia' && <ClubHistory g={g} club={club} />}
+      {page === 'criar' && <>{hasTeam && <CreatePlayer g={g} club={club} onDone={(x, note) => { onChange(x); setMsg(note); }} />}{inPyramid && <CreateClub g={g} slot={club} onDone={(x, note) => { onChange(x); setMsg(note); }} />}</>}
       {page === 'plano' && <Plan g={g} club={club} />}
       {page === 'gastos' && <Report entries={g.godLedger?.[club] ?? []} />}
       {page === 'elenco' && <section className="gv-card"><h3 className="gv-h">👥 Elenco</h3>
@@ -285,7 +299,7 @@ function Plan({ g, club }: { g: GameState; club: string }) {
   );
 }
 
-const KIND: Record<LedgerEntry['k'], string> = { doacao: '💸 Doações', compra: '🛒 Contratações', venda: '🤝 Vendas', base: '🌱 Base', estadio: '🏟️ Estádio e obras', bilheteria: '🎟️ Bilheteria extra', rendimento: '📈 Rendimentos', operacao: '🧾 Temporada (receitas, salários e despesas)' };
+const KIND: Record<LedgerEntry['k'], string> = { doacao: '💸 Doações', compra: '🛒 Contratações', venda: '🤝 Vendas', base: '🌱 Base', estadio: '🏟️ Estádio e obras', bilheteria: '🎟️ Bilheteria extra', rendimento: '📈 Rendimentos', operacao: '🧾 Temporada (receitas, salários e despesas)', tv: '📺 Cota de TV', torcida: '📣 Torcida (bilheteria, sócios, camisas)', premio: '🏆 Prêmios', crise: '📉 Crises', emprestimo: '🏦 Empréstimos e dívidas' };
 /** Para onde foi o dinheiro: totais por tipo e o extrato de cada temporada. */
 function Report({ entries }: { entries: LedgerEntry[] }) {
   if (!entries.length) return <section className="gv-card"><p className="gv-dim">Nada registrado ainda. O relatório começa quando o clube recebe dinheiro ou tem R$ 20 mi ou mais em caixa, e cresce a cada temporada simulada.</p></section>;
