@@ -170,7 +170,7 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
   const inPyramid = divIdx >= 0;
   const editable = canEditWorld(g);
   const hasTeam = !!g.teams[club];
-  const give = (v: number) => { const n = fundClub(g, club, v); const bought = n.transfers.length - g.transfers.length; onChange(n); setMsg(`💸 ${formatBudget(v)} doados.${bought > 0 ? ` O clube contratou ${bought} reforço${bought > 1 ? 's' : ''}!` : ''}`); };
+  const give = (v: number) => { onChange(fundClub(g, club, v)); setMsg(`💸 ${formatBudget(v)} doados. O clube vai investir aos poucos, nas janelas de transferência de cada temporada.`); };
   const target = u.worlds.find((w) => w.id === toW);
   const moveAbroad = async () => {
     if (!toW || !toClub) return;
@@ -211,7 +211,7 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
       {page === 'acoes' && <>
       <section className="gv-card">
         <h3 className="gv-h">💰 Dar dinheiro</h3>
-        <p className="gv-dim">Quanto mais dinheiro, maior o clube: ele sobe de patamar, contrata o melhor treinador e os melhores jogadores do país e de fora, investe na base e no estádio e aplica o resto. Tudo aparece no relatório de gastos.</p>
+        <p className="gv-dim">Quanto mais dinheiro, maior o clube. Ele não gasta tudo de uma vez: a cada temporada sobe um patamar, contrata o melhor treinador e reforços do país e de fora (a maior parte na virada e alguns no meio do ano), investe na base e no estádio e aplica o resto. Tudo aparece no relatório de gastos.</p>
         <div className="gv-money">{MONEY.map(([v, l]) => <button key={v} onClick={() => give(v)}>+ R$ {l}</button>)}</div>
         <div className="gv-inline"><input inputMode="decimal" placeholder="Outro valor (R$ milhões)" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d.,]/g, ''))} />
           <button className="gv-btn" disabled={!custom} onClick={() => { const v = Number(custom.replace(',', '.')); if (v > 0) { give(v * 1_000_000); setCustom(''); } }}>Doar</button></div>
@@ -275,7 +275,7 @@ function Plan({ g, club }: { g: GameState; club: string }) {
         <h3 className="gv-h">📈 Plano de investimento</h3>
         {rich ? <ul className="gv-rows">
           <li><small>Treinador</small><b>{coachOf(g, club) ? `${coachOf(g, club)!.name} ${'★'.repeat(Math.round(coachOf(g, club)!.rep))}` : 'sem treinador'}{(g.budgets[club] ?? 0) >= 50_000_000 && g.patron?.[club] ? ' · busca o melhor do mercado' : ''}</b></li>
-          <li><small>Competir</small><b>Contratar para subir o nível do elenco, sempre na posição mais fraca{g.patron?.[club] ? ' — no Brasil e no exterior, até 45% do caixa por janela' : (g.budgets[club] ?? 0) >= 200_000_000 ? ' — no país e no exterior, até 25% do caixa por janela' : ' — até 25% do caixa por janela'}</b></li>
+          <li><small>Competir</small><b>Contratar para subir o nível do elenco, sempre na posição mais fraca{g.patron?.[club] ? ' — no Brasil e no exterior, aos poucos: até 6 reforços na virada e 3 no meio do ano' : (g.budgets[club] ?? 0) >= 200_000_000 ? ' — no país e no exterior, até 25% do caixa por janela' : ' — até 25% do caixa por janela'}</b></li>
           <li><small>Categoria de base</small><b>Nível {academyOfClub(g, club)} de 20 · sobe um nível por ano</b></li>
           <li><small>Estádio</small><b>{stadiumOfClub(g, club).toLocaleString('pt-BR')} lugares · amplia 10% por ano até 80 mil</b></li>
           <li><small>Dinheiro rendendo</small><b>Aplicações a 6% ao ano sobre o caixa</b></li>

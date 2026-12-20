@@ -576,6 +576,8 @@ export interface GameState {
   intlTaken?: string[];
   /** Modo Deus: premiação da temporada e excesso de caixa virado em obras, por clube (lidos pelo relatório e apagados). */
   godNotes?: Record<string, { income: number; burn: number }>;
+  /** Modo Deus: dinheiro movido pela janela do meio do ano (já está no relatório). */
+  godMid?: Record<string, number>;
   /** Pagar boletos sozinho com o saldo (usado ao pular temporadas). */
   autoPay?: boolean;
   /** Títulos conquistados pelo treinador. */

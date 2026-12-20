@@ -4,15 +4,20 @@ import { ALL_LEAGUES, createUniverse, simulateUniverse } from '../src/engine/god
 import { loadWorld } from '../src/engine/godstore';
 
 describe('Modo Deus — dinheiro dos clubes', () => {
-  it('doação aparece no relatório, compra reforços e o dinheiro não some', async () => {
+  it('doação aparece no relatório, não compra na hora, contrata ao longo da temporada e o dinheiro não some', async () => {
     let g = newGodWorld('BR', 'brasileirao', 21);
     const id = g.divisions[3].clubIds[2];
+    const n0 = g.teams[id].players.map((p) => p.id).join();
     g = giveMoney(g, id, 10_000_000_000);
     const led = g.godLedger![id];
     expect(led.some((e) => e.k === 'doacao' && e.v === 10_000_000_000)).toBe(true);
-    expect(led.some((e) => e.k === 'compra')).toBe(true);
+    expect(led.some((e) => e.k === 'compra')).toBe(false); // nada de sair comprando na hora
+    expect(g.teams[id].players.map((p) => p.id).join()).toBe(n0);
     const cash0 = g.budgets[id];
     g = await godYear(g);
+    const buys = g.godLedger![id].filter((e) => e.k === 'compra' && e.t.startsWith('Contratou ') && !e.t.includes('treinador'));
+    expect(buys.length).toBeGreaterThan(2); // meio do ano + virada
+    expect(buys.length).toBeLessThanOrEqual(9);
     expect(g.budgets[id]).toBeGreaterThan(cash0 * 0.7);
     const kinds = new Set(g.godLedger![id].map((e) => e.k));
     for (const k of ['rendimento', 'operacao']) expect(kinds.has(k as never)).toBe(true);
