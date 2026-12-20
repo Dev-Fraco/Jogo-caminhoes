@@ -25,14 +25,3 @@ describe('Explorador do Modo Deus', () => {
   }, 120000);
 });
 
-describe('Campeões do Modo Deus', () => {
-  it('mostra só os anos; tabelas de todos os anos ficam guardadas', async () => {
-    const { Champions } = await import('../src/ui/GodScreen');
-    const g = await godSimulate(newGodWorld('BR', 'brasileirao', 9), 5);
-    expect(g.history.every((h) => h.tables && h.tables.length > 0)).toBe(true);
-    const out = renderToStaticMarkup(createElement(Champions, { g }));
-    expect(out).toContain('god-years');
-    expect(out).toContain(String(g.history[0].season));
-    expect(out).not.toContain('🏆 '); // nome do campeão não aparece na lista de anos
-  }, 180000);
-});

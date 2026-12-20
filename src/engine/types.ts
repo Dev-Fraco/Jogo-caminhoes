@@ -567,6 +567,15 @@ export interface GameState {
   god?: boolean;
   /** Modo Deus: clubes que receberam doação (não perdem o caixa na virada e investem pesado). Valor = total doado. */
   patron?: Record<string, number>;
+  /** Modo Deus: relatório de gastos de cada clube (doações, compras, vendas, base, estádio, rendimentos, operação). */
+  godLedger?: Record<string, { s: number; k: 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao'; v: number; t: string }[]>;
+  /** Modo Deus: lugares no estádio de cada clube (obras pagas com o caixa). */
+  godStadium?: Record<string, number>;
+  /** Modo Deus: país do mundo e jogadores do mercado internacional já contratados (não repetem). */
+  godCountry?: string;
+  intlTaken?: string[];
+  /** Modo Deus: premiação da temporada e excesso de caixa virado em obras, por clube (lidos pelo relatório e apagados). */
+  godNotes?: Record<string, { income: number; burn: number }>;
   /** Pagar boletos sozinho com o saldo (usado ao pular temporadas). */
   autoPay?: boolean;
   /** Títulos conquistados pelo treinador. */

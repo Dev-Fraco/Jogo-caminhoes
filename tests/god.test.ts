@@ -10,8 +10,8 @@ describe('Modo Deus', () => {
   it('dá dinheiro ao clube', () => {
     const id = g0.divisions[3].clubIds[0];
     const g = giveMoney(g0, id, 50_000_000);
-    const spent = g.transfers.filter((t) => t.toClubId === id).reduce((a, t) => a + t.fee, 0);
-    expect(g.budgets[id] + spent).toBe(g0.budgets[id] + 50_000_000);
+    const ledger = (g.godLedger?.[id] ?? []).reduce((a, e) => a + e.v, 0); // tudo o que entrou e saiu está no relatório
+    expect(g.budgets[id]).toBe(g0.budgets[id] + ledger);
     expect(g.patron?.[id]).toBe(50_000_000);
     expect(giveMoney(g0, id, -5)).toBe(g0);
   });

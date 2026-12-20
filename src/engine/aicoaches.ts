@@ -270,3 +270,22 @@ export function coachLeaves(g: GameState, clubId: string): GameState {
   if (!g.clubCoach?.[clubId]) return g;
   return release(g, clubId, 'substituído');
 }
+
+/**
+ * Clube rico contrata o melhor treinador disponível (desempregado ou tirado de outro clube, pagando a multa).
+ * Só troca se o novo for claramente melhor que o atual. O clube que perde o treinador contrata outro na hora.
+ */
+export function hireBestCoach(g: GameState, clubId: string, rng: Rng): { g: GameState; hired?: AiCoach; from?: string } {
+  let s = ensureAiCoaches(g);
+  if (!s.clubs[clubId]) return { g };
+  const cur = coachOf(s, clubId);
+  const score = (c: AiCoach) => c.rep * 10 + c.merit + c.exp * 0.2;
+  const best = Object.values(s.aiCoaches ?? {}).filter((c) => c.clubId !== clubId).sort((a, b) => score(b) - score(a))[0];
+  if (!best || (cur && score(best) <= score(cur) + 3)) return { g: s };
+  const from = best.clubId ?? undefined;
+  if (from) { s = release(s, from, 'saiu'); }
+  s = release(s, clubId, 'substituído');
+  s = assign(s, clubId, best.id);
+  if (from && s.clubs[from]) s = replaceCoach(s, from, rng, 'saiu');
+  return { g: news(s, `🧢 ${s.clubs[clubId].name} contrata ${best.name}${from ? ` (tirado do ${s.clubs[from]?.name ?? from})` : ''}.`), hired: s.aiCoaches![best.id], from };
+}

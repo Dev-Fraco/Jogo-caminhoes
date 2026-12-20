@@ -72,15 +72,19 @@ function startNextSeasonCore(g: GameState, calNew: ReturnType<typeof newSeasonCa
   const { fixtures, totalRounds } = buildSeason(divisions);
   // receita da temporada para todos os clubes, conforme a divisão em que jogaram e a posição final
   const budgets = { ...g.budgets };
+  const godNotes: Record<string, { income: number; burn: number }> = {}; // Modo Deus: o relatório de gastos mostra a premiação e as obras da virada
   moves.forEach((m, i) => m.table.forEach((r, idx) => {
     const id = r.clubId;
-    budgets[id] = (budgets[id] ?? 0) + seasonIncome(i, g.clubs[id].reputation, idx + 1, m.table.length, priceIndex(g));
+    const income = seasonIncome(i, g.clubs[id].reputation, idx + 1, m.table.length, priceIndex(g));
+    budgets[id] = (budgets[id] ?? 0) + income;
+    const pre = budgets[id];
     if (!managed(g, id) && !g.patron?.[id]) { // clubes com mecenas (Modo Deus) guardam o dinheiro doado
       // clubes da IA: o excesso de caixa vira obras e infraestrutura; dívida é renegociada (sem espiral de falência)
       const cap = 5 * baseIncome(i, g.clubs[id].reputation, priceIndex(g));
       if (budgets[id] > cap) budgets[id] = Math.round(cap + (budgets[id] - cap) * 0.5);
       if (budgets[id] < 0) budgets[id] = 0;
     }
+    if (g.god) godNotes[id] = { income, burn: Math.max(0, pre - budgets[id]) };
   }));
   const back = expireContracts(returnLoans(settleLoanPurchases(g))); // opção/obrigação de compra antes da devolução
   // títulos do treinador nesta temporada
@@ -100,7 +104,7 @@ function startNextSeasonCore(g: GameState, calNew: ReturnType<typeof newSeasonCa
     for (const k of REGIONAL_KEYS) if (g.regionais?.[k]?.championId === mine) add(g.regionais[k]!.name, 'copa');
   }
   const inflation = nextInflation(g, makeRng(g.seed * 37 + g.season * 5 + 1)); // a inflação do ano que começa
-  let next: GameState = { ...back, titles, inflation, news: [{ season: g.season + 1, round: 1, text: `📈 Inflação de ${(inflation.rate * 100).toFixed(1).replace('.', ',')}%: preços, salários e receitas sobem.`, tone: 'info' as const }, ...back.news].slice(0, 80), season: g.season + 1, round: 1, totalRounds, divisions, fixtures, results: [], budgets, offers: [], history: [...g.history, summary] };
+  let next: GameState = { ...back, ...(g.god ? { godNotes } : {}), titles, inflation, news: [{ season: g.season + 1, round: 1, text: `📈 Inflação de ${(inflation.rate * 100).toFixed(1).replace('.', ',')}%: preços, salários e receitas sobem.`, tone: 'info' as const }, ...back.news].slice(0, 80), season: g.season + 1, round: 1, totalRounds, divisions, fixtures, results: [], budgets, offers: [], history: [...g.history, summary] };
   next = clauseSeasonEnd(next, [...moves.map((m) => m.table[0].clubId), ...(g.cup?.championId ? [g.cup.championId] : []), ...(['lib', 'sula', 'ucl'] as const).flatMap((k) => (g[k]?.championId ? [g[k]!.championId!] : []))]); // bônus por títulos e desempenho
   next = { ...next, scorers: undefined }; // artilharia nova a cada temporada (a antiga fica no resumo)
   next = aiCoachSeasonEnd(g, next, makeRng(g.seed * 59 + g.season * 19 + 3)); // treinadores da IA: mérito, demissões e trocas
