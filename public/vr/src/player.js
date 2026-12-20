@@ -165,9 +165,26 @@ function readHands() {
   }
 }
 
+function screenFx(dt) {
+  // escurecimento
+  fade.v += clamp(fade.target - fade.v, -fade.speed * dt, fade.speed * dt);
+  fadeMesh.material.opacity = fade.v; fadeMesh.visible = fade.v > 0.001;
+  if (fade.v >= 0.999 && fade.onBlack) { const f = fade.onBlack; fade.onBlack = null; f(); }
+  // vinheta
+  if (settings.vignette && G.mode === 'vr') { vignette.visible = true; vignette.material.uniforms.uA.value += (vigTarget - vignette.material.uniforms.uA.value) * Math.min(1, dt * 8); }
+  else vignette.visible = false;
+  vigTarget = 0;
+}
 export function updatePlayer(dt) {
   readHands();
   readHead();
+  if (body.seated) { // num barco: quem move você é o barco (boats.js)
+    if (G.mode === 'desktop') camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    G.swimming = false; G.underwater = false; vy = 0; fall.air = 0; fall.wind?.set(0);
+    for (const h of hands) { h.vel.copy(h.local).sub(h.lastLocal).divideScalar(Math.max(dt, 1e-3)); h.lastLocal.copy(h.local); }
+    screenFx(dt); rig.userData.seatOffset = 0;
+    return;
+  }
   const xr = G.mode === 'vr' || G.mode === 'ar';
   let mx = 0, mz = 0, run = false, turn = 0;
   if (G.mode === 'desktop') {
@@ -261,10 +278,6 @@ export function updatePlayer(dt) {
   }
   if (!fall.wind && A.ctx) fall.wind = A.windLoop();
   fall.wind?.set(G.swimming ? 0 : clamp(-vy / 30, 0, 1.4), Math.random());
-  // escurecimento
-  fade.v += clamp(fade.target - fade.v, -fade.speed * dt, fade.speed * dt);
-  fadeMesh.material.opacity = fade.v; fadeMesh.visible = fade.v > 0.001;
-  if (fade.v >= 0.999 && fade.onBlack) { const f = fade.onBlack; fade.onBlack = null; f(); }
   if (G.mode === 'desktop' && !G.swimming && rig.position.y - groundAt(headPos.x, headPos.z, rig.position.y).y < 0.05 && keys.Space && vy === 0) vy = 4;
 
   // embaixo d'água?
@@ -288,10 +301,7 @@ export function updatePlayer(dt) {
       A.play(s === 'madeira' ? 'passo_madeira' : s === 'metal' ? 'passo_metal' : s === 'grama' ? 'passo_grama' : 'passo_terra', tmpA.set(headPos.x, headPos.y - eye + 0.05, headPos.z), { vol: run ? 0.75 : 0.5, rate: rand(0.94, 1.06), env: 0.1 });
     }
   }
-  // vinheta
-  if (settings.vignette && G.mode === 'vr') { vignette.visible = true; vignette.material.uniforms.uA.value += (vigTarget - vignette.material.uniforms.uA.value) * Math.min(1, dt * 8); }
-  else vignette.visible = false;
-  vigTarget = 0;
+  screenFx(dt);
   // altura sentado: sobe a câmera para a altura de quem está de pé
   rig.position.y += settings.seated && G.mode === 'vr' ? 0.45 : 0;
   rig.userData.seatOffset = settings.seated && G.mode === 'vr' ? 0.45 : 0;

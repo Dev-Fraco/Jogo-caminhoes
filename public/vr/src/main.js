@@ -15,6 +15,7 @@ import { A } from './audio.js';
 import { buildTower, updateTower, towerDebug, TOWER } from './tower.js';
 import { impostorU, prepareRocks } from './flora.js';
 import { buildPlaces, startPlaceSounds, updatePlaces } from './places.js';
+import { buildBoats, updateBoats, boatDebug } from './boats.js';
 
 // luzes da noite
 const hemi = new THREE.HemisphereLight(0x6680b8, 0x262a22, 2.3);
@@ -55,6 +56,7 @@ function maybeBuild() {
     water = buildWater(T);
     buildTower();
     buildPlaces(T);
+    buildBoats();
     buildWildlife(models.fox);
     buildCairns(flora.rocks);
     initWeather(hemi, moonLight, terrainU);
@@ -160,7 +162,7 @@ renderer.setAnimationLoop(() => {
   if (G.ready) {
     preUpdatePlayer();
     if (G.mode !== 'menu') updatePlayer(dt);
-    if (G.mode !== 'menu' && G.mode !== 'ar') { updateTower(dt, t); updatePlaces(dt, t, headPos); }
+    if (G.mode !== 'menu' && G.mode !== 'ar') { updateTower(dt, t); updatePlaces(dt, t, headPos); updateBoats(dt, t); }
     readHead();
     const q = Q();
     impostorU.uNear.value = q.far - 4;
@@ -181,4 +183,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.lume = { setLook, towerDebug, TOWER, G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };
+window.lume = { boatDebug, setLook, towerDebug, TOWER, G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };

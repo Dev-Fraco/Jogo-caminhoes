@@ -64,8 +64,8 @@ export function buildWater(T) {
         vec3 skyC = mix(vec3(0.07,0.1,0.16), vec3(0.012,0.02,0.045), smoothstep(0.0, 0.6, R.y)) + vec3(0.5,0.55,0.7)*uFlash*0.3;
         skyC *= mix(0.35, 1.0, smoothstep(0.02, 0.12, R.y));                   // silhueta escura das árvores refletida perto da margem
         float md = max(dot(R, uMoon), 0.0);
-        float glitter = pow(fract(sin(dot(floor(vWP.xz*6.0 + n.xz*8.0), vec2(12.9898,78.233)))*43758.5453), 18.0);
-        float moonSpec = pow(md, 900.0) * 6.0 + pow(md, 60.0) * 0.6 + pow(md, 8.0) * glitter * 2.2;   // caminho de luz da lua
+        float glitter = pow(fract(sin(dot(floor(vWP.xz*14.0 + n.xz*6.0), vec2(12.9898,78.233)))*43758.5453), 60.0);
+        float moonSpec = pow(md, 900.0) * 6.0 + pow(md, 60.0) * 0.6 + pow(md, 30.0) * glitter * 1.6;   // caminho de luz da lua
         moonSpec *= 1.0 - uCloud*0.85;
         vec3 deep = vec3(0.012, 0.035, 0.045), shallow = vec3(0.08, 0.1, 0.085);
         vec3 body = mix(shallow, deep, smoothstep(0.0, 4.0, vDepth));
