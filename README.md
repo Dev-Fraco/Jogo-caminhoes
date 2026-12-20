@@ -23,3 +23,9 @@ O Modo Desafio (Premium) ainda não existe: ele sorteará um clube que joga só 
 - **Sem instalar nada (pelo celular):** no GitHub, aba *Actions* → *Android (APK + AAB)* → *Run workflow*. Baixe o resultado em *Artifacts*.
 - **No PC:** `npm run sync:android`, abra a pasta `android/` no Android Studio e use Build → Generate Signed Bundle / APK.
 - Antes de publicar: troque `appId` em `capacitor.config.json` (já é `com.flexonix.vidarealfc`) e assine o AAB com sua chave de upload.
+
+## Lume — jogo imersivo para Meta Quest (WebXR)
+Experiência separada em `public/vr/` (Three.js, sem instalar nada no óculos): uma floresta noturna com som espacial, vaga-lumes que você recolhe com as mãos e cinco lanternas de pedra para acender. Tem modo VR e modo realidade mista (passthrough, na sua sala).
+- **No Quest:** depois que a versão web for publicada (merge na `main` → GitHub Pages), abra no navegador do Quest: `https://dev-fraco.github.io/Jogo-caminhoes/vr/` e toque em *Entrar em VR*.
+- **No PC:** `npm run dev` e abra `/vr/` → *Testar no navegador* (arraste para olhar, WASD para andar).
+- Controles: analógico esquerdo anda, direito vira em passos; sem controles (rastreamento de mãos), faça pinça com a mão esquerda para andar.

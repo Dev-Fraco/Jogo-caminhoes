@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Lume — A Floresta dos Vaga-lumes (VR)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050814; color: #e8f0ff; font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+  canvas { display: block; }
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+          background: radial-gradient(ellipse at 50% 40%, rgba(30,50,90,.55), rgba(3,5,12,.92) 70%); text-align: center; padding: 24px; }
+  #menu h1 { font-size: clamp(42px, 8vw, 84px); margin: 0; letter-spacing: .18em; font-weight: normal; color: #f6ffcf; text-shadow: 0 0 28px rgba(220,255,120,.55); }
+  #menu .sub { margin: 0 0 10px; opacity: .8; font-style: italic; }
+  #menu p.info { max-width: 560px; line-height: 1.55; opacity: .85; margin: 0 0 8px; font-size: 16px; }
+  button { font: inherit; font-size: 19px; padding: 14px 30px; min-width: 300px; border-radius: 40px; cursor: pointer;
+           color: #10140a; background: #e6ff9a; border: 0; box-shadow: 0 0 24px rgba(220,255,120,.35); }
+  button.alt { background: transparent; color: #e6ff9a; border: 1px solid rgba(230,255,154,.6); box-shadow: none; }
+  button:disabled { opacity: .35; cursor: default; }
+  #note { font-size: 13px; opacity: .6; max-width: 520px; }
+  #hud { position: fixed; left: 16px; bottom: 14px; font-size: 15px; opacity: .85; pointer-events: none; display: none; text-shadow: 0 0 6px #000; }
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>LUME</h1>
+  <p class="sub">A Floresta dos Vaga-lumes</p>
+  <p class="info">Uma floresta adormecida sob a lua. Recolha os vaga-lumes com as mãos e leve-os às cinco lanternas de pedra.
+     Fique em silêncio e escute: cada lanterna canta baixinho, e o som mostra o caminho.</p>
+  <button id="btnVR" disabled>Entrar em VR</button>
+  <button id="btnAR" class="alt" disabled>Realidade mista (na sua sala)</button>
+  <button id="btnDesk" class="alt">Testar no navegador</button>
+  <p id="note">Verificando suporte a WebXR…</p>
+</div>
+<div id="hud"></div>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
