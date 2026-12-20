@@ -242,7 +242,7 @@ export function updateFireflies(dt, t, renderer) {
     if (introT > 30) intro.mesh.visible = false;
   }
   const total = cairns.filter((c) => c.active).length;
-  const text = `Marcos ${FF.lit}/${total}  ·  na mão ${hands.reduce((a, h) => a + h.carried, 0)}`;
+  const text = (G.hint ? G.hint + '  ·  ' : '') + `Marcos ${FF.lit}/${total}  ·  na mão ${hands.reduce((a, h) => a + h.carried, 0)}`;
   if (text !== hud.last) { hud.draw(null, [text], { size: 34 }); hud.last = text; const el = document.getElementById('hud'); if (el) el.textContent = text + '  —  arraste: olhar · WASD: andar · Shift: correr · Espaço: pular · M: opções · Esc: menu'; }
   const L = hands.find((h) => h.active && h.handed === 'left');
   const nearCairns = cairns.some((c) => c.active && headPos.distanceTo(c.world) < 25);

@@ -1,5 +1,5 @@
 // LUME — mundo aberto em VR (Meta Quest). Arquivo principal: carrega tudo, monta o mundo e roda o laço do jogo.
-import { THREE, renderer, scene, camera, rig, world, manager, tex, G, Q, settings, readHead, headPos, FOG_COLOR, wind, smooth } from './core.js';
+import { THREE, renderer, scene, camera, rig, world, manager, tex, G, Q, settings, readHead, headPos, FOG_COLOR, wind, smooth, lerp } from './core.js';
 import { GLTFLoader } from '../lib/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../lib/addons/loaders/DRACOLoader.js';
 import { buildTerrain, heightAt, regionAt, WATER_Y, POI } from './terrain.js';
@@ -8,10 +8,12 @@ import { buildFlora, treeLayer, rockLayer, updateGrass, updateFlora, canopyTex }
 import { buildWater, setUnderwater } from './water.js';
 import { initWeather, updateWeather, setWeather, W } from './weather.js';
 import { buildWildlife, updateWildlife } from './wildlife.js';
-import { updatePlayer, preUpdatePlayer, resetPlayer, resetLook, hands } from './player.js';
+import { updatePlayer, preUpdatePlayer, resetPlayer, resetLook, setLook, hands } from './player.js';
 import { initMap, updateUI, onQuality, menuOpen, toggleMenu } from './ui.js';
 import { buildCairns, setupFireflies, updateFireflies, debug as ffDebug, cairns } from './fireflies.js';
 import { A } from './audio.js';
+import { buildTower, updateTower, towerDebug, TOWER } from './tower.js';
+import { impostorU } from './flora.js';
 
 // luzes da noite
 const hemi = new THREE.HemisphereLight(0x5672a8, 0x1c1f1a, 1.5);
@@ -48,6 +50,7 @@ function maybeBuild() {
     const flora = buildFlora(T, models);
     const terrain = buildTerrain(T, canopyTex); terrainU = terrain.uniforms;
     water = buildWater(T);
+    buildTower();
     buildWildlife(models.fox);
     buildCairns(flora.rocks);
     initWeather(hemi, moonLight, terrainU);
@@ -93,7 +96,7 @@ function updateAmbience() {
   const lakeD = Math.hypot(x - POI.lago.x, z - POI.lago.z) - POI.lago.r;
   const ar = G.mode === 'ar', menu = G.mode === 'menu';
   const under = G.underwater;
-  A.setBed('noite', ar || under ? 0 : (menu ? 0.5 : 0.75) * (1 - W.cur.rain * 0.5) * (region === 'alto' ? 0.4 : 1));
+  A.setBed('noite', ar || under ? 0 : (menu ? 0.5 : 0.75) * (1 - W.cur.rain * 0.5) * (region === 'alto' ? 0.4 : 1) * (1 - 0.75 * smooth(5, 50, G.alt || 0)));
   A.setBed('lago', ar || under ? 0 : 0.7 * (1 - smooth(0, 60, lakeD)));
   A.setBed('submerso', under ? 0.9 : 0, 0.15); A.setBed('bolhas', under ? 0.5 : 0, 0.15);
   if (under) { A.setBed('chuva', 0, 0.15); A.setBed('vento', 0, 0.15); }
@@ -151,15 +154,18 @@ renderer.setAnimationLoop(() => {
   if (G.mode === 'menu') { rig.position.set(0, heightAt(0, 2), 2); camera.position.set(0, 1.7, 0); camera.rotation.set(0.06, Math.sin(t * 0.04) * 0.7, 0, 'YXZ'); }
   if (G.ready) {
     preUpdatePlayer();
-    if (G.mode !== 'menu' && G.mode !== 'ar') updatePlayer(dt);
-    else if (G.mode === 'ar') updatePlayer(dt);
+    if (G.mode !== 'menu') updatePlayer(dt);
+    if (G.mode !== 'menu' && G.mode !== 'ar') updateTower(dt, t);
     readHead();
     const q = Q();
+    impostorU.uNear.value = q.far - 4;
+    G.alt = Math.max(0, headPos.y - 1.6 - heightAt(headPos.x, headPos.z)); // altura acima do chão de verdade
     if (G.mode !== 'ar') {
       treeLayer.update(q.hi, q.far); rockLayer.update(60, q.far);
-      updateGrass(); updateFlora(t); water.update(t); updateWildlife(dt);
+      updateGrass(); updateFlora(t, G.alt); water.update(t); updateWildlife(dt);
       updateWeather(dt, t);
-      if (scene.fog && !G.underwater) scene.fog.density = 0.022 * q.fog * W.cur.fog;
+      // lá de cima a neblina rasteira fica embaixo de você: o ar fica mais limpo e se vê longe
+      if (scene.fog && !G.underwater) scene.fog.density = 0.022 * q.fog * W.cur.fog * lerp(1, 0.2, smooth(4, 60, G.alt));
     }
     setUnderwater(G.underwater);
     updateFireflies(dt, t, renderer);
@@ -170,4 +176,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.lume = { G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };
+window.lume = { setLook, towerDebug, TOWER, G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };

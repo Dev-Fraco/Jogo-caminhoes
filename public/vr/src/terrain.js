@@ -16,6 +16,7 @@ export const POI = {
   montanha: { x: -70, z: -270, nome: 'Montanha' },
   parque: { x: -175, z: 70, r: 62, nome: 'Vale do Parque' },
   campo: { x: 40, z: 225, w: 26, l: 150, nome: 'Campo de Pouso' },
+  torre: { x: 48, z: -16, nome: 'Torre' },
 };
 
 function hills(x, z) {
@@ -43,6 +44,8 @@ export function rawHeight(x, z) {
   h = lerp(4.5 + hills(x, z) * 0.15, h, smooth(6, 20, cd));
   const K = POI.parque, kd = Math.hypot(x - K.x, z - K.z);
   h = lerp(5 + hills(x, z) * 0.1, h, smooth(K.r - 10, K.r + 15, kd));
+  const TW = POI.torre, td = Math.hypot(x - TW.x, z - TW.z);
+  h = lerp(4.6 + hills(TW.x, TW.z) * 0.2, h, smooth(9, 22, td));
   const A = POI.campo, ax = Math.abs(x - A.x) - A.w / 2, az = Math.abs(z - A.z) - A.l / 2;
   h = lerp(5.5, h, smooth(0, 14, Math.max(ax, az)));
   // borda do mundo: morros que fecham o horizonte

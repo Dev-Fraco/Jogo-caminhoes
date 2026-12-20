@@ -13,6 +13,7 @@ const tmpA = V(), tmpB = V(), tmpC = V(), tmpQ = new THREE.Quaternion();
 export const HAPTIC = {
   pegar: [0.2, 20], entregar: [0.12, 15], acender: [0.5, 120], queda: [0.55, 70], braçada: [0.15, 35],
   passo: [0.04, 12], trovao: [0.35, 250], ui: [0.25, 18], agua: [0.2, 60],
+  motor: [0.06, 60], tranco: [0.7, 140], botao: [0.4, 25], rangido: [0.3, 220], coracao: [0.45, 55], impacto: [1, 300],
 };
 export function haptic(h, kind) {
   const [v, ms] = HAPTIC[kind] || [0.2, 20];
@@ -43,6 +44,26 @@ export const hands = [0, 1].map((i) => {
 export const byHand = (side) => hands.find((h) => h.active && h.handed === side);
 export const pressed = (h, b) => !!h && h.btn[b] && !h.prev[b]; // acabou de apertar
 
+// ---------------------------------------------------------------- estruturas (torre, píer, pontes): chão e paredes extras
+// Cada estrutura: { ground(x, z, pésY) → { y, mat } | null, blocks(x0, z0, x1, z1, pésY) → true se uma parede impede }
+export const structures = [];
+const gHit = { y: 0, mat: 'terra', s: null };
+/** Chão mais alto sob (x,z) que ainda dá para pisar a partir da altura dos pés. */
+export function groundAt(x, z, feetY = 1e9) {
+  gHit.y = heightAt(x, z); gHit.mat = null; gHit.s = null;
+  for (const st of structures) {
+    const r = st.ground(x, z, feetY);
+    if (r && r.y <= feetY + 0.45 && r.y > gHit.y) { gHit.y = r.y; gHit.mat = r.mat; gHit.s = st; }
+  }
+  return gHit;
+}
+// escurecer a visão (queda, desmaio, troca de lugar)
+const fadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 8), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
+fadeMesh.renderOrder = 1000; camera.add(fadeMesh);
+export const fade = { v: 0, target: 0, speed: 2.5, onBlack: null };
+export function fadeTo(target, speed = 2.5, onBlack = null) { fade.target = target; fade.speed = speed; if (onBlack) fade.onBlack = onBlack; }
+export const fall = { air: 0, from: 0, wind: null, respawn: null };
+
 // ---------------------------------------------------------------- vinheta de conforto (escurece as bordas em movimento)
 const vignette = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.5, 48, 1), new THREE.ShaderMaterial({
   transparent: true, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 } },
@@ -51,6 +72,7 @@ const vignette = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.5, 48, 1), new TH
 }));
 vignette.position.z = -0.12; vignette.renderOrder = 999; camera.add(vignette);
 let vigTarget = 0;
+export function comfortVignette(v) { vigTarget = Math.max(vigTarget, v); }
 
 // ---------------------------------------------------------------- teletransporte (arco de parábola)
 const ARC_N = 32;
@@ -82,7 +104,7 @@ function teleport() {
 
 // ---------------------------------------------------------------- movimento, gravidade, água
 let vy = 0, stepAcc = 0, lastX = 0, lastZ = 0, underTime = 0, strokeCool = 0, swimVel = V(), diveY = 0;
-export const body = { moving: 0, running: false, speed: 0 };
+export const body = { moving: 0, running: false, speed: 0, ground: null, onStructure: null, seated: null };
 
 export function snapTurn(angle) {
   readHead();
@@ -95,14 +117,16 @@ export function moveRig(dx, dz) {
   readHead();
   let hx = headPos.x + dx, hz = headPos.z + dz;
   if (Math.hypot(hx, hz) > HALF - 30) return;
-  [hx, hz] = collide(hx, hz);
+  const feet = rig.position.y;
+  if (feet - heightAt(hx, hz) < 2.5) [hx, hz] = collide(hx, hz); // troncos e pedras só valem no chão
+  for (const st of structures) if (st.blocks(headPos.x, headPos.z, hx, hz, feet)) return;
   // não sobe paredão sem escalar
-  if (!G.swimming && heightAt(hx, hz) - heightAt(headPos.x, headPos.z) > 0.9) return;
+  if (!G.swimming && groundAt(hx, hz, feet).y - feet > 0.5) return;
   rig.position.x += hx - headPos.x; rig.position.z += hz - headPos.z;
 }
 
 export function resetPlayer(x = 0, z = 2) {
-  rig.position.set(x, heightAt(x, z), z); rig.rotation.set(0, 0, 0); vy = 0; diveY = 0;
+  rig.position.set(x, heightAt(x, z), z); rig.rotation.set(0, 0, 0); vy = 0; diveY = 0; fall.air = 0;
   if (G.mode === 'desktop') camera.position.set(0, 1.6, 0);
   readHead(); lastX = headPos.x; lastZ = headPos.z;
 }
@@ -118,6 +142,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   yaw -= e.movementX * 0.004; pitch = clamp(pitch - e.movementY * 0.004, -1.3, 1.3);
 });
 export function resetLook() { yaw = 0; pitch = 0; }
+export function setLook(y, p) { yaw = y; pitch = p; }
 export const keyDown = (c) => !!keys[c];
 
 function readHands() {
@@ -187,7 +212,7 @@ export function updatePlayer(dt) {
   // água: nadar e mergulhar
   const ground = heightAt(headPos.x, headPos.z);
   const eye = G.mode === 'desktop' ? 1.6 : clamp(camera.position.y, 0.6, 2.2);
-  const deep = ground < WATER_Y - 1.15;
+  const deep = ground < WATER_Y - 1.15 && groundAt(headPos.x, headPos.z, rig.position.y).y < WATER_Y - 1.15 && !body.seated;
   if (deep && !G.swimming) { G.swimming = true; diveY = 0; A.play('braçada', headPos, { vol: 0.8 }); hapticAll('agua'); }
   if (!deep && G.swimming) { G.swimming = false; }
   let speed = run ? 4.2 : 1.8;
@@ -217,14 +242,30 @@ export function updatePlayer(dt) {
     rig.position.y = WATER_Y - eye + 0.12 + diveY; vy = 0;
   } else {
     // gravidade e queda
-    const g = heightAt(headPos.x, headPos.z);
-    if (rig.position.y > g + 0.02) { vy -= 9.8 * dt; rig.position.y += vy * dt; }
-    if (rig.position.y <= g) {
-      if (vy < -3.5) { A.play(surfaceAt(headPos.x, headPos.z) === 'grama' ? 'queda_grama' : 'queda_terra', tmpA.set(headPos.x, g, headPos.z), { vol: 0.9 }); hapticAll('queda'); }
-      rig.position.y = g; vy = 0;
+    const gr = groundAt(headPos.x, headPos.z, rig.position.y), g = gr.y, mat = gr.mat;
+    if (rig.position.y > g + 0.02) {
+      if (fall.air === 0) fall.from = rig.position.y;
+      fall.air += dt; vy = Math.max(vy - 9.8 * dt, -55); rig.position.y += vy * dt;
     }
+    if (rig.position.y <= g) {
+      const p = tmpA.set(headPos.x, g, headPos.z);
+      if (vy < -11) { // queda feia: impacto, visão escurece e você volta ao ponto seguro
+        A.play(mat === 'metal' ? 'queda_metal' : 'queda_terra', p, { vol: 1.6, rate: 0.6 }); A.play('baque_metal', p, { vol: 0.3, rate: 0.5 });
+        hapticAll('impacto'); fade.v = 1; fadeTo(1, 9, () => { fall.respawn?.(); fadeTo(0, 0.8); });
+      } else if (vy < -3.5) { A.play(mat === 'metal' ? 'queda_metal' : mat === 'madeira' ? 'passo_madeira' : surfaceAt(headPos.x, headPos.z) === 'grama' ? 'queda_grama' : 'queda_terra', p, { vol: 0.9 }); hapticAll('queda'); }
+      rig.position.y = g; vy = 0; fall.air = 0;
+    }
+    // queda livre longa: vento rugindo e a visão escurece antes do chão
+    const drop = fall.air > 0 ? fall.from - rig.position.y : 0;
+    if (drop > 16 && fade.target < 1) fadeTo(1, 1.2, () => { fall.respawn?.(); vy = 0; fall.air = 0; fadeTo(0, 0.8); });
   }
-  if (G.mode === 'desktop' && !G.swimming && rig.position.y - heightAt(headPos.x, headPos.z) < 0.05 && keys.Space && vy === 0) vy = 4;
+  if (!fall.wind && A.ctx) fall.wind = A.windLoop();
+  fall.wind?.set(G.swimming ? 0 : clamp(-vy / 30, 0, 1.4), Math.random());
+  // escurecimento
+  fade.v += clamp(fade.target - fade.v, -fade.speed * dt, fade.speed * dt);
+  fadeMesh.material.opacity = fade.v; fadeMesh.visible = fade.v > 0.001;
+  if (fade.v >= 0.999 && fade.onBlack) { const f = fade.onBlack; fade.onBlack = null; f(); }
+  if (G.mode === 'desktop' && !G.swimming && rig.position.y - groundAt(headPos.x, headPos.z, rig.position.y).y < 0.05 && keys.Space && vy === 0) vy = 4;
 
   // embaixo d'água?
   readHead();
@@ -237,12 +278,14 @@ export function updatePlayer(dt) {
   // passos (inclusive quando você anda de verdade pela sala)
   const moved = Math.hypot(headPos.x - lastX, headPos.z - lastZ); lastX = headPos.x; lastZ = headPos.z;
   body.speed = moved / Math.max(dt, 1e-3); body.running = run;
-  if (!G.swimming && moved < 1 && rig.position.y - heightAt(headPos.x, headPos.z) < 0.1) {
+  const under2 = groundAt(headPos.x, headPos.z, rig.position.y);
+  body.ground = under2.mat; body.onStructure = under2.s;
+  if (!G.swimming && moved < 1 && rig.position.y - under2.y < 0.1) {
     stepAcc += moved;
     if (stepAcc > (run ? 1.1 : 0.72)) {
       stepAcc = 0;
-      const s = surfaceAt(headPos.x, headPos.z);
-      A.play(s === 'grama' ? 'passo_grama' : 'passo_terra', tmpA.set(headPos.x, headPos.y - eye + 0.05, headPos.z), { vol: run ? 0.75 : 0.5, rate: rand(0.94, 1.06), env: 0.1 });
+      const s = under2.mat || surfaceAt(headPos.x, headPos.z);
+      A.play(s === 'madeira' ? 'passo_madeira' : s === 'metal' ? 'passo_metal' : s === 'grama' ? 'passo_grama' : 'passo_terra', tmpA.set(headPos.x, headPos.y - eye + 0.05, headPos.z), { vol: run ? 0.75 : 0.5, rate: rand(0.94, 1.06), env: 0.1 });
     }
   }
   // vinheta

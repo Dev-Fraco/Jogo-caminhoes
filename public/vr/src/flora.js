@@ -109,13 +109,17 @@ export let motherTree = null;
 export const MOTHER = new THREE.Vector3(-3, 0, -14);
 export const CAIRN_SPOTS = [[4.5, -3], [-8, -11], [13, 6], [-15, 8], [3, 21]];
 
-function reserved(x, z) {
+/** Áreas sem árvores pedidas por outros módulos (píer, cabana, ruínas…): [x, z, raio]. */
+export const extraReserved = [];
+export function reserved(x, z) {
   if (Math.hypot(x - POI.clareira.x, z - POI.clareira.z) < 9) return true;
   if (Math.hypot(x - MOTHER.x, z - MOTHER.z) < 7) return true;
   if (CAIRN_SPOTS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 3.5)) return true;
   if (Math.hypot(x - POI.parque.x, z - POI.parque.z) < POI.parque.r + 4) return true;
   const A = POI.campo; if (Math.abs(x - A.x) < A.w / 2 + 12 && Math.abs(z - A.z) < A.l / 2 + 12) return true;
   if (Math.hypot(x - POI.cachoeira.x, z - POI.cachoeira.z) < 12) return true;
+  if (Math.hypot(x - POI.torre.x, z - POI.torre.z) < 17) return true;
+  for (const r of extraReserved) if (Math.hypot(x - r[0], z - r[1]) < r[2]) return true;
   return false;
 }
 
@@ -158,6 +162,7 @@ export function buildFlora(T, models) {
   }
   treeLayer.finish();
   buildCanopy();
+  buildImpostors(variants.slice(0, -1));
 
   // pedras e matacões
   const rocks = ['rock1', 'rock2', 'rock3'].map((n) => normalizedRock(models[n]));
@@ -295,6 +300,82 @@ function buildMist() {
     mists.push(s); world.add(s);
   }
 }
-export function updateFlora(t) {
-  for (const m of mists) m.position.x = m.userData.base.x + Math.sin(t * m.userData.v) * 3;
+export function updateFlora(t, alt = 0) {
+  const k = 1 - smooth(6, 30, alt); // lá do alto a névoa rasteira vira faixas estranhas: some
+  for (const m of mists) { m.position.x = m.userData.base.x + Math.sin(t * m.userData.v) * 3; m.material.opacity = (m.userData.op ??= m.material.opacity) * k; m.visible = k > 0.01; }
+}
+
+// ---------------------------------------------------------------- árvores distantes: uma "foto" de cada árvore, virada para você
+// Do alto (torre, planalto, montanha) a floresta inteira aparece até o horizonte com 2 triângulos por árvore.
+export const impostorU = { uNear: { value: 50 }, map: { value: null } };
+let impostors = null;
+function buildImpostors(variants) {
+  const CW = 256, CH = 512, n = variants.length;
+  const rt = new THREE.WebGLRenderTarget(CW * n, CH, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0x5672a8, 0x1c1f1a, 1.5));
+  const dl = new THREE.DirectionalLight(0xb4c8ef, 2.4); dl.position.set(0.3, 1, 1); sc.add(dl);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  const prevRT = renderer.getRenderTarget(), prevClear = renderer.getClearAlpha(), prevColor = renderer.getClearColor(new THREE.Color()), prevXR = renderer.xr.enabled;
+  renderer.xr.enabled = false;
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x1b2418, 0); renderer.clear();
+  const info = [];
+  variants.forEach((v, i) => {
+    const g = new THREE.Group();
+    for (const [geo, mat] of v.hiGeo) g.add(new THREE.Mesh(geo, mat));
+    sc.add(g);
+    const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(V()), c = bb.getCenter(V());
+    let hh = size.y / 2 * 1.02, hw = Math.max(size.x, size.z) / 2 * 1.02;
+    if (hw > hh * 0.5) hh = hw * 2; else hw = hh * 0.5;
+    cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix();
+    cam.position.set(c.x, c.y, c.z + 100); cam.lookAt(c.x, c.y, c.z);
+    rt.viewport.set(i * CW, 0, CW, CH); rt.scissor.set(i * CW, 0, CW, CH); rt.scissorTest = true;
+    renderer.setRenderTarget(rt); renderer.render(sc, cam);
+    sc.remove(g);
+    info.push({ w: hw * 2, h: hh * 2, bottom: c.y - hh });
+  });
+  rt.scissorTest = false; rt.viewport.set(0, 0, CW * n, CH);
+  renderer.setRenderTarget(prevRT); renderer.setClearColor(prevColor, prevClear); renderer.xr.enabled = prevXR;
+  // instâncias
+  const list = treeLayer.items.filter((t) => !t.bush && t.v < n);
+  const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const geo = new THREE.InstancedBufferGeometry(); geo.index = base.index;
+  geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+  const aPos = new Float32Array(list.length * 3), aSize = new Float32Array(list.length * 4);
+  list.forEach((t, k) => {
+    const v = variants[t.v], s = t.h / v.h * v.scale, I = info[t.v];
+    aPos.set([t.x, t.y - 0.15, t.z], k * 3);
+    aSize.set([I.w * s * (hash2(t.x, t.z) < 0.5 ? -1 : 1), I.h * s, I.bottom * s, t.v], k * 4);
+  });
+  geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 3));
+  geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(aSize, 4));
+  geo.instanceCount = list.length;
+  impostorU.map.value = rt.texture;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uN: { value: n } }]), fog: true,
+    vertexShader: `attribute vec3 aPos; attribute vec4 aSize; uniform float uN; varying vec2 vUv; varying float vD;
+      #include <fog_pars_vertex>
+      void main(){
+        vec3 toCam = cameraPosition - aPos; toCam.y = 0.0; vec3 r = normalize(vec3(toCam.z, 0.0, -toCam.x) + 1e-5);
+        vec3 wp = aPos + r * position.x * aSize.x + vec3(0.0, aSize.z + position.y * aSize.y, 0.0);
+        vD = length(cameraPosition.xz - aPos.xz);
+        vUv = vec2((aSize.w + uv.x) / uN, uv.y);
+        vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform float uNear; varying vec2 vUv; varying float vD;
+      #include <fog_pars_fragment>
+      void main(){
+        vec4 c = texture2D(map, vUv);
+        float h = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        if (c.a < 0.4 || vD < uNear + h * 6.0) discard;
+        gl_FragColor = vec4(c.rgb, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  mat.uniforms.map = impostorU.map; mat.uniforms.uNear = impostorU.uNear;
+  impostors = new THREE.Mesh(geo, mat); impostors.frustumCulled = false; world.add(impostors);
 }

@@ -10,11 +10,18 @@ const FILES = {
   sinos: 'MUSCChim_WindChimes_LOOP_01', respiracao: 'HMNBrth_MaleBreathing_OS_01',
   vitoria: 'MUSCStngr_VictoryOrchestral_OS_01', conquista: 'MUSCStngr_LevelUpOrchestral_OS_01',
   ui_ok: 'UIClick_WoodConfirm_OS_01', ui_abre: 'UIClick_WoodOpen_OS_01', ui_fecha: 'UIClick_WoodClose_OS_01',
+  // torre e elevador
+  motor: 'MACHMisc_MachineHum_LOOP_01', guincho: 'MACHMisc_MachineGeneric_LOOP_01', portao_abre: 'DOORSlid_SlidingDoorOpen_OS_01',
+  portao_fecha: 'DOORSlid_SlidingDoorClose_OS_01', trava: 'DOORMetl_HatchClose_OS_01', hidraulico: 'MACHInd_Hydraulic_OS_01',
+  botao: 'MECHSwtch_SwitchSmallOn_OS_01', baque_metal: 'METLImpt_MetalHitSurface_OS_02', correntes: 'CHAINMvmt_ChainsCreepy_OS_01',
+  bandeira: 'CLOTHFlp_FlagFlapping_LOOP_01', queda_metal: 'FEETHmn_ShoeMetalLand_OS_01',
 };
 const VARIANTS = {
   passo_grama: ['FEETHmn_ShoeGrassWalk_OS_0', 5], passo_terra: ['FEETHmn_ShoeDirtWalk_OS_0', 5],
   queda_grama: ['FEETHmn_ShoeGrassLand_OS_0', 2], queda_terra: ['FEETHmn_ShoeDirtLand_OS_0', 2],
   arbusto: ['VEGELeaf_MovementThroughBushes_OS_0', 3], braçada: ['BOATRow_RowboatOarRowing_OS_0', 5],
+  passo_madeira: ['FEETHmn_ShoeWoodWalk_OS_0', 5], passo_metal: ['FEETHmn_ShoeMetalWalk_OS_0', 5],
+  rangido: ['WOODFric_CreaksCreepy_OS_0', 2], sopro: ['WHSH_WhooshMedium_OS_0', 2],
 };
 for (const [k, [base, n]] of Object.entries(VARIANTS)) for (let i = 1; i <= n; i++) FILES[`${k}${i}`] = `${base}${i}`;
 
@@ -162,6 +169,83 @@ export const A = {
     // embaixo d'água: tudo abafado
     this.under.frequency.setTargetAtTime(G.underwater ? 650 : 22000, t, 0.08);
     this.out.gain.setTargetAtTime(settings.volume, t, 0.2);
+  },
+  /** Ruído branco reaproveitado pelos sons sintetizados. */
+  noise() {
+    if (!this.whiteBuf) {
+      const ctx = this.ctx, len = ctx.sampleRate * 8; this.whiteBuf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = this.whiteBuf.getChannelData(c); let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6; } }
+    }
+    return this.whiteBuf;
+  },
+  /** Vento forte (altura, queda livre): ruído filtrado com rajadas. Devolve { set(força 0..1, rajada) }. */
+  windLoop() {
+    if (!this.ctx) return null;
+    const ctx = this.ctx, s = new AudioBufferSourceNode(ctx, { buffer: this.noise(), loop: true });
+    const bp = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 400, Q: 0.6 }), lo = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1200 });
+    const g = new GainNode(ctx, { gain: 0 }); s.connect(bp); bp.connect(lo); lo.connect(g); g.connect(this.amb); s.start();
+    return {
+      set(v, gust = 0) {
+        const t = ctx.currentTime, k = clamp(v, 0, 1.5);
+        g.gain.setTargetAtTime(k * k * (0.5 + gust * 0.5) * 1.4, t, 0.25);
+        bp.frequency.setTargetAtTime(250 + k * 500 + gust * 300, t, 0.3);
+        lo.frequency.setTargetAtTime(700 + k * 2500, t, 0.3);
+      },
+    };
+  },
+  /** Batida do coração (sintetizada, sentida no peito): "tum-tum". */
+  heartbeat(vol = 0.5) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime + 0.01;
+    for (const [dt, a, f] of [[0, 1, 58], [0.17, 0.7, 52]]) {
+      const o = new OscillatorNode(ctx, { type: 'sine', frequency: f }), g = new GainNode(ctx, { gain: 0 });
+      o.frequency.setValueAtTime(f * 1.4, t0 + dt); o.frequency.exponentialRampToValueAtTime(f, t0 + dt + 0.05);
+      g.gain.setValueAtTime(0, t0 + dt); g.gain.linearRampToValueAtTime(vol * a, t0 + dt + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t0 + dt + 0.2);
+      o.connect(g); g.connect(this.sfx); o.start(t0 + dt); o.stop(t0 + dt + 0.25);
+    }
+  },
+  /** Grilo: trinado agudo em pulsos. */
+  cricket(pos, vol = 0.15) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime, f = rand(4200, 5200);
+    const p = this.panner(pos.x, pos.y, pos.z, 1, 1.2); p.connect(this.sfx);
+    const o = new OscillatorNode(ctx, { type: 'sine', frequency: f }), g = new GainNode(ctx, { gain: 0 }); o.connect(g); g.connect(p);
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) { const a = t0 + i * 0.075; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, a + 0.008); g.gain.linearRampToValueAtTime(0, a + 0.045); }
+    o.start(t0); o.stop(t0 + n * 0.075 + 0.05);
+  },
+  /** Sapo: coaxar grave e áspero. */
+  frog(pos, vol = 0.5) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime, f = rand(140, 220), reps = 1 + Math.floor(Math.random() * 3);
+    const p = this.panner(pos.x, pos.y, pos.z, 2, 1); p.connect(this.sfx); const e = new GainNode(ctx, { gain: 0.25 }); p.connect(e); e.connect(this.envIn);
+    for (let r = 0; r < reps; r++) {
+      const a = t0 + r * 0.32, o = new OscillatorNode(ctx, { type: 'sawtooth', frequency: f }), am = new OscillatorNode(ctx, { type: 'square', frequency: rand(28, 40) });
+      const amg = new GainNode(ctx, { gain: 0.5 }), g = new GainNode(ctx, { gain: 0 }), bp = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: f * 3.2, Q: 2.5 });
+      am.connect(amg); amg.connect(g.gain); o.connect(bp); bp.connect(g); g.connect(p);
+      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, a + 0.02); g.gain.setTargetAtTime(0, a + 0.16, 0.03);
+      o.frequency.setValueAtTime(f * 0.9, a); o.frequency.linearRampToValueAtTime(f * 1.1, a + 0.2);
+      o.start(a); am.start(a); o.stop(a + 0.3); am.stop(a + 0.3);
+    }
+  },
+  /** Coruja: "hu… hu-huuu" grave, longe, com eco. */
+  owl(pos, vol = 0.6) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime, f = rand(330, 390);
+    const p = this.panner(pos.x, pos.y, pos.z, 6, 1); p.connect(this.sfx); const e = new GainNode(ctx, { gain: 0.6 }); p.connect(e); e.connect(this.envIn);
+    for (const [dt, len, k] of [[0, 0.35, 1], [0.75, 0.16, 0.95], [0.98, 0.6, 1]]) {
+      const a = t0 + dt, o = new OscillatorNode(ctx, { type: 'sine', frequency: f * k }), o2 = new OscillatorNode(ctx, { type: 'sine', frequency: f * k * 2 });
+      const g = new GainNode(ctx, { gain: 0 }), g2 = new GainNode(ctx, { gain: 0.08 });
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(p);
+      o.frequency.setValueAtTime(f * k * 1.06, a); o.frequency.exponentialRampToValueAtTime(f * k * 0.94, a + len);
+      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, a + 0.06); g.gain.setTargetAtTime(0, a + len - 0.08, 0.05);
+      o.start(a); o2.start(a); o.stop(a + len + 0.3); o2.stop(a + len + 0.3);
+    }
+  },
+  /** Respingo de água (peixe pulando, remo). */
+  splash(pos, vol = 0.5, size = 1) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime;
+    const p = this.panner(pos.x, pos.y, pos.z, 2, 1); p.connect(this.sfx);
+    const s = new AudioBufferSourceNode(ctx, { buffer: this.noise(), playbackRate: 1.5 + Math.random() }), bp = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1800 / size, Q: 0.8 }), g = new GainNode(ctx, { gain: 0 });
+    s.connect(bp); bp.connect(g); g.connect(p);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25 * size);
+    s.start(t0, Math.random() * 6, 0.6 * size);
   },
   /** Mistura da acústica conforme o lugar (0..1 cada). */
   setAcoustics({ forest = 0.5, open = 0.2, echo = 0 }) {
