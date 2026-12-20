@@ -1,10 +1,13 @@
 import { priceIndex } from './economy';
+import { MATCH_RULES } from './match';
+import { TABLE_RULES } from './table';
 import { baseIncome } from './finance';
 import { potentialOf } from './potential';
 import { hashString, makeRng, type Rng } from './rng';
 import { divisionIndexOf } from './transfers';
 import { autoLineup } from './squad';
 import { coachOf } from './aicoaches';
+import { ctOf, presDebtPay } from './godpres';
 import type { GameState, GodLedgerKind, Player, SeasonSummary } from './types';
 
 /* =====================================================================
@@ -22,9 +25,31 @@ function ledger(g: GameState, id: string, items: Item[], season = g.season): Gam
 const money = (v: number) => (v >= 1e9 ? `R$ ${(v / 1e9).toFixed(1).replace('.', ',')} bi` : `R$ ${Math.round(v / 1e6)} mi`);
 
 /* ---------- Configuração do universo (premiações), enviada também aos workers ---------- */
-export interface GodConfig { prizes: Record<string, number> }
-export const GOD_CFG: GodConfig = { prizes: {} };
-export function setGodConfig(c?: Partial<GodConfig>) { GOD_CFG.prizes = { ...(c?.prizes ?? {}) }; }
+/** Regras do Conselho Mundial do Futebol (valem para o universo inteiro do Modo Deus). */
+export interface GodRules {
+  minutes: number; subs: number; winPts: number; order: 'vitorias' | 'saldo';
+  cwcEvery: number; cwcSize: number; midWindow: boolean;
+  foreignMax: number; ffp: 'livre' | 'moderado' | 'rigido';
+  minFee: number; maxFee: number; agentPct: number; auctions: boolean; clauses: boolean; inflation: number;
+  bankrupt: boolean; mergers: boolean; bTeams: boolean;
+  /** regras proibidas: emprestimos, investidores, multi, saf, dividas */
+  banned: string[];
+}
+export const DEFAULT_RULES: GodRules = { minutes: 90, subs: 5, winPts: 3, order: 'vitorias', cwcEvery: 4, cwcSize: 48, midWindow: true, foreignMax: 0, ffp: 'moderado', minFee: 0, maxFee: 0, agentPct: 0, auctions: true, clauses: true, inflation: 1, bankrupt: true, mergers: true, bTeams: false, banned: [] };
+/** Economia de um país (o que o jogador pode mudar no Modo Deus). */
+export interface CountryEcon { gdp: number; infl: number; cur: string; fx: number; tax: number; power: number; tv: number; priv: number; ticket: number; infra: number; boom?: { rate: number; years: number; from: number } }
+export interface GodConfig { prizes: Record<string, number>; rules: GodRules; econ: Record<string, Partial<CountryEcon>> }
+export const GOD_CFG: GodConfig = { prizes: {}, rules: { ...DEFAULT_RULES }, econ: {} };
+export const ruleBanned = (k: string) => GOD_CFG.rules.banned.includes(k);
+export function setGodConfig(c?: { prizes?: Record<string, number>; rules?: Partial<GodRules>; econ?: Record<string, Partial<CountryEcon>> }) {
+  GOD_CFG.prizes = { ...(c?.prizes ?? {}) };
+  const r = (GOD_CFG.rules = { ...DEFAULT_RULES, ...(c?.rules ?? {}) });
+  GOD_CFG.econ = { ...(c?.econ ?? {}) };
+  // regras de partida e de classificação (o modo carreira nunca chama isto com regras: fica tudo no padrão)
+  MATCH_RULES.minutes = Math.max(60, Math.min(120, Math.round(r.minutes)));
+  MATCH_RULES.goalMul = r.subs <= 3 ? 1.06 : r.subs >= 7 ? 0.96 : r.subs === 6 ? 0.98 : r.subs === 4 ? 1.03 : 1; // menos substituições, mais cansaço e mais gols no fim
+  TABLE_RULES.win = Math.max(2, Math.min(4, Math.round(r.winPts))); TABLE_RULES.order = r.order;
+}
 /** Chaves das premiações: liga e copa de cada mundo; continentais e Mundial valem para todos. */
 export const prizeKey = { liga: (world: string) => `liga:${world}`, copa: (world: string) => `copa:${world}` };
 export const GLOBAL_PRIZES: { key: string; label: string }[] = [
@@ -39,6 +64,16 @@ export function godPriceMult(p: Pick<Player, 'strength' | 'star'>): number {
   return p.star ? m * 1.25 : m;
 }
 
+/** Valor de mercado no Modo Deus: desempenho na temporada, demanda (clube grande), finanças do vendedor e inflação do mercado. */
+export function godValueMult(g: GameState, clubId: string, p: Player): number {
+  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)); void clamp;
+  const goals = g.scorers?.[p.id]?.[3] ?? 0;
+  const perf = 1 + Math.min(0.4, goals * 0.02);
+  const debt = g.godDebt?.[clubId] ?? 0, cash = g.budgets[clubId] ?? 0;
+  const fin = cash < 0 || debt > 50_000_000 ? 0.85 : cash > 500_000_000 ? 1.1 : 1; // clube quebrado vende barato; rico só vende caro
+  const rep = 1 + ((g.clubs[clubId]?.reputation ?? 2) - 3) * 0.04;
+  return perf * fin * rep * GOD_CFG.rules.inflation;
+}
 /* ---------- Overall: até 80 para os bons; estrelas até 100 (no máximo 2 por clube e poucas na liga) ---------- */
 export const NON_STAR_MAX = 80;
 export const STAR_MAX = 100;
@@ -150,9 +185,9 @@ const TV_DIV = [30_000_000, 8_000_000, 2_000_000, 600_000, 100_000];
 const TV_REP = [0, 0.5, 0.8, 1.2, 2, 3.5];
 const FAN_DIV = [1, 0.7, 0.5, 0.35, 0.2];
 /** Cota de TV: quem tem mais reputação e joga mais alto recebe muito mais. */
-export const tvMoney = (g: GameState, id: string, div = divisionIndexOf(g, id)) => Math.round(TV_DIV[Math.min(div, 4)] * TV_REP[Math.min(5, Math.max(1, g.clubs[id]?.reputation ?? 1))] * priceIndex(g));
+export const tvMoney = (g: GameState, id: string, div = divisionIndexOf(g, id)) => Math.round(TV_DIV[Math.min(div, 4)] * TV_REP[Math.min(5, Math.max(1, g.clubs[id]?.reputation ?? 1))] * priceIndex(g) * (g.godEcon?.tvMul ?? 1));
 /** Bilheteria, sócios e camisas: proporcional à torcida (cidade pequena lucra pouco). */
-export const fanMoney = (g: GameState, id: string, div = divisionIndexOf(g, id)) => Math.round(fansOf(g, id).fans * 600_000 * FAN_DIV[Math.min(div, 4)] * priceIndex(g));
+export const fanMoney = (g: GameState, id: string, div = divisionIndexOf(g, id)) => Math.round(fansOf(g, id).fans * 600_000 * FAN_DIV[Math.min(div, 4)] * priceIndex(g) * (g.godEcon?.fanMul ?? 1));
 /** Receita anual estimada (base da liga + TV + torcida): referência para dívida, fair play e crises. */
 export const revenueOf = (g: GameState, id: string) => { const d = divisionIndexOf(g, id); return baseIncome(d, g.clubs[id]?.reputation ?? 1, priceIndex(g)) + tvMoney(g, id, d) + fanMoney(g, id, d); };
 
@@ -189,13 +224,15 @@ export function economyTick(g: GameState, h: SeasonSummary | undefined): GameSta
     fans[id] = f;
     const tv = tvMoney(s, id, div), fm = fanMoney({ ...s, godFans: fans }, id, div);
     budgets[id] = (budgets[id] ?? 0) + tv + fm;
-    const list: Item[] = [{ k: 'tv', v: tv, t: `Cota de TV (reputação ${s.clubs[id].reputation}★, ${div >= 4 ? 'estadual' : `${div + 1}ª divisão`})` }, { k: 'torcida', v: fm, t: `Torcida: bilheteria, sócios e camisas (torcida ${f.fans.toFixed(0)}/${f.cap.toFixed(0)})` }];
+    const tax = Math.round((tv + fm) * (s.godEcon?.tax ?? 0));
+    if (tax > 0) budgets[id] -= tax;
+    const list: Item[] = [...(tax > 0 ? [{ k: 'imposto' as const, v: -tax, t: `Impostos do país (${Math.round((s.godEcon?.tax ?? 0) * 100)}% sobre TV e torcida)` }] : []), { k: 'tv', v: tv, t: `Cota de TV (reputação ${s.clubs[id].reputation}★, ${div >= 4 ? 'estadual' : `${div + 1}ª divisão`})` }, { k: 'torcida', v: fm, t: `Torcida: bilheteria, sócios e camisas (torcida ${f.fans.toFixed(0)}/${f.cap.toFixed(0)})` }];
     // reputação acima do que a torcida sustenta vai caindo
     const ceil = repCeiling({ ...s, godFans: fans, budgets }, id);
     if (clubs[id].reputation > ceil) clubs[id] = { ...clubs[id], reputation: (clubs[id].reputation - 1) as typeof clubs[string]['reputation'] };
     // dívida: amortiza até 30% do caixa por ano
     const d = debt[id] ?? 0;
-    if (d > 0 && budgets[id] > 0) { const pay = Math.min(d, Math.round(budgets[id] * 0.3)); if (pay > 0) { budgets[id] -= pay; debt[id] = d - pay; list.push({ k: 'emprestimo', v: -pay, t: `Pagamento de dívida (resta ${money(d - pay)})` }); } }
+    if (d > 0 && budgets[id] > 0) { const pay = Math.min(d, Math.round(budgets[id] * presDebtPay(s, id))); /* o presidente decide quanto pagar por ano */ if (pay > 0) { budgets[id] -= pay; debt[id] = d - pay; list.push({ k: 'emprestimo', v: -pay, t: `Pagamento de dívida (resta ${money(d - pay)})` }); } }
     if (debt[id] === 0) delete debt[id];
     items.set(id, list);
   }
@@ -228,9 +265,9 @@ export function prizeTick(g: GameState, h: SeasonSummary | undefined, world: str
   for (const k of ['lib', 'sula', 'ucl', 'mundial', 'cwc']) races.push([k, GLOBAL_PRIZES.find((x) => x.key === k)!.label, top(d0, 4)]);
   for (const [key, name, ids] of races) {
     const v = P[key] ?? 0;
-    if (v < 20_000_000) continue;
+    if (v < 20_000_000 || ruleBanned('emprestimos')) continue; // o Conselho pode proibir empréstimos
     for (const id of ids) {
-      if (isBanned(s, id)) continue;
+      if (isBanned(s, id) || s.godOwners?.[id]?.type === 'conservador') continue; // dono conservador não deixa o clube se endividar
       const loan = Math.round(v * 0.05);
       s = ledger({ ...s, budgets: { ...s.budgets, [id]: (s.budgets[id] ?? 0) + loan }, godDebt: { ...s.godDebt, [id]: (s.godDebt?.[id] ?? 0) + loan } }, id, [{ k: 'emprestimo', v: loan, t: `Empréstimo para brigar pelo prêmio de ${money(v)} (${name})` }]);
     }
@@ -252,9 +289,10 @@ export function banTick(g: GameState): GameState {
     const rev = revenueOf(g, id), cash = g.budgets[id] ?? 0, debt = g.godDebt?.[id] ?? 0;
     const spent = -(g.godLedger?.[id] ?? []).filter((e) => e.s === last && e.k === 'compra').reduce((a, e) => a + e.v, 0);
     let reason = '', years = 1;
-    if (debt > rev * 3 && debt > 30_000_000) { reason = `Dívida de ${money(debt)}, mais de 3 vezes a receita anual (${money(rev)})`; years = 2; }
+    const ffp = GOD_CFG.rules.ffp, fk = ffp === 'rigido' ? 0.5 : ffp === 'livre' ? 3 : 1; // fair play financeiro do Conselho
+    if (ffp !== 'livre' && debt > rev * 3 * fk && debt > 30_000_000) { reason = `Dívida de ${money(debt)}, mais de ${3 * fk} vezes a receita anual (${money(rev)})`; years = 2; }
     else if (cash < -5_000_000) reason = `Caixa negativo (${money(cash)}): salários e parcelas atrasados`;
-    else if (spent > Math.max(rev * 4, (cash + spent) * 0.8) && spent > 50_000_000) reason = `Gastou ${money(spent)} em contratações na temporada, muito acima da receita (${money(rev)}): fair play financeiro`;
+    else if (ffp !== 'livre' && spent > Math.max(rev * 4 * fk, (cash + spent) * (ffp === 'rigido' ? 0.5 : 0.8)) && spent > 50_000_000) reason = `Gastou ${money(spent)} em contratações na temporada, muito acima da receita (${money(rev)}): fair play financeiro`;
     if (!reason) continue;
     bans[id] = { until: g.season + years - 1, reason, since: g.season };
     news.push({ season: g.season, round: 1, text: `⛔ Transferban: ${g.clubs[id].name} não pode registrar reforços ${years > 1 ? `por ${years} temporadas` : 'nesta temporada'}. ${reason}.`, tone: 'bad' as const });
@@ -380,7 +418,7 @@ export const rngFor = (g: GameState, tag: string): Rng => makeRng(hashString(`${
 
 /* ---------- Registros para relatórios e rankings (pequenos e com limite) ---------- */
 /** Ano em que a Copa do Mundo de Clubes acontece (a cada 4 anos, a partir da 1ª temporada completa). */
-export const isCwcYear = (season: number) => season % 4 === 1;
+export const isCwcYear = (season: number) => { const e = GOD_CFG.rules.cwcEvery; return e > 0 && season % e === 1 % e; };
 export function startOf(g: GameState): GameState {
   if (g.godStart) return g;
   const st: NonNullable<GameState['godStart']> = {};
@@ -409,10 +447,25 @@ export function recordsTick(before: GameState, after: GameState, h: SeasonSummar
   if (legKeys.length > 400) { const keep = new Set(legKeys.sort((a, b) => leg[b][2] - leg[a][2]).slice(0, 300)); for (const k of legKeys) if (!keep.has(k)) delete leg[k]; }
   s = { ...s, godLegends: leg };
   // Copa do Mundo de Clubes: os 3 primeiros da liga no ano da Copa
-  if (isCwcYear(season)) {
+  { // todo ano (a Copa do Mundo e as competições criadas pelo Conselho usam a classificação daquele ano)
     const rows = h?.tables?.find((t) => t.id === before.divisions[0]?.id)?.rows ?? [];
-    const ids = (rows.length ? rows.map((r) => r[0]) : before.divisions[0]?.clubIds ?? []).slice(0, 3).filter((id) => s.clubs[id]);
-    s = { ...s, godSlots: [...(s.godSlots ?? []), { season, ids: ids.map((id) => [id, name(id), Math.round(power(s, id))] as [string, string, number]) }].slice(-40) };
+    const ids = (rows.length ? rows.map((r) => r[0]) : before.divisions[0]?.clubIds ?? []).slice(0, 4).filter((id) => s.clubs[id]);
+    s = { ...s, godSlots: [...(s.godSlots ?? []), { season, ids: ids.map((id) => [id, name(id), Math.round(power(s, id))] as [string, string, number]) }].slice(-110) };
   }
   return s;
+}
+
+/** Centro de treinamento (nível 1–10): jovens abaixo do potencial ganham +1 com chance de 6% por nível. */
+export function ctTick(g: GameState): GameState {
+  if (!g.godGov) return g;
+  const teams = { ...g.teams };
+  for (const [id, gv] of Object.entries(g.godGov)) {
+    const t = teams[id];
+    if (!t || gv.ct <= 1) continue;
+    const rng = makeRng(hashString(`${g.seed}:ct:${id}:${g.season}`));
+    let ch = false;
+    const ps = t.players.map((p) => { if (p.age <= 23 && p.strength < potentialOf(p) && rng() < ctOf(g, id) * 0.06) { ch = true; return { ...p, strength: p.strength + 1 }; } return p; });
+    if (ch) teams[id] = { ...t, players: ps };
+  }
+  return { ...g, teams };
 }

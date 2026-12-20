@@ -18,7 +18,10 @@ describe('Modo Deus — dinheiro dos clubes', () => {
     const buys = g.godLedger![id].filter((e) => e.k === 'compra' && e.t.startsWith('Contratou ') && !e.t.includes('treinador'));
     expect(buys.length).toBeGreaterThan(2); // meio do ano + virada
     expect(buys.length).toBeLessThanOrEqual(9);
-    expect(g.budgets[id]).toBeGreaterThan(cash0 * 0.7);
+    // gasta aos poucos (o presidente decide o ritmo: o ambicioso gasta mais), e tudo o que saiu está no relatório
+    expect(g.budgets[id]).toBeGreaterThan(cash0 * 0.6);
+    const sum = g.godLedger![id].filter((e) => e.k !== 'doacao').reduce((a, e) => a + e.v, 0);
+    expect(Math.abs(g.budgets[id] - cash0 - sum)).toBeLessThan(10);
     const kinds = new Set(g.godLedger![id].map((e) => e.k));
     for (const k of ['rendimento', 'operacao']) expect(kinds.has(k as never)).toBe(true);
   }, 120000);

@@ -1,8 +1,8 @@
 import { COUNTRY_ORDER, WORLD_DATA } from '../data/world';
 import { addLedger, clubPower, godYear, newGodWorld } from './god';
-import { GOD_CFG, setGodConfig } from './godecon';
+import { DEFAULT_RULES, GOD_CFG, setGodConfig, type CountryEcon, type GodRules } from './godecon';
 import { playCwc, reportOf } from './godreport';
-import { getRealm, loadUniverse, loadWorld, saveUniverse, saveWorld, setRealm, type Realm, type Universe, type WorldMeta } from './godstore';
+import { getRealm, loadUniverse, loadWorld, saveUniverse, saveWorld, setRealm, type CustomComp, type CwcEdition, type Realm, type Universe, type WorldMeta } from './godstore';
 import type { GameState } from './types';
 
 /** Todas as ligas do jogo (cada uma vira um mundo do Modo Deus). */
@@ -24,7 +24,7 @@ export function metaOf(id: string, g: GameState): WorldMeta {
 /** Cria o universo com todas as ligas do mundo (uma vez; depois só carrega). */
 export async function createUniverse(onProgress?: (done: number, total: number) => void, seed = Date.now() % 2147483647): Promise<Universe> {
   const worlds: WorldMeta[] = [];
-  setGodConfig({ prizes: {} });
+  setGodConfig({});
   for (let i = 0; i < ALL_LEAGUES.length; i++) {
     const l = ALL_LEAGUES[i];
     const g = newGodWorld(l.countryId, l.leagueId, (seed + i * 7919) % 2147483647);
@@ -41,7 +41,7 @@ export async function createUniverse(onProgress?: (done: number, total: number) 
 export async function openUniverse(): Promise<Universe | null> {
   const u = await loadUniverse();
   if (!u) return null;
-  setGodConfig({ prizes: u.prizes ?? {} });
+  applyUniverseConfig(u);
   // ligas novas que entraram no jogo depois que o universo foi criado
   const missing = ALL_LEAGUES.filter((l) => !u.worlds.some((w) => w.id === l.id));
   if (!missing.length) return u;
@@ -113,7 +113,7 @@ export async function simulateUniverse(u: Universe, ids: string[], years: number
         const next = () => {
           current = cancelled?.() || failed ? undefined : queue.shift();
           if (!current) { clearInterval(stopTimer); w.terminate(); resolve(); return; }
-          w.postMessage({ type: 'run', id: current, years: n, extras, realm: getRealm(), prizes: GOD_CFG.prizes });
+          w.postMessage({ type: 'run', id: current, years: n, extras, realm: getRealm(), prizes: GOD_CFG.prizes, rules: GOD_CFG.rules, econ: GOD_CFG.econ });
         };
         w.onmessage = (e: MessageEvent<WorkerMsg>) => {
           const m = e.data;
@@ -132,23 +132,58 @@ export async function simulateUniverse(u: Universe, ids: string[], years: number
   return finishCwc(cur);
 }
 
-/** Disputa as Copas do Mundo de Clubes pendentes e paga o prêmio configurado ao campeão (no mundo dele). */
+/** Disputa as Copas do Mundo de Clubes e as competições do Conselho pendentes e paga os prêmios aos campeões (no mundo deles). */
 export async function finishCwc(u: Universe): Promise<Universe> {
   const before = new Set((u.cwc ?? []).map((c) => c.season));
+  const beforeC = new Map((u.comps ?? []).map((c) => [c.id, new Set((u.compRes?.[c.id] ?? []).map((e) => e.season))]));
   let cur = playCwc(u);
-  const fresh = (cur.cwc ?? []).filter((c) => !before.has(c.season));
-  if (!fresh.length) return u;
-  const prize = cur.prizes?.cwc ?? 0;
-  for (const e of fresh) {
+  const pay: { e: CwcEdition; prize: number; label: string }[] = (cur.cwc ?? []).filter((c) => !before.has(c.season)).map((e) => ({ e, prize: cur.prizes?.cwc ?? 0, label: 'Copa do Mundo de Clubes' }));
+  for (const c of cur.comps ?? []) for (const e of cur.compRes?.[c.id] ?? []) if (!beforeC.get(c.id)?.has(e.season)) pay.push({ e, prize: c.prize, label: c.name });
+  if (!pay.length) return u;
+  for (const { e, prize, label } of pay) {
     let g = await loadWorld(e.championWorld);
     if (!g || !g.clubs[e.championId]) continue;
-    g = { ...g, news: [{ season: g.season, round: 1, text: `🌍🏆 ${e.champion} é campeão da Copa do Mundo de Clubes ${e.season}!`, tone: 'good' as const }, ...g.news].slice(0, 60) };
-    if (prize > 0) g = addLedger({ ...g, budgets: { ...g.budgets, [e.championId]: (g.budgets[e.championId] ?? 0) + prize } }, e.championId, [{ k: 'premio', v: prize, t: `Prêmio: Copa do Mundo de Clubes ${e.season}` }]);
+    g = { ...g, news: [{ season: g.season, round: 1, text: `🌍🏆 ${e.champion} é campeão: ${label} ${e.season}!`, tone: 'good' as const }, ...g.news].slice(0, 60) };
+    if (prize > 0) g = addLedger({ ...g, budgets: { ...g.budgets, [e.championId]: (g.budgets[e.championId] ?? 0) + prize } }, e.championId, [{ k: 'premio', v: prize, t: `Prêmio: ${label} ${e.season}` }]);
     await saveWorld(e.championWorld, g);
     cur = { ...cur, worlds: cur.worlds.map((w) => (w.id === e.championWorld ? metaOf(w.id, g!) : w)) };
   }
   await saveUniverse(cur);
   return cur;
+}
+
+/** Aplica no processo (e nos trabalhadores) as regras, a economia e as premiações deste universo. */
+export function applyUniverseConfig(u: Universe | null) { setGodConfig({ prizes: u?.prizes ?? {}, rules: { ...DEFAULT_RULES, ...(u?.rules ?? {}) }, econ: u?.econ ?? {} }); }
+/** Ao sair do Modo Deus, o jogo normal volta às regras padrão (90 minutos, 3 pontos...). */
+export function resetGodConfig() { setGodConfig({}); }
+const RULE_LABEL: Partial<Record<keyof GodRules, string>> = { minutes: 'Duração da partida (min)', subs: 'Substituições', winPts: 'Pontos por vitória', order: 'Primeiro desempate', cwcEvery: 'Copa do Mundo a cada (anos)', cwcSize: 'Clubes na Copa do Mundo', midWindow: 'Janela do meio do ano', foreignMax: 'Limite de estrangeiros', ffp: 'Fair play financeiro', minFee: 'Taxa mínima', maxFee: 'Taxa máxima', agentPct: 'Comissão de empresários (%)', auctions: 'Leilões', clauses: 'Cláusulas de rescisão', inflation: 'Inflação do mercado', bankrupt: 'Clubes pequenos podem desaparecer', mergers: 'Fusões', bTeams: 'Times B', banned: 'Regras proibidas' };
+const shown = (v: unknown) => (typeof v === 'boolean' ? (v ? 'sim' : 'não') : Array.isArray(v) ? v.join(', ') || 'nenhuma' : String(v));
+/** O Conselho Mundial muda as regras: vale para todas as ligas na próxima simulação; fica registrado no histórico. */
+export async function setRules(u: Universe, rules: Partial<GodRules>): Promise<Universe> {
+  const old = { ...DEFAULT_RULES, ...(u.rules ?? {}) }, nu = { ...old, ...rules };
+  const season = Math.max(...u.worlds.map((w) => w.season));
+  const changes = (Object.keys(nu) as (keyof GodRules)[]).filter((k) => JSON.stringify(nu[k]) !== JSON.stringify(old[k])).map((k) => `${RULE_LABEL[k] ?? k}: ${shown(old[k])} → ${shown(nu[k])}`);
+  const next: Universe = { ...u, rules: nu, ruleLog: [...(u.ruleLog ?? []), ...changes.map((c) => [season, c] as [number, string])].slice(-200) };
+  applyUniverseConfig(next);
+  await saveUniverse(next);
+  return next;
+}
+/** Economia de um país (mudanças do jogador por cima do padrão). */
+export async function setEcon(u: Universe, country: string, e: Partial<CountryEcon> | null): Promise<Universe> {
+  const econ = { ...(u.econ ?? {}) };
+  if (e) econ[country] = { ...(econ[country] ?? {}), ...e }; else delete econ[country];
+  const season = Math.max(...u.worlds.map((w) => w.season));
+  const next: Universe = { ...u, econ, ruleLog: [...(u.ruleLog ?? []), [season, e ? `Economia de ${country}: ${Object.entries(e).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ')}` : `Economia de ${country} volta ao padrão`] as [number, string]].slice(-200) };
+  applyUniverseConfig(next);
+  await saveUniverse(next);
+  return next;
+}
+export async function saveComps(u: Universe, comps: CustomComp[]): Promise<Universe> { const next = { ...u, comps }; await saveUniverse(next); return next; }
+/** Exclui uma federação das Copas do Mundo de Clubes até a temporada informada. */
+export async function banFederation(u: Universe, world: string, until: number): Promise<Universe> {
+  const next: Universe = { ...u, cwcBan: { ...u.cwcBan, [world]: until }, ruleLog: [...(u.ruleLog ?? []), [Math.max(...u.worlds.map((w) => w.season)), `Federação ${world} excluída da Copa do Mundo de Clubes até ${until}`] as [number, string]].slice(-200) };
+  await saveUniverse(next);
+  return next;
 }
 
 /** Troca de realidade (A, B ou C): cada uma tem os próprios saves. */

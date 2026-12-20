@@ -62,7 +62,14 @@ export type ClubRow = [id: string, name: string, divIndex: number, power: number
 export interface WorldMeta { id: string; countryId: string; leagueId: string; country: string; league: string; flag: string; season: number; years: number; clubs: ClubRow[]; divisions: string[]; rep?: WorldReport }
 /** Uma edição da Copa do Mundo de Clubes (48 clubes, 3 por liga). */
 export interface CwcEdition { season: number; championId: string; champion: string; championWorld: string; vice: string; viceWorld: string; semis: string[]; clubs: number; groups: { name: string; rows: [string, string, number][] }[]; ko: { round: string; games: [string, string, number, number, string?][] }[] }
-export interface Universe { v: 1; created: number; worlds: WorldMeta[]; seed?: number; prizes?: Record<string, number>; cwc?: CwcEdition[]; realm?: Realm; note?: string }
+/** Competição criada pelo Conselho Mundial. */
+export interface CustomComp { id: string; name: string; every: number; size: number; prize: number; who: 'ranking' | 'campeoes' | 'sul' | 'europa'; since: number }
+export interface Universe {
+  v: 1; created: number; worlds: WorldMeta[]; seed?: number; prizes?: Record<string, number>; cwc?: CwcEdition[]; realm?: Realm; note?: string;
+  /** Conselho Mundial: regras, economia de cada país, histórico de decisões, competições criadas e seus resultados, ligas excluídas da Copa (até a temporada). */
+  rules?: Partial<import('./godecon').GodRules>; econ?: Record<string, Partial<import('./godecon').CountryEcon>>;
+  ruleLog?: [number, string][]; comps?: CustomComp[]; compRes?: Record<string, CwcEdition[]>; cwcBan?: Record<string, number>;
+}
 /** Resumo de um mundo para relatórios e rankings (sem abrir o save inteiro). */
 export interface WorldReport {
   /** por temporada: [temporada, campeão da liga, copa, continental (nome da competição: campeão)] */
@@ -81,6 +88,16 @@ export interface WorldReport {
   titles: Record<string, [number, number, number]>;
   stars: number;
   national: number;
+  /** presidentes: [clube, nome do clube, presidente, idade, desde, traços dominantes, inteligência, aprovação, governança, títulos, dono] */
+  pres?: [string, string, string, number, number, string, number, number, string, number, string][];
+  /** últimas decisões dos presidentes */
+  dec?: import('./godpres').Decision[];
+  /** economia: [PIB índice, crescimento, inflação, câmbio, moeda] */
+  econ?: [number, number, number, number, string];
+  /** donos: [clube, nome do clube, dono, tipo, participação, aportado, retirado, rede] */
+  owners?: [string, string, string, string, number, number, number, string][];
+  life?: [number, string, string][];
+  stats?: [number, number, number, number, number, number][];
 }
 
 export const loadUniverse = async (): Promise<Universe | null> => { const s = await get(k('universe')); try { return s ? (JSON.parse(s) as Universe) : null; } catch { return null; } };

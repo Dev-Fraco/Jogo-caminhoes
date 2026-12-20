@@ -1,8 +1,7 @@
 import { fundClub, giveMoney } from './god';
-import { setGodConfig } from './godecon';
 import { rankings } from './godreport';
 import { clearUniverse, getRealm, loadUniverse, loadWorld, saveWorld, setRealm, type Realm, type Universe } from './godstore';
-import { createUniverse, metaOf, simulateUniverse, type VerseProgress } from './godverse';
+import { applyUniverseConfig, createUniverse, metaOf, simulateUniverse, type VerseProgress } from './godverse';
 
 /* =====================================================================
    Realidades paralelas: três universos que nascem iguais (mesma semente) e mudam num ponto.
@@ -55,7 +54,7 @@ export async function simulateRealms(years: number, onProgress?: (realm: string,
     await inRealm(r, async () => {
       const u = await loadUniverse();
       if (!u) return;
-      setGodConfig({ prizes: u.prizes ?? {} });
+      applyUniverseConfig(u);
       await simulateUniverse(u, u.worlds.map((w) => w.id), years, (p) => onProgress?.(label, p), cancelled);
     });
   }

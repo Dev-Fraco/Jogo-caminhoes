@@ -599,6 +599,22 @@ export interface GameState {
   godStart?: Record<string, [number, number, string]>;
   /** Modo Deus: os 3 melhores da liga nos anos da Copa do Mundo de Clubes: [id, nome, força]. */
   godSlots?: { season: number; ids: [string, string, number][] }[];
+  /** Modo Deus: presidente de cada clube (IA administrativa). */
+  godPres?: Record<string, import('./godpres').President>;
+  /** Modo Deus: governança do clube (modelo, eleições, CT, ex-presidentes e memória do clube). */
+  godGov?: Record<string, import('./godpres').ClubGovernance>;
+  /** Modo Deus: central de decisões dos presidentes (com limite). */
+  godDecisions?: import('./godpres').Decision[];
+  /** Modo Deus: donos e investidores de cada clube. */
+  godOwners?: Record<string, import('./godworld').Owner>;
+  /** Modo Deus: economia do país (índices acumulados e histórico). */
+  godEcon?: import('./godworld').EconState;
+  /** Modo Deus: vida dos clubes (falências, fusões, fundações, times B, mudanças) — [temporada, tipo, texto]. */
+  godLife?: [number, string, string][];
+  /** Modo Deus: clubes extintos [nome, temporada, motivo]; anos seguidos em situação de falência; time B → clube principal. */
+  godDead?: [string, number, string][]; godBroke?: Record<string, number>; godBTeam?: Record<string, string>;
+  /** Modo Deus: estatísticas da liga por temporada [temporada, gols por jogo, % empates, diferença de pontos 1º-2º, torcida média, efeito das regras na popularidade]. */
+  godStats?: [number, number, number, number, number, number][];
   /** Modo Deus: lugares no estádio de cada clube (obras pagas com o caixa). */
   godStadium?: Record<string, number>;
   /** Modo Deus: país do mundo e jogadores do mercado internacional já contratados (não repetem). */
@@ -713,4 +729,4 @@ export interface WorldState {
 export interface ForeignSale { id: string; clubId: string; playerId: string; fee: number; wage: number; years: number; season: number; round: number; /** vale até esta rodada */ expires: number; countered?: boolean }
 
 /** Tipos de lançamento do relatório de gastos do Modo Deus. */
-export type GodLedgerKind = 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao' | 'tv' | 'torcida' | 'premio' | 'crise' | 'emprestimo';
+export type GodLedgerKind = 'doacao' | 'compra' | 'venda' | 'base' | 'estadio' | 'bilheteria' | 'rendimento' | 'operacao' | 'tv' | 'torcida' | 'premio' | 'crise' | 'emprestimo' | 'investidor' | 'imposto' | 'agente' | 'multa';

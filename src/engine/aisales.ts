@@ -8,7 +8,7 @@ import { autoLineup } from './squad';
 import { isInjured, roundsLeft } from './injuries';
 import { divisionIndexOf, MIN_BY_POS, playerValue } from './transfers';
 import { potentialOf } from './potential';
-import { godPriceMult } from './godecon';
+import { godPriceMult, godValueMult } from './godecon';
 import type { GameState, Player } from './types';
 
 /* =====================================================================
@@ -130,7 +130,7 @@ export function stance(g: GameState, clubId: string, p: Player, buyerId?: string
 
 /** Valor de mercado do jogador no clube que o vende (R$). */
 export const marketValue = (g: GameState, clubId: string, p: Player) => {
-  const base = inflate(g, playerValue(p, divisionIndexOf(g, clubId))) * contractFactor(g, p) * (g.god ? godPriceMult(p) : 1); // Modo Deus: bons jogadores custam caro
+  const base = inflate(g, playerValue(p, divisionIndexOf(g, clubId))) * contractFactor(g, p) * (g.god ? godPriceMult(p) * godValueMult(g, clubId, p) : 1); // Modo Deus: bons jogadores custam caro
   // jovem com potencial vale mais do que o overall de hoje (até +50% para os maiores potenciais)
   const prem = p.age <= 23 ? 1 + Math.min(0.5, Math.max(0, potentialOf(p) - p.strength) / 70) : 1;
   return Math.round(base * prem / 10_000) * 10_000 || base;

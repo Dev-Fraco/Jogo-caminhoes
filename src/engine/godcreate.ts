@@ -1,3 +1,4 @@
+import { newPresident } from './godpres';
 import { addLedger, canEditWorld } from './god';
 import { ensureAiState } from './aistate';
 import { generateSquad, teamFromPlayers } from './squad';
@@ -48,6 +49,10 @@ const repOfStrength = (s: number) => (s >= 78 ? 5 : s >= 71 ? 4 : s >= 64 ? 3 : 
  */
 export function createClub(g: GameState, slotId: string, nc: NewClub): { g: GameState; note: string } {
   if (!canEditWorld(g)) return { g, note: 'Só dá para criar clubes no começo da temporada.' };
+  return foundClub(g, slotId, nc);
+}
+/** Funda um clube numa vaga (usado pelo jogador e pela vida dos clubes: falência, fusão, time B, refundação). */
+export function foundClub(g: GameState, slotId: string, nc: NewClub, newsText?: string): { g: GameState; note: string } {
   if (!g.clubs[slotId]) return { g, note: 'Escolha a vaga do clube.' };
   const name = nc.name.trim().slice(0, 40);
   if (!name) return { g, note: 'Dê um nome ao clube.' };
@@ -70,8 +75,12 @@ export function createClub(g: GameState, slotId: string, nc: NewClub): { g: Game
     godFans: fans, godDebt: debt, godBans: bans, patron,
     godStart: { ...g.godStart, [slotId]: [Math.min(NON_STAR_MAX, strength), rep, name] },
     godLedger: { ...g.godLedger, [slotId]: [] },
-    news: [{ season: g.season, round: g.round, text: `🆕 Fundado o ${name} (estádio ${nc.stadium || `Estádio ${name}`}), que assume a vaga do ${prev.name}.`, tone: 'good' as const }, ...g.news].slice(0, 60),
+    news: [{ season: g.season, round: g.round, text: newsText ?? `🆕 Fundado o ${name} (estádio ${nc.stadium || `Estádio ${name}`}), que assume a vaga do ${prev.name}.`, tone: 'good' as const }, ...g.news].slice(0, 60),
   };
   next = addLedger(next, slotId, [{ k: 'operacao', v: cash, t: 'Saldo inicial do clube criado' }]);
+  if (next.godPres?.[slotId]) { // nova diretoria: o clube novo não herda o presidente do antigo
+    const { [slotId]: _o, ...owners } = next.godOwners ?? {};
+    next = { ...next, godOwners: owners, godPres: { ...next.godPres, [slotId]: newPresident(`${g.seed}:${slotId}:${g.season}:fundador:${name}`, g.season, g.godCountry ?? 'BR', 'fundador do clube') }, godGov: { ...next.godGov, [slotId]: { ...next.godGov![slotId], past: [], memory: { crises: 0, badEras: 0, titles: 0 }, ct: 1 } } };
+  }
   return { g: ensureAiState(next), note: `${name} criado no lugar do ${prev.name}.` };
 }

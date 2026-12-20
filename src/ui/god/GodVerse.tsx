@@ -12,12 +12,14 @@ import type { GameState } from '../../engine/types';
 import { ClubBadge } from '../ClubBadge';
 import { Cups, Estaduais, Players, Squad, Standings } from '../GodExplorer';
 import { ClubHistory, ClubWorldCup, CreateClub, CreatePlayer, Prizes, Rankings, Realms, Reports } from './GodPanels';
-import { setPrizes } from '../../engine/godverse';
+import { resetGodConfig, setPrizes } from '../../engine/godverse';
+import { OwnerPanel, PresidentSheet, Presidents } from './GodPres';
+import { Council, Economy, WorldLife } from './GodWorld';
 import './god.css';
 
-type Panel = 'reports' | 'rankings' | 'cwc' | 'prizes' | 'realms';
+type Panel = 'reports' | 'rankings' | 'cwc' | 'prizes' | 'realms' | 'presidents' | 'council' | 'economy' | 'life';
 type View = { k: 'home' } | { k: 'league'; id: string } | { k: 'club'; id: string; club: string } | { k: 'sim' } | { k: Panel };
-const PANELS: [Panel, string, string][] = [['reports', '📑', 'Relatórios'], ['rankings', '👑', 'Rankings das potências'], ['cwc', '🌍', 'Copa do Mundo de Clubes'], ['prizes', '🏆', 'Premiações'], ['realms', '🪐', 'Realidades paralelas']];
+const PANELS: [Panel, string, string][] = [['reports', '📑', 'Relatórios'], ['rankings', '👑', 'Rankings das potências'], ['cwc', '🌍', 'Copa do Mundo de Clubes'], ['prizes', '🏆', 'Premiações'], ['realms', '🪐', 'Realidades paralelas'], ['presidents', '🎩', 'Presidentes e decisões'], ['council', '⚖️', 'Conselho Mundial do Futebol'], ['economy', '🌐', 'Economia mundial'], ['life', '🏛️', 'Donos, fusões e falências']];
 type LTab = 'tabela' | 'clubes' | 'estaduais' | 'copas' | 'jogadores' | 'campeoes';
 const nm = (g: GameState, id: string) => { try { return clubOf(g, id)?.name ?? id; } catch { return id; } };
 const stars = (n: number) => '★★★★★'.slice(0, Math.max(1, Math.min(5, n))) + '☆☆☆☆☆'.slice(0, 5 - Math.max(1, Math.min(5, n)));
@@ -32,6 +34,7 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
   const [year, setYear] = useState<number | null>(null); // ano escolhido: vale para todas as ligas e divisões até você trocar
 
   useEffect(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('vrfc-god-')) localStorage.removeItem(k); } catch { /* sem acesso */ } }, []); // mundos da versão antiga (um por vez)
+  useEffect(() => () => resetGodConfig(), []); // ao sair do Modo Deus, o modo carreira volta às regras padrão
   useEffect(() => { openUniverse().then((x) => { setU(x); setBoot(x ? 'ready' : 'empty'); }).catch(() => setBoot('empty')); }, []);
   // abre (carrega) o mundo da liga visitada
   const wid = view.k === 'league' || view.k === 'club' ? view.id : null;
@@ -68,6 +71,10 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
         {boot === 'ready' && u && view.k === 'cwc' && <ClubWorldCup u={u} />}
         {boot === 'ready' && u && view.k === 'prizes' && <Prizes u={u} onSave={async (p) => { setU(await setPrizes(u, p)); setView({ k: 'home' }); }} />}
         {boot === 'ready' && u && view.k === 'realms' && <Realms u={u} />}
+        {boot === 'ready' && u && view.k === 'presidents' && <Presidents u={u} />}
+        {boot === 'ready' && u && view.k === 'council' && <Council u={u} onU={setU} />}
+        {boot === 'ready' && u && view.k === 'economy' && <Economy u={u} onU={setU} />}
+        {boot === 'ready' && u && view.k === 'life' && <WorldLife u={u} />}
         {boot === 'ready' && u && view.k === 'home' && <Home u={u} onPanel={(k) => setView({ k })} onOpen={(id) => setView({ k: 'league', id })} onSim={() => setView({ k: 'sim' })} onReset={async () => { if (window.confirm('Apagar o universo inteiro e começar do zero?')) { await clearUniverse(u); setU(null); setWorld(null); setBoot('empty'); } }} />}
         {boot === 'ready' && u && view.k === 'sim' && <Sim u={u} onDone={(x) => { setU(x); setWorld(null); }} />}
         {boot === 'ready' && u && (view.k === 'league' || view.k === 'club') && (busy || !world || world.id !== view.id
@@ -174,7 +181,7 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
   const [toDiv, setToDiv] = useState(0);
   const [toClub, setToClub] = useState('');
   const [msg, setMsg] = useState('');
-  const [page, setPage] = useState<'acoes' | 'plano' | 'gastos' | 'elenco' | 'historia' | 'criar'>('acoes');
+  const [page, setPage] = useState<'acoes' | 'plano' | 'gastos' | 'elenco' | 'historia' | 'criar' | 'presidente' | 'dono'>('acoes');
   const pyramid = g.divisions.filter((d) => d.format !== 'outside');
   const divIdx = pyramid.findIndex((d) => d.clubIds.includes(club));
   const inPyramid = divIdx >= 0;
@@ -214,8 +221,12 @@ function Club({ u, id, g, club, onChange, onUniverse, onGone }: { u: Universe; i
         <button className={page === 'gastos' ? 'on' : ''} onClick={() => setPage('gastos')}>Relatório de gastos</button>
         <button className={page === 'elenco' ? 'on' : ''} onClick={() => setPage('elenco')}>Elenco</button>
         <button className={page === 'historia' ? 'on' : ''} onClick={() => setPage('historia')}>Finanças e história</button>
+        <button className={page === 'presidente' ? 'on' : ''} onClick={() => setPage('presidente')}>Presidente</button>
+        <button className={page === 'dono' ? 'on' : ''} onClick={() => setPage('dono')}>Dono e Conselho</button>
         <button className={page === 'criar' ? 'on' : ''} onClick={() => setPage('criar')}>Criar</button>
       </nav>
+      {page === 'presidente' && <PresidentSheet g={g} club={club} onChange={(x, note) => { onChange(x); setMsg(note); }} />}
+      {page === 'dono' && <OwnerPanel g={g} club={club} onChange={(x, note) => { onChange(x); setMsg(note); }} />}
       {page === 'historia' && <ClubHistory g={g} club={club} />}
       {page === 'criar' && <>{hasTeam && <CreatePlayer g={g} club={club} onDone={(x, note) => { onChange(x); setMsg(note); }} />}{inPyramid && <CreateClub g={g} slot={club} onDone={(x, note) => { onChange(x); setMsg(note); }} />}</>}
       {page === 'plano' && <Plan g={g} club={club} />}
@@ -299,7 +310,7 @@ function Plan({ g, club }: { g: GameState; club: string }) {
   );
 }
 
-const KIND: Record<LedgerEntry['k'], string> = { doacao: '💸 Doações', compra: '🛒 Contratações', venda: '🤝 Vendas', base: '🌱 Base', estadio: '🏟️ Estádio e obras', bilheteria: '🎟️ Bilheteria extra', rendimento: '📈 Rendimentos', operacao: '🧾 Temporada (receitas, salários e despesas)', tv: '📺 Cota de TV', torcida: '📣 Torcida (bilheteria, sócios, camisas)', premio: '🏆 Prêmios', crise: '📉 Crises', emprestimo: '🏦 Empréstimos e dívidas' };
+const KIND: Record<LedgerEntry['k'], string> = { doacao: '💸 Doações', compra: '🛒 Contratações', venda: '🤝 Vendas', base: '🌱 Base', estadio: '🏟️ Estádio e obras', bilheteria: '🎟️ Bilheteria extra', rendimento: '📈 Rendimentos', operacao: '🧾 Temporada (receitas, salários e despesas)', tv: '📺 Cota de TV', torcida: '📣 Torcida (bilheteria, sócios, camisas)', premio: '🏆 Prêmios', crise: '📉 Crises', emprestimo: '🏦 Empréstimos e dívidas', investidor: '🤵 Investidores e donos', imposto: '🏛️ Impostos', agente: '🕴️ Empresários (comissões)', multa: '⚖️ Multas do Conselho' };
 /** Para onde foi o dinheiro: totais por tipo e o extrato de cada temporada. */
 function Report({ entries }: { entries: LedgerEntry[] }) {
   if (!entries.length) return <section className="gv-card"><p className="gv-dim">Nada registrado ainda. O relatório começa quando o clube recebe dinheiro ou tem R$ 20 mi ou mais em caixa, e cresce a cada temporada simulada.</p></section>;

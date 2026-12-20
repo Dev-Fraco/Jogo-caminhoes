@@ -1,3 +1,4 @@
+import { presFireMul } from './godpres';
 import { avgXI } from './aiprofile';
 import { managed } from './lookup';
 import { clamp, hashString, makeRng, type Rng } from './rng';
@@ -188,7 +189,7 @@ export const maxFirings = (g: GameState, final: boolean) => Math.max(1, Math.cei
 /** Avaliação no meio da temporada: a diretoria demite só em situação justificável, no máximo algumas por avaliação. */
 export function aiCoachTick(g: GameState, rng: Rng): GameState {
   let s = ensureAiCoaches(g);
-  const cands = aiClubs(s).map((id) => ({ id, p: coachPressure(s, id) })).filter((x) => x.p.score >= FIRE_AT).sort((a, b) => b.p.score - a.p.score);
+  const cands = aiClubs(s).map((id) => ({ id, p: coachPressure(s, id) })).filter((x) => x.p.score >= FIRE_AT * presFireMul(s, x.id)).sort((a, b) => b.p.score - a.p.score);
   let fired = 0;
   const cap = maxFirings(s, false);
   for (const x of cands) {
@@ -221,7 +222,7 @@ export function aiCoachSeasonEnd(done: GameState, next: GameState, rng: Rng): Ga
   s = { ...s, aiCoaches: coaches };
   // demissões do fim de temporada (com a pressão calculada sobre a tabela final)
   const view = { ...done, aiCoaches: s.aiCoaches, clubCoach: s.clubCoach };
-  const cands = aiClubs(done).map((id) => ({ id, p: coachPressure(view, id, true) })).filter((x) => x.p.score >= FIRE_AT_END).sort((a, b) => b.p.score - a.p.score);
+  const cands = aiClubs(done).map((id) => ({ id, p: coachPressure(view, id, true) })).filter((x) => x.p.score >= FIRE_AT_END * presFireMul(done, x.id)).sort((a, b) => b.p.score - a.p.score);
   const cap = maxFirings(s, true);
   let fired = 0;
   for (const x of cands) { if (fired >= cap) break; s = replaceCoach(s, x.id, rng, 'demitido', x.p.why.slice(0, 2).join(' e ')); fired++; }

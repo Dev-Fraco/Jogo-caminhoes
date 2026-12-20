@@ -1,3 +1,4 @@
+import { presTweaks } from './godpres';
 import { baseIncome } from './finance';
 import { priceIndex } from './economy';
 import { computeTable } from './table';
@@ -166,7 +167,9 @@ export function clubProfile(g: GameState, clubId: string, ctx: ProfileCtx = prof
   // presidente: escolhe a estratégia do clube e ajusta o jeito de comprar e vender
   const payroll = team ? team.players.reduce((a, p) => a + (p.contract?.wage ?? 0), 0) : 0;
   const plan = presidentPlan({ tier, financial, moment, ambition, squadQuality, avgAge, trajectory: traj, wageLoad: payroll / Math.max(1, revenue) });
-  const tw = plan.tweaks;
+  const tw0 = plan.tweaks;
+  const pt = presTweaks(g, clubId); // Modo Deus: o presidente do clube (personalidade e política) muda o jeito de gastar
+  const tw = pt ? { ...tw0, spendMul: tw0.spendMul * pt.spendMul, youthAdd: tw0.youthAdd + pt.youthAdd, sellAdd: tw0.sellAdd + pt.sellAdd } : tw0;
   const spendShare = Math.min(0.65, spendShare0 * tw.spendMul);
   const minUpgrade = Math.max(1, minUpgrade0 + tw.minUpgradeAdd);
   const maxAge = Math.max(27, maxAge0 + tw.maxAgeAdd);

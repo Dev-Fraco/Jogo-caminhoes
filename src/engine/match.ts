@@ -11,6 +11,8 @@ export interface Tactic { minute: number; formation: FormationId; lineup: string
  * `def` = solidez para evitar as do rival, `foul` = faltas cometidas e `card` = cartões por falta. Equilibrado = 1 em tudo (o resultado de sempre).
  * Todas as posturas têm custo: quem ataca mais se expõe, quem se fecha cria menos.
  */
+/** Regras de partida do Conselho Mundial (só o Modo Deus muda; o modo carreira usa sempre 90 minutos e o padrão). */
+export const MATCH_RULES = { minutes: 90, goalMul: 1 };
 export const STANCES: Record<Stance, { label: string; icon: string; desc: string; mid: number; att: number; def: number; foul: number; card: number }> = {
   equilibrado: { label: 'Equilibrado', icon: '⚖️', desc: 'Sem exagero: joga o jogo normal.', mid: 1, att: 1, def: 1, foul: 1, card: 1 },
   posse: { label: 'Posse de bola', icon: '🎯', desc: 'Foca na bola: domina o meio e ataca mais minutos, com poucas faltas, mas chuta com menos veneno.', mid: 1.09, att: 0.97, def: 1, foul: 0.85, card: 0.9 },
@@ -141,7 +143,7 @@ export function simulateMatch(home: TeamState, away: TeamState, rngOuter: Rng, m
 
   push(0, 'kickoff', 'none', `Começa o jogo! ${names.home} x ${names.away}.`, { lineups: { home: [...home.lineup], away: [...away.lineup], homeFormation: home.formation, awayFormation: away.formation } });
 
-  for (let minute = 1; minute <= 90; minute++) {
+  for (let minute = 1; minute <= MATCH_RULES.minutes; minute++) {
     // mudanças táticas do treinador (valem a partir deste minuto)
     while (tIdx < tactics.length && tactics[tIdx].minute < minute) {
       const t = tactics[tIdx++];
@@ -180,7 +182,7 @@ export function simulateMatch(home: TeamState, away: TeamState, rngOuter: Rng, m
       }
     }
     const H = ratings('home', minute), A = ratings('away', minute);
-    if (minute === 46) push(45, 'halftime', 'none', `Fim do primeiro tempo: ${names.home} ${hg} x ${ag} ${names.away}.`, { score: [hg, ag] });
+    if (minute === (MATCH_RULES.minutes >> 1) + 1) push(MATCH_RULES.minutes >> 1, 'halftime', 'none', `Fim do primeiro tempo: ${names.home} ${hg} x ${ag} ${names.away}.`, { score: [hg, ag] });
 
     // falta (e cartão), independente dos ataques
     if (rng() < 0.11) {
@@ -252,7 +254,7 @@ export function simulateMatch(home: TeamState, away: TeamState, rngOuter: Rng, m
       push(minute, 'var', side, `VAR: sem pênalti! ${shooter.name} (${club(side)}) simulou a queda; o lance recomeça com bola ao ${club(other)}.`, { player: shooter.name, pid: shooter.id, pen: true, var: { kind: 'pen-cancel', target: off2?.id } });
       continue;
     }
-    const goalProb = isPen ? PEN_CONVERT : clamp(pGoal * VAR_GOAL_COMP, 0.06, 0.5);
+    const goalProb = isPen ? PEN_CONVERT : clamp(pGoal * VAR_GOAL_COMP * MATCH_RULES.goalMul, 0.06, 0.5);
     if (rng() < goalProb) {
       const u = isPen ? 1 : unit(`${minute}:${shooter.id}:${hg}:${ag}:var`);
       const annul: 'goal-offside' | 'goal-foul' | null = u < VAR_GOAL_OFFSIDE ? 'goal-offside' : u < VAR_GOAL_OFFSIDE + VAR_GOAL_FOUL ? 'goal-foul' : null;
@@ -278,7 +280,7 @@ export function simulateMatch(home: TeamState, away: TeamState, rngOuter: Rng, m
       else push(minute, 'miss', side, `${shooter.name} (${club(side)}) ${isPen ? 'bate o pênalti e ' : ''}chuta para fora.`, { player: shooter.name, pid: shooter.id, how: 'wide', ...pn });
     }
   }
-  push(90, 'fulltime', 'none', `Fim de jogo! ${names.home} ${hg} x ${ag} ${names.away}.`, { score: [hg, ag] });
+  push(MATCH_RULES.minutes, 'fulltime', 'none', `Fim de jogo! ${names.home} ${hg} x ${ag} ${names.away}.`, { score: [hg, ag] });
   return { homeGoals: hg, awayGoals: ag, events, injured };
 }
 
