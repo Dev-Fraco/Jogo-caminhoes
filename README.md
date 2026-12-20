@@ -25,7 +25,8 @@ O Modo Desafio (Premium) ainda não existe: ele sorteará um clube que joga só 
 - Antes de publicar: troque `appId` em `capacitor.config.json` (já é `com.flexonix.vidarealfc`) e assine o AAB com sua chave de upload.
 
 ## Lume — jogo imersivo para Meta Quest (WebXR)
-Experiência separada em `public/vr/` (Three.js, sem instalar nada no óculos): uma floresta noturna com som espacial, vaga-lumes que você recolhe com as mãos e cinco lanternas de pedra para acender. Tem modo VR e modo realidade mista (passthrough, na sua sala).
+Experiência separada em `public/vr/` (Three.js, sem instalar nada no óculos): uma floresta noturna realista, com árvores geradas proceduralmente (casca e folhas com textura fotográfica), sombras da lua, neblina rasteira, céu com Via Láctea, mãos e controles 3D do Quest e som espacial. Você recolhe vaga-lumes com as mãos e os leva a cinco marcos de pedra. Tem modo VR e modo realidade mista (passthrough, na sua sala).
 - **No Quest:** depois que a versão web for publicada (merge na `main` → GitHub Pages), abra no navegador do Quest: `https://dev-fraco.github.io/Jogo-caminhoes/vr/` e toque em *Entrar em VR*.
 - **No PC:** `npm run dev` e abra `/vr/` → *Testar no navegador* (arraste para olhar, WASD para andar).
 - Controles: analógico esquerdo anda, direito vira em passos; sem controles (rastreamento de mãos), faça pinça com a mão esquerda para andar.
+- Créditos e licenças dos recursos: `public/vr/CREDITOS.md`.
