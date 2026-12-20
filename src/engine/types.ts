@@ -565,6 +565,8 @@ export interface GameState {
   observer?: boolean;
   /** Modo Deus: sem clube, com acesso a todos (dar dinheiro, trocar de divisão/país, simular décadas). */
   god?: boolean;
+  /** Modo Deus: clubes que receberam doação (não perdem o caixa na virada e investem pesado). Valor = total doado. */
+  patron?: Record<string, number>;
   /** Pagar boletos sozinho com o saldo (usado ao pular temporadas). */
   autoPay?: boolean;
   /** Títulos conquistados pelo treinador. */

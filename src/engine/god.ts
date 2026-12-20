@@ -5,7 +5,9 @@ import { withGroups } from './groups';
 import { ensureAiState } from './aistate';
 import { teamFromPlayers } from './squad';
 import { newObserverWorld, simulateOneYear } from './sim';
-import type { DivisionState, GameState, SeasonSummary } from './types';
+import { marketValue } from './aisales';
+import { starAccepts } from './starpower';
+import type { DivisionState, GameState, Player, Position, SeasonSummary, Transfer } from './types';
 
 /** Modo Deus: ninguém é o treinador. Dá dinheiro a clubes, troca clubes de divisão/país e simula décadas. Nunca contrata. */
 export const MAX_YEARS_PER_BATCH = 100;
@@ -19,7 +21,83 @@ export function newGodWorld(countryId: string, leagueId: string, seed?: number):
 export function giveMoney(g: GameState, clubId: string, amount: number): GameState {
   if (!g.clubs[clubId] || !Number.isFinite(amount) || amount <= 0) return g;
   const add = Math.min(MAX_MONEY, Math.round(amount));
-  return { ...g, budgets: { ...g.budgets, [clubId]: (g.budgets[clubId] ?? 0) + add }, news: [{ season: g.season, round: g.round, text: `💸 ${g.clubs[clubId].name} recebe um aporte misterioso de R$ ${(add / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi.`, tone: 'good' as const }, ...g.news].slice(0, 60) };
+  return patronSpend({ ...g, patron: { ...g.patron, [clubId]: (g.patron?.[clubId] ?? 0) + add }, budgets: { ...g.budgets, [clubId]: (g.budgets[clubId] ?? 0) + add }, news: [{ season: g.season, round: g.round, text: `💸 ${g.clubs[clubId].name} recebe um aporte misterioso de R$ ${(add / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi.`, tone: 'good' as const }, ...g.news].slice(0, 60) }, clubId);
+}
+
+/* ---------- Mecenas: clube rico contrata e investe ---------- */
+const XI: Record<Position, number> = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
+const MIN_KEEP: Record<Position, number> = { GK: 2, DEF: 5, MID: 5, ATT: 3 };
+const MAX_SQUAD = 30;
+const RICH = 30_000_000; // abaixo disso o clube volta a se comportar como qualquer outro
+
+/** Titulares de cada posição (os melhores). */
+const starters = (ps: Player[], pos: Position) => ps.filter((p) => p.pos === pos).sort((a, b) => b.strength - a.strength).slice(0, XI[pos]);
+
+/**
+ * Clube com dinheiro de mecenas vai ao mercado: compra os melhores jogadores que aceitam o projeto (paga ágio para o vendedor liberar),
+ * manda os reservas mais fracos na troca e sobe de patamar (reputação) enquanto o dinheiro durar. Estrelas no auge ainda exigem clube grande,
+ * mas o salário alto ajuda e, conforme o clube cresce, elas passam a aceitar.
+ */
+export function patronSpend(g: GameState, clubId: string, maxBuys = 8): GameState {
+  if (!g.patron?.[clubId] || !g.teams[clubId]) return g;
+  let s = g;
+  let cash = s.budgets[clubId] ?? 0;
+  if (cash < RICH) return s;
+  let spend = cash * 0.45; // nunca gasta tudo de uma vez
+  const log: Transfer[] = [];
+  const names: string[] = [];
+  for (let k = 0; k < maxBuys; k++) {
+    const mine = s.teams[clubId].players;
+    // a posição em que o reforço rende mais: o titular mais fraco
+    const weak = (Object.keys(XI) as Position[]).map((pos) => ({ pos, p: starters(mine, pos).slice(-1)[0] })).sort((a, b) => (a.p?.strength ?? 0) - (b.p?.strength ?? 0))[0];
+    const floor = weak.p?.strength ?? 0;
+    let best: { p: Player; seller: string; fee: number } | undefined;
+    for (const [sid, t] of Object.entries(s.teams)) {
+      if (sid === clubId || !s.clubs[sid]) continue;
+      if (t.players.filter((x) => x.pos === weak.pos).length <= MIN_KEEP[weak.pos]) continue;
+      for (const p of t.players) {
+        if (p.pos !== weak.pos || p.strength <= floor + 2 || p.age > 33) continue;
+        if (best && p.strength <= best.p.strength) continue;
+        const fee = Math.max(100_000, Math.round(marketValue(s, sid, p) * 1.5 / 10_000) * 10_000);
+        if (fee > spend) continue;
+        // projeto milionário: salário 3x e a promessa de crescer abrem portas (estrela no auge ainda olha o tamanho do clube)
+        const v = starAccepts(s, p, clubId, 3);
+        if (!v.ok && v.have + 1.5 < v.need) continue;
+        best = { p, seller: sid, fee };
+      }
+    }
+    if (!best) break;
+    const { p, seller, fee } = best;
+    // o vendedor recebe o dinheiro e, se precisar, o reserva mais fraco da posição
+    const outgoing = mine.filter((x) => x.pos === p.pos).sort((a, b) => a.strength - b.strength)[0];
+    const sendBack = mine.length + 1 > MAX_SQUAD && outgoing && outgoing.id !== p.id;
+    const buyerPlayers = [...mine.filter((x) => !(sendBack && x.id === outgoing.id)), { ...p, contract: undefined }];
+    const sellerPlayers = [...s.teams[seller].players.filter((x) => x.id !== p.id), ...(sendBack ? [outgoing] : [])];
+    s = {
+      ...s,
+      teams: { ...s.teams, [clubId]: { ...s.teams[clubId], players: buyerPlayers }, [seller]: { ...s.teams[seller], players: sellerPlayers } },
+      budgets: { ...s.budgets, [clubId]: (s.budgets[clubId] ?? 0) - fee, [seller]: (s.budgets[seller] ?? 0) + fee },
+    };
+    spend -= fee; cash -= fee;
+    log.push({ kind: 'buy', season: s.season, round: s.round, playerId: p.id, playerName: p.name, pos: p.pos, strength: p.strength, fromClubId: seller, toClubId: clubId, fee });
+    names.push(`${p.name} (${p.strength})`);
+  }
+  // o dinheiro também vira estrutura e nome: o clube sobe de patamar (até 4; o 5 vem com títulos na 1ª divisão)
+  const info = s.clubs[clubId];
+  const champ = s.history[s.history.length - 1]?.divisions[0]?.championId === clubId;
+  const rep = Math.min(champ ? 5 : 4, info.reputation + (cash > 200_000_000 ? 1 : 0)) as ClubRep;
+  if (rep > info.reputation) s = { ...s, clubs: { ...s.clubs, [clubId]: { ...info, reputation: rep } } };
+  if (!log.length) return s;
+  s = { ...s, transfers: [...s.transfers, ...log].slice(-400), news: [{ season: s.season, round: s.round, text: `💰 ${info.name} abre os cofres e contrata ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` e mais ${names.length - 5}` : ''}.`, tone: 'good' as const }, ...s.news].slice(0, 60) };
+  return ensureAiState(s);
+}
+type ClubRep = GameState['clubs'][string]['reputation'];
+
+/** Todos os clubes com mecenas investem na janela. */
+export function patronsTick(g: GameState): GameState {
+  let s = g;
+  for (const id of Object.keys(g.patron ?? {})) s = patronSpend(s, id);
+  return s;
 }
 
 export interface ForeignClub { club: ClubData; countryId: string; countryName: string; flag: string; leagueName: string; divisionName: string }
@@ -112,7 +190,7 @@ export async function godSimulate(g: GameState, years: number, onProgress?: (p: 
   let s = g;
   for (let i = 0; i < total; i++) {
     if (cancelled?.()) break;
-    s = slim(await simulateOneYear(s));
+    s = slim(patronsTick(await simulateOneYear(s)));
     onProgress?.({ done: i + 1, total });
     await new Promise((r) => setTimeout(r, 0));
   }

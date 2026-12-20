@@ -75,7 +75,7 @@ function startNextSeasonCore(g: GameState, calNew: ReturnType<typeof newSeasonCa
   moves.forEach((m, i) => m.table.forEach((r, idx) => {
     const id = r.clubId;
     budgets[id] = (budgets[id] ?? 0) + seasonIncome(i, g.clubs[id].reputation, idx + 1, m.table.length, priceIndex(g));
-    if (!managed(g, id)) {
+    if (!managed(g, id) && !g.patron?.[id]) { // clubes com mecenas (Modo Deus) guardam o dinheiro doado
       // clubes da IA: o excesso de caixa vira obras e infraestrutura; dívida é renegociada (sem espiral de falência)
       const cap = 5 * baseIncome(i, g.clubs[id].reputation, priceIndex(g));
       if (budgets[id] > cap) budgets[id] = Math.round(cap + (budgets[id] - cap) * 0.5);

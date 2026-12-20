@@ -10,7 +10,9 @@ describe('Modo Deus', () => {
   it('dá dinheiro ao clube', () => {
     const id = g0.divisions[3].clubIds[0];
     const g = giveMoney(g0, id, 50_000_000);
-    expect(g.budgets[id]).toBe(g0.budgets[id] + 50_000_000);
+    const spent = g.transfers.filter((t) => t.toClubId === id).reduce((a, t) => a + t.fee, 0);
+    expect(g.budgets[id] + spent).toBe(g0.budgets[id] + 50_000_000);
+    expect(g.patron?.[id]).toBe(50_000_000);
     expect(giveMoney(g0, id, -5)).toBe(g0);
   });
   it('traz clube de fora para a Série A e troca de divisão', () => {
@@ -36,4 +38,20 @@ describe('Modo Deus', () => {
     expect(titleRanking(g).length).toBeGreaterThan(0);
     expect(canEditWorld(g)).toBe(true);
   }, 120000);
+});
+
+describe('Mecenas (Modo Deus)', () => {
+  it('clube da Série D que recebe fortuna contrata, guarda o dinheiro e sobe', async () => {
+    let g = newGodWorld('BR', 'brasileirao', 7);
+    const id = g.divisions[3].clubIds[0];
+    const xi = (x: typeof g) => { const s = x.teams[id].players.map((p) => p.strength).sort((a, b) => b - a).slice(0, 11); return s.reduce((a, b) => a + b, 0) / 11; };
+    const before = xi(g);
+    g = giveMoney(g, id, 5_000_000_000);
+    expect(xi(g)).toBeGreaterThan(before + 10);
+    expect(g.transfers.some((t) => t.toClubId === id)).toBe(true);
+    expect(g.teams[id].players.length).toBeLessThanOrEqual(30);
+    g = await godSimulate(g, 2);
+    expect(g.budgets[id]).toBeGreaterThan(1_000_000_000); // a virada não queima o dinheiro doado
+    expect(g.divisions.findIndex((d) => d.clubIds.includes(id))).toBeLessThan(3);
+  }, 180000);
 });
