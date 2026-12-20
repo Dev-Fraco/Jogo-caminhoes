@@ -14,7 +14,7 @@ const FILES = {
   motor: 'MACHMisc_MachineHum_LOOP_01', guincho: 'MACHMisc_MachineGeneric_LOOP_01', portao_abre: 'DOORSlid_SlidingDoorOpen_OS_01',
   portao_fecha: 'DOORSlid_SlidingDoorClose_OS_01', trava: 'DOORMetl_HatchClose_OS_01', hidraulico: 'MACHInd_Hydraulic_OS_01',
   botao: 'MECHSwtch_SwitchSmallOn_OS_01', baque_metal: 'METLImpt_MetalHitSurface_OS_02', correntes: 'CHAINMvmt_ChainsCreepy_OS_01',
-  bandeira: 'CLOTHFlp_FlagFlapping_LOOP_01', queda_metal: 'FEETHmn_ShoeMetalLand_OS_01',
+  bandeira: 'CLOTHFlp_FlagFlapping_LOOP_01', queda_metal: 'FEETHmn_ShoeMetalLand_OS_01', pato: 'BIRDFowl_Duck_OS_01',
 };
 const VARIANTS = {
   passo_grama: ['FEETHmn_ShoeGrassWalk_OS_0', 5], passo_terra: ['FEETHmn_ShoeDirtWalk_OS_0', 5],

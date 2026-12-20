@@ -1,10 +1,10 @@
 // LUME — mundo aberto em VR (Meta Quest). Arquivo principal: carrega tudo, monta o mundo e roda o laço do jogo.
-import { THREE, renderer, scene, camera, rig, world, manager, tex, G, Q, settings, readHead, headPos, FOG_COLOR, wind, smooth, lerp } from './core.js';
+import { THREE, renderer, scene, camera, rig, world, manager, tex, G, Q, perf, settings, readHead, headPos, FOG_COLOR, wind, smooth, lerp } from './core.js';
 import { GLTFLoader } from '../lib/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from '../lib/addons/loaders/DRACOLoader.js';
 import { buildTerrain, heightAt, regionAt, WATER_Y, POI } from './terrain.js';
 import { skyUniforms, MOON_DIR, moonMesh } from './sky.js';
-import { buildFlora, treeLayer, rockLayer, updateGrass, updateFlora, canopyTex } from './flora.js';
+import { buildFlora, treeLayer, rockLayer, updateGrass, updateFlora, canopyTex, requestGrassRebuild } from './flora.js';
 import { buildWater, setUnderwater } from './water.js';
 import { initWeather, updateWeather, setWeather, W } from './weather.js';
 import { buildWildlife, updateWildlife } from './wildlife.js';
@@ -16,6 +16,7 @@ import { buildTower, updateTower, towerDebug, TOWER } from './tower.js';
 import { impostorU, prepareRocks } from './flora.js';
 import { buildPlaces, startPlaceSounds, updatePlaces } from './places.js';
 import { buildBoats, updateBoats, boatDebug } from './boats.js';
+import { buildFauna, updateFauna } from './fauna.js';
 
 // luzes da noite
 const hemi = new THREE.HemisphereLight(0x6680b8, 0x262a22, 2.3);
@@ -33,7 +34,7 @@ const T = {
 moonMesh.material.map = T.moon;
 const gltf = new GLTFLoader(manager); const draco = new DRACOLoader(); draco.setDecoderPath('./lib/draco/'); gltf.setDRACOLoader(draco);
 const models = {};
-for (const n of ['rock1', 'rock2', 'rock3', 'grass', 'fox']) gltf.load(`./assets/models/${n}.glb`, (g) => { models[n] = n === 'fox' ? g : g.scene; });
+for (const n of ['rock1', 'rock2', 'rock3', 'grass', 'fox', 'stork']) gltf.load(`./assets/models/${n}.glb`, (g) => { models[n] = n === 'fox' || n === 'stork' ? g : g.scene; });
 
 const menuEl = document.getElementById('menu'), note = document.getElementById('note'), hudEl = document.getElementById('hud');
 const btnVR = document.getElementById('btnVR'), btnAR = document.getElementById('btnAR'), btnDesk = document.getElementById('btnDesk');
@@ -57,6 +58,7 @@ function maybeBuild() {
     buildTower();
     buildPlaces(T);
     buildBoats();
+    buildFauna(models.stork);
     buildWildlife(models.fox);
     buildCairns(flora.rocks);
     initWeather(hemi, moonLight, terrainU);
@@ -140,6 +142,7 @@ async function enterXR(kind) {
     setMode(kind === 'immersive-ar' ? 'ar' : 'vr');
     renderer.setClearColor(0x000000, kind === 'immersive-ar' ? 0 : 1);
     await renderer.xr.setSession(session);
+    try { if (session.supportedFrameRates?.includes(72)) await session.updateTargetFrameRate(72); } catch { /* sem escolha de taxa */ }
     menuEl.style.display = 'none'; hudEl.style.display = 'none';
     session.addEventListener('end', () => { menuEl.style.display = 'flex'; setMode('menu'); renderer.setClearColor(0x000000, 1); });
   } catch (err) { note.textContent = 'Não foi possível iniciar: ' + (err?.message || err); }
@@ -154,7 +157,18 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- laço do jogo
 let last = performance.now();
 renderer.setAnimationLoop(() => {
-  const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now;
+  const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+  // desempenho automático no óculos: se perder quadros, desenha menos longe e menos capim; se sobrar, volta
+  if (renderer.xr.isPresenting && raw < 0.5) {
+    perf.acc += raw; perf.n++;
+    if (perf.acc > 1.5) {
+      const avg = perf.acc / perf.n, target = 1 / (renderer.xr.getSession()?.frameRate || 72);
+      if (avg > target * 1.18 && perf.scale > 0.55) { perf.scale = Math.max(0.55, perf.scale - 0.1); perf.good = 0; requestGrassRebuild(); }
+      else if (avg < target * 1.04) { if (++perf.good >= 4 && perf.scale < 1) { perf.scale = Math.min(1, perf.scale + 0.05); perf.good = 0; } }
+      else perf.good = 0;
+      perf.acc = 0; perf.n = 0;
+    }
+  }
   G.time += dt; G.dt = dt;
   const t = G.time;
   wind.uTime.value = t; skyUniforms.uTime.value = t;
@@ -169,7 +183,7 @@ renderer.setAnimationLoop(() => {
     G.alt = Math.max(0, headPos.y - 1.6 - heightAt(headPos.x, headPos.z)); // altura acima do chão de verdade
     if (G.mode !== 'ar') {
       treeLayer.update(q.hi, q.far); rockLayer.update(q.hi * 1.5, Math.max(q.far, 130));
-      updateGrass(); updateFlora(t, G.alt); water.update(t); updateWildlife(dt);
+      updateGrass(); updateFlora(t, G.alt); water.update(t); updateWildlife(dt); updateFauna(dt, t);
       updateWeather(dt, t);
       // lá de cima a neblina rasteira fica embaixo de você: o ar fica mais limpo e se vê longe
       if (scene.fog && !G.underwater) scene.fog.density = 0.022 * q.fog * W.cur.fog * lerp(1, 0.2, smooth(4, 60, G.alt));
@@ -183,4 +197,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.lume = { boatDebug, setLook, towerDebug, TOWER, G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };
+window.lume = { perf, boatDebug, setLook, towerDebug, TOWER, G, W, A, setWeather, resetPlayer, resetLook, hands, cairns, feed: (s, n = 12) => { for (let i = 0; i < n; i++) ffDebug.feed(s); }, rig, camera, renderer, treeLayer, heightAt, POI, settings };

@@ -334,6 +334,8 @@ function* grassBuilder(cx, cz, max) {
   }
   return n;
 }
+/** Refaz o capim aos poucos (sem travar), por exemplo quando a qualidade muda. */
+export function requestGrassRebuild() { grassCenter.set(1e9, 1e9); }
 export function updateGrass(force = false) {
   if (!grass) return;
   camera.getWorldPosition(head); grassU.uPlayer.value.copy(head);

@@ -155,7 +155,7 @@ function buildCabin() {
   const fx = C.x + 4.2, fz = C.z + 6.5, fy = heightAt(fx, fz);
   const stones = [];
   for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283; const s = new THREE.DodecahedronGeometry(0.16 + rnd() * 0.06, 0); s.scale(1.2, 0.7, 1); s.translate(fx + Math.cos(a) * 0.62, fy + 0.06, fz + Math.sin(a) * 0.62); stones.push(s); }
-  const rock = new THREE.Mesh(mergeGeometries(stones.map((s) => s.toNonIndexed())), new THREE.MeshPhongMaterial({ map: stoneTex(), color: 0x8a857a, flatShading: true })); world.add(rock);
+  const rock = new THREE.Mesh(mergeGeometries(stones), new THREE.MeshPhongMaterial({ map: stoneTex(), color: 0x8a857a, flatShading: true })); world.add(rock);
   const wood = []; for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283; logBetween(wood, V().set(fx + Math.cos(a) * 0.45, fy + 0.05, fz + Math.sin(a) * 0.45), V().set(fx, fy + 0.38, fz), 0.05); }
   world.add(new THREE.Mesh(mergeGeometries(wood), new THREE.MeshPhongMaterial({ map: logTex(), color: 0x3a2a1c, emissive: 0x401000, emissiveIntensity: 0.6 })));
   const flames = [];

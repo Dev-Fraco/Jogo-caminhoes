@@ -20,11 +20,16 @@ const DEFAULTS = { move: 'smooth', turn: 'snap', vignette: true, seated: false, 
 export const settings = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('lume.settings') || '{}'));
 export const saveSettings = () => localStorage.setItem('lume.settings', JSON.stringify(settings));
 export const QUALITY = {
-  baixa: { hi: 10, far: 42, grass: 7000, fog: 1.25 },
-  media: { hi: 14, far: 52, grass: 11000, fog: 1.0 },
+  baixa: { hi: 10, far: 42, grass: 5000, fog: 1.25 },
+  media: { hi: 14, far: 52, grass: 9000, fog: 1.0 },
   alta: { hi: 24, far: 75, grass: 18000, fog: 0.9 },
 };
-export const Q = () => QUALITY[settings.quality] || QUALITY.media;
+/** Escala automática de desempenho (1 = qualidade escolhida; cai sozinha se o óculos perder quadros). */
+export const perf = { scale: 1, acc: 0, n: 0, good: 0 };
+export const Q = () => {
+  const b = QUALITY[settings.quality] || QUALITY.media, s = perf.scale;
+  return { hi: b.hi * s, far: b.far * (0.7 + 0.3 * s), grass: Math.round(b.grass * s), fog: b.fog };
+};
 
 // estado do jogo
 export const G = { mode: 'menu', time: 0, dt: 0, ready: false, underwater: false, swimming: false, region: 'floresta' };
