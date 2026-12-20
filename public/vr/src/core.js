@@ -33,7 +33,7 @@ export const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, 
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.6;
+renderer.toneMappingExposure = 1.9;
 renderer.shadowMap.enabled = false; // mundo grande: sombra das copas é pintada no chão (mapa de copas), sem custo por quadro
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -44,7 +44,7 @@ document.body.prepend(renderer.domElement);
 export const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 export const scene = new THREE.Scene();
-export const FOG_COLOR = new THREE.Color(0x0a1220);
+export const FOG_COLOR = new THREE.Color(0x18243a);
 scene.background = FOG_COLOR.clone();
 scene.fog = new THREE.FogExp2(FOG_COLOR.getHex(), 0.022);
 

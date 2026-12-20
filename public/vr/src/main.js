@@ -13,11 +13,12 @@ import { initMap, updateUI, onQuality, menuOpen, toggleMenu } from './ui.js';
 import { buildCairns, setupFireflies, updateFireflies, debug as ffDebug, cairns } from './fireflies.js';
 import { A } from './audio.js';
 import { buildTower, updateTower, towerDebug, TOWER } from './tower.js';
-import { impostorU } from './flora.js';
+import { impostorU, prepareRocks } from './flora.js';
+import { buildPlaces, startPlaceSounds, updatePlaces } from './places.js';
 
 // luzes da noite
-const hemi = new THREE.HemisphereLight(0x5672a8, 0x1c1f1a, 1.5);
-const moonLight = new THREE.DirectionalLight(0xb4c8ef, 2.4);
+const hemi = new THREE.HemisphereLight(0x6680b8, 0x262a22, 2.3);
+const moonLight = new THREE.DirectionalLight(0xc0d2f4, 3.2);
 moonLight.position.copy(MOON_DIR).multiplyScalar(100);
 scene.add(hemi, moonLight);
 
@@ -46,11 +47,14 @@ const ambient = {};
 function maybeBuild() {
   if (!assetsReady || !soundsReady || G.ready) return;
   note.textContent = 'Plantando a floresta…';
-  setTimeout(() => {
+  setTimeout(async () => {
+    models._rocks = await prepareRocks(models);
     const flora = buildFlora(T, models);
+    T.rockMap = flora.rocks[0].mat.map;
     const terrain = buildTerrain(T, canopyTex); terrainU = terrain.uniforms;
     water = buildWater(T);
     buildTower();
+    buildPlaces(T);
     buildWildlife(models.fox);
     buildCairns(flora.rocks);
     initWeather(hemi, moonLight, terrainU);
@@ -78,6 +82,7 @@ checkXR(); refreshMenu();
 // ---------------------------------------------------------------- sons fixos do mundo
 function startWorldSounds() {
   if (ambient.started || !A.ctx) return; ambient.started = true;
+  startPlaceSounds();
   ambient.fall = A.loop('cachoeira', water.base, { vol: 2.2, ref: 6, roll: 0.9, env: 0.3 });
   ambient.fallTop = A.loop('riacho', water.top, { vol: 0.8, ref: 4, roll: 1 });
   // marolas espalhadas pela margem do lago (as mais próximas de você são as que você ouve)
@@ -116,7 +121,7 @@ function setMode(m) {
   world.visible = !ar;
   scene.background = ar ? null : FOG_COLOR.clone();
   scene.fog = ar ? null : new THREE.FogExp2(FOG_COLOR.getHex(), 0.022);
-  hemi.intensity = ar ? 1.6 : 1.5; moonLight.intensity = ar ? 0.8 : 2.4; initWeather(hemi, moonLight, terrainU);
+  hemi.intensity = ar ? 1.6 : 2.3; moonLight.intensity = ar ? 0.8 : 3.2; initWeather(hemi, moonLight, terrainU);
   if (ar) { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); } else resetPlayer(0, 2);
   if (m === 'desktop') resetLook();
   setupFireflies(m);
@@ -155,13 +160,13 @@ renderer.setAnimationLoop(() => {
   if (G.ready) {
     preUpdatePlayer();
     if (G.mode !== 'menu') updatePlayer(dt);
-    if (G.mode !== 'menu' && G.mode !== 'ar') updateTower(dt, t);
+    if (G.mode !== 'menu' && G.mode !== 'ar') { updateTower(dt, t); updatePlaces(dt, t, headPos); }
     readHead();
     const q = Q();
     impostorU.uNear.value = q.far - 4;
     G.alt = Math.max(0, headPos.y - 1.6 - heightAt(headPos.x, headPos.z)); // altura acima do chão de verdade
     if (G.mode !== 'ar') {
-      treeLayer.update(q.hi, q.far); rockLayer.update(60, q.far);
+      treeLayer.update(q.hi, q.far); rockLayer.update(q.hi * 1.5, Math.max(q.far, 130));
       updateGrass(); updateFlora(t, G.alt); water.update(t); updateWildlife(dt);
       updateWeather(dt, t);
       // lá de cima a neblina rasteira fica embaixo de você: o ar fica mais limpo e se vê longe

@@ -61,10 +61,13 @@ export function buildWater(T) {
         vec3 V = normalize(cameraPosition - vWP);
         float fres = 0.02 + 0.98*pow(1.0 - max(dot(n, V), 0.0), 5.0);
         vec3 R = reflect(-V, n);
-        vec3 skyC = mix(vec3(0.03,0.05,0.09), vec3(0.008,0.012,0.03), clamp(R.y,0.0,1.0)) + vec3(0.5,0.55,0.7)*uFlash*0.3;
-        float moonSpec = pow(max(dot(R, uMoon), 0.0), 900.0) * 6.0 + pow(max(dot(R, uMoon), 0.0), 60.0) * 0.25;
+        vec3 skyC = mix(vec3(0.07,0.1,0.16), vec3(0.012,0.02,0.045), smoothstep(0.0, 0.6, R.y)) + vec3(0.5,0.55,0.7)*uFlash*0.3;
+        skyC *= mix(0.35, 1.0, smoothstep(0.02, 0.12, R.y));                   // silhueta escura das árvores refletida perto da margem
+        float md = max(dot(R, uMoon), 0.0);
+        float glitter = pow(fract(sin(dot(floor(vWP.xz*6.0 + n.xz*8.0), vec2(12.9898,78.233)))*43758.5453), 18.0);
+        float moonSpec = pow(md, 900.0) * 6.0 + pow(md, 60.0) * 0.6 + pow(md, 8.0) * glitter * 2.2;   // caminho de luz da lua
         moonSpec *= 1.0 - uCloud*0.85;
-        vec3 deep = vec3(0.005, 0.02, 0.025), shallow = vec3(0.05, 0.07, 0.06);
+        vec3 deep = vec3(0.012, 0.035, 0.045), shallow = vec3(0.08, 0.1, 0.085);
         vec3 body = mix(shallow, deep, smoothstep(0.0, 4.0, vDepth));
         vec3 col = mix(body, skyC, fres) + vec3(0.85,0.9,1.0)*moonSpec;
         float a = mix(0.35, 0.94, smoothstep(0.0, 1.6, vDepth));
@@ -80,11 +83,11 @@ export function buildWater(T) {
 
   // cachoeira: cortina de água descendo pelo paredão do planalto
   const W = POI.cachoeira, top = W.top + 0.4, bottom = Math.min(WATER_Y - 0.4, heightAt(W.x, W.z + 4)), height = top - bottom;
-  const fallGeo = new THREE.PlaneGeometry(9, height, 12, 24);
+  const fallGeo = new THREE.PlaneGeometry(15, height, 20, 28);
   const fp = fallGeo.attributes.position;
   for (let i = 0; i < fp.count; i++) { // curva: sai do topo e cai afastando do paredão
     const y = fp.getY(i), t = 1 - (y + height / 2) / height;
-    fp.setZ(i, Math.pow(t, 0.6) * 4.5 + Math.sin(fp.getX(i) * 0.9) * 0.3);
+    fp.setZ(i, Math.pow(Math.max(0, t), 0.6) * 4.5 + Math.sin(fp.getX(i) * 0.9) * 0.3);
   }
   fallGeo.computeVertexNormals();
   const fallMat = new THREE.ShaderMaterial({
@@ -105,9 +108,11 @@ export function buildWater(T) {
         float flow = n1(x*1.7 + 11.0) ;
         float s = fract(y*3.0 + uTime*(1.1 + flow*0.6) + streak*2.0);
         float foam = smoothstep(0.35, 1.0, streak) * (0.55 + 0.45*sin(s*6.283));
-        float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-        float a = (0.25 + 0.6*foam) * edge * (0.7 + 0.3*smoothstep(0.0, 0.2, 1.0-y));
-        vec3 col = mix(vec3(0.16,0.2,0.24), vec3(0.65,0.7,0.78), foam);
+        float wob = n1(y*4.0 + uTime*0.5)*0.08;
+        float edge = smoothstep(0.0 + wob, 0.14 + wob, vUv.x) * smoothstep(1.0 - wob, 0.86 - wob, vUv.x);
+        float mist = smoothstep(0.75, 1.0, 1.0 - y);                       // embaixo vira névoa branca
+        float a = (0.35 + 0.6*foam + 0.3*mist) * edge * (0.75 + 0.25*smoothstep(0.0, 0.2, 1.0-y));
+        vec3 col = mix(vec3(0.22,0.27,0.32), vec3(0.85,0.9,0.98), clamp(foam + mist*0.5, 0.0, 1.0));
         gl_FragColor = vec4(col, a);
         #include <fog_fragment>
       }`,
@@ -118,20 +123,43 @@ export function buildWater(T) {
   // espuma e névoa na base
   const mistMat = new THREE.SpriteMaterial({ map: GLOW, color: 0x9aa6b8, transparent: true, opacity: 0.12, depthWrite: false });
   const spray = [];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 48; i++) {
     const s = new THREE.Sprite(mistMat.clone());
     s.userData = { a: rnd() * 6.28, r: srand(0.5, 6), y: srand(0, 5), sp: srand(0.3, 0.8) };
-    s.scale.setScalar(srand(3, 7)); world.add(s); spray.push(s);
+    s.scale.setScalar(srand(4, 10)); world.add(s); spray.push(s);
   }
   const base = new THREE.Vector3(W.x, WATER_Y, W.z + 1);
+  // espuma branca girando na água onde a cachoeira bate
+  const foamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+    vertexShader: `varying vec2 vUv;
+      #include <fog_pars_vertex>
+      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv;
+      #include <fog_pars_fragment>
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        vec2 c = vUv - 0.5; float r = length(c)*2.0, a = atan(c.y, c.x);
+        float f = n2(vec2(a*4.0, r*6.0 - uTime*1.2)) * 0.6 + n2(vec2(a*9.0 + uTime*0.2, r*14.0 - uTime*2.0)) * 0.4;
+        float k = smoothstep(1.0, 0.25, r) * smoothstep(0.35, 0.75, f);
+        gl_FragColor = vec4(vec3(0.82, 0.87, 0.92), k*0.75);
+        #include <fog_fragment>
+      }`,
+  });
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(22, 16).rotateX(-Math.PI / 2), foamMat);
+  foam.position.set(W.x, WATER_Y + 0.05, W.z + 4); foam.renderOrder = 3; world.add(foam);
   return {
     lake, fall, base, top: new THREE.Vector3(W.x, top, W.z - 3.5),
     update(t) {
-      waterUniforms.uTime.value = t; fallMat.uniforms.uTime.value = t;
+      waterUniforms.uTime.value = t; fallMat.uniforms.uTime.value = t; foamMat.uniforms.uTime.value = t;
       for (const s of spray) {
         const u = s.userData, k = (t * u.sp + u.a) % 1;
         s.position.set(base.x + Math.cos(u.a) * u.r * (0.6 + k), base.y + u.y * k + 0.3, base.z + Math.sin(u.a) * u.r * 0.6 + 1.5);
-        s.material.opacity = 0.16 * Math.sin(k * Math.PI);
+        s.material.opacity = 0.22 * Math.sin(k * Math.PI);
       }
     },
   };

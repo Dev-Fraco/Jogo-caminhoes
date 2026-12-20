@@ -126,7 +126,7 @@ export function moveRig(dx, dz) {
 }
 
 export function resetPlayer(x = 0, z = 2) {
-  rig.position.set(x, heightAt(x, z), z); rig.rotation.set(0, 0, 0); vy = 0; diveY = 0; fall.air = 0;
+  rig.position.set(x, groundAt(x, z, heightAt(x, z) + 2).y, z); rig.rotation.set(0, 0, 0); vy = 0; diveY = 0; fall.air = 0;
   if (G.mode === 'desktop') camera.position.set(0, 1.6, 0);
   readHead(); lastX = headPos.x; lastZ = headPos.z;
 }

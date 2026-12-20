@@ -247,6 +247,16 @@ export const A = {
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25 * size);
     s.start(t0, Math.random() * 6, 0.6 * size);
   },
+  /** Estalo de lenha queimando. */
+  crackle(pos, vol = 0.4) {
+    if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime;
+    const p = this.panner(pos.x, pos.y, pos.z, 1.5, 1.1); p.connect(this.sfx);
+    const s = new AudioBufferSourceNode(ctx, { buffer: this.noise(), playbackRate: rand(2, 4) }), hp = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: rand(1500, 5000), Q: 1.2 }), g = new GainNode(ctx, { gain: 0 });
+    s.connect(hp); hp.connect(g); g.connect(p);
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) { const a = t0 + i * rand(0.01, 0.04); g.gain.setValueAtTime(vol * rand(0.4, 1), a); g.gain.exponentialRampToValueAtTime(0.001, a + rand(0.008, 0.03)); }
+    s.start(t0, Math.random() * 6, 0.2);
+  },
   /** Mistura da acústica conforme o lugar (0..1 cada). */
   setAcoustics({ forest = 0.5, open = 0.2, echo = 0 }) {
     if (!this.ctx) return; const t = this.ctx.currentTime;

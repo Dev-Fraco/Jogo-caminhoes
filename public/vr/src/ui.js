@@ -41,6 +41,11 @@ export function initMap() {
   markers.push({ x: POI.cachoeira.x, z: POI.cachoeira.z, cor: '#8fd3ff', rotulo: 'Cachoeira' });
   markers.push({ x: POI.lago.x, z: POI.lago.z, cor: '#8fd3ff', rotulo: 'Lago' });
   markers.push({ x: POI.montanha.x, z: POI.montanha.z, cor: '#ddd', rotulo: 'Montanha' });
+  markers.push({ x: POI.torre.x, z: POI.torre.z, cor: '#ff6a5a', rotulo: 'Torre' });
+  markers.push({ x: POI.pier.x, z: POI.pier.z, cor: '#e8c48a', rotulo: 'Píer' });
+  markers.push({ x: POI.cabana.x, z: POI.cabana.z, cor: '#ffb060', rotulo: 'Cabana' });
+  markers.push({ x: POI.ruinas.x, z: POI.ruinas.z, cor: '#c8c0a8', rotulo: 'Ruínas' });
+  markers.push({ x: POI.mirante.x, z: POI.mirante.z, cor: '#e8c48a', rotulo: 'Mirante' });
 }
 let mapTimer = 0;
 function drawMap() {

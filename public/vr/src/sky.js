@@ -29,8 +29,8 @@ export const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), new THR
     }
     void main(){
       vec3 d = normalize(vD); float h = clamp(d.y, -0.2, 1.0);
-      vec3 zen = mix(vec3(0.004,0.007,0.02), vec3(0.012,0.02,0.05), uWake);
-      vec3 hor = mix(vec3(0.03,0.05,0.09), vec3(0.06,0.09,0.14), uWake);
+      vec3 zen = mix(vec3(0.008,0.013,0.034), vec3(0.016,0.026,0.06), uWake);
+      vec3 hor = mix(vec3(0.075,0.11,0.17), vec3(0.09,0.13,0.2), uWake);
       vec3 col = mix(hor, zen, pow(max(h,0.0), 0.45));
       float md = max(dot(d, uMoon), 0.0);
       vec3 n = normalize(vec3(0.35, 0.45, 0.82));
