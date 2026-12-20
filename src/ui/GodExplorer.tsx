@@ -16,23 +16,35 @@ function Table({ g, rows, zones }: { g: GameState; rows: TableRow[]; zones?: { u
 }
 
 /** Classificação de todas as divisões do mundo, da temporada atual e das últimas guardadas. */
-export function Standings({ g }: { g: GameState }) {
+export function Standings({ g, year: yearProp, onYear }: { g: GameState; year?: number | null; onYear?: (y: number | null) => void }) {
   const pyramid = g.divisions.filter((d) => d.format !== 'outside');
   const [div, setDiv] = useState(0);
-  const [year, setYear] = useState(0); // 0 = atual
+  // o ano escolhido só muda quando você muda (trocar de divisão ou de liga mantém o ano)
+  const [own, setOwn] = useState<number | null>(null);
+  const year = yearProp !== undefined ? yearProp : own;
+  const setYear = onYear ?? setOwn;
   const d = pyramid[Math.min(div, pyramid.length - 1)];
-  const past = g.history.filter((h) => h.tables?.some((t) => t.id === d.id)).slice(-3).reverse();
-  const old = year ? past.find((h) => h.season === year)?.tables?.find((t) => t.id === d.id) : undefined;
+  const seasons = [...new Set(g.history.filter((h) => h.tables?.length).map((h) => h.season))].sort((x, y) => y - x);
+  const isCurrent = year === null || year === g.season;
+  const old = !isCurrent ? g.history.find((h) => h.season === year)?.tables?.find((t) => t.id === d.id) : undefined;
   let rows: TableRow[] = [];
   try { rows = divisionTable(g, d.id); } catch { rows = []; }
   const slots = g.slots ?? 4;
   return (
     <>
-      <div className="chips" role="tablist" aria-label="Divisão">{pyramid.map((x, i) => <button key={x.id} role="tab" aria-selected={i === div} className={i === div ? 'on' : ''} onClick={() => { setDiv(i); setYear(0); }}>{x.name}</button>)}</div>
-      <div className="chips" aria-label="Temporada"><button className={!year ? 'on' : ''} onClick={() => setYear(0)}>{g.season} (atual)</button>{past.map((h) => <button key={h.season} className={year === h.season ? 'on' : ''} onClick={() => setYear(h.season)}>{h.season}</button>)}</div>
-      {old
-        ? <div className="god-scroll"><table className="tb god-tb"><thead><tr><th>#</th><th>Clube</th><th>Pts</th><th>J</th><th>SG</th></tr></thead><tbody>{old.rows.map((r, i) => <tr key={r[0]}><td>{i + 1}</td><td className="l">{nm(g, r[0])}</td><td><b>{r[1]}</b></td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>
-        : <Table g={g} rows={rows} zones={d.format === 'groups' ? undefined : { up: div === 0 ? 0 : slots, down: div === pyramid.length - 1 ? 0 : slots }} />}
+      <div className="chips" role="tablist" aria-label="Divisão">{pyramid.map((x, i) => <button key={x.id} role="tab" aria-selected={i === div} className={i === div ? 'on' : ''} onClick={() => setDiv(i)}>{x.name}</button>)}</div>
+      <label className="god-lbl">Temporada
+        <select value={isCurrent ? '' : String(year)} onChange={(e) => setYear(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">{g.season} (atual)</option>
+          {year !== null && year !== g.season && !seasons.includes(year) && <option value={year}>{year}</option>}
+          {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </label>
+      {isCurrent
+        ? <Table g={g} rows={rows} zones={d.format === 'groups' ? undefined : { up: div === 0 ? 0 : slots, down: div === pyramid.length - 1 ? 0 : slots }} />
+        : old
+          ? <div className="god-scroll"><table className="tb god-tb"><thead><tr><th>#</th><th>Clube</th><th>Pts</th><th>J</th><th>SG</th></tr></thead><tbody>{old.rows.map((r, i) => <tr key={r[0]}><td>{i + 1}</td><td className="l">{nm(g, r[0])}</td><td><b>{r[1]}</b></td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>
+          : <div className="card center"><p className="hint">Esta liga não tem a tabela de {d.name} em {year}{year! > g.season ? ' (ainda não foi simulada até esse ano)' : ''}. Troque o ano para ver outra temporada.</p></div>}
     </>
   );
 }

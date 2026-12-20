@@ -25,6 +25,7 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
   const [view, setView] = useState<View>({ k: 'home' });
   const [world, setWorld] = useState<{ id: string; g: GameState } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [year, setYear] = useState<number | null>(null); // ano escolhido: vale para todas as ligas e divisões até você trocar
 
   useEffect(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('vrfc-god-')) localStorage.removeItem(k); } catch { /* sem acesso */ } }, []); // mundos da versão antiga (um por vez)
   useEffect(() => { openUniverse().then((x) => { setU(x); setBoot(x ? 'ready' : 'empty'); }).catch(() => setBoot('empty')); }, []);
@@ -63,7 +64,7 @@ export function GodVerse({ onBack }: { onBack: () => void }) {
         {boot === 'ready' && u && (view.k === 'league' || view.k === 'club') && (busy || !world || world.id !== view.id
           ? <div className="gv-empty"><div className="gv-spin" />Carregando liga…</div>
           : view.k === 'league'
-            ? <League u={u} g={world.g} onClub={(club) => setView({ k: 'club', id: view.id, club })} />
+            ? <League u={u} g={world.g} year={year} onYear={setYear} onClub={(club) => setView({ k: 'club', id: view.id, club })} />
             : <Club u={u} id={view.id} g={world.g} club={view.club} onChange={(g) => commit(view.id, g)} onUniverse={async (x) => { setU(x); setWorld({ id: view.id, g: (await loadWorld(view.id))! }); }} onGone={() => setView({ k: 'league', id: view.id })} />)}
       </main>
     </div>
@@ -105,7 +106,7 @@ function Home({ u, onOpen, onSim, onReset }: { u: Universe; onOpen: (id: string)
   );
 }
 
-function League({ u, g, onClub }: { u: Universe; g: GameState; onClub: (id: string) => void }) {
+function League({ u, g, onClub, year, onYear }: { u: Universe; g: GameState; onClub: (id: string) => void; year: number | null; onYear: (y: number | null) => void }) {
   const [tab, setTab] = useState<LTab>('tabela');
   const hasEst = !!g.estadual?.comps.length;
   const tabs: [LTab, string][] = [['tabela', 'Tabela'], ['clubes', 'Clubes'], ...(hasEst ? [['estaduais', 'Estaduais'] as [LTab, string]] : []), ['copas', 'Copas'], ['jogadores', 'Jogadores'], ['campeoes', 'Campeões']];
@@ -115,12 +116,12 @@ function League({ u, g, onClub }: { u: Universe; g: GameState; onClub: (id: stri
       <div className="gv-season-line">Temporada <b>{g.season}</b> · {g.history.length} anos simulados</div>
       <nav className="gv-tabs">{tabs.map(([id, l]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}</nav>
       <div className="gv-panel">
-        {tab === 'tabela' && <Standings g={g} />}
+        {tab === 'tabela' && <Standings g={g} year={year} onYear={onYear} />}
         {tab === 'clubes' && <Clubs g={g} onClub={onClub} />}
         {tab === 'estaduais' && <Estaduais g={g} />}
         {tab === 'copas' && <Cups g={g} />}
         {tab === 'jogadores' && <Players g={g} />}
-        {tab === 'campeoes' && <Champions g={g} />}
+        {tab === 'campeoes' && <Champions g={g} year={year} onYear={onYear} />}
       </div>
     </>
   );
@@ -342,12 +343,17 @@ function Sim({ u, onDone }: { u: Universe; onDone: (u: Universe) => void }) {
   );
 }
 
-export function Champions({ g }: { g: GameState }) {
-  const [year, setYear] = useState<number | null>(null);
+export function Champions({ g, year, onYear: setYear }: { g: GameState; year: number | null; onYear: (y: number | null) => void }) {
   const list = [...g.history].reverse();
   if (!list.length) return <div className="gv-empty">Simule alguns anos para ver os campeões.</div>;
   const h = list.find((x) => x.season === year);
   const name = (id: string) => nm(g, id);
+  if (year !== null && !h && year !== g.season) return (
+    <>
+      <button className="gv-link" onClick={() => setYear(null)}>‹ Todos os anos</button>
+      <div className="gv-empty">Esta liga ainda não tem a temporada {year}{year > g.season ? ' (não foi simulada até esse ano)' : ''}.</div>
+    </>
+  );
   if (h) {
     const cups = championsByYear(g).find((y) => y.season === h.season)?.rows.slice(h.divisions.length) ?? [];
     return (

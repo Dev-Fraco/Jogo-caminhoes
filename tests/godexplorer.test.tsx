@@ -25,3 +25,16 @@ describe('Explorador do Modo Deus', () => {
   }, 120000);
 });
 
+
+describe('Tabela do Modo Deus — o ano escolhido fica', () => {
+  it('mostra a tabela do ano escolhido e avisa quando a liga não tem esse ano (sem trocar sozinho)', async () => {
+    const g = await godSimulate(newGodWorld('PY', simLeagues().find((l) => l.countryId === 'PY')!.leagueId, 4), 2);
+    const y = g.history[0].season;
+    const out = renderToStaticMarkup(createElement(Standings, { g, year: y, onYear: () => {} }));
+    expect(out).toContain(`value="${y}" selected`);
+    expect(out).toContain('god-tb');
+    const miss = renderToStaticMarkup(createElement(Standings, { g, year: 2090, onYear: () => {} }));
+    expect(miss).toContain('2090');
+    expect(miss).toContain('não tem a tabela');
+  }, 120000);
+});
