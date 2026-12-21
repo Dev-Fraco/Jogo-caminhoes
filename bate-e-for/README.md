@@ -15,6 +15,7 @@ Projeto separado do jogo de futebol deste repositório: tudo fica nesta pasta e 
 - `app.js`: cena, realidade mista (WebXR), apontar e agarrar, prévia.
 - `widgets.js`: os objetos 3D e as cartas.
 - `light.js`: câmera em segundo plano e medidor de iluminação.
+- `rules.js`: regras do jogo (sequência, trinca, cartas de for) e cálculo da chance do for (hipergeométrica sobre as cartas que você não viu).
 - `lib/three.module.min.js` e `lib/RoomEnvironment.js`: Three.js 0.170.0, copiados do npm.
 - `lib/fonts/`: fonte Plus Jakarta Sans (licença OFL), do pacote @fontsource no npm.
 

@@ -94,6 +94,7 @@ function press(p) {
   const h = hitFrom(p);
   if (!h) return;
   if (h.object.userData.button) { h.object.userData.button(); return; }
+  if (h.object.userData.click && h.uv && h.object.userData.click(h.uv.x, 1 - h.uv.y)) return; // painel clicável
   const root = h.object.userData.root;
   const other = pointers.find((o) => o !== p && o.userData.held === root);
   if (other) { // segunda mão no mesmo objeto: muda o tamanho

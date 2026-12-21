@@ -3,6 +3,7 @@
 // detalhes em gradiente violeta → ciano, cartas em leque.
 // Os dados do jogo ainda são de EXEMPLO (etiqueta "exemplo"): o reconhecimento das cartas vem nas próximas etapas.
 import * as THREE from './lib/three.module.min.js';
+import { analyzeFor, EXEMPLO, label as cardLabel } from './rules.js';
 
 export const C = {
   a1: '#8b5cf6', a2: '#22d3ee', ink: '#ffffff', sub: 'rgba(235,238,248,0.66)', faint: 'rgba(235,238,248,0.38)',
@@ -145,7 +146,7 @@ function widget(id, w, h, draw, { r = 0.022 } = {}) {
   const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.07, 4, 16).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }));
   handle.position.y = -h / 2 - 0.02;
   body.add(glass, front, handle);
-  const ud = { id, body, face, glass, pick: [front, glass, handle], hoverT: 0, k: 0, phase: Math.random() * 6 };
+  const ud = { id, body, face, front, glass, pick: [front, glass, handle], hoverT: 0, k: 0, phase: Math.random() * 6 };
   ud.hover = (on) => { ud.hoverT = on ? 1 : 0; };
   ud.baseTick = (t, dt) => {
     ud.k += (ud.hoverT - ud.k) * Math.min(1, dt * 10);
@@ -379,12 +380,105 @@ function menuWidget(actions) {
   return root;
 }
 
+
+// ---------- 8. Chance do For (painel clicável) ----------
+// Analisa os seus jogos prontos: qual carta faz o for de cada um, quantas cópias ainda podem vir,
+// onde está a cópia que já saiu (lixo ou jogo baixado de alguém) e a % de vir um for do monte.
+const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')}%`;
+const isRed = (c) => c.s === 'h' || c.s === 'd';
+function forWidget(estado = EXEMPLO) {
+  const W = 0.4, H = 0.26, CW = Math.round(W * PX), CH = Math.round(H * PX);
+  let view = 'resumo', draws = 1, regions = [];
+  const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
+  const root = widget('for', W, H, () => {});
+  const ud = root.userData;
+
+  const drawResumo = (g, w, h, a) => {
+    title(g, w, 'Chance do For', null, false);
+    g.font = `700 40px ${F}`;
+    chip(g, 86 + g.measureText('Chance do For').width + 18, 74, 'exemplo', 24, { fill: 'rgba(139,92,246,0.22)', color: '#c4b5fd', weight: 600 });
+    // número grande
+    g.font = `800 132px ${F}`; g.fillStyle = aurora(g, 46, 150, 420, 260); g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(pct(a.chance), 42, 200);
+    txt(g, draws === 1 ? 'de vir um for na próxima compra do monte' : `de vir um for nas próximas ${draws} compras do monte`, 48, 282, 28, C.sub, 500);
+    // escolha do horizonte: 1, 3 ou 5 compras (clicável)
+    let x = w - 46;
+    for (const d of [5, 3, 1]) {
+      const on = d === draws;
+      const cw = chip(g, x, 200, d === 1 ? '1 compra' : `${d}`, 30, { align: 'right', fill: on ? (x0, cw2) => aurora(g, x0, 0, x0 + cw2, 0) : 'rgba(255,255,255,0.10)' });
+      area(x - cw, 200 - 30, cw, 60, () => { draws = d; });
+      x -= cw + 12;
+    }
+    // uma linha por jogo pronto
+    a.jogos.forEach((j, i) => {
+      const y = 360 + i * 104;
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.roundRect(40, y - 44, w - 80, 88, 26); g.fill();
+      let cx = 60;
+      for (const c of j.jogo) cx += chip(g, cx, y, cardLabel(c), 28, { color: isRed(c) ? '#ff8aa0' : C.ink, fill: 'rgba(255,255,255,0.08)' }) + 6;
+      txt(g, '→', cx + 6, y, 32, C.faint, 600); cx += 46;
+      for (const o of j.outs) {
+        const gone = o.restam === 0, partial = o.saiu.length > 0 && !gone;
+        const t = `${cardLabel(o.carta)} ×${o.restam}`;
+        const cw = chip(g, cx, y, t, 30, gone ? { fill: 'rgba(251,113,133,0.16)', color: C.bad } : partial ? { fill: 'rgba(251,191,36,0.16)', color: C.mid } : { fill: (x0, cw2) => aurora(g, x0, 0, x0 + cw2, 0) });
+        if (o.saiu.length) { g.strokeStyle = gone ? C.bad : C.mid; g.lineWidth = 4; g.beginPath(); g.moveTo(cx + 14, y + 28); g.lineTo(cx + cw - 14, y + 28); g.stroke(); }
+        cx += cw + 10;
+      }
+      txt(g, pct(j.chance), w - 64, y + 2, 38, C.ink, 800, 'right');
+    });
+    const fy = h - 62;
+    const cw = chip(g, w / 2, fy, 'Toque para ver onde saíram as cartas', 28, { align: 'center', fill: 'rgba(34,211,238,0.14)', color: '#a5f3fc', weight: 600 });
+    area(w / 2 - cw / 2, fy - 30, cw, 60, () => { view = 'detalhes'; });
+  };
+
+  const drawDetalhes = (g, w, h, a) => {
+    title(g, w, 'For: carta por carta', null, true);
+    let y = 160;
+    for (const j of a.jogos) {
+      txt(g, `${j.tipo === 'trinca' ? 'Trinca' : 'Sequência'} ${j.jogo.map(cardLabel).join(' ')}`, 46, y, 30, C.sub, 600);
+      y += 52;
+      for (const o of j.outs) {
+        const c = o.carta, gone = o.restam === 0;
+        txt(g, cardLabel(c), 70, y, 44, isRed(c) ? '#ff8aa0' : C.ink, 800);
+        txt(g, `restam ${o.restam} de 2`, 190, y - 4, 32, gone ? C.bad : o.saiu.length ? C.mid : C.ok, 700);
+        const onde = o.saiu.length ? `já saiu: ${o.saiu.map((s) => (s === 'lixo' ? 'no lixo' : s === 'sua mão' ? 'na sua mão' : `no ${s}`)).join(', ')}` : 'nenhuma saiu ainda';
+        txt(g, onde, 440, y - 4, 28, C.sub, 500);
+        y += 58;
+      }
+      y += 14;
+    }
+    txt(g, `${a.good} cartas de for entre ${a.pool} que você não viu (monte e mãos dos outros)`, 46, h - 130, 26, C.faint, 500);
+    const fy = h - 62;
+    const cw = chip(g, w / 2, fy, '← Voltar', 30, { align: 'center', fill: 'rgba(34,211,238,0.14)', color: '#a5f3fc' });
+    area(w / 2 - cw / 2, fy - 30, cw, 60, () => { view = 'resumo'; });
+  };
+
+  const render = () => {
+    regions = [];
+    const a = analyzeFor(estado, draws);
+    ud.face.redraw((g, w, h) => (view === 'resumo' ? drawResumo : drawDetalhes)(g, w, h, a));
+  };
+  render();
+
+  // Clique: botões do painel; tocar em qualquer outro lugar da face alterna resumo/detalhes.
+  let pulse = 0;
+  ud.front.userData.click = (u, v) => {
+    const x = u * CW, y = v * CH;
+    const r = regions.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+    if (r) r.fn(); else view = view === 'resumo' ? 'detalhes' : 'resumo';
+    pulse = 1; render();
+    return true;
+  };
+  ud.setEstado = (e) => { estado = e; render(); };
+  ud.tick = (t, dt) => { ud.baseTick(t, dt); pulse = Math.max(0, pulse - dt * 5); ud.body.scale.multiplyScalar(1 - 0.025 * pulse); };
+  return root;
+}
+
 // Posição inicial de cada um, relativa à sua cabeça: [direita, cima, frente] em metros.
 export const SLOTS = {
   jogada: [0, 0.14, 0.85], luz: [0.4, 0.15, 0.8], historico: [-0.46, 0.1, 0.8], chances: [-0.46, -0.13, 0.8],
-  amigo: [0.46, -0.12, 0.85], menu: [-0.08, -0.32, 0.55], lixo: [0.14, -0.55, 0.5],
+  amigo: [0.46, -0.12, 0.85], for: [0, -0.1, 0.8], menu: [-0.32, -0.36, 0.6], lixo: [0.3, -0.55, 0.5],
 };
 
 export function buildWidgets(actions) {
-  return [playWidget(), lightWidget(), historyWidget(), friendWidget(), oddsWidget(), discardWidget(), menuWidget(actions)];
+  return [forWidget(), playWidget(), lightWidget(), historyWidget(), friendWidget(), oddsWidget(), discardWidget(), menuWidget(actions)];
 }
