@@ -61,8 +61,8 @@ function measure(v) {
 
 // Limites iniciais: serão ajustados com as fotos da sua mesa.
 function classify(m, fps) {
-  const tips = []; let s = 0;
-  const add = (lvl, t) => { tips.push(t); s = Math.max(s, lvl); };
+  const tips = []; let s = 0, score = 100;
+  const add = (lvl, t) => { tips.push(t); s = Math.max(s, lvl); score -= lvl === 2 ? 35 : 12; };
   if (m.mean < 50) add(2, 'Muito escuro: acenda mais uma luz');
   else if (m.mean < 85) add(1, 'Um pouco escuro');
   if (m.mean > 215) add(2, 'Claro demais');
@@ -71,7 +71,7 @@ function classify(m, fps) {
   if (m.contrast < 22) add(2, 'Pouco contraste');
   if (m.sharp < 3) add(1, 'Imagem tremida');
   if (fps && fps < 10) add(1, 'Câmera lenta');
-  return { s: ['ok', 'mid', 'bad'][s], verdict: ['Luz boa', 'Luz razoável', 'Luz ruim'][s], tips: tips.length ? tips : ['Pronto para ler as cartas'] };
+  return { score: Math.max(5, score), s: ['ok', 'mid', 'bad'][s], verdict: ['Luz boa', 'Luz razoável', 'Luz ruim'][s], tips: tips.length ? tips : ['Pronto para ler as cartas'] };
 }
 
 export function analyze() {

@@ -2,11 +2,12 @@
 // e os objetos 3D flutuam na sua frente. Aponte e aperte (gatilho ou pinça) para agarrar.
 import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
+import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { buildWidgets, SLOTS, glowTexture } from './widgets.js';
 
-// Espera a fonte do tema (Sora) carregar antes de desenhar os painéis; se a internet demorar, segue com a fonte do sistema.
+// Espera a fonte do tema (Plus Jakarta Sans) carregar antes de desenhar os painéis; se a internet demorar, segue com a fonte do sistema.
 await Promise.race([
-  Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 40px Sora`))).catch(() => {}),
+  Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 40px "Plus Jakarta Sans"`))).catch(() => {}),
   new Promise((r) => setTimeout(r, 3000)),
 ]);
 
@@ -28,7 +29,10 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
 camera.position.set(0, 1.5, 0);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x445544, 2.2));
+// Reflexos suaves nas bordas de vidro e nas cartas.
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.9;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.8));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.5, 3, 1); scene.add(sun);
 
 const widgets = buildWidgets({ reset: () => layout(), exit: () => exit() });
@@ -71,15 +75,15 @@ function hitFrom(obj) {
 function makePointer(obj, withLine) {
   obj.userData.held = null; obj.userData.scaling = null; obj.userData.hover = null;
   if (withLine) {
-    // Raio: dourado na mão, sumindo até a ponta.
+    // Raio: violeta na mão, ciano, sumindo até a ponta.
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
-    g.setAttribute('color', new THREE.Float32BufferAttribute([1, 0.85, 0.5, 0.9, 1, 0.85, 0.5, 0.05], 4));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([0.55, 0.36, 0.96, 0.9, 0.13, 0.83, 0.93, 0.05], 4));
     const line = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
     // Cursor: ponto brilhante + anel onde o raio encosta.
     const dot = new THREE.Group();
-    dot.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xf5c76b, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    dot.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x22d3ee, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     dot.children[0].scale.setScalar(0.03);
-    dot.add(new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff3d6 })));
+    dot.add(new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 8), new THREE.MeshBasicMaterial({ color: 0xeafcff })));
     obj.add(line, dot); obj.userData.line = line; obj.userData.dot = dot;
   }
   return obj;
