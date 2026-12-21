@@ -11,12 +11,19 @@ import { fmtCents, type Address, type LotState, type Piece, type Product, type P
 import { Panel3D, type PanelButton, type PanelContent } from './ui/panel3d';
 import { openForm, toast } from './ui/modal';
 import { drawMap, mapToWorld } from './ui/mapDraw';
+import { drawAd, type Shopping } from './city/shopping';
+import { AD_COLORS, AD_PANELS, ADS } from './market/ads';
+import type { Ad } from './market/types';
 import type { Action, Hand, Player, Ray } from './player';
 
 type Hit =
   | { kind: 'panel'; panel: Panel3D; uv: THREE.Vector2; dist: number }
   | { kind: 'piece'; obj: THREE.Object3D; point: THREE.Vector3; normal: THREE.Vector3; dist: number; lotId: string; pieceId: string }
-  | { kind: 'ground'; point: THREE.Vector3; lot: Lot | null; dist: number };
+  | { kind: 'ground'; point: THREE.Vector3; lot: Lot | null; dist: number }
+  | { kind: 'screen'; panel: number; dist: number };
+
+/** Rascunho do anúncio sendo montado no painel. */
+interface AdDraft { adId?: string; panel: number; slot: number; lotId: string; title: string; slogan: string; logoAssetId?: string; color: number }
 
 const PRODUCT_TEMPLATES: { name: string; shape: ProductShape; color: number; priceCents: number; description: string }[] = [
   { name: 'Caixa de produto', shape: 'caixa', color: 0xff9800, priceCents: 4990, description: 'Produto em caixa.' },
@@ -52,7 +59,7 @@ export class Interaction {
   private myLotCycle = 0;
 
   constructor(private scene: THREE.Scene, private layout: CityLayout, private city: CityMeshes, private player: Player,
-    private api: MarketApi, private buildings: Buildings, private user: UserAssets | null = null) {
+    private api: MarketApi, private buildings: Buildings, private user: UserAssets | null = null, private shopping: Shopping | null = null) {
     this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -city.lotY);
     this.highlight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.28, depthWrite: false }));
@@ -74,7 +81,7 @@ export class Interaction {
     for (const l of this.layout.lots) {
       const st = states.get(l.id);
       const color = new THREE.Color(!st ? 0xffffff : st.ownerId === me ? 0xa8d8ff : 0xffd9b0);
-      if (l.mega) { (this.city.megaSurface.material as THREE.MeshLambertMaterial).color = color; continue; }
+      if (l.mega) continue; // Lote Central = Shopping (não é vendido)
       const i = this.city.lotIndex.get(l.id)!;
       this.city.lotMesh.setColorAt(i, color);
       const si = this.city.signIndex.get(l.id)!;
@@ -83,6 +90,7 @@ export class Interaction {
     this.city.lotMesh.instanceColor!.needsUpdate = true;
     for (const s of this.city.signs) s.instanceMatrix.needsUpdate = true;
     for (const st of states.values()) this.buildings.render(st);
+    this.shopping?.setAds(this.api.ads());
   }
 
   /* ------------------------------ apontar ------------------------------ */
@@ -103,6 +111,10 @@ export class Interaction {
         const normal = near.face.normal.clone().transformDirection(near.object.matrixWorld);
         best = { kind: 'piece', obj: root, point: near.point, normal, dist: near.distance, lotId: root.userData.lotId, pieceId: root.userData.pieceId };
       }
+    }
+    if (this.shopping) {
+      const sh = this.raycaster.intersectObjects(this.shopping.screenMeshes, false)[0];
+      if (sh && (!best || sh.distance < best.dist)) best = { kind: 'screen', panel: sh.object.userData.panel, dist: sh.distance };
     }
     const gp = this.raycaster.ray.intersectPlane(this.plane, new THREE.Vector3());
     if (gp) {
@@ -135,7 +147,7 @@ export class Interaction {
 
   private updateHighlight(h: Hit | null) {
     const lot = h?.kind === 'ground' ? h.lot : h?.kind === 'piece' ? this.layout.lotById.get(h.lotId) ?? null : null;
-    if (!lot || this.panel.visible) { this.highlight.visible = false; this.hoverLabel.visible = false; return; }
+    if (!lot || lot.mega || this.panel.visible) { this.highlight.visible = false; this.hoverLabel.visible = false; return; }
     this.highlight.visible = true;
     this.highlight.position.set(lot.cx, this.city.lotY + 0.02, lot.cz);
     this.highlight.scale.set(lot.w, 1, lot.d);
@@ -190,6 +202,7 @@ export class Interaction {
     const h = this.pick(ray);
     if (h?.kind === 'panel') { h.panel.click(h.uv); return; }
     if (this.mode === 'build') { this.buildAt(h); return; }
+    if (h?.kind === 'screen' && this.shopping) return this.openScreen(h.panel, this.shopping.showing(h.panel));
     if (h?.kind === 'piece') {
       const st = this.api.lots().get(h.lotId);
       const piece = st?.pieces.find((p) => p.id === h.pieceId);
@@ -221,12 +234,13 @@ export class Interaction {
   /* ------------------------------ terrenos ------------------------------ */
 
   openLot(lot: Lot) {
+    if (lot.mega) return this.openShopping();
     const st = this.api.lots().get(lot.id);
     const me = this.api.me();
     const size = `${lot.w.toFixed(1)} m x ${lot.d.toFixed(1)} m (${Math.round(lot.w * lot.d).toLocaleString('pt-BR')} m²)`;
     if (!st) {
       return this.show({
-        title: lot.mega ? 'LOTE CENTRAL' : `Terreno ${lot.label}`, subtitle: 'À venda',
+        title: `Terreno ${lot.label}`, subtitle: 'À venda',
         lines: [size, `Preço: ${fmtBRL(lot.price)}`, `Plano ${planForLot(lot).name}: ${planForLot(lot).features.join(', ')}.`,
           planForLot(lot).id === 'basico' ? `Lâmpadas, LED e neon: terrenos a partir de ${fmtBRL(PREMIUM_FROM_PRICE)} (Premium).` : 'Inclui iluminação completa: lâmpadas, LED e neon.'],
         buttons: [{ label: `Comprar por ${fmtBRL(lot.price)}`, color: '#2e7d32', onClick: () => this.confirmBuyLot(lot) }, this.close],
@@ -258,7 +272,7 @@ export class Interaction {
 
   private confirmBuyLot(lot: Lot) {
     this.show({
-      title: 'Confirmar compra', subtitle: lot.mega ? 'LOTE CENTRAL' : `Terreno ${lot.label}`,
+      title: 'Confirmar compra', subtitle: `Terreno ${lot.label}`,
       lines: [`Valor: ${fmtBRL(lot.price)}`, 'Pagamento: Pix ou cartão.', 'PROTÓTIPO: o pagamento é simulado,', 'nenhum dinheiro real é cobrado.'],
       buttons: [{ label: `Pagar ${fmtBRL(lot.price)}`, color: '#2e7d32', onClick: () => this.doBuyLot(lot) }, { label: 'Cancelar', color: '#546e7a', onClick: () => this.openLot(lot) }],
     });
@@ -272,7 +286,7 @@ export class Interaction {
       this.api.buyLot(lot.id, Math.round(lot.price * 100), token, planForLot(lot).id);
       this.refreshLots();
       this.show({
-        title: 'O terreno é seu!', subtitle: lot.mega ? 'LOTE CENTRAL' : lot.label,
+        title: 'O terreno é seu!', subtitle: lot.label,
         lines: ['Agora você pode construir sua casa, loja ou galpão', 'e colocar produtos à venda.'],
         buttons: [{ label: 'Construir agora', color: '#2e7d32', onClick: () => this.enterBuild(lot) }, this.close],
       });
@@ -419,7 +433,7 @@ export class Interaction {
       },
       columns: 3,
       buttons: [
-        { label: 'Lote Central', onClick: () => { const m = this.layout.mega; this.goTo(m.cx, m.z1 + 8, 0); this.panel.hide(); } },
+        { label: 'Shopping', onClick: () => { const m = this.layout.mega; this.goTo(m.cx, m.z1 - 3, 0); this.panel.hide(); } },
         { label: mine.length ? `Meu terreno (${mine.length})` : 'Sem terrenos', disabled: !mine.length, onClick: () => {
           const st = mine[this.myLotCycle++ % mine.length];
           const lot = this.layout.lotById.get(st.lotId)!;
@@ -530,7 +544,7 @@ export class Interaction {
 
   /** Onde a peça escolhida ficaria, a partir do que o raio acertou. */
   private placement(h: Hit | null): Piece | null {
-    if (!h || h.kind === 'panel' || !this.buildLot) return null;
+    if (!h || h.kind === 'panel' || h.kind === 'screen' || !this.buildLot) return null;
     const type = PIECES[this.pieceIdx].type;
     const it = this.item();
     if ((type === 'modelo' || type === 'logo') && !it) return null;
@@ -633,6 +647,182 @@ export class Interaction {
       if (st) this.buildings.render(st);
     });
   }
+
+  /* ------------------------------ shopping e anúncios ------------------------------ */
+
+  private myLots() { const me = this.api.me().id; return [...this.api.lots().values()].filter((s) => s.ownerId === me); }
+
+  openShopping() {
+    const ads = this.api.ads(), mine = ads.filter((a) => a.ownerId === this.api.me().id);
+    const total = AD_PANELS.length * ADS.SLOTS;
+    const owner = this.myLots().length > 0;
+    const price = ADS.PRICE_CENTS > 0 ? `${fmtCents(ADS.PRICE_CENTS)} por ${ADS.DAYS} dias` : 'grátis';
+    this.show({
+      title: 'Shopping MetaCidade', subtitle: 'Painéis de LED com anúncios das lojas da cidade',
+      lines: [`${AD_PANELS.length} painéis × ${ADS.SLOTS} anúncios = ${total} espaços · ${total - ads.length} livres`,
+        `Cada espaço: ${price}.`, 'Só quem tem terreno pode anunciar, e só a própria loja.', 'Aponte para um painel e clique para ver o anúncio.'],
+      buttons: [
+        { label: `Meus anúncios (${mine.length})`, disabled: !mine.length, onClick: () => this.openMyAds() },
+        { label: owner ? 'Anunciar minha loja' : 'Anunciar (só donos de terreno)', disabled: !owner, color: '#7b1fa2', onClick: () => this.openPanelSlots(this.nearestPanel()) },
+        this.close,
+      ],
+    });
+  }
+
+  /** Painel mais perto do jogador (para "Anunciar"). */
+  private nearestPanel() {
+    let best = 0, bd = Infinity;
+    for (const m of this.shopping?.screenMeshes ?? []) {
+      const d = m.getWorldPosition(new THREE.Vector3()).distanceToSquared(this.player.feet);
+      if (d < bd) { bd = d; best = m.userData.panel; }
+    }
+    return best;
+  }
+
+  private adAt(panel: number, slot: number) {
+    return this.api.ads().find((a) => a.panelId === AD_PANELS[panel].id && a.slot === slot) ?? null;
+  }
+
+  openScreen(panel: number, slot: number) {
+    const ad = this.adAt(panel, slot), me = this.api.me().id;
+    const where = `${AD_PANELS[panel].name} · anúncio ${slot + 1} de ${ADS.SLOTS}`;
+    if (!ad) {
+      const owner = this.myLots().length > 0;
+      const already = this.api.ads().some((a) => a.panelId === AD_PANELS[panel].id && a.ownerId === me);
+      return this.show({
+        title: 'Espaço livre para anúncio', subtitle: where,
+        lines: [ADS.PRICE_CENTS > 0 ? `Valor: ${fmtCents(ADS.PRICE_CENTS)} por ${ADS.DAYS} dias.` : 'Grátis.', 'Divulgue sua loja e sua marca para toda a cidade.',
+          owner ? 'O anúncio leva quem clicar até o seu terreno.' : 'Só quem tem um terreno comprado pode anunciar.'],
+        buttons: [
+          { label: !owner ? 'Compre um terreno para anunciar' : already ? 'Você já anuncia neste painel' : 'Anunciar aqui', disabled: !owner || already, color: '#7b1fa2', onClick: () => this.newAd(panel, slot) },
+          { label: `Ver os ${ADS.SLOTS} espaços`, onClick: () => this.openPanelSlots(panel) },
+          this.close,
+        ],
+      });
+    }
+    const lot = this.layout.lotById.get(ad.lotId);
+    const st = this.api.lots().get(ad.lotId);
+    const mine = ad.ownerId === me;
+    this.show({
+      title: ad.title, subtitle: where,
+      lines: [ad.slogan || ' ', `Loja: ${st?.storeName ?? ad.title} · terreno ${lot?.label ?? ad.lotId}`, `Anunciante: ${ad.ownerName}`,
+        ...(mine ? [`Seu anúncio vale até ${new Date(ad.expiresAt).toLocaleDateString('pt-BR')}.`] : [])],
+      buttons: [
+        { label: 'Ir até a loja', color: '#2e7d32', disabled: !lot, onClick: () => { if (lot) { this.goToLot(lot); this.panel.hide(); } } },
+        { label: `Ver os ${ADS.SLOTS} espaços`, onClick: () => this.openPanelSlots(panel) },
+        ...(mine ? [
+          { label: 'Editar anúncio', onClick: () => this.editAd({ adId: ad.id, panel, slot, lotId: ad.lotId, title: ad.title, slogan: ad.slogan, logoAssetId: ad.logoAssetId, color: ad.color }) },
+          { label: 'Tirar anúncio', color: '#c62828', onClick: () => this.show({
+            title: 'Tirar o anúncio?', lines: ['O espaço fica livre para outra loja.', 'O valor pago não é devolvido.'],
+            buttons: [{ label: 'Tirar', color: '#c62828', onClick: () => { this.api.removeAd(ad.id); this.shopping?.setAds(this.api.ads()); this.openPanelSlots(panel); } }, { label: 'Voltar', color: '#546e7a', onClick: () => this.openScreen(panel, slot) }],
+          }) },
+        ] : []),
+        this.close,
+      ],
+    });
+  }
+
+  /** Os 10 espaços de um painel. */
+  openPanelSlots(panel: number) {
+    const me = this.api.me().id, ads = this.api.ads();
+    const p = AD_PANELS[panel];
+    const buttons: PanelButton[] = [];
+    for (let i = 0; i < ADS.SLOTS; i++) {
+      const ad = ads.find((a) => a.panelId === p.id && a.slot === i);
+      buttons.push({ label: `${i + 1}. ${ad ? ad.title : 'Livre'}`, color: !ad ? '#2e7d32' : ad.ownerId === me ? '#1e88e5' : '#455a64', onClick: () => this.openScreen(panel, i) });
+    }
+    buttons.push({ label: 'Outro painel ▶', color: '#7b1fa2', onClick: () => this.openPanelSlots((panel + 1) % AD_PANELS.length) }, this.close);
+    this.show({ title: p.name, subtitle: 'Verde = livre · azul = seu · cinza = outra loja', buttons, columns: 2 });
+  }
+
+  openMyAds() {
+    const me = this.api.me().id;
+    const mine = this.api.ads().filter((a) => a.ownerId === me).slice(0, 10);
+    this.show({
+      title: 'Meus anúncios', subtitle: `${mine.length} anúncio(s) no Shopping`,
+      buttons: [...mine.map((a) => ({ label: `${a.title} · ${AD_PANELS.findIndex((p) => p.id === a.panelId) + 1}/${a.slot + 1}`, onClick: () => this.openScreen(AD_PANELS.findIndex((p) => p.id === a.panelId), a.slot) })), this.close],
+      columns: 2,
+    });
+  }
+
+  private newAd(panel: number, slot: number) {
+    const lots = this.myLots();
+    if (!lots.length) return this.error(new MarketError('Só quem tem um terreno comprado pode anunciar no Shopping.'));
+    const st = lots[0];
+    this.editAd({ panel, slot, lotId: st.lotId, title: st.storeName.slice(0, ADS.TITLE_MAX), slogan: '', logoAssetId: st.uploads.find((u) => u.kind === 'logo')?.id, color: AD_COLORS[0] });
+  }
+
+  /** Montagem do anúncio (funciona no óculos: o texto vem do nome da loja; no PC dá para escrever). */
+  private editAd(d: AdDraft) {
+    const st = this.api.lots().get(d.lotId);
+    const lot = this.layout.lotById.get(d.lotId);
+    const logos = st?.uploads.filter((u) => u.kind === 'logo') ?? [];
+    const logoName = logos.find((u) => u.id === d.logoAssetId)?.name ?? 'sem logo';
+    const lots = this.myLots();
+    const ad: Ad = { id: d.adId ?? 'rascunho', panelId: AD_PANELS[d.panel].id, slot: d.slot, ownerId: '', ownerName: '', lotId: d.lotId, title: d.title, slogan: d.slogan, logoAssetId: d.logoAssetId, color: d.color, paidCents: 0, paymentId: '', createdAt: '', expiresAt: '' };
+    const view = this.shopping?.view(ad, d.panel, d.slot);
+    const redraw = () => setTimeout(() => this.panel.redraw(), 400);
+    if (d.logoAssetId && view && !view.logo) redraw();
+    const price = ADS.PRICE_CENTS > 0 ? `Publicar ${fmtCents(ADS.PRICE_CENTS)}` : 'Publicar';
+    this.show({
+      title: d.adId ? 'Editar anúncio' : 'Novo anúncio', subtitle: `${AD_PANELS[d.panel].name} · espaço ${d.slot + 1}`,
+      lines: [`Terreno: ${lot?.label ?? d.lotId} · Logo: ${logoName}`],
+      custom: {
+        height: 300,
+        draw: (g, x, y, w, h) => {
+          const hh = Math.min(h, (w * 9) / 16), ww = (hh * 16) / 9;
+          if (view) drawAd(g, { ...view, ...(this.shopping?.view(ad, d.panel, d.slot) ?? {}) }, x + (w - ww) / 2, y, ww, hh);
+        },
+      },
+      columns: 3,
+      buttons: [
+        { label: 'Terreno ▶', disabled: lots.length < 2, onClick: () => {
+          const i = lots.findIndex((s) => s.lotId === d.lotId), n = lots[(i + 1) % lots.length];
+          this.editAd({ ...d, lotId: n.lotId, title: n.storeName.slice(0, ADS.TITLE_MAX), logoAssetId: n.uploads.find((u) => u.kind === 'logo')?.id });
+        } },
+        { label: 'Logo ▶', disabled: !logos.length, onClick: () => {
+          const ids = [undefined, ...logos.map((u) => u.id)], i = ids.indexOf(d.logoAssetId);
+          this.editAd({ ...d, logoAssetId: ids[(i + 1) % ids.length] });
+        } },
+        { label: 'Cor ▶', onClick: () => this.editAd({ ...d, color: AD_COLORS[(AD_COLORS.indexOf(d.color) + 1) % AD_COLORS.length] }) },
+        { label: this.player.xr ? 'Textos (no PC)' : 'Escrever textos', disabled: this.player.xr, onClick: () => void this.adTexts(d) },
+        { label: d.adId ? 'Salvar' : price, color: '#2e7d32', onClick: () => void this.saveAd(d) },
+        { label: 'Cancelar', color: '#546e7a', onClick: () => (d.adId ? this.openScreen(d.panel, d.slot) : this.openPanelSlots(d.panel)) },
+      ],
+    });
+  }
+
+  private async adTexts(d: AdDraft) {
+    const v = await openForm('Textos do anúncio', [
+      { key: 'title', label: `Nome da loja / marca (até ${ADS.TITLE_MAX} letras)`, value: d.title },
+      { key: 'slogan', label: `Frase (até ${ADS.SLOGAN_MAX} letras, opcional)`, value: d.slogan, placeholder: 'Ex.: Tênis originais com entrega em todo o Brasil' },
+    ]);
+    if (v) this.editAd({ ...d, title: v.title.trim().slice(0, ADS.TITLE_MAX), slogan: v.slogan.trim().slice(0, ADS.SLOGAN_MAX) });
+  }
+
+  private async saveAd(d: AdDraft) {
+    const input = { panelId: AD_PANELS[d.panel].id, slot: d.slot, lotId: d.lotId, title: d.title, slogan: d.slogan, logoAssetId: d.logoAssetId, color: d.color };
+    if (d.adId) {
+      try { this.api.updateAd(d.adId, input); this.shopping?.setAds(this.api.ads()); toast('Anúncio atualizado.'); this.openScreen(d.panel, d.slot); }
+      catch (e) { this.error(e); }
+      return;
+    }
+    this.busy = true;
+    this.show({ title: 'Processando pagamento…', lines: ['Aguarde a confirmação.'] });
+    try {
+      const token = ADS.PRICE_CENTS > 0 ? await mockCharge(ADS.PRICE_CENTS, `Anúncio ${input.panelId}-${d.slot + 1}`) : 'gratis';
+      this.api.placeAd(input, token);
+      this.shopping?.setAds(this.api.ads());
+      this.show({
+        title: 'Anúncio publicado!', subtitle: `${AD_PANELS[d.panel].name} · espaço ${d.slot + 1}`,
+        lines: [`Ele aparece a cada ${ADS.SLOTS * ADS.SECONDS} segundos, por ${ADS.SECONDS} segundos.`, `Vale por ${ADS.DAYS} dias.`, 'Quem clicar no anúncio vai até a sua loja.'],
+        buttons: [{ label: 'Ver no painel', onClick: () => this.openPanelSlots(d.panel) }, this.close],
+      });
+    } catch (e) { this.error(e); } finally { this.busy = false; }
+  }
+
+  /** Teletransporte para a frente de um terreno, olhando para ele. */
+  goToLot(lot: Lot) { this.goTo(lot.cx, lot.z1 + 2, 0); }
 
   /* ------------------------------ util ------------------------------ */
 

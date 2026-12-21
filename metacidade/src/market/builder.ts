@@ -230,6 +230,12 @@ export class Buildings {
     this.perLot.delete(lotId);
   }
 
+  /** Fontes de luz fixas do cenário (ex.: Shopping), que também recebem as luzes do "pool". */
+  setStaticEmitters(key: string, emitters: Emitter[]) {
+    this.clear(key);
+    this.perLot.set(key, { group: new THREE.Group(), bodies: [], emitters });
+  }
+
   /** Coloca as luzes do "pool" nas fontes de luz mais próximas. */
   updateLights(player: THREE.Vector3, dt: number) {
     this.poolTimer -= dt;

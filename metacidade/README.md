@@ -6,7 +6,12 @@ e informam o endereço real de entrega; o pedido cai no sistema da loja.
 
 ## O que já existe
 - **Visual realista**: texturas fotográficas PBR (asfalto, calçada de concreto, grama), céu real com iluminação HDRI, sombras do sol, árvores feitas a partir de um modelo 3D real, postes de LED, hidrantes, lixeiras, bancos, carros 3D e semáforos de metal. Objetos longe usam versões mais leves para manter 72 fps no Quest.
-- Cidade 12 x 12 quadras (≈ 950 m de lado), 560 terrenos + **Lote Central** de 134 x 134 m.
+- Cidade 12 x 12 quadras (≈ 950 m de lado), 560 terrenos à venda + **Lote Central** de 134 x 134 m com o Shopping.
+- **Shopping MetaCidade** no Lote Central (não está à venda): prédio futurista de 3 andares com pele de vidro, brises com LED que mudam de cor, faixas de LED correndo nas lajes, cúpula de vidro com nervuras de LED, letreiros neon e praça com caminhos iluminados.
+- **Painéis de publicidade**: 10 painéis (4 totens na praça, 2 telões na fachada e as 4 faces do cubo de LED do átrio), cada um com **10 anúncios** que se revezam a cada 8 segundos.
+  - Só quem tem terreno comprado pode anunciar, e o anúncio divulga uma loja da própria pessoa (nome, frase, logo enviada e cor).
+  - Clicar no anúncio leva até a loja. Espaço livre mostra "Anuncie aqui".
+  - Regras em `src/market/ads.ts`: R$ 49,90 por 30 dias (use 0 para grátis), 1 espaço por pessoa em cada painel, espaço vencido fica livre.
 - Ruas asfaltadas com faixa dupla amarela, faixas tracejadas, linha de retenção e **faixas de pedestres** em todos os cruzamentos.
 - **Semáforos** em todos os cruzamentos (verde/amarelo/vermelho + semáforo de pedestres) com ondas verdes.
 - 80 carros que respeitam o semáforo, param atrás do carro da frente e param para o jogador.
@@ -48,5 +53,6 @@ Depois do merge na `main`, fica publicado em `https://<usuario>.github.io/<repo>
 | Pular | A | Espaço |
 | Selecionar | gatilho | clique |
 | Mapa | X | M |
+| Anunciar no Shopping | clique num painel de LED | clique num painel de LED ("Escrever textos" só no PC) |
 | Construção: girar / apagar / sair | B / grip direito / Y | R / X / B |
 | Construção: peça, item/cor, textura, pintar, tamanho | botões do painel | 1-9/0 ou Q/E, T, F, P, [ ] |

@@ -1,5 +1,8 @@
-import type { Address, LotState, Order, Piece, PlanId, UploadedAsset, UserProfile } from './types';
+import type { Ad, Address, LotState, Order, Piece, PlanId, UploadedAsset, UserProfile } from './types';
 import { PLANS } from './plans';
+import { AD_PANELS, ADS } from './ads';
+
+export type AdInput = Pick<Ad, 'panelId' | 'slot' | 'lotId' | 'title' | 'slogan' | 'logoAssetId' | 'color'>;
 
 /**
  * Tudo que o jogo precisa do "servidor". No protótipo roda no próprio navegador (localStorage).
@@ -22,12 +25,18 @@ export interface MarketApi {
   ordersForLot(lotId: string): Order[];
   myOrders(): Order[];
   advanceOrder(orderId: string): Order;
+  /** Anúncios em vigor nos painéis do Shopping. */
+  ads(): Ad[];
+  /** Aluga um espaço num painel. Só para quem tem terreno; o anúncio divulga um terreno da própria pessoa. */
+  placeAd(input: AdInput, paymentToken: string): Ad;
+  updateAd(adId: string, patch: Partial<Pick<Ad, 'title' | 'slogan' | 'logoAssetId' | 'color' | 'lotId'>>): Ad;
+  removeAd(adId: string): void;
 }
 
 export class MarketError extends Error {}
 
 const KEY = 'metacidade.v1';
-interface Db { profile: UserProfile; lots: Record<string, LotState>; orders: Order[] }
+interface Db { profile: UserProfile; lots: Record<string, LotState>; orders: Order[]; ads: Ad[] }
 
 const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
@@ -46,10 +55,11 @@ const NEXT: Record<Order['status'], Order['status']> = {
 
 export class LocalMarketApi implements MarketApi {
   private db: Db;
-  constructor(private storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
+  constructor(private storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage, private now: () => number = Date.now) {
     const raw = storage.getItem(KEY);
-    this.db = raw ? (JSON.parse(raw) as Db) : { profile: { id: uid('user'), name: 'Visitante', address: null }, lots: {}, orders: [] };
+    this.db = raw ? (JSON.parse(raw) as Db) : { profile: { id: uid('user'), name: 'Visitante', address: null }, lots: {}, orders: [], ads: [] };
     // Dados salvos por versões antigas do protótipo.
+    this.db.ads ??= [];
     for (const s of Object.values(this.db.lots)) {
       s.plan ??= 'basico';
       s.uploads ??= [];
@@ -76,6 +86,7 @@ export class LocalMarketApi implements MarketApi {
   lots() { return new Map(Object.entries(this.db.lots)); }
 
   buyLot(lotId: string, priceCents: number, paymentToken: string, plan: PlanId): LotState {
+    if (lotId === 'MEGA') throw new MarketError('O Lote Central é o Shopping MetaCidade e não está à venda.');
     if (this.db.lots[lotId]) throw new MarketError('Este terreno já tem dono.');
     if (!paymentToken) throw new MarketError('Pagamento não confirmado.');
     if (!(priceCents > 0)) throw new MarketError('Preço inválido.');
@@ -116,6 +127,7 @@ export class LocalMarketApi implements MarketApi {
     const s = this.owned(lotId);
     s.uploads = s.uploads.filter((u) => u.id !== assetId);
     s.pieces = s.pieces.filter((p) => p.assetId !== assetId).map((p) => (p.skin === assetId ? { ...p, skin: undefined } : p));
+    for (const a of this.db.ads) if (a.logoAssetId === assetId) a.logoAssetId = undefined;
     this.persist();
     return s;
   }
@@ -163,6 +175,62 @@ export class LocalMarketApi implements MarketApi {
     o.status = NEXT[o.status];
     this.persist();
     return o;
+  }
+
+  ads() {
+    const now = this.now();
+    return this.db.ads.filter((a) => Date.parse(a.expiresAt) > now);
+  }
+  private checkAd(a: Pick<Ad, 'lotId' | 'title' | 'slogan' | 'logoAssetId' | 'color'>) {
+    const me = this.db.profile.id;
+    if (!Object.values(this.db.lots).some((s) => s.ownerId === me)) throw new MarketError('Só quem tem um terreno comprado pode anunciar no Shopping.');
+    const s = this.db.lots[a.lotId];
+    if (!s || s.ownerId !== me) throw new MarketError('Escolha um terreno seu para divulgar.');
+    const title = a.title.trim();
+    if (title.length < 2 || title.length > ADS.TITLE_MAX) throw new MarketError(`O nome no anúncio precisa ter de 2 a ${ADS.TITLE_MAX} letras.`);
+    if (a.slogan.trim().length > ADS.SLOGAN_MAX) throw new MarketError(`A frase pode ter até ${ADS.SLOGAN_MAX} letras.`);
+    if (a.logoAssetId && !s.uploads.some((u) => u.id === a.logoAssetId && u.kind === 'logo')) throw new MarketError('A logo precisa ser uma das enviadas para este terreno.');
+    if (!Number.isInteger(a.color) || a.color < 0 || a.color > 0xffffff) throw new MarketError('Cor inválida.');
+  }
+  placeAd(input: AdInput, paymentToken: string): Ad {
+    if (!AD_PANELS.some((p) => p.id === input.panelId)) throw new MarketError('Painel não encontrado.');
+    if (!Number.isInteger(input.slot) || input.slot < 0 || input.slot >= ADS.SLOTS) throw new MarketError('Espaço inválido.');
+    this.checkAd(input);
+    const live = this.ads();
+    if (live.some((a) => a.panelId === input.panelId && a.slot === input.slot)) throw new MarketError('Este espaço já está ocupado. Escolha outro.');
+    const me = this.db.profile;
+    if (live.filter((a) => a.panelId === input.panelId && a.ownerId === me.id).length >= ADS.PER_USER_PER_PANEL) throw new MarketError('Você já tem um anúncio neste painel. Escolha outro painel.');
+    if (ADS.PRICE_CENTS > 0 && !paymentToken) throw new MarketError('Pagamento não confirmado.');
+    const now = this.now();
+    // Espaços vencidos saem da lista.
+    this.db.ads = live;
+    const ad: Ad = {
+      id: uid('anuncio'), panelId: input.panelId, slot: input.slot, ownerId: me.id, ownerName: me.name, lotId: input.lotId,
+      title: input.title.trim(), slogan: input.slogan.trim(), logoAssetId: input.logoAssetId || undefined, color: input.color,
+      paidCents: ADS.PRICE_CENTS, paymentId: paymentToken, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + ADS.DAYS * 86_400_000).toISOString(),
+    };
+    this.db.ads.push(ad);
+    this.persist();
+    return ad;
+  }
+  private myAd(adId: string) {
+    const a = this.ads().find((x) => x.id === adId);
+    if (!a) throw new MarketError('Anúncio não encontrado.');
+    if (a.ownerId !== this.db.profile.id) throw new MarketError('Só quem fez o anúncio pode mudá-lo.');
+    return a;
+  }
+  updateAd(adId: string, patch: Partial<Pick<Ad, 'title' | 'slogan' | 'logoAssetId' | 'color' | 'lotId'>>) {
+    const a = this.myAd(adId);
+    const next = { ...a, ...patch };
+    this.checkAd(next);
+    Object.assign(a, { ...patch, title: next.title.trim(), slogan: next.slogan.trim(), logoAssetId: next.logoAssetId || undefined });
+    this.persist();
+    return a;
+  }
+  removeAd(adId: string) {
+    const a = this.myAd(adId);
+    this.db.ads = this.db.ads.filter((x) => x !== a);
+    this.persist();
   }
 }
 

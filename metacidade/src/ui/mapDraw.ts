@@ -17,9 +17,12 @@ export function drawMap(g: CanvasRenderingContext2D, x: number, y: number, w: nu
   for (const b of layout.blocks) g.fillRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc);
   for (const l of layout.lots) {
     const st = lots.get(l.id);
-    g.fillStyle = !st ? (l.mega ? '#fdd835' : '#8bc34a') : st.ownerId === meId ? '#29b6f6' : '#ff8a65';
+    g.fillStyle = l.mega ? '#ab47bc' : !st ? '#8bc34a' : st.ownerId === meId ? '#29b6f6' : '#ff8a65';
     g.fillRect(X(l.x0), Y(l.z0), Math.max(1, l.w * sc), Math.max(1, l.d * sc));
   }
+  // Shopping: o prédio.
+  const m = layout.mega;
+  g.fillStyle = '#4a148c'; g.beginPath(); g.roundRect(X(m.cx - 42), Y(m.cz - 30), 84 * sc, 60 * sc, 14 * sc); g.fill();
   // Jogador: triângulo apontando para onde olha.
   const px = X(player.x), py = Y(player.z), a = player.yaw;
   const fx = -Math.sin(a), fz = -Math.cos(a);
@@ -30,7 +33,7 @@ export function drawMap(g: CanvasRenderingContext2D, x: number, y: number, w: nu
   g.lineTo(px + fz * 10 - fx * 8, py - fx * 10 - fz * 8);
   g.closePath(); g.fill(); g.stroke();
   // Legenda ao lado do mapa.
-  const items: [string, string][] = [['#8bc34a', 'À venda'], ['#29b6f6', 'Seu'], ['#ff8a65', 'Vendido'], ['#fdd835', 'Lote Central'], ['#e53935', 'Você']];
+  const items: [string, string][] = [['#8bc34a', 'À venda'], ['#29b6f6', 'Seu'], ['#ff8a65', 'Vendido'], ['#ab47bc', 'Shopping'], ['#e53935', 'Você']];
   g.font = '26px sans-serif';
   items.forEach(([c, t], i) => {
     const ly = oy + 20 + i * 44;

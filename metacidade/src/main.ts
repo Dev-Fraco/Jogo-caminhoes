@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CITY } from './config';
 import { buildLayout } from './city/layout';
 import { buildCity } from './city/buildCity';
+import { Shopping } from './city/shopping';
 import { TrafficLights } from './city/trafficLights';
 import { Traffic } from './city/traffic';
 import { Physics } from './physics';
@@ -61,7 +62,16 @@ const city = buildCity(layout, assets);
 scene.add(city.group);
 const lights = new TrafficLights(layout);
 scene.add(lights.group);
-const physics = new Physics(layout, [...city.pillars, ...lights.pillars]);
+const api = new LocalMarketApi();
+const userAssets = new UserAssets(new IdbBlobStore());
+// Shopping no Lote Central: a logo do anúncio vem dos arquivos que o dono enviou para o terreno dele.
+const shopping = new Shopping(layout, assets, async (ad) => {
+  const up = api.lots().get(ad.lotId)?.uploads.find((u) => u.id === ad.logoAssetId);
+  if (!up) return null;
+  return (await userAssets.texture(up)).image as CanvasImageSource;
+});
+scene.add(shopping.group);
+const physics = new Physics(layout, [...city.pillars, ...lights.pillars, ...shopping.pillars]);
 const traffic = new Traffic(80, physics, assets.models.car_hi, assets.models.car_lo);
 scene.add(traffic.group);
 
@@ -80,11 +90,10 @@ scene.add(player.rig);
 const SPAWN = { x: 4, z: m.z1 + CITY.SIDEWALK + CITY.ROAD + 2 };
 player.teleport(SPAWN.x, CITY.CURB, SPAWN.z, 0);
 
-const api = new LocalMarketApi();
-const userAssets = new UserAssets(new IdbBlobStore());
 const buildings = new Buildings(physics, userAssets);
+buildings.setStaticEmitters('SHOPPING', shopping.emitters);
 scene.add(buildings.group);
-const ui = new Interaction(scene, layout, city, player, api, buildings, userAssets);
+const ui = new Interaction(scene, layout, city, player, api, buildings, userAssets, shopping);
 ui.refreshLots();
 
 // ---------- tela inicial ----------
@@ -151,6 +160,7 @@ renderer.setAnimationLoop((now: number) => {
   traffic.update(dt, t, f);
   for (const l of city.lods) l.update(f);
   buildings.updateLights(f, dt);
+  shopping.update(t);
   // A sombra do sol acompanha o jogador (área de 90 m), presa à grade do mapa de sombra para não "tremer".
   const texel = (2 * SH) / sun.shadow.mapSize.x;
   const sx = Math.round(f.x / texel) * texel, sz = Math.round(f.z / texel) * texel;
@@ -167,4 +177,4 @@ renderer.setAnimationLoop((now: number) => {
 
 toast('Bem-vindo à MetaCidade! Aponte para um terreno e clique.');
 // Para depuração no console do navegador.
-Object.assign(window as any, { __city: { layout, api, player, ui, traffic, physics } });
+Object.assign(window as any, { __city: { layout, api, player, ui, traffic, physics, shopping } });

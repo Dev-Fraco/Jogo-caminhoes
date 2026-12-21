@@ -29,6 +29,10 @@
 - Logos e marcas: verificar que quem envia é dono da marca (documento/CNPJ ou contato oficial) para evitar lojas falsas de marcas famosas.
 - O plano (Básico/Premium) precisa ser verificado no servidor; o cliente só mostra.
 
+### Anúncios do Shopping
+- Na versão real, o servidor guarda os anúncios, confere que quem anuncia é dono do terreno, cobra o espaço e envia a lista para todos os jogadores (hoje fica só no navegador de quem anunciou).
+- Moderação de texto e logo antes de publicar, regras do CONAR/CDC para publicidade (nada enganoso, sem marca de terceiros) e nota fiscal do serviço de anúncio.
+
 ## 3. Próximos passos sugeridos
 1. Visual realista (modelos 3D e texturas PBR profissionais; provavelmente Unity + Quest).
 2. Servidor com contas e banco de dados; multiplayer para ver outros jogadores.

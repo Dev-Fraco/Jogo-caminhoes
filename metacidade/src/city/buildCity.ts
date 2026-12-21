@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CITY, HALF } from '../config';
-import { ARM_VEC, fmtBRL, type Arm, type CityLayout, type Lot } from './layout';
-import { billboardTexture, forSaleSign } from './textures';
+import { ARM_VEC, type Arm, type CityLayout, type Lot } from './layout';
+import { forSaleSign } from './textures';
 import { InstancedModel, pbrMaterial, type Assets, type Model } from '../assets';
 
 /** Obstáculo vertical fino (poste, árvore, placa): o jogador colide com ele como um cilindro. */
@@ -148,14 +148,15 @@ export function buildCity(layout: CityLayout, assets: Assets): CityMeshes {
   });
   lotMesh.receiveShadow = true;
   group.add(lotMesh);
-  const megaSurface = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.d).rotateX(-Math.PI / 2), pbrMaterial(assets.tex.grass, m.w / 4, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  // Praça do Shopping (placas de concreto claro).
+  const megaSurface = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.d).rotateX(-Math.PI / 2), pbrMaterial(assets.tex.sidewalk, m.w / 3, { color: 0xf2f0ec, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   megaSurface.position.set(m.cx, lotY, m.cz);
   megaSurface.receiveShadow = true;
   group.add(megaSurface);
 
   // Estacas de madeira nos cantos de cada terreno.
   const stakes: THREE.Matrix4[] = [];
-  for (const l of layout.lots) for (const [x, z] of [[l.x0, l.z0], [l.x1, l.z0], [l.x0, l.z1], [l.x1, l.z1]]) stakes.push(mat(x, CITY.CURB + 0.3, z, 0.4, 0.07, 0.6, 0.07));
+  for (const l of small) for (const [x, z] of [[l.x0, l.z0], [l.x1, l.z0], [l.x0, l.z1], [l.x1, l.z1]]) stakes.push(mat(x, CITY.CURB + 0.3, z, 0.4, 0.07, 0.6, 0.07));
   const stakeMat = pbrMaterial(assets.tex.wood, 0.2, { color: 0xc9a27a });
   const stakeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stakeMat, stakes.length);
   stakes.forEach((x, i) => stakeMesh.setMatrixAt(i, x));
@@ -182,20 +183,6 @@ export function buildCity(layout: CityLayout, assets: Assets): CityMeshes {
   signPost.castShadow = signBoard.castShadow = true;
   group.add(signPost, signBoard);
 
-  // Outdoor do Lote Central.
-  const bb = new THREE.Group();
-  const bbBoard = new THREE.Mesh(new THREE.PlaneGeometry(24, 9), new THREE.MeshBasicMaterial({ map: billboardTexture('LOTE CENTRAL', `${Math.round(m.w)} x ${Math.round(m.d)} m · ${fmtBRL(m.price)}`), toneMapped: false }));
-  bbBoard.position.y = 10;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(24.4, 9.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x30343a, metalness: 0.6, roughness: 0.5 }));
-  back.position.set(0, 10, -0.17);
-  bb.add(back, bbBoard);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x6b7178, metalness: 0.8, roughness: 0.4 });
-  for (const lx of [-8, 8]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 6, 16).translate(0, 3, -0.3), legMat); leg.position.x = lx; bb.add(leg); }
-  bb.traverse((o) => { o.castShadow = true; });
-  bb.position.set(m.cx, CITY.CURB, m.z1 - 6);
-  group.add(bb);
-  pillars.push({ x: m.cx - 8, z: m.z1 - 6.3, r: 0.5 }, { x: m.cx + 8, z: m.z1 - 6.3, r: 0.5 });
-
   // Mobiliário urbano real: postes, árvores, hidrantes, lixeiras e bancos.
   const lamps: THREE.Matrix4[] = [], trees: THREE.Matrix4[] = [], hydrants: THREE.Matrix4[] = [], bins: THREE.Matrix4[] = [], benches: THREE.Matrix4[] = [];
   const perimeter = (x0: number, z0: number, x1: number, z1: number, inset: number, ts: number[], cb: (x: number, z: number, yaw: number, side: number) => void) => {
@@ -212,7 +199,8 @@ export function buildCity(layout: CityLayout, assets: Assets): CityMeshes {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   rects.forEach((r, ri) => {
     perimeter(r.x0, r.z0, r.x1, r.z1, 0.55, r.ts, (x, z, yaw) => { lamps.push(mat(x, CITY.CURB, z, yaw + Math.PI)); pillars.push({ x, z, r: 0.25 }); });
-    perimeter(r.x0, r.z0, r.x1, r.z1, 1.5, r.tt, (x, z) => {
+    // Sem árvores na calçada em volta do Shopping (deixa o prédio à vista).
+    perimeter(r.x0, r.z0, r.x1, r.z1, 1.5, ri === rects.length - 1 ? [] : r.tt, (x, z) => {
       const sc = (7.5 + rnd() * 3) / 19.5; // árvores de 7,5 a 10,5 m
       trees.push(mat(x, CITY.CURB, z, rnd() * Math.PI, sc, sc, sc));
       pillars.push({ x, z, r: 0.45 });
@@ -232,6 +220,12 @@ export function buildCity(layout: CityLayout, assets: Assets): CityMeshes {
       }
     });
   });
+  // Praça do Shopping: bancos ao longo dos caminhos (sem árvores em volta do shopping).
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) for (const dz of [44, 56]) {
+    const x = m.cx + sx * 11, z = m.cz + sz * dz;
+    benches.push(mat(x, CITY.CURB, z, sx > 0 ? Math.PI / 2 : -Math.PI / 2));
+    for (const o of [-1.6, 0, 1.6]) pillars.push({ x, z: z + o, r: 0.45 });
+  }
   const A = assets.models;
   lods.push(new InstancedModel(ledLamp('hi'), ledLamp('lo'), lamps, 80, { castShadow: true }));
   lods.push(new InstancedModel(A.fire_hydrant, null, hydrants, 60, { castShadow: true }));

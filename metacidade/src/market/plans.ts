@@ -32,9 +32,9 @@ export const PLANS: Record<PlanId, Plan> = {
   },
 };
 
-/** A partir deste preço o terreno vem com o plano Premium (o Lote Central sempre é Premium). */
+/** A partir deste preço o terreno vem com o plano Premium. */
 export const PREMIUM_FROM_PRICE = 20_000;
 
-export function planForLot(lot: Pick<Lot, 'price' | 'mega'>): Plan {
-  return lot.mega || lot.price >= PREMIUM_FROM_PRICE ? PLANS.premium : PLANS.basico;
+export function planForLot(lot: Pick<Lot, 'price'>): Plan {
+  return lot.price >= PREMIUM_FROM_PRICE ? PLANS.premium : PLANS.basico;
 }

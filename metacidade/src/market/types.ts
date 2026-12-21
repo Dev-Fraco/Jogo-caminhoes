@@ -103,3 +103,24 @@ export interface Order {
 }
 
 export const fmtCents = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Anúncio num painel do Shopping (só quem tem terreno pode anunciar). */
+export interface Ad {
+  id: string;
+  panelId: string;
+  /** Espaço do painel (0 a 9). */
+  slot: number;
+  ownerId: string;
+  ownerName: string;
+  /** Terreno/loja divulgado: o anúncio leva até lá. */
+  lotId: string;
+  title: string;
+  slogan: string;
+  /** Logo enviada pelo dono para este terreno (opcional). */
+  logoAssetId?: string;
+  color: number;
+  paidCents: number;
+  paymentId: string;
+  createdAt: string;
+  expiresAt: string;
+}
