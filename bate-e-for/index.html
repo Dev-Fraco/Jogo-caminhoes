@@ -46,6 +46,22 @@ button:focus-visible{outline:3px solid var(--a2);outline-offset:3px}
 #hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:none;z-index:2;font-size:13px;background:#1b1d27d9;border:1px solid #ffffff22;padding:8px 16px;border-radius:20px;white-space:nowrap}
 body.preview #gl,body.preview #back,body.preview #hint{display:block}
 body.preview #start,body.in-xr #start{display:none}
+#memoria{position:fixed;inset:0;z-index:5;background:#07080df2;overflow:auto;padding:24px;text-align:left}
+.mem{max-width:820px;margin:0 auto}
+.memtopo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mem h2{font-size:32px;margin:0}.mem h3{margin:26px 0 6px;font-size:20px}
+.mem .nota{margin:4px 0 10px;max-width:none;font-size:14px}
+.cartao{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:18px;padding:14px 16px;font-size:14px;color:var(--sub)}
+.linha{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.mem input{font:inherit;color:#fff;background:#ffffff12;border:1px solid #ffffff2a;border-radius:14px;padding:10px 14px}
+.botao{display:inline-flex;align-items:center;cursor:pointer;border-radius:30px;padding:0 20px;min-height:46px;font-weight:700;font-size:15px;background:#ffffff14;border:1px solid #ffffff2a}
+.perigo{color:#fb7185!important;border-color:#fb718566!important}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#ffffff08;margin:6px 0;font-size:14px}
+.item small{color:var(--sub);display:block}
+.item button{min-height:36px;font-size:13px;padding:0 14px}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#8b5cf633;color:#c4b5fd;margin-left:6px}
+.tag.hip{background:#fbbf2433;color:#fbbf24}.tag.val{background:#34d39933;color:#34d399}
+#memSaida{white-space:pre-wrap;font-size:13px;color:#a5f3fc}
 @media(max-width:600px){h1{font-size:42px}.glass{padding:32px 18px 24px}}
 @media(prefers-reduced-motion:reduce){.card,#start::before{animation:none}}
 </style>
@@ -66,10 +82,36 @@ body.preview #start,body.in-xr #start{display:none}
       <div class="row">
         <button id="preview" class="alt">Prévia na tela</button>
         <button id="copy" class="alt">Copiar diagnóstico</button>
+        <button id="abrirMemoria" class="alt">Memória e jogadores</button>
       </div>
       <p id="status"></p>
       <pre id="report" hidden></pre>
     </div>
+  </div>
+</div>
+<div id="memoria" hidden>
+  <div class="mem">
+    <div class="memtopo"><h2>Memória da IA</h2><button id="fecharMemoria" class="alt">Fechar</button></div>
+    <p class="nota">Tudo fica só neste aparelho. Nenhuma imagem é guardada: só as jogadas e as estatísticas.</p>
+    <div id="memResumo" class="cartao"></div>
+    <h3>Jogadores cadastrados</h3>
+    <p class="nota">Só jogadores cadastrados ganham perfil. Quem fica como "Jogador 2" não é estudado, para não misturar pessoas diferentes.</p>
+    <form id="memNovo" class="linha"><input id="memNome" placeholder="Nome (ex.: Ana)" maxlength="30" autocomplete="off"><button class="alt">Cadastrar</button></form>
+    <div id="memJogadores"></div>
+    <h3>Partidas</h3>
+    <div id="memPartidas"></div>
+    <h3>Cuidar da memória</h3>
+    <div class="linha">
+      <button class="alt" data-acao="exportar">Exportar (arquivo)</button>
+      <label class="alt botao">Importar<input id="memImportar" type="file" accept=".json,application/json" hidden></label>
+      <button class="alt" data-acao="backup">Backup agora</button>
+      <button class="alt" data-acao="compactar">Compactar antigas</button>
+      <button class="alt" data-acao="verificar">Verificar integridade</button>
+    </div>
+    <div class="linha"><label class="nota">Backup automático a cada <input id="memBackupN" type="number" min="0" max="100" style="width:70px"> partidas (0 = desligado)</label></div>
+    <div id="memBackups"></div>
+    <div class="linha"><button class="alt perigo" data-acao="apagar">Apagar todo o histórico</button></div>
+    <pre id="memSaida"></pre>
   </div>
 </div>
 <button id="back" class="alt">Voltar</button>

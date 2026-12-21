@@ -12,7 +12,7 @@ import { resumoComportamento } from './memoria.js';
 
 const ORIGEM = { lixo: 'pegou do lixo', batida: 'bateu com ela', for: 'fez o for', baixou: 'baixou na mesa', revelada: 'mostrou', monte: 'comprou do monte à vista', mao: 'na mão' };
 
-export function analisarJogador(e, j, perfil = null) {
+export function analisarJogador(e, j, perfil = null, padrao = null, conhecimento = []) {
   const mao = e.maos[j], mem = e.memoria[j];
   const conhecidas = mao.conhecidas.map((c) => c.c);
   const comprovadas = mao.conhecidas.map((c) => ({ carta: c.c, origem: c.origem, motivo: ORIGEM[c.origem] || c.origem, turno: c.turno, nivel: 'comprovada' }));
@@ -34,10 +34,14 @@ export function analisarJogador(e, j, perfil = null) {
   // ---- cartas que provavelmente quer (peso, não certeza) ----
   const peso = new Map();
   const soma = (k, p, motivo) => { if (restantes(e, k) === 0) return; const x = peso.get(k) || { carta: k, peso: 0, motivos: [] }; x.peso += p; if (!x.motivos.includes(motivo)) x.motivos.push(motivo); peso.set(k, x); };
+  // histórico de combinações (só pesa se houver pelo menos 5 jogos mostrados em partidas anteriores)
+  const hist = padrao && padrao.n >= 5 ? { trinca: padrao.trincas / padrao.n, seq: padrao.sequencias / padrao.n } : null;
   for (const c of combinacoes) {
     if (c.bloqueada || c.forca === 3) continue;
+    const tipo = new Set(c.jogo.map(valor)).size === 1 ? 'trinca' : 'seq';
     for (const f of c.faltam) {
       let p = c.forca === 2 ? 1 : 0.25;
+      if (hist) p *= 0.5 + hist[tipo];
       if (descartadas.has(f.carta)) p *= 0.3; // descartou essa carta antes: interesse menor (mas há 2 cópias)
       soma(f.carta, p, c.forca === 2 ? `fecha ${c.jogo.filter((k) => k !== f.carta).map(nome).join(' ')}` : `combina com ${c.tem.map(nome).join(' ')}`);
     }
@@ -87,6 +91,8 @@ export function analisarJogador(e, j, perfil = null) {
     jogador: j, nome: e.jogadores[j], cartasNaMao: mao.n, escondidas: slotsDesconhecidos(e, j),
     bateu, jogosVisiveis, comprovadas, combinacoes: combinacoes.slice(0, 10), desejadas, comportamento, proximidade, chanceFor,
     perfil,
+    historicoCombinacoes: hist ? { ...hist, n: padrao.n, classe: 'padrão estatístico' } : null,
+    conhecimento: conhecimento.map((k) => ({ texto: k.texto, tipo: k.tipo, classe: k.classe, confianca: k.confianca, observacoes: k.observacoes })),
   };
 }
 

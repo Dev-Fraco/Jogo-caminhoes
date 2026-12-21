@@ -1,4 +1,5 @@
-// GameDatabase — guarda a partida atual, as partidas antigas, os perfis e o lugar dos painéis.
+// Banco rápido (localStorage): a partida em andamento (gravada a cada evento), partidas pendentes de arquivar e o lugar dos painéis.
+// O histórico de longo prazo fica no acervo (core/acervo/, IndexedDB).
 // Só no próprio aparelho (localStorage do navegador). Nenhuma imagem é guardada: só eventos de cartas.
 const CHAVES = { partida: 'bef2-partida', historico: 'bef2-historico', perfis: 'bef2-perfis', layout: 'bef2-layout' };
 const MAX_HISTORICO = 40;
@@ -26,6 +27,8 @@ export function criarBanco(storage) {
     apagarPerfis: () => s.removeItem(CHAVES.perfis),
     layout: () => ler(CHAVES.layout, null),
     gravarLayout: (l) => gravar(CHAVES.layout, l),
+    lerExtra: (k, padrao) => ler(k, padrao),
+    gravarExtra: (k, v) => gravar(k, v),
     apagarTudo: () => Object.values(CHAVES).forEach((k) => s.removeItem(k)),
   };
 }

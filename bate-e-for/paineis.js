@@ -4,7 +4,6 @@
 import { widget, chip, txt, aurora, F, PX, C } from './widgets.js';
 import { nome, naipe, VALORES, NAIPES, SIMBOLO } from './core/cartas.js';
 import { pct } from './core/probabilidade.js';
-import { resumoPerfil } from './core/aprendizado.js';
 
 const red = (k) => naipe(k) === 'h' || naipe(k) === 'd';
 const corCarta = (k) => (red(k) ? '#ff8aa0' : C.ink);
@@ -51,7 +50,8 @@ function painel(id, W, H, desenhar, opts = {}) {
   ud.tick = (t, dt) => {
     ud.baseTick(t, dt);
     pulso = Math.max(0, pulso - dt * 5); ud.body.scale.multiplyScalar(1 - 0.02 * pulso);
-    acc += dt; if (sujo && acc > 0.2 && root.visible) { acc = 0; render(); }
+    const agora = performance.now(); // relógio real: redesenha no máximo 5×/s mesmo se os quadros atrasarem
+    if (sujo && agora - acc > 200 && root.visible) { acc = agora; render(); }
   };
   render();
   return root;
@@ -157,7 +157,10 @@ function painelAdversarios(ctx) {
     if (ad.perfil) {
       const pl = ad.perfil.preferenciaLixo;
       linha(g, `Histórico (${ad.perfil.partidas} partidas): pega do lixo ${P(pl.media)} [${P(pl.de)}–${P(pl.ate)}], confiança ${pl.confianca}`, 46, y, w - 92, 22, C.faint);
+      y += 40;
     }
+    const k = ad.conhecimento?.find((x) => x.tipo === 'padrao') || ad.conhecimento?.[0];
+    if (k) linha(g, `${k.tipo === 'padrao' ? 'Padrão' : 'Hipótese'}: ${k.texto}`, 46, y, w - 92, 22, k.tipo === 'padrao' ? '#c4b5fd' : C.mid);
     txt(g, 'comprovada = certeza · possível = dá para montar · provável = sinal, não certeza', 46, h - 40, 20, C.faint);
   });
 }
@@ -239,25 +242,35 @@ function painelEstrategia(ctx) {
 }
 
 // ---------------- 5. Aprendizado ----------------
+// Mostra o que a memória de longo prazo sabe dos adversários desta mesa, com a classificação de cada informação.
+const ROTULO = { validado: ['validado', 'rgba(52,211,153,0.18)', '#34d399'], padrao: ['padrão', 'rgba(139,92,246,0.25)', '#c4b5fd'], hipotese: ['hipótese', 'rgba(251,191,36,0.18)', '#fbbf24'], previsao: ['previsão', 'rgba(251,191,36,0.18)', '#fbbf24'] };
 function painelAprendizado(ctx) {
-  let confirmar = false;
-  return painel('aprendizado', 0.42, 0.28, (g, w, h, botao) => {
+  return painel('aprendizado', 0.46, 0.32, (g, w, h) => {
     cabecalho(g, w, 'Aprendizado');
-    txt(g, 'Estatística do que foi observado em partidas anteriores. Não muda regras.', 46, 128, 22, C.faint);
-    const perfis = Object.values(ctx.partida.perfis).map((p) => resumoPerfil(p)).filter(Boolean);
-    if (!perfis.length) txt(g, 'Ainda sem dados: termine uma partida para começar.', 46, 220, 28, C.sub);
-    let y = 196;
-    for (const p of perfis.slice(0, 5)) {
-      txt(g, p.nome, 46, y, 30, C.ink, 700);
-      txt(g, `${p.partidas} partida(s) · bateu ${p.batidas.n}× · for ${p.fors}×`, 300, y, 22, C.faint, 600);
-      const pl = p.preferenciaLixo;
-      linha(g, `Pega do lixo ${P(pl.media)} [${P(pl.de)}–${P(pl.ate)}] em ${pl.n} compras · confiança ${pl.confianca}${p.naipePreferido ? ` · prefere ${SIMBOLO[p.naipePreferido]}` : ''}`, 46, y + 38, w - 92, 22, C.sub);
-      y += 92;
+    txt(g, 'Do histórico de partidas. Só jogadores cadastrados. Nunca muda regras.', 46, 128, 22, C.faint);
+    const p = ctx.partida, e = p.estado;
+    if (!e) return;
+    const c = p.contexto || {};
+    let y = 190;
+    const advs = e.jogadores.filter((_, j) => j !== e.eu);
+    for (const n of advs) {
+      if (y > h - 60) break;
+      const pr = c.perfis?.[n];
+      txt(g, n, 46, y, 30, C.ink, 700);
+      if (!pr) { txt(g, ctx.cadastrados.includes(n) ? 'cadastrado, ainda sem partidas' : 'não cadastrado: não é estudado', 240, y, 22, C.faint, 600); y += 56; continue; }
+      const pl = pr.preferenciaLixo;
+      if (!pl.n) { txt(g, 'cadastrado, ainda sem partidas aprendidas', 240, y, 22, C.faint, 600); y += 56; continue; }
+      linha(g, `${pr.partidas} partida(s) · lixo ${P(pl.media)} [${P(pl.de)}–${P(pl.ate)}] em ${pl.n} compras · recente ${P(pr.recenteLixo)}`, 240, y, w - 286, 22, C.sub, 600);
+      y += 44;
+      for (const k of (c.conhecimento?.[n] || []).slice(0, 2)) {
+        const [rot, fill, cor] = ROTULO[k.tipo] || ['?', SUAVE, C.sub];
+        const cw = chip(g, 60, y, rot, 20, { fill, color: cor, weight: 700 });
+        linha(g, `${k.texto} (${k.observacoes ?? '–'} obs.)`, 70 + cw, y, w - 120 - cw, 22, C.sub);
+        y += 40;
+      }
+      y += 16;
     }
-    const fy = h - 50;
-    botao(g, 46, fy, confirmar ? 'Toque de novo para apagar' : 'Apagar aprendizado', () => {
-      if (confirmar) { ctx.partida.apagarAprendizado(); confirmar = false; } else confirmar = true;
-    }, { fill: 'rgba(251,113,133,0.16)', color: C.bad, size: 24 });
+    txt(g, 'Cadastre jogadores e veja o histórico em "Memória e jogadores" (tela inicial).', 46, h - 40, 20, C.faint);
   });
 }
 
@@ -320,29 +333,40 @@ function painelRegistro(ctx) {
 
 // ---------------- 7. Partida ----------------
 function painelPartida(ctx) {
-  let n = 3, eu = 0, primeiro = 0, confirmar = false;
-  return painel('partida', 0.42, 0.28, (g, w, h, botao) => {
+  let n = 3, eu = 0, primeiro = 0, confirmar = false, msg = '';
+  const nomes = [];
+  const nomeDe = (j) => (j === eu ? 'Você' : nomes[j] || `Jogador ${j + 1}`);
+  return painel('partida', 0.46, 0.34, (g, w, h, botao) => {
     cabecalho(g, w, 'Partida');
     const p = ctx.partida;
-    if (p.ativa) {
-      const e = p.estado;
-      linha(g, `Agora: ${e.jogadores.join(', ')} · vez de ${e.jogadores[e.vez]} · turno ${e.turno}`, 46, 130, w - 92, 24, C.sub);
-    }
-    let x = 46;
+    if (p.ativa) { const e = p.estado; linha(g, `Agora: ${e.jogadores.join(', ')} · vez de ${e.jogadores[e.vez]} · turno ${e.turno}`, 46, 130, w - 92, 24, C.sub); }
+    let x;
     txt(g, 'Jogadores', 46, 196, 24, C.faint, 600); x = 230;
     for (const k of [2, 3, 4]) x += botao(g, x, 196, String(k), () => { n = k; eu = Math.min(eu, n - 1); primeiro = Math.min(primeiro, n - 1); }, { fill: k === n ? GRAD(g) : 'rgba(255,255,255,0.10)' }) + 8;
     txt(g, 'Eu sou o', 46, 262, 24, C.faint, 600); x = 230;
     for (let j = 0; j < n; j++) x += botao(g, x, 262, `${j + 1}º`, () => { eu = j; }, { fill: j === eu ? GRAD(g) : 'rgba(255,255,255,0.10)' }) + 8;
     txt(g, 'Começa o', 46, 328, 24, C.faint, 600); x = 230;
     for (let j = 0; j < n; j++) x += botao(g, x, 328, `${j + 1}º`, () => { primeiro = j; }, { fill: j === primeiro ? GRAD(g) : 'rgba(255,255,255,0.10)' }) + 8;
-    txt(g, 'Ordem = sentido horário, a partir do 1º.', 46, 390, 22, C.faint);
+    // quem é quem (toque para trocar entre os cadastrados)
+    txt(g, 'Quem é', 46, 394, 24, C.faint, 600); x = 230;
+    for (let j = 0; j < n; j++) {
+      x += botao(g, x, 394, `${j + 1}º ${nomeDe(j)}`, () => {
+        if (j === eu) return;
+        const opcoes = [`Jogador ${j + 1}`, ...ctx.cadastrados.filter((c) => !nomes.includes(c) || nomes[j] === c)];
+        nomes[j] = opcoes[(opcoes.indexOf(nomeDe(j)) + 1) % opcoes.length];
+      }, { size: 24, fill: j !== eu && ctx.cadastrados.includes(nomes[j]) ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.10)' }) + 8;
+      if (x > w - 120) break;
+    }
+    txt(g, ctx.cadastrados.length ? 'Roxo = cadastrado (a IA estuda e lembra dele).' : 'Nenhum cadastrado: cadastre em "Memória e jogadores" na tela inicial.', 46, 452, 22, C.faint);
     const fy = h - 50;
     let bx = 46;
     bx += botao(g, bx, fy, 'Nova partida', () => {
-      const jogadores = Array.from({ length: n }, (_, j) => (j === eu ? 'Você' : `Jogador ${j + 1}`));
-      p.nova({ jogadores, eu, primeiro });
+      const jogadores = Array.from({ length: n }, (_, j) => nomeDe(j));
+      if (new Set(jogadores).size !== n) { msg = 'dois lugares com o mesmo nome'; return; }
+      p.nova({ jogadores, eu, primeiro }); msg = 'Partida nova. A anterior foi guardada no histórico.';
     }, { fill: GRAD(g) }) + 12;
-    botao(g, bx, fy, confirmar ? 'Toque de novo: apagar' : 'Apagar memória', () => { if (confirmar) { p.apagarMemoria(); confirmar = false; } else confirmar = true; }, { fill: 'rgba(251,113,133,0.16)', color: C.bad });
+    bx += botao(g, bx, fy, confirmar ? 'Toque de novo: apagar' : 'Apagar esta partida', () => { if (confirmar) { p.apagarMemoria(); confirmar = false; } else confirmar = true; }, { fill: 'rgba(251,113,133,0.16)', color: C.bad }) + 12;
+    if (msg) linha(g, msg, 46, fy - 56, w - 92, 22, '#a5f3fc', 600);
   });
 }
 

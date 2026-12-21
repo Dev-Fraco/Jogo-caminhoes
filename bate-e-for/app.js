@@ -7,6 +7,9 @@ import { buildWidgets, glowTexture } from './widgets.js';
 import { rec, onRec, startRecognition, keyOf } from './recognizer.js';
 import { construirPaineis, SLOTS, VISIVEIS_PADRAO } from './paineis.js';
 import { Partida } from './core/partida.js';
+import { Acervo } from './core/acervo/acervo.js';
+import { armazemIDB, armazemMemoria } from './core/acervo/armazem.js';
+import { ligarTelaMemoria } from './memoria-ui.js';
 import { paraObjeto, nome } from './core/cartas.js';
 import { isTrinca } from './core/regras.js';
 
@@ -41,8 +44,16 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.8));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.5, 3, 1); scene.add(sun);
 
 // ---------- núcleo do jogo (regras, memória, probabilidades, IA) ----------
-const partida = new Partida();
+// Memória de longo prazo (IndexedDB do navegador; cresce até o espaço do aparelho).
+let acervo;
+try { acervo = await new Acervo(globalThis.indexedDB ? armazemIDB() : armazemMemoria()).iniciar(); }
+catch (e) { errors.push(`acervo: ${e?.message || e} (usando memória temporária)`); acervo = await new Acervo(armazemMemoria()).iniciar(); }
+navigator.storage?.persist?.().catch(() => {}); // pede para o navegador não apagar o acervo quando faltar espaço
+const partida = new Partida({ acervo });
 if (!partida.ativa) partida.nova({ jogadores: ['Você', 'Jogador 2', 'Jogador 3'], eu: 0, primeiro: 0 });
+partida.processarPendentes(); // termina de arquivar o que ficou pendente se o app fechou de repente
+partida.carregarContexto();
+ligarTelaMemoria(acervo, partida);
 let widgets = [];
 const byId = (id) => widgets.find((w) => w.userData.id === id);
 const ctx = {
@@ -51,6 +62,7 @@ const ctx = {
   visivel: (id) => byId(id)?.visible ?? false,
   alternar: (id) => setVisivel(id, !ctx.visivel(id), true),
   arrumar: () => layout(true),
+  cadastrados: [],
   sair: () => exit(),
 };
 
@@ -297,6 +309,9 @@ function sincronizar(ev) {
   widgets.forEach((w) => w.userData.sujo?.());
 }
 partida.on(sincronizar);
+const lerCadastro = async () => { ctx.cadastrados = (await acervo.listarJogadores()).map((j) => j.nome); byId('partida')?.userData.sujo?.(); };
+partida.on((ev) => { if (ev?.tipo === 'contexto' || ev?.tipo === 'aprendeu') lerCadastro(); });
+lerCadastro();
 globalThis.befPartida = partida; // para diagnóstico e testes
 globalThis.befUI = { mostrar: (id, on = true) => setVisivel(id, on, false), arrumar: () => layout(true), imagem: (id) => byId(id)?.userData.face?.tex.image.toDataURL() };
 sincronizar();

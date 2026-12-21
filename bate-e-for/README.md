@@ -27,6 +27,32 @@ Projeto separado do jogo de futebol deste repositório: tudo fica nesta pasta e 
 
 Fachada: `core/partida.js` junta tudo para a interface.
 
+## Memória de longo prazo (`core/acervo/`)
+Pensada para anos de uso, sem limite artificial de partidas ou jogadores: cresce até o espaço que o navegador libera (IndexedDB; o app pede armazenamento persistente).
+
+| Memória | Loja | Classe da informação |
+|---|---|---|
+| Partida atual | localStorage (`core/banco.js`), gravada a cada evento | fato observado |
+| Histórico de todas as partidas | `indice` (resumo leve, índices por data e por jogador) + `partidas` (eventos) | fato observado |
+| Estatística de comportamento | `observacoes` (1 jogador × 1 partida) | fato observado (contagens) |
+| Perfil permanente de cada jogador | `jogadores` (cadastro + perfil = soma das observações) | padrão estatístico |
+| Padrões de combinações | `padroes` (trincas × sequências, naipes, valores mostrados) | padrão estatístico |
+| Estratégias e resultados | `estrategias` (recomendação, se foi seguida, previsão e o que aconteceu) + calibração | previsão |
+| Regras e matemática | `conhecimento` (tipo `validado`, vem do código; suposições ficam como `hipotese`) | conhecimento validado |
+| Mudanças de estilo, preferências | `conhecimento` (`hipotese` ou `padrao`, com origem, confiança e nº de observações) | hipótese / padrão |
+
+- **Aprendizado progressivo:** só depois de cada partida (nunca a cada jogada). Antes de aprender, a partida é refeita e conferida (nenhum evento inválido, contas do baralho fechando, tamanho mínimo). Tudo de uma partida é gravado numa única transação. Aprender a mesma partida duas vezes não conta em dobro.
+- **Proteção:** só jogadores cadastrados ganham perfil ("Jogador 2" não é estudado, para não misturar pessoas). O aprendizado não consegue gravar `validado` nem `fato`. Um padrão precisa de pelo menos 30 observações em pelo menos 5 partidas; uma mudança de estilo precisa de um teste estatístico (duas proporções, |z| ≥ 2,58) e de partidas antigas e recentes suficientes. Com menos evidência, fica como hipótese.
+- **Velocidade:** durante a partida só se leem o perfil, os padrões e os conhecimentos dos adversários da mesa (teste: 2 jogadores, 300 partidas no histórico → no máximo 12 registros lidos).
+- **Compactação:** partidas antigas viram uma lista curta + gzip. A volta é conferida antes de trocar.
+- **Integridade:** todo registro tem selo SHA-256. Partidas também conferem o hash dos eventos. "Verificar integridade" aponta qualquer registro alterado.
+- **Backup:** automático a cada N partidas (configurável; guarda os últimos), manual, exportar para arquivo e importar (com conferência). Restaurar backup.
+- **Fechou de repente:** a partida atual volta do localStorage. Uma partida que terminou mas ainda não foi para o acervo fica "pendente" e é arquivada na próxima abertura.
+- **Consultar sem alterar:** uma partida antiga é refeita numa cópia; o que está gravado não muda.
+- **Excluir:** partida, jogador ou todo o histórico. Os perfis são refeitos exatamente a partir das observações que sobraram.
+
+Tela "Memória e jogadores" (na tela inicial): cadastro, partidas, ver partida antiga, exportar, importar, backups, compactar, verificar, apagar.
+
 ### Suposições de regra ainda não confirmadas
 - Quem ainda não bateu também pode fazer o for num jogo pronto da própria mão (mostrando o jogo).
 - Quando o monte acaba, o lixo menos a carta de cima vira o monte novo.
@@ -48,7 +74,9 @@ Todos na mesa precisam saber que a análise está ligada. Tudo roda no próprio 
 ```
 cd bate-e-for && node --test tests/*.test.mjs
 ```
-30 testes: lixo, cartas seguidas do mesmo naipe, trinca/sequência/for, cópias dos 2 baralhos, descartes, carta indisponível, 2/3/4 jogadores, quem bateu buscando o for, reembaralhar, desfazer/corrigir, recuperação após recarregar, adversários, estratégia, câmera→eventos, aprendizado e uma simulação aleatória que confere as contas a cada jogada.
+Os testes do acervo rodam no motor em memória e, com `FAKE_IDB=<caminho do fake-indexeddb>/build/esm/index.js`, também num IndexedDB simulado.
+
+Testes do núcleo: lixo, cartas seguidas do mesmo naipe, trinca/sequência/for, cópias dos 2 baralhos, descartes, carta indisponível, 2/3/4 jogadores, quem bateu buscando o for, reembaralhar, desfazer/corrigir, recuperação após recarregar, adversários, estratégia, câmera→eventos, aprendizado e uma simulação aleatória que confere as contas a cada jogada.
 
 ## Reconhecimento das cartas
 - `detector.worker.js`: roda o modelo de cartas (YOLO11n em ONNX, via onnxruntime-web da CDN jsDelivr) fora da tela principal. Usa WebGPU quando o navegador tem; senão, WebAssembly.
