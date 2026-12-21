@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CITY } from './config';
 import { blockRectAt, fmtBRL, lotAt, type CityLayout, type Lot } from './city/layout';
 import type { CityMeshes } from './city/buildCity';
-import { Buildings, fitsInLot, geometryFor, PIECES, specOf } from './market/builder';
+import { Buildings, fitsInLot, pieceObject, PIECES, specOf } from './market/builder';
 import { MarketError, mockCharge, validateAddress, type MarketApi } from './market/api';
 import { fmtCents, type Address, type LotState, type Piece, type Product, type ProductShape } from './market/types';
 import { Panel3D, type PanelButton, type PanelContent } from './ui/panel3d';
@@ -32,7 +32,7 @@ export class Interaction {
   private hoverCanvas = document.createElement('canvas');
   private hoverTex: THREE.CanvasTexture;
   private hoverKey = '';
-  private ghost: THREE.Mesh | null = null;
+  private ghost: THREE.Object3D | null = null;
   private ghostKey = '';
   private panelAnchor = new THREE.Vector3();
 
@@ -89,10 +89,14 @@ export class Interaction {
       if (h) return { kind: 'panel', panel: p, uv: h.uv, dist: h.dist };
     }
     let best: Hit | null = null;
-    const near = this.raycaster.intersectObjects(this.buildings.pickables(this.player.feet), false)[0];
+    const near = this.raycaster.intersectObjects(this.buildings.pickables(this.player.feet), true)[0];
     if (near && near.face) {
-      const normal = near.face.normal.clone().transformDirection(near.object.matrixWorld);
-      best = { kind: 'piece', obj: near.object, point: near.point, normal, dist: near.distance, lotId: near.object.userData.lotId, pieceId: near.object.userData.pieceId };
+      let root: THREE.Object3D | null = near.object;
+      while (root && !root.userData.pieceId) root = root.parent;
+      if (root) {
+        const normal = near.face.normal.clone().transformDirection(near.object.matrixWorld);
+        best = { kind: 'piece', obj: root, point: near.point, normal, dist: near.distance, lotId: root.userData.lotId, pieceId: root.userData.pieceId };
+      }
     }
     const gp = this.raycaster.ray.intersectPlane(this.plane, new THREE.Vector3());
     if (gp) {
@@ -481,18 +485,17 @@ export class Interaction {
       this.setGhost(null);
       const tpl = PRODUCT_TEMPLATES[this.productIdx];
       const sample: Piece = { ...p, product: p.type === 'produto' ? { sku: '', name: '', priceCents: 0, stock: 0, description: '', shape: tpl.shape, color: tpl.color } : undefined };
-      const g = new THREE.Mesh(
-        geometryFor(sample),
-        new THREE.MeshBasicMaterial({ color: ok ? 0x76ff03 : 0xff1744, transparent: true, opacity: 0.45, depthWrite: false }),
-      );
+      const g = pieceObject(sample);
+      const gm = new THREE.MeshBasicMaterial({ color: ok ? 0x76ff03 : 0xff1744, transparent: true, opacity: 0.45, depthWrite: false });
+      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = gm; o.castShadow = false; } });
       this.ghost = g; this.ghostKey = key;
       this.scene.add(g);
     }
     this.ghost!.position.set(p.x, p.y, p.z);
     this.ghost!.rotation.y = p.rot * (Math.PI / 2);
   }
-  private setGhost(m: THREE.Mesh | null) {
-    if (this.ghost && !m) { this.scene.remove(this.ghost); (this.ghost.material as THREE.Material).dispose(); this.ghost = null; this.ghostKey = ''; }
+  private setGhost(m: THREE.Object3D | null) {
+    if (this.ghost && !m) { this.scene.remove(this.ghost); this.ghost = null; this.ghostKey = ''; }
   }
 
   private buildAt(h: Hit | null) {

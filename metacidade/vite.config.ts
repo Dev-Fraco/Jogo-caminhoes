@@ -7,4 +7,5 @@ export default defineConfig({
   base: './',
   plugins: process.env.VITEST ? [] : [basicSsl()],
   server: { host: true },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1500 }, // 'await' no topo do main.ts (carregamento dos assets)
 });

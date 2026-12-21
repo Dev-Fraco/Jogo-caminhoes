@@ -5,6 +5,7 @@ e monta casa, loja ou galpão. Lojas colocam produtos 3D com preço; outros joga
 e informam o endereço real de entrega; o pedido cai no sistema da loja.
 
 ## O que já existe
+- **Visual realista**: texturas fotográficas PBR (asfalto, calçada de concreto, grama), céu real com iluminação HDRI, sombras do sol, árvores feitas a partir de um modelo 3D real, postes de LED, hidrantes, lixeiras, bancos, carros 3D e semáforos de metal. Objetos longe usam versões mais leves para manter 72 fps no Quest.
 - Cidade 12 x 12 quadras (≈ 950 m de lado), 560 terrenos + **Lote Central** de 134 x 134 m.
 - Ruas asfaltadas com faixa dupla amarela, faixas tracejadas, linha de retenção e **faixas de pedestres** em todos os cruzamentos.
 - **Semáforos** em todos os cruzamentos (verde/amarelo/vermelho + semáforo de pedestres) com ondas verdes.
@@ -14,6 +15,10 @@ e informam o endereço real de entrega; o pedido cai no sistema da loja.
 - Funciona no Quest (controles) e no PC (teclado e mouse).
 
 **Pagamentos e pedidos são SIMULADOS** e ficam salvos só no navegador. Ver `docs/ARQUITETURA.md` para a versão real.
+
+## Assets
+Os arquivos em `public/assets` já estão no repositório. Para baixar de novo/ajustar: `node scripts/fetch-assets.mjs`
+(Poly Haven e three.js; licenças em `public/assets/CREDITOS.md`). As árvores são "fotos" do modelo real geradas por `scripts/bake-tree.html`.
 
 ## Rodar
 ```

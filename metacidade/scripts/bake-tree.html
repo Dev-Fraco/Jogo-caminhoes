@@ -1,0 +1,30 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const S = 1024;
+const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.setSize(S * 2, S); r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.6));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(3, 10, 6); scene.add(sun);
+const gltf = await new GLTFLoader().loadAsync('/assets-src/models/jacaranda_tree/jacaranda_tree.gltf');
+const tree = gltf.scene;
+tree.traverse((o) => { if (o.isMesh) { o.material.side = THREE.DoubleSide; if (o.material.map) o.material.alphaTest = 0.5; } });
+const box = new THREE.Box3().setFromObject(tree), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+tree.position.x -= c.x; tree.position.z -= c.z; tree.position.y -= box.min.y;
+scene.add(tree);
+const half = Math.max(sz.x, sz.z, sz.y) / 2;
+const cam = new THREE.OrthographicCamera(-half, half, sz.y, sz.y - 2 * half, 0.1, 200);
+r.setScissorTest(true);
+for (const [i, a] of [[0, 0], [1, Math.PI / 2]].entries ? [[0, 0], [1, Math.PI / 2]] : []) {
+  cam.position.set(Math.sin(a) * 60, 0, Math.cos(a) * 60); cam.lookAt(0, 0, 0);
+  cam.position.y = 0; cam.updateMatrixWorld();
+  r.setViewport(i * S, 0, S, S); r.setScissor(i * S, 0, S, S);
+  r.render(scene, cam);
+}
+window.result = { png: r.domElement.toDataURL('image/png'), width: half * 2, height: half * 2, top: sz.y };
+</script></body></html>

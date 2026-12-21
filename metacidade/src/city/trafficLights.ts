@@ -5,8 +5,8 @@ import { ARM_VEC, armAxis, type Arm, type Axis, type CityLayout } from './layout
 import { lightFor, type Light } from './signals';
 import type { Pillar } from './buildCity';
 
-const ON = { red: new THREE.Color(0xff2a1a), yellow: new THREE.Color(0xffc400), green: new THREE.Color(0x26ff7a) };
-const OFF = { red: new THREE.Color(0x3a0f0c), yellow: new THREE.Color(0x3a3000), green: new THREE.Color(0x0b3018) };
+const ON = { red: new THREE.Color(0xff3020).multiplyScalar(1.6), yellow: new THREE.Color(0xffb300).multiplyScalar(1.6), green: new THREE.Color(0x30ffa0).multiplyScalar(1.6) };
+const OFF = { red: new THREE.Color(0x2a0806), yellow: new THREE.Color(0x2a2104), green: new THREE.Color(0x06210f) };
 const CORNER = 8.6;
 
 interface Approach { k: number; l: number; axis: Axis; bulbs: number[]; ped: [number, number]; state: string }
@@ -22,20 +22,36 @@ export class TrafficLights {
   private approaches: Approach[] = [];
 
   constructor(layout: CityLayout) {
-    const poleGeo = mergeGeometries([
-      new THREE.CylinderGeometry(0.11, 0.14, 6.2, 8).translate(0, 3.1, 0),
-      new THREE.BoxGeometry(5.3, 0.14, 0.14).translate(-2.65, 5.95, 0),
-      new THREE.BoxGeometry(0.5, 1.3, 0.36).translate(-5, 5.3, 0),   // grupo focal suspenso
-      new THREE.BoxGeometry(0.5, 1.3, 0.36).translate(0, 3.3, 0.26),  // grupo focal no poste
-      new THREE.BoxGeometry(0.34, 0.7, 0.34).translate(-0.3, 2.4, 0), // pedestres
+    // Coluna e braço de aço galvanizado; caixas focais de policarbonato preto com viseiras e placa de contraste.
+    const steel = mergeGeometries([
+      new THREE.CylinderGeometry(0.11, 0.15, 6.2, 16).translate(0, 3.1, 0),
+      new THREE.CylinderGeometry(0.2, 0.22, 0.25, 16).translate(0, 0.12, 0), // base
+      new THREE.CylinderGeometry(0.06, 0.1, 5.4, 10).rotateZ(Math.PI / 2).translate(-2.7, 5.95, 0),
+      new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6).rotateZ(Math.atan2(0.75, 2.3)).translate(-1.2, 5.6, 0), // tirante
+      new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6).translate(-5, 6.0 - 0.2, 0),
     ])!;
+    const head = (x: number, y: number, z: number) => {
+      const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.42, 1.22, 0.3).translate(x, y, z)];
+      parts.push(new THREE.BoxGeometry(0.62, 1.42, 0.02).translate(x, y, z - 0.16)); // placa de contraste
+      for (const dy of [0.38, 0, -0.38]) {
+        // viseira: meio cilindro aberto por baixo
+        parts.push(new THREE.CylinderGeometry(0.17, 0.17, 0.22, 14, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(x, y + dy, z + 0.26));
+      }
+      return parts;
+    };
+    const black = mergeGeometries([
+      ...head(-5, 5.3, 0), ...head(0, 3.3, 0.26),
+      new THREE.BoxGeometry(0.3, 0.62, 0.3).translate(-0.3, 2.4, 0),
+    ].map((g) => g.index ? g.toNonIndexed() : g))!;
     const list = layout.intersections.flatMap((it) => (['n', 's', 'e', 'w'] as Arm[]).filter((a) => it.arms[a]).map((a) => ({ it, a })));
-    const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: 0x263238 }), list.length);
-    const disc = new THREE.CircleGeometry(0.15, 12);
-    this.bulbs = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial(), list.length * 8);
+    const poles = new THREE.InstancedMesh(steel, new THREE.MeshStandardMaterial({ color: 0x9aa1a6, metalness: 0.85, roughness: 0.38 }), list.length);
+    const housings = new THREE.InstancedMesh(black, new THREE.MeshStandardMaterial({ color: 0x15171a, metalness: 0.1, roughness: 0.45, side: THREE.DoubleSide }), list.length);
+    poles.castShadow = housings.castShadow = true;
+    const disc = new THREE.CircleGeometry(0.145, 20);
+    this.bulbs = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ toneMapped: false }), list.length * 8);
     const local: { pos: [number, number, number]; yaw: number }[] = [];
-    for (const [hx, hy, hz] of [[-5, 5.3, 0.185], [0, 3.3, 0.445]]) for (const dy of [0.38, 0, -0.38]) local.push({ pos: [hx, hy + dy, hz], yaw: 0 });
-    local.push({ pos: [-0.475, 2.57, 0], yaw: -Math.PI / 2 }, { pos: [-0.475, 2.23, 0], yaw: -Math.PI / 2 });
+    for (const [hx, hy, hz] of [[-5, 5.3, 0.16], [0, 3.3, 0.42]]) for (const dy of [0.38, 0, -0.38]) local.push({ pos: [hx, hy + dy, hz], yaw: 0 });
+    local.push({ pos: [-0.455, 2.55, 0], yaw: -Math.PI / 2 }, { pos: [-0.455, 2.25, 0], yaw: -Math.PI / 2 });
     const m = new THREE.Matrix4(), lm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
     let b = 0;
     list.forEach(({ it, a }, n) => {
@@ -43,7 +59,7 @@ export class TrafficLights {
       const x = it.x + (av.x + r.x) * CORNER, z = it.z + (av.z + r.z) * CORNER;
       const yaw = Math.atan2(av.x, av.z);
       m.compose(new THREE.Vector3(x, CITY.CURB, z), q.setFromEuler(e.set(0, yaw, 0)), one);
-      poles.setMatrixAt(n, m);
+      poles.setMatrixAt(n, m); housings.setMatrixAt(n, m);
       this.pillars.push({ x, z, r: 0.25 });
       const idx: number[] = [];
       for (const L of local) {
@@ -54,8 +70,8 @@ export class TrafficLights {
       }
       this.approaches.push({ k: it.k, l: it.l, axis: armAxis(a), bulbs: idx.slice(0, 6), ped: [idx[6], idx[7]], state: '' });
     });
-    this.bulbs.frustumCulled = poles.frustumCulled = false;
-    this.group.add(poles, this.bulbs);
+    this.bulbs.frustumCulled = poles.frustumCulled = housings.frustumCulled = false;
+    this.group.add(poles, housings, this.bulbs);
   }
 
   update(t: number) {
