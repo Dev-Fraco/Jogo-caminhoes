@@ -2,7 +2,13 @@
 // e os objetos 3D flutuam na sua frente. Aponte e aperte (gatilho ou pinça) para agarrar.
 import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
-import { buildWidgets, SLOTS } from './widgets.js';
+import { buildWidgets, SLOTS, glowTexture } from './widgets.js';
+
+// Espera a fonte do tema (Sora) carregar antes de desenhar os painéis; se a internet demorar, segue com a fonte do sistema.
+await Promise.race([
+  Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 40px Sora`))).catch(() => {}),
+  new Promise((r) => setTimeout(r, 3000)),
+]);
 
 const $ = (id) => document.getElementById(id);
 const errors = [];
@@ -65,9 +71,15 @@ function hitFrom(obj) {
 function makePointer(obj, withLine) {
   obj.userData.held = null; obj.userData.scaling = null; obj.userData.hover = null;
   if (withLine) {
+    // Raio: dourado na mão, sumindo até a ponta.
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
-    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf2c14e }));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([1, 0.85, 0.5, 0.9, 1, 0.85, 0.5, 0.05], 4));
+    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+    // Cursor: ponto brilhante + anel onde o raio encosta.
+    const dot = new THREE.Group();
+    dot.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xf5c76b, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    dot.children[0].scale.setScalar(0.03);
+    dot.add(new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff3d6 })));
     obj.add(line, dot); obj.userData.line = line; obj.userData.dot = dot;
   }
   return obj;

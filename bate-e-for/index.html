@@ -5,32 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bate e For</title>
 <style>
-:root{color-scheme:dark;--bg:#0b2a1f;--ink:#f4f1e8;--muted:#a9c4b8;--gold:#f2c14e}
+@font-face{font-family:Sora;font-weight:400;font-display:swap;src:url(lib/fonts/sora-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:500;font-display:swap;src:url(lib/fonts/sora-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(lib/fonts/sora-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:700;font-display:swap;src:url(lib/fonts/sora-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:800;font-display:swap;src:url(lib/fonts/sora-latin-800-normal.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#0b0d16;--ink:#f7f3ea;--muted:#9aa3b5;--gold:#f5c76b;--gold2:#e39a2d;--red:#d7263d}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.55 "Sora",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 #gl{position:fixed;inset:0;display:none;touch-action:none}
-#start{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 20%,#145a41,#0b2a1f 70%)}
-.box{max-width:560px;text-align:center}
-h1{font-size:52px;line-height:1.05;margin:0 0 10px}
-p{color:var(--muted);margin:0 0 26px}
-button{font:inherit;font-weight:700;font-size:20px;min-height:60px;padding:0 34px;border-radius:30px;border:0;cursor:pointer;background:var(--ink);color:#0b2a1f}
-button.alt{background:transparent;color:var(--ink);border:2px solid #ffffff55;font-size:17px;min-height:48px;padding:0 22px}
-button:disabled{opacity:.35;cursor:default}
+#start{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:24px;overflow:auto;
+  background:radial-gradient(60% 50% at 50% 30%,#2a2440 0%,transparent 70%),radial-gradient(80% 60% at 50% 110%,#3a2a10 0%,transparent 60%),var(--bg)}
+.box{max-width:620px;text-align:center}
+.fan{position:relative;height:190px;margin:0 auto 64px;width:300px}
+.card{position:absolute;left:50%;bottom:0;width:104px;height:146px;margin-left:-52px;border-radius:12px;transform-origin:50% 120%;
+  background:linear-gradient(135deg,#fffdf8,#efe8d8);box-shadow:0 18px 40px #0009,0 0 0 1px #0001;color:#1b1f2a;font-weight:800;animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+.card b{position:absolute;top:8px;left:11px;font-size:24px;line-height:1}
+.card i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:56px;font-weight:400}
+.card.r{color:var(--red)}
+.card.f i{inset:22px 18px;border:3px solid var(--gold);border-radius:8px;background:#f5c76b1f;font-size:48px;font-weight:800}
+.card:nth-child(1){transform:rotate(-24deg) translateY(10px);animation-delay:.05s}
+.card:nth-child(2){transform:rotate(-8deg);animation-delay:.12s}
+.card:nth-child(3){transform:rotate(8deg);animation-delay:.19s}
+.card:nth-child(4){transform:rotate(24deg) translateY(10px);animation-delay:.26s;box-shadow:0 18px 40px #0009,0 0 40px #f5c76b66}
+@keyframes rise{from{opacity:0;translate:0 40px}}
+h1{font-size:56px;line-height:1.05;margin:0 0 12px;font-weight:800;letter-spacing:-.02em}
+h1 span{background:linear-gradient(120deg,#ffe3a3,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:var(--muted);margin:0 auto 28px;max-width:520px}
+button{font:inherit;font-weight:700;font-size:20px;min-height:62px;padding:0 44px;border-radius:31px;border:0;cursor:pointer;color:#2a1d08;
+  background:linear-gradient(120deg,#ffe3a3,var(--gold) 45%,var(--gold2));box-shadow:0 10px 30px #e39a2d55,inset 0 1px 0 #fff8}
+button.alt{background:#ffffff0f;color:var(--ink);border:1px solid #f5c76b55;box-shadow:none;font-size:16px;min-height:48px;padding:0 22px}
+button:disabled{filter:grayscale(.7);opacity:.45;cursor:default;box-shadow:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}
-#status{color:var(--gold);min-height:1.5em;margin:18px 0 0}
-#report{text-align:left;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);background:#0006;padding:12px;border-radius:12px;margin-top:16px}
-#back{position:fixed;top:14px;left:14px;display:none;z-index:2;min-height:44px;font-size:16px;padding:0 18px;background:#0b2a1fcc;color:var(--ink);border:1px solid #ffffff44}
-#hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:none;z-index:2;font-size:14px;color:var(--ink);background:#0b2a1fcc;padding:8px 14px;border-radius:20px;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:16px}
+#status{color:var(--gold);min-height:1.5em;margin:20px auto 0;font-size:15px}
+#report{text-align:left;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);background:#ffffff0a;padding:12px;border-radius:12px;margin-top:16px}
+#back{position:fixed;top:14px;left:14px;display:none;z-index:2;min-height:44px;font-size:15px;padding:0 20px}
+#hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:none;z-index:2;font-size:13px;color:var(--ink);background:#0b0d16cc;border:1px solid #f5c76b40;padding:8px 16px;border-radius:20px;white-space:nowrap}
 body.preview #gl,body.preview #back,body.preview #hint{display:block}
 body.preview #start,body.in-xr #start{display:none}
+@media(max-width:600px){h1{font-size:42px}.fan{transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
 </style>
 </head>
 <body>
 <div id="start">
   <div class="box">
-    <h1>Bate e For</h1>
-    <p>Você vê a mesa pela câmera do óculos e as informações flutuam na sua frente. Aponte para qualquer objeto e aperte o gatilho (ou faça a pinça) para agarrar, mover e girar. Com as duas mãos, você muda o tamanho.</p>
+    <div class="fan" aria-hidden="true">
+      <div class="card"><b>7</b><i>♠</i></div>
+      <div class="card"><b>8</b><i>♠</i></div>
+      <div class="card"><b>9</b><i>♠</i></div>
+      <div class="card r f"><b>Q</b><i>Q♥</i></div>
+    </div>
+    <h1>Bate e <span>For</span></h1>
+    <p>A mesa de verdade pela câmera do óculos, com as jogadas flutuando na sua frente. Aponte e aperte o gatilho (ou faça a pinça) para agarrar; com as duas mãos, mude o tamanho.</p>
     <button id="enter" disabled>Entrar</button>
     <div class="row">
       <button id="preview" class="alt">Prévia na tela</button>
@@ -40,7 +68,7 @@ body.preview #start,body.in-xr #start{display:none}
     <pre id="report" hidden></pre>
   </div>
 </div>
-<button id="back">Voltar</button>
+<button id="back" class="alt">Voltar</button>
 <div id="hint">Arraste um objeto para mover · roda do mouse afasta · arraste o fundo para olhar em volta</div>
 <script type="module" src="./app.js"></script>
 </body>
