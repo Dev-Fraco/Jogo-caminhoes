@@ -3,9 +3,12 @@
 import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
-import { buildWidgets, SLOTS, glowTexture } from './widgets.js';
-import { rec, onRec, startRecognition, estadoAtual } from './recognizer.js';
-import { EXEMPLO } from './rules.js';
+import { buildWidgets, glowTexture } from './widgets.js';
+import { rec, onRec, startRecognition, keyOf } from './recognizer.js';
+import { construirPaineis, SLOTS, VISIVEIS_PADRAO } from './paineis.js';
+import { Partida } from './core/partida.js';
+import { paraObjeto, nome } from './core/cartas.js';
+import { isTrinca } from './core/regras.js';
 
 // Espera a fonte do tema (Plus Jakarta Sans) carregar antes de desenhar os painéis; se a internet demorar, segue com a fonte do sistema.
 await Promise.race([
@@ -37,40 +40,102 @@ scene.environmentIntensity = 0.9;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.8));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.5, 3, 1); scene.add(sun);
 
-const widgets = buildWidgets({ reset: () => layout(), exit: () => exit() });
+// ---------- núcleo do jogo (regras, memória, probabilidades, IA) ----------
+const partida = new Partida();
+if (!partida.ativa) partida.nova({ jogadores: ['Você', 'Jogador 2', 'Jogador 3'], eu: 0, primeiro: 0 });
+let widgets = [];
+const byId = (id) => widgets.find((w) => w.userData.id === id);
+const ctx = {
+  partida,
+  analise: (compras = 1) => partida.analise(compras),
+  visivel: (id) => byId(id)?.visible ?? false,
+  alternar: (id) => setVisivel(id, !ctx.visivel(id), true),
+  arrumar: () => layout(true),
+  sair: () => exit(),
+};
+
+widgets = [...buildWidgets({ desfazer: () => partida.desfazer(), partida: () => setVisivel('partida', true, true) }), ...construirPaineis(ctx)];
 widgets.forEach((w) => scene.add(w));
 const pickables = [];
 widgets.forEach((w) => (w.userData.pick || []).forEach((m) => { m.userData.root = w; pickables.push(m); }));
 
-// Coloca tudo em volta da sua cabeça, virado para você.
-function layout() {
+// ---------- layout: o que está aberto e onde (salvo no aparelho) ----------
+// As posições são guardadas em relação à sua cabeça no momento em que tudo foi arrumado;
+// na próxima vez os painéis voltam ao mesmo lugar em volta de você.
+const salvo = partida.banco.layout() || {};
+const abertos = new Set(salvo.abertos || VISIVEIS_PADRAO);
+const ancora = { pos: new THREE.Vector3(), yaw: 0, ok: false };
+const EIXO_Y = new THREE.Vector3(0, 1, 0);
+widgets.forEach((w) => { w.visible = abertos.has(w.userData.id); w.userData.fechar = () => setVisivel(w.userData.id, false, true); });
+function setVisivel(id, on, salvar) {
+  const w = byId(id); if (!w) return;
+  if (on && !w.visible && ancora.ok) colocar(w, true); // abre na sua frente
+  w.visible = on;
+  if (on) abertos.add(id); else abertos.delete(id);
+  if (on) w.userData.sujo?.();
+  byId('menu')?.userData.sujo?.();
+  if (salvar) salvarLayout();
+}
+function lerCabeca() {
   const head = session ? renderer.xr.getCamera() : camera;
   const pos = new THREE.Vector3(), q = new THREE.Quaternion();
   head.getWorldPosition(pos); head.getWorldQuaternion(q);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0;
   if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
   fwd.normalize();
-  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
+  return { pos, yaw: Math.atan2(-fwd.x, -fwd.z) };
+}
+function colocar(w, naFrente = false) {
+  const id = w.userData.id;
+  const ref = naFrente ? lerCabeca() : ancora;
+  const [r, u, f] = naFrente ? [0, -0.02, 0.6] : (SLOTS[id] || [0, 0, 0.8]);
+  const fwd = new THREE.Vector3(-Math.sin(ref.yaw), 0, -Math.cos(ref.yaw));
+  const right = new THREE.Vector3().crossVectors(fwd, EIXO_Y);
+  if (w.parent !== scene) scene.attach(w);
+  w.scale.setScalar(1);
+  w.position.copy(ref.pos).addScaledVector(right, r).addScaledVector(fwd, f);
+  w.position.y += u;
+  if (id === 'lixo') w.lookAt(ref.pos.x, w.position.y, ref.pos.z); // fica deitado na mesa, só gira para você
+  else w.lookAt(ref.pos);
+}
+// Coloca tudo em volta da sua cabeça. padrao = true ignora o layout salvo (botão Arrumar).
+function layout(padrao = false) {
+  const c = lerCabeca();
+  ancora.pos.copy(c.pos); ancora.yaw = c.yaw; ancora.ok = true;
+  const giro = new THREE.Quaternion().setFromAxisAngle(EIXO_Y, ancora.yaw);
   for (const w of widgets) {
-    const [r, u, f] = SLOTS[w.userData.id] || [0, 0, 0.8];
-    if (w.parent !== scene) scene.attach(w);
-    w.scale.setScalar(1);
-    w.position.copy(pos).addScaledVector(right, r).addScaledVector(fwd, f);
-    w.position.y += u;
-    if (w.userData.id === 'lixo') w.lookAt(pos.x, w.position.y, pos.z); // fica deitado na mesa, só gira para você
-    else w.lookAt(pos);
+    const s = !padrao && salvo.pos?.[w.userData.id];
+    if (s) {
+      if (w.parent !== scene) scene.attach(w);
+      w.position.fromArray(s.p).applyAxisAngle(EIXO_Y, ancora.yaw).add(ancora.pos);
+      w.quaternion.copy(giro).multiply(new THREE.Quaternion().fromArray(s.q));
+      w.scale.setScalar(s.s || 1);
+    } else colocar(w);
   }
+  if (padrao) salvarLayout();
+}
+function salvarLayout() {
+  if (!ancora.ok) return;
+  const inv = new THREE.Quaternion().setFromAxisAngle(EIXO_Y, -ancora.yaw);
+  const pos = {};
+  for (const w of widgets) {
+    if (w.parent !== scene) continue;
+    pos[w.userData.id] = { p: w.position.clone().sub(ancora.pos).applyAxisAngle(EIXO_Y, -ancora.yaw).toArray(), q: inv.clone().multiply(w.quaternion).toArray(), s: w.scale.x };
+  }
+  salvo.pos = pos; salvo.abertos = [...abertos];
+  partida.banco.gravarLayout(salvo);
 }
 
 // ---------- apontar e agarrar ----------
 const ray = new THREE.Raycaster();
 const tmpM = new THREE.Matrix4();
+const visivelDeVerdade = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 function hitFrom(obj) {
   obj.updateMatrixWorld();
   tmpM.identity().extractRotation(obj.matrixWorld);
   ray.ray.origin.setFromMatrixPosition(obj.matrixWorld);
   ray.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
-  const hits = ray.intersectObjects(pickables, false);
+  const hits = ray.intersectObjects(pickables, false).filter((h) => visivelDeVerdade(h.object));
   return hits[0] || null;
 }
 
@@ -107,7 +172,7 @@ function press(p) {
   p.userData.held = root;
 }
 function release(p) {
-  if (p.userData.held) { scene.attach(p.userData.held); p.userData.held = null; }
+  if (p.userData.held) { scene.attach(p.userData.held); p.userData.held = null; salvarLayout(); }
   p.userData.scaling = null;
   for (const o of pointers) if (o.userData.scaling && !o.userData.scaling.other.userData.held) o.userData.scaling = null;
 }
@@ -186,7 +251,7 @@ renderer.setAnimationLoop(() => {
   }
   for (const w of widgets) if (now.has(w) !== hovered.has(w)) w.userData.hover?.(now.has(w));
   hovered = now;
-  for (const w of widgets) w.userData.tick?.(t, dt);
+  for (const w of widgets) if (w.visible) w.userData.tick?.(t, dt);
   if (preview && cam.video && !scene.background) { const vt = new THREE.VideoTexture(cam.video); vt.colorSpace = THREE.SRGBColorSpace; scene.background = vt; }
   renderer.render(scene, camera);
 });
@@ -195,16 +260,46 @@ renderer.setAnimationLoop(() => {
 const luz = widgets.find((w) => w.userData.id === 'luz');
 setInterval(() => { const r = analyze(); luz.userData.set(r, cam.error); }, 200);
 
-// Cartas lidas pela câmera → painéis. Enquanto nada foi lido, os painéis mostram o exemplo.
-const byId = (id) => widgets.find((w) => w.userData.id === id);
-function syncPanels() {
-  const real = rec.hand.length > 0 || rec.lixo.length > 0;
-  byId('for').userData.setEstado(real ? estadoAtual() : EXEMPLO, !real);
-  if (real) byId('historico').userData.setCards(rec.lixo, false);
-  else byId('historico').userData.setCards(EXEMPLO.lixo, true);
+// ---------- câmera → eventos da partida ----------
+// O leitor confirma as cartas; o núcleo decide o que aquilo significa (compra, descarte…) pela vez de cada um.
+const confianca = () => { const s = rec.now.filter((d) => d.score >= 0.5).map((d) => d.score); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0.5; };
+const aviso = (texto) => rec.listeners.forEach((f) => f({ type: 'aviso', texto }));
+onRec((ev) => {
+  if (ev.type !== 'change') return;
+  let i = null;
+  if (ev.what === 'mao') i = partida.daCameraMao(rec.hand.map(keyOf), confianca());
+  if (ev.what === 'lixo') i = partida.daCameraLixo(keyOf(ev.card), confianca());
+  if (i?.aviso) aviso(i.aviso);
+  else if (i?.obs) aviso(i.obs);
+});
+// Análise do núcleo no formato que o painel "Chance do For" desenha
+const paraPainelFor = (compras) => {
+  const a = partida.analise(compras);
+  if (!a) return { jogos: [], good: 0, pool: 0, chance: 0, aviso: 'Comece uma partida' };
+  const f = a.for;
+  if (f.saiu) return { jogos: [], good: 0, pool: Math.round(f.total), chance: 0, aviso: `O for já saiu: ${a.estado.jogadores[f.saiu.jogador]} fez com ${nome(f.saiu.carta)}` };
+  if (!a.minhaMao.conhecida) return { jogos: [], good: 0, pool: Math.round(f.total), chance: 0, aviso: 'Mostre sua mão para a câmera' };
+  return {
+    jogos: f.jogos.map((g) => ({ jogo: g.jogo.map(paraObjeto), tipo: isTrinca(g.jogo) ? 'trinca' : 'sequência', outs: g.outs.map((o) => ({ carta: paraObjeto(o.carta), restam: o.restam, saiu: o.saiu })), good: g.bons, chance: g.chance })),
+    good: f.bons, pool: Math.round(f.total), chance: f.chance, draws: compras,
+  };
+};
+// Partida mudou → atualiza a memória do leitor e todos os painéis
+function sincronizar(ev) {
+  const e = partida.estado;
+  if (e) {
+    rec.hand = e.maos[e.eu].conhecidas.map((c) => paraObjeto(c.c));
+    rec.lixo = e.lixo.map(paraObjeto);
+  }
+  if (ev?.tipo === 'recusado' && ev.evento?.origem === 'camera') aviso(`Não registrei: ${ev.motivo}`);
+  byId('for').userData.setFonte(paraPainelFor);
+  byId('historico').userData.setCards(rec.lixo, false);
+  widgets.forEach((w) => w.userData.sujo?.());
 }
-onRec((ev) => { if (ev.type === 'change') syncPanels(); });
-syncPanels();
+partida.on(sincronizar);
+globalThis.befPartida = partida; // para diagnóstico e testes
+globalThis.befUI = { mostrar: (id, on = true) => setVisivel(id, on, false), arrumar: () => layout(true), imagem: (id) => byId(id)?.userData.face?.tex.image.toDataURL() };
+sincronizar();
 // ?ort=local usa uma cópia local do leitor (para testes); o normal é baixar da CDN.
 const ortBase = new URLSearchParams(location.search).get('ort') === 'local' ? new URL('./lib/ort/', location.href).href : undefined;
 const startReader = () => { if (cam.video) startRecognition(ortBase ? { ortBase } : {}); };
@@ -219,7 +314,7 @@ async function enterXR() {
     session = s;
     document.body.classList.add('in-xr');
     s.addEventListener('end', () => { session = null; document.body.classList.remove('in-xr'); report(); });
-    setTimeout(layout, 400); // espera a primeira posição da cabeça
+    setTimeout(() => layout(), 400); // espera a primeira posição da cabeça
   } catch (e) {
     errors.push(`realidade mista: ${e?.name || ''} ${e?.message || e}`);
     $('status').textContent = `Não consegui entrar: ${e?.message || e}`;
@@ -254,7 +349,8 @@ function report() {
     `Quadros/s: ${cam.fps ? cam.fps.toFixed(1) : '–'}`,
     cam.m ? `Luz: brilho ${cam.m.mean.toFixed(0)}, contraste ${cam.m.contrast.toFixed(0)}, reflexo ${(cam.m.hot * 100).toFixed(1)}%, nitidez ${cam.m.sharp.toFixed(1)} → ${cam.result?.verdict}` : 'Luz: –',
     `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
-    `Mão salva: ${rec.hand.length} cartas · lixo: ${rec.lixo.length}`,
+    `Partida: ${partida.ativa ? `${partida.estado.jogadores.length} jogadores, turno ${partida.estado.turno}, ${partida.log.length} eventos, problemas: ${partida.analise().problemas.join('; ') || 'nenhum'}` : 'nenhuma'}`,
+    `Mão: ${rec.hand.length} cartas · lixo: ${rec.lixo.length}`,
     `Erros: ${errors.join(' || ') || 'nenhum'}`,
   ].join('\n');
 }

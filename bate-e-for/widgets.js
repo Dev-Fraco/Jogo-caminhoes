@@ -138,7 +138,17 @@ export function card3D(rank, suit, size = 0.063, opacity) {
 }
 
 // ---------- base dos widgets: peça de vidro + face desenhada + alça ----------
-function widget(id, w, h, draw, { r = 0.022 } = {}) {
+let closeTex = null;
+function closeTexture() {
+  closeTex ??= canvasTex(128, 128, (g, w) => {
+    g.fillStyle = 'rgba(20,22,32,0.92)'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 4; g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(44, 44); g.lineTo(84, 84); g.moveTo(84, 44); g.lineTo(44, 84); g.stroke();
+  }).tex;
+  return closeTex;
+}
+export function widget(id, w, h, draw, { r = 0.022, closable = true } = {}) {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const glass = slab(roundedShape(w, h, r));
@@ -147,7 +157,13 @@ function widget(id, w, h, draw, { r = 0.022 } = {}) {
   const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.07, 4, 16).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }));
   handle.position.y = -h / 2 - 0.02;
   body.add(glass, front, handle);
-  const ud = { id, body, face, front, glass, pick: [front, glass, handle], hoverT: 0, k: 0, phase: Math.random() * 6 };
+  // botão ✕ no canto de cima: fecha o painel (volta pelo Menu)
+  const xs = 0.024;
+  const xb = new THREE.Mesh(new THREE.CircleGeometry(xs / 2, 32), new THREE.MeshBasicMaterial({ map: closeTexture(), transparent: true, depthWrite: false }));
+  xb.position.set(w / 2 - 0.004, h / 2 + 0.006, 0.004); xb.renderOrder = 4;
+  xb.userData.button = () => root.userData.fechar?.();
+  if (closable) body.add(xb);
+  const ud = { id, body, face, front, glass, pick: closable ? [front, glass, handle, xb] : [front, glass, handle], hoverT: 0, k: 0, phase: Math.random() * 6 };
   ud.hover = (on) => { ud.hoverT = on ? 1 : 0; };
   ud.baseTick = (t, dt) => {
     ud.k += (ud.hoverT - ud.k) * Math.min(1, dt * 10);
@@ -400,7 +416,7 @@ const isRed = (c) => c.s === 'h' || c.s === 'd';
 function forWidget(estado = EXEMPLO) {
   let example = true;
   const W = 0.4, H = 0.26, CW = Math.round(W * PX), CH = Math.round(H * PX);
-  let view = 'resumo', draws = 1, regions = [];
+  let view = 'resumo', draws = 1, regions = [], fonte = null;
   const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
   const root = widget('for', W, H, () => {});
   const ud = root.userData;
@@ -422,7 +438,7 @@ function forWidget(estado = EXEMPLO) {
       x -= cw + 12;
     }
     // uma linha por jogo pronto
-    if (!a.jogos.length) txt(g, 'Você ainda não tem jogo pronto na mão', 48, 380, 32, C.sub, 500);
+    if (!a.jogos.length) txt(g, a.aviso || 'Você ainda não tem jogo pronto na mão', 48, 380, 32, C.sub, 500);
     a.jogos.forEach((j, i) => {
       const y = 360 + i * 104;
       g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.roundRect(40, y - 44, w - 80, 88, 26); g.fill();
@@ -453,13 +469,13 @@ function forWidget(estado = EXEMPLO) {
         const c = o.carta, gone = o.restam === 0;
         txt(g, cardLabel(c), 70, y, 44, isRed(c) ? '#ff8aa0' : C.ink, 800);
         txt(g, `restam ${o.restam} de 2`, 190, y - 4, 32, gone ? C.bad : o.saiu.length ? C.mid : C.ok, 700);
-        const onde = o.saiu.length ? `já saiu: ${o.saiu.map((s) => (s === 'lixo' ? 'no lixo' : s === 'sua mão' ? 'na sua mão' : `no ${s}`)).join(', ')}` : 'nenhuma saiu ainda';
+        const onde = o.saiu.length ? `já saiu: ${o.saiu.map((s) => (/^(no|na|com) /.test(s) ? s : s === 'lixo' ? 'no lixo' : s === 'sua mão' ? 'na sua mão' : `no ${s}`)).join(', ')}` : 'nenhuma saiu ainda';
         txt(g, onde, 440, y - 4, 28, C.sub, 500);
         y += 58;
       }
       y += 14;
     }
-    txt(g, `${a.good} cartas de for entre ${a.pool} que você não viu (monte e mãos dos outros)`, 46, h - 130, 26, C.faint, 500);
+    txt(g, `${+a.good.toFixed(1)} cartas de for entre ${a.pool} que podem vir do monte`, 46, h - 130, 26, C.faint, 500);
     const fy = h - 62;
     const cw = chip(g, w / 2, fy, '← Voltar', 30, { align: 'center', fill: 'rgba(34,211,238,0.14)', color: '#a5f3fc' });
     area(w / 2 - cw / 2, fy - 30, cw, 60, () => { view = 'resumo'; });
@@ -467,7 +483,7 @@ function forWidget(estado = EXEMPLO) {
 
   const render = () => {
     regions = [];
-    const a = analyzeFor(estado, draws);
+    const a = fonte ? fonte(draws) : analyzeFor(estado, draws);
     ud.face.redraw((g, w, h) => (view === 'resumo' ? drawResumo : drawDetalhes)(g, w, h, a));
   };
   render();
@@ -482,13 +498,14 @@ function forWidget(estado = EXEMPLO) {
     return true;
   };
   ud.setEstado = (e, isExample) => { estado = e; example = isExample; render(); };
+  ud.setFonte = (f) => { fonte = f; example = false; render(); }; // f(compras) → análise do núcleo, já no formato do painel
   ud.tick = (t, dt) => { ud.baseTick(t, dt); pulse = Math.max(0, pulse - dt * 5); ud.body.scale.multiplyScalar(1 - 0.025 * pulse); };
   return root;
 }
 
 // ---------- 9. Leitura da câmera (painel clicável) ----------
 // Escolha o que o óculos está lendo: a sua mão ou o lixo. Mostra o que ele vê agora e o que já salvou.
-function readerWidget() {
+function readerWidget(actions = {}) {
   const W = 0.38, H = 0.25, CW = Math.round(W * PX), CH = Math.round(H * PX);
   let regions = [], toast = '', toastAt = 0, dirty = true;
   const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
@@ -533,16 +550,17 @@ function readerWidget() {
     // ações
     const fy = h - 62;
     let bw = chip(g, 46, fy, '↶ Desfazer', 28, { fill: 'rgba(255,255,255,0.10)' });
-    area(46, fy - 30, bw, 60, undo);
+    area(46, fy - 30, bw, 60, actions.desfazer || undo);
     const nx = 46 + bw + 12;
-    bw = chip(g, nx, fy, 'Nova partida', 28, { fill: 'rgba(251,113,133,0.16)', color: C.bad });
-    area(nx, fy - 30, bw, 60, newGame);
+    bw = chip(g, nx, fy, 'Partida…', 28, { fill: 'rgba(255,255,255,0.10)' });
+    area(nx, fy - 30, bw, 60, actions.partida || newGame);
   };
   const render = () => { ud.face.redraw(draw); dirty = false; };
   render();
   onRec((ev) => {
     if (ev.type === 'change' && ev.what === 'lixo') { toast = `Salvo no lixo: ${cardLabel(ev.card)}`; toastAt = performance.now(); }
-    if (ev.type === 'change' && ev.what === 'mao') { toast = `Mão salva: ${rec.hand.length} cartas`; toastAt = performance.now(); }
+    if (ev.type === 'change' && ev.what === 'mao') { toast = `Mão lida: ${rec.hand.length} cartas`; toastAt = performance.now(); }
+    if (ev.type === 'aviso') { toast = ev.texto; toastAt = performance.now(); }
     dirty = true;
   });
   let pulse = 0, acc = 0;
@@ -562,11 +580,14 @@ function readerWidget() {
 }
 
 // Posição inicial de cada um, relativa à sua cabeça: [direita, cima, frente] em metros.
-export const SLOTS = {
+export const SLOTS_ANTIGOS = {
   jogada: [0, 0.14, 0.85], luz: [0.4, 0.15, 0.8], historico: [-0.46, 0.1, 0.8], chances: [-0.46, -0.13, 0.8],
   amigo: [0.86, 0.02, 0.8], for: [0, -0.1, 0.8], leitura: [0.46, -0.13, 0.8], menu: [-0.32, -0.36, 0.6], lixo: [0.3, -0.55, 0.5],
 };
 
 export function buildWidgets(actions) {
-  return [readerWidget(), forWidget(), playWidget(), lightWidget(), historyWidget(), friendWidget(), oddsWidget(), discardWidget(), menuWidget(actions)];
+  // Painéis de exemplo antigos (jogada, amigo, próxima compra) foram trocados pelos painéis com dados reais (paineis.js).
+  return [readerWidget(actions), forWidget(), lightWidget(), historyWidget(), discardWidget()];
 }
+
+export { chip, txt, title, aurora, canvasTex, plane, slab, roundedShape, F, PX, isRed, pct };
