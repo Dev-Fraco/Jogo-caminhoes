@@ -4,10 +4,17 @@ Assistente em realidade mista para o jogo de cartas Bate e For, aberto direto no
 
 Projeto separado do jogo de futebol deste repositório: tudo fica nesta pasta e não entra no build do app.
 
-## Etapa 1: teste da câmera
-- `index.html` + `app.js`: liga a câmera do passthrough (getUserMedia), mede a iluminação (brilho, contraste, reflexo, nitidez) e mostra um indicador verde/amarelo/vermelho.
-- Botão "Entrar na realidade mista": painel flutuante com a imagem da câmera e o indicador. Gatilho do controle ou pinça com a mão traz o painel para a frente.
-- "Copiar relatório": diagnóstico para enviar de volta.
+## Como funciona hoje
+- Tela inicial com **Entrar** (realidade mista no Quest) e **Prévia na tela** (no PC ou celular, para ver como fica).
+- Na realidade mista você vê 100% o passthrough. Os objetos 3D flutuam na sua frente: jogada recomendada, cartas que já saíram, possíveis cartas de um amigo, chance na próxima compra, lixo com as cartas subindo, indicador de luz e menu.
+- Aponte e aperte o gatilho (ou faça a pinça) para agarrar, mover e girar. Com as duas mãos no mesmo objeto, muda o tamanho. A alavanca do controle afasta ou aproxima o objeto agarrado. "Arrumar" no menu traz tudo de volta para a sua frente.
+- O indicador de luz usa a câmera de verdade (`light.js`). Os dados do jogo ainda são de **exemplo**, até o reconhecimento das cartas ficar pronto.
+
+## Arquivos
+- `index.html`: tela inicial.
+- `app.js`: cena, realidade mista (WebXR), apontar e agarrar, prévia.
+- `widgets.js`: os objetos 3D e as cartas.
+- `light.js`: câmera em segundo plano e medidor de iluminação.
 - `lib/three.module.min.js`: Three.js 0.170.0, copiado do npm.
 
 ## Rodar localmente

@@ -3,67 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bate e For: teste da câmera</title>
+<title>Bate e For</title>
 <style>
-:root{color-scheme:dark;--bg:#0e3b2c;--felt:#145a41;--ink:#f4f1e8;--muted:#b9cfc4;--ok:#3ddc84;--mid:#ffc83d;--bad:#ff5a4e}
+:root{color-scheme:dark;--bg:#0b2a1f;--ink:#f4f1e8;--muted:#a9c4b8;--gold:#f2c14e}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:34px;line-height:1.1;margin:0 0 6px}
-h2{font-size:20px;margin:28px 0 8px}
-p{margin:0 0 12px;color:var(--muted)}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}
-button,select{font:inherit;font-size:18px;min-height:52px;padding:0 22px;border-radius:12px;border:0;cursor:pointer}
-button{background:var(--ink);color:#0e3b2c;font-weight:700}
-button.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible,select:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
-select{background:#0a2a1f;color:var(--ink);border:2px solid var(--muted)}
-.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
-@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
-.stage{position:relative;background:var(--felt);border-radius:16px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
-.stage video{width:100%;height:100%;object-fit:contain;display:block}
-.stage .empty{color:var(--muted);padding:20px;text-align:center}
-.light{border-radius:16px;padding:20px;background:#0a2a1f;border:3px solid var(--muted)}
-.light .big{font-size:30px;font-weight:800;line-height:1.1;display:flex;gap:12px;align-items:center}
-.dot{width:28px;height:28px;border-radius:50%;background:var(--muted);flex:none}
-.light[data-s=ok]{border-color:var(--ok)}.light[data-s=ok] .dot{background:var(--ok)}
-.light[data-s=mid]{border-color:var(--mid)}.light[data-s=mid] .dot{background:var(--mid)}
-.light[data-s=bad]{border-color:var(--bad)}.light[data-s=bad] .dot{background:var(--bad)}
-.light ul{margin:12px 0 0;padding-left:20px}
-.m{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:16px;font-size:15px}
-.bar{height:10px;border-radius:5px;background:#ffffff22;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--ink)}
-pre{background:#0a2a1f;border-radius:12px;padding:14px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
-#msg{min-height:1.5em;color:var(--mid)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;display:none;touch-action:none}
+#start{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 20%,#145a41,#0b2a1f 70%)}
+.box{max-width:560px;text-align:center}
+h1{font-size:52px;line-height:1.05;margin:0 0 10px}
+p{color:var(--muted);margin:0 0 26px}
+button{font:inherit;font-weight:700;font-size:20px;min-height:60px;padding:0 34px;border-radius:30px;border:0;cursor:pointer;background:var(--ink);color:#0b2a1f}
+button.alt{background:transparent;color:var(--ink);border:2px solid #ffffff55;font-size:17px;min-height:48px;padding:0 22px}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}
+#status{color:var(--gold);min-height:1.5em;margin:18px 0 0}
+#report{text-align:left;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);background:#0006;padding:12px;border-radius:12px;margin-top:16px}
+#back{position:fixed;top:14px;left:14px;display:none;z-index:2;min-height:44px;font-size:16px;padding:0 18px;background:#0b2a1fcc;color:var(--ink);border:1px solid #ffffff44}
+#hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:none;z-index:2;font-size:14px;color:var(--ink);background:#0b2a1fcc;padding:8px 14px;border-radius:20px;white-space:nowrap}
+body.preview #gl,body.preview #back,body.preview #hint{display:block}
+body.preview #start,body.in-xr #start{display:none}
 </style>
 </head>
 <body>
-<main>
-  <h1>Bate e For: teste da câmera</h1>
-  <p>Etapa 1. Liga a câmera do Quest 3, mede a iluminação da mesa e mostra tudo num painel flutuante na realidade mista.</p>
-
-  <div class="row">
-    <button id="start">Ligar câmera</button>
-    <select id="cam" aria-label="Câmera" hidden></select>
-    <button id="xr" class="alt" disabled>Entrar na realidade mista</button>
-  </div>
-  <p id="msg"></p>
-
-  <div class="grid">
-    <div class="stage" id="stage"><div class="empty">Toque em "Ligar câmera" e permita o acesso quando o Quest perguntar.</div></div>
-    <div class="light" id="light" data-s="">
-      <div class="big"><span class="dot"></span><span id="verdict">Aguardando câmera</span></div>
-      <ul id="tips"></ul>
-      <div class="m" id="meters"></div>
+<div id="start">
+  <div class="box">
+    <h1>Bate e For</h1>
+    <p>Você vê a mesa pela câmera do óculos e as informações flutuam na sua frente. Aponte para qualquer objeto e aperte o gatilho (ou faça a pinça) para agarrar, mover e girar. Com as duas mãos, você muda o tamanho.</p>
+    <button id="enter" disabled>Entrar</button>
+    <div class="row">
+      <button id="preview" class="alt">Prévia na tela</button>
+      <button id="copy" class="alt">Copiar diagnóstico</button>
     </div>
+    <p id="status"></p>
+    <pre id="report" hidden></pre>
   </div>
-
-  <h2>Relatório para enviar ao Claude</h2>
-  <p>Depois de testar, copie isto e cole na conversa. Assim eu sei o que funcionou no seu óculos.</p>
-  <div class="row"><button id="copy" class="alt">Copiar relatório</button></div>
-  <pre id="report">Ainda não testado.</pre>
-</main>
+</div>
+<button id="back">Voltar</button>
+<div id="hint">Arraste um objeto para mover · roda do mouse afasta · arraste o fundo para olhar em volta</div>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
