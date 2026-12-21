@@ -6,7 +6,8 @@ export type Hand = 'left' | 'right';
 export interface Ray { origin: THREE.Vector3; dir: THREE.Vector3; hand: Hand | 'mouse' }
 
 /** Botões "de uma vez" (borda de subida) que o resto do jogo consome. */
-export type Action = 'select' | 'jump' | 'menu' | 'back' | 'rotate' | 'delete' | 'exitBuild' | `slot${number}`;
+export type Action = 'select' | 'jump' | 'menu' | 'back' | 'rotate' | 'delete' | 'exitBuild' | 'paint' | 'nextItem' | 'nextSkin'
+  | 'scaleUp' | 'scaleDown' | 'nextPiece' | 'prevPiece' | `slot${number}`;
 
 const WALK = 4.2, RUN = 11, JUMP = 5.6, EYE = 1.65;
 
@@ -50,9 +51,12 @@ export class Player {
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       this.keys.add(e.code);
-      const map: Record<string, Action> = { Space: 'jump', KeyM: 'menu', KeyR: 'rotate', KeyX: 'delete', KeyB: 'exitBuild', Escape: 'back' };
+      const map: Record<string, Action> = {
+        Space: 'jump', KeyM: 'menu', KeyR: 'rotate', KeyX: 'delete', KeyB: 'exitBuild', Escape: 'back', KeyP: 'paint',
+        KeyT: 'nextItem', KeyF: 'nextSkin', BracketRight: 'scaleUp', BracketLeft: 'scaleDown', KeyE: 'nextPiece', KeyQ: 'prevPiece',
+      };
       if (!e.repeat && map[e.code]) this.actions.push({ a: map[e.code] });
-      if (!e.repeat && /^Digit[1-9]$/.test(e.code)) this.actions.push({ a: `slot${Number(e.code.slice(5)) - 1}` });
+      if (!e.repeat && /^Digit[0-9]$/.test(e.code)) this.actions.push({ a: `slot${(Number(e.code.slice(5)) + 9) % 10}` });
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());

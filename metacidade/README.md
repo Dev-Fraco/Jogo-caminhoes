@@ -11,7 +11,17 @@ e informam o endereço real de entrega; o pedido cai no sistema da loja.
 - **Semáforos** em todos os cruzamentos (verde/amarelo/vermelho + semáforo de pedestres) com ondas verdes.
 - 80 carros que respeitam o semáforo, param atrás do carro da frente e param para o jogador.
 - **Física** (cannon-es): gravidade, pulo, subir meio-fio, colisão com postes e árvores, cones, bolas e caixas que podem ser empurrados.
-- Compra de terreno, modo construção (piso, parede, vitrine, laje, prateleira, balcão, luminária, produto), produtos com preço e estoque, compra com endereço, painel de pedidos da loja.
+- Compra de terreno, modo construção (piso, parede, vitrine, laje, prateleira, balcão, produto, modelo 3D, logo, lâmpada, LED, neon), produtos com preço e estoque, compra com endereço, painel de pedidos da loja.
+- **Planos por preço do terreno** (`src/market/plans.ts`, limite em `PREMIUM_FROM_PRICE`):
+
+  | | Básico (terreno < R$ 20.000) | Premium (terreno ≥ R$ 20.000) |
+  |---|---|---|
+  | Construir loja, textura própria nas paredes, logo, modelos 3D | sim | sim |
+  | Lâmpadas, fitas de LED, letreiro neon | não | sim |
+  | Modelos 3D | 30 (até 15 MB / 60 mil triângulos) | 300 (até 60 MB / 300 mil triângulos) |
+  | Imagens (texturas e logo) | 20 (até 4 MB) | 100 (até 10 MB) |
+  | Peças na construção | 1.500 | 6.000 |
+- **Envio de arquivos** (PC: botão "Meus arquivos" no painel do terreno): modelos GLB/GLTF, FBX, OBJ e 3DS (medidas em cm/mm são convertidas para metros), texturas e logo em PNG/JPG/WEBP. Cada modelo enviado vira um produto à venda que pode ser colocado na loja. Por enquanto os arquivos ficam só no navegador (IndexedDB).
 - Funciona no Quest (controles) e no PC (teclado e mouse).
 
 **Pagamentos e pedidos são SIMULADOS** e ficam salvos só no navegador. Ver `docs/ARQUITETURA.md` para a versão real.
@@ -38,4 +48,5 @@ Depois do merge na `main`, fica publicado em `https://<usuario>.github.io/<repo>
 | Pular | A | Espaço |
 | Selecionar | gatilho | clique |
 | Mapa | X | M |
-| Construção: girar / apagar / sair | B / grip direito / Y | R / X / B, teclas 1-9 escolhem peça |
+| Construção: girar / apagar / sair | B / grip direito / Y | R / X / B |
+| Construção: peça, item/cor, textura, pintar, tamanho | botões do painel | 1-9/0 ou Q/E, T, F, P, [ ] |

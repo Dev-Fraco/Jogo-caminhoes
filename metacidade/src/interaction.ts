@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { CITY } from './config';
 import { blockRectAt, fmtBRL, lotAt, type CityLayout, type Lot } from './city/layout';
 import type { CityMeshes } from './city/buildCity';
-import { Buildings, fitsInLot, pieceObject, PIECES, specOf } from './market/builder';
+import { Buildings, fitsInLot, isLight, LIGHT_COLORS, pieceObject, pieceSize, PIECES, SKINNABLE, type PieceContext } from './market/builder';
+import { planForLot, PLANS, PREMIUM_FROM_PRICE } from './market/plans';
+import type { UserAssets } from './market/userAssets';
+import { openUploadsModal } from './ui/uploadsModal';
 import { MarketError, mockCharge, validateAddress, type MarketApi } from './market/api';
 import { fmtCents, type Address, type LotState, type Piece, type Product, type ProductShape } from './market/types';
 import { Panel3D, type PanelButton, type PanelContent } from './ui/panel3d';
@@ -39,14 +42,17 @@ export class Interaction {
   mode: 'explore' | 'build' = 'explore';
   private buildLot: Lot | null = null;
   private pieceIdx = 1;
-  private productIdx = 0;
+  private itemIdx = 0;
+  private skinIdx = -1;
+  private scale = 1;
   private rot = 0;
   private deleting = false;
+  private painting = false;
   private busy = false;
   private myLotCycle = 0;
 
   constructor(private scene: THREE.Scene, private layout: CityLayout, private city: CityMeshes, private player: Player,
-    private api: MarketApi, private buildings: Buildings) {
+    private api: MarketApi, private buildings: Buildings, private user: UserAssets | null = null) {
     this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -city.lotY);
     this.highlight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.28, depthWrite: false }));
@@ -157,18 +163,22 @@ export class Interaction {
 
   handle(actions: { a: Action; hand?: Hand }[]) {
     for (const { a, hand } of actions) {
-      if (a === 'select') this.select(hand);
-      else if (a === 'menu') this.panel.visible ? this.panel.hide() : this.openMap();
-      else if (a === 'back') this.panel.hide();
-      else if (a === 'rotate') { if (this.mode === 'build') { this.rot = (this.rot + 1) % 4; this.drawPalette(); } else this.panel.hide(); }
-      else if (a === 'delete') { if (this.mode === 'build') { this.deleting = !this.deleting; this.drawPalette(); } }
-      else if (a === 'exitBuild') this.exitBuild();
-      else if (a.startsWith('slot') && this.mode === 'build') {
-        const n = Number(a.slice(4));
-        if (n < PIECES.length) { this.pieceIdx = n; this.deleting = false; }
-        else this.productIdx = (this.productIdx + 1) % PRODUCT_TEMPLATES.length;
-        this.drawPalette();
-      }
+      if (a === 'select') { this.select(hand); continue; }
+      if (a === 'menu') { this.panel.visible ? this.panel.hide() : this.openMap(); continue; }
+      if (a === 'back') { this.panel.hide(); continue; }
+      if (a === 'exitBuild') { this.exitBuild(); continue; }
+      if (this.mode !== 'build') { if (a === 'rotate') this.panel.hide(); continue; }
+      if (a === 'rotate') this.rot = (this.rot + 1) % 4;
+      else if (a === 'delete') { this.deleting = !this.deleting; this.painting = false; }
+      else if (a === 'paint') { this.painting = !this.painting; this.deleting = false; if (this.painting && !this.skin()) toast('Escolha uma textura enviada com "Textura ▶" (ou pinte de volta com a padrão).'); }
+      else if (a === 'nextItem') this.itemIdx = (this.itemIdx + 1) % Math.max(1, this.items().length);
+      else if (a === 'nextSkin') { const n = this.skins().length; this.skinIdx = n ? (this.skinIdx + 2) % (n + 1) - 1 : -1; if (!n) toast('Nenhuma textura enviada ainda: use "Meus arquivos" (no PC).'); }
+      else if (a === 'scaleUp') this.scale = Math.min(8, Math.round(this.scale * 1.25 * 100) / 100);
+      else if (a === 'scaleDown') this.scale = Math.max(0.2, Math.round((this.scale / 1.25) * 100) / 100);
+      else if (a === 'nextPiece') this.choosePiece(this.pieceIdx + 1);
+      else if (a === 'prevPiece') this.choosePiece(this.pieceIdx - 1);
+      else if (a.startsWith('slot')) this.choosePiece(Number(a.slice(4)));
+      this.drawPalette();
     }
   }
 
@@ -184,6 +194,16 @@ export class Interaction {
       const st = this.api.lots().get(h.lotId);
       const piece = st?.pieces.find((p) => p.id === h.pieceId);
       if (st && piece?.product) return this.openProduct(st.lotId, piece.id);
+      if (st && piece?.type === 'modelo' && st.ownerId === this.api.me().id) {
+        const up = st.uploads.find((u) => u.id === piece.assetId);
+        return this.show({
+          title: up?.name ?? 'Modelo 3D', subtitle: 'Decoração (não está à venda)', lines: ['Coloque este item à venda com preço e estoque.'],
+          buttons: [{ label: 'Vender este item', color: '#2e7d32', onClick: () => {
+            const pcs = st.pieces.map((p) => (p.id === piece.id ? { ...p, product: { sku: `SKU-${p.id.slice(3, 11).toUpperCase()}`, name: (up?.name ?? 'Item').replace(/\.[^.]+$/, ''), priceCents: 9990, stock: 10, description: '', shape: 'caixa' as const, color: 0 } } : p));
+            this.api.savePieces(st.lotId, pcs); this.openProduct(st.lotId, piece.id);
+          } }, this.close],
+        });
+      }
       const lot = this.layout.lotById.get(h.lotId);
       if (lot) return this.openLot(lot);
     }
@@ -207,7 +227,8 @@ export class Interaction {
     if (!st) {
       return this.show({
         title: lot.mega ? 'LOTE CENTRAL' : `Terreno ${lot.label}`, subtitle: 'À venda',
-        lines: [size, `Preço: ${fmtBRL(lot.price)}`, 'Quem compra recebe o painel de construção:', 'casa, loja, galpão, vitrine… do jeito que quiser.'],
+        lines: [size, `Preço: ${fmtBRL(lot.price)}`, `Plano ${planForLot(lot).name}: ${planForLot(lot).features.join(', ')}.`,
+          planForLot(lot).id === 'basico' ? `Lâmpadas, LED e neon: terrenos a partir de ${fmtBRL(PREMIUM_FROM_PRICE)} (Premium).` : 'Inclui iluminação completa: lâmpadas, LED e neon.'],
         buttons: [{ label: `Comprar por ${fmtBRL(lot.price)}`, color: '#2e7d32', onClick: () => this.confirmBuyLot(lot) }, this.close],
       });
     }
@@ -222,13 +243,14 @@ export class Interaction {
     const orders = this.safe(() => this.api.ordersForLot(lot.id)) ?? [];
     const pending = orders.filter((o) => o.status !== 'entregue' && o.status !== 'cancelado').length;
     this.show({
-      title: st.storeName, subtitle: `${lot.label} · seu terreno`,
-      lines: [size, `${st.pieces.length} peça(s) construída(s) · ${products} produto(s)`, `${orders.length} pedido(s), ${pending} a despachar`,
+      title: st.storeName, subtitle: `${lot.label} · seu terreno · plano ${PLANS[st.plan].name}`,
+      lines: [size, `${st.pieces.length} peça(s) construída(s) · ${products} produto(s) · ${st.uploads.length} arquivo(s)`, `${orders.length} pedido(s), ${pending} a despachar`,
         st.webhookUrl ? `Integração: ${st.webhookUrl}` : 'Integração com seu sistema: não configurada'],
       buttons: [
         { label: 'Construir', color: '#2e7d32', onClick: () => this.enterBuild(lot) },
         { label: `Pedidos (${orders.length})`, onClick: () => this.openOrders(lot) },
         { label: this.player.xr ? 'Dados da loja (no PC)' : 'Dados da loja', disabled: this.player.xr, onClick: () => this.editStore(lot) },
+        { label: this.player.xr ? 'Meus arquivos (no PC)' : `Meus arquivos (${st.uploads.length})`, disabled: this.player.xr || !this.user, onClick: () => { this.panel.hide(); void this.openUploads(lot); } },
         this.close,
       ],
     });
@@ -247,7 +269,7 @@ export class Interaction {
     this.show({ title: 'Processando pagamento…', lines: ['Aguarde a confirmação.'] });
     try {
       const token = await mockCharge(Math.round(lot.price * 100), `Terreno ${lot.label}`);
-      this.api.buyLot(lot.id, Math.round(lot.price * 100), token);
+      this.api.buyLot(lot.id, Math.round(lot.price * 100), token, planForLot(lot).id);
       this.refreshLots();
       this.show({
         title: 'O terreno é seu!', subtitle: lot.mega ? 'LOTE CENTRAL' : lot.label,
@@ -311,6 +333,11 @@ export class Interaction {
         { label: '+ R$ 10', onClick: () => change((p) => { p.priceCents += 1000; }) },
         { label: '+5 estoque', onClick: () => change((p) => { p.stock += 5; }) },
         { label: this.player.xr ? 'Editar (no PC)' : 'Editar tudo', disabled: this.player.xr, onClick: () => this.editProduct(lotId, pieceId) },
+        ...(piece.type === 'modelo' ? [{ label: 'Tirar da venda', color: '#6d4c41', onClick: () => {
+          const s2 = this.api.lots().get(lotId)!;
+          this.api.savePieces(lotId, s2.pieces.map((p) => (p.id === pieceId ? { ...p, product: undefined } : p)));
+          this.panel.hide(); toast('Item virou decoração.');
+        } }] : []),
         this.close,
       ],
     });
@@ -413,24 +440,42 @@ export class Interaction {
 
   /* ------------------------------ construção ------------------------------ */
 
+  private lotState() { return this.buildLot ? this.api.lots().get(this.buildLot.id) ?? null : null; }
+  private plan() { const s = this.lotState(); return PLANS[s?.plan ?? 'basico']; }
+  private ctx(): PieceContext { const s = this.lotState(); return { uploads: s?.uploads ?? [], user: this.user, storeName: s?.storeName }; }
+  /** Itens que o botão "Item ▶" percorre para a peça escolhida. */
+  private items(): { label: string; value: string | number }[] {
+    const t = PIECES[this.pieceIdx].type, ups = this.lotState()?.uploads ?? [];
+    if (t === 'produto') return PRODUCT_TEMPLATES.map((p, i) => ({ label: `${p.name} (${fmtCents(p.priceCents)})`, value: i }));
+    if (t === 'modelo') return ups.filter((u) => u.kind === 'model').map((u) => ({ label: u.name, value: u.id }));
+    if (t === 'logo') return ups.filter((u) => u.kind === 'logo').map((u) => ({ label: u.name, value: u.id }));
+    if (isLight(t)) return LIGHT_COLORS.map((c) => ({ label: c.name, value: c.hex }));
+    return [];
+  }
+  private item() { const it = this.items(); return it.length ? it[this.itemIdx % it.length] : null; }
+  private skins() { return (this.lotState()?.uploads ?? []).filter((u) => u.kind === 'texture'); }
+  private skin() { const s = this.skins(); return this.skinIdx >= 0 && this.skinIdx < s.length ? s[this.skinIdx] : null; }
+
   enterBuild(lot: Lot) {
     this.mode = 'build';
     this.buildLot = lot;
-    this.deleting = false;
+    this.deleting = this.painting = false;
     this.panel.hide();
     // Paleta: na mão esquerda no VR; no canto da tela no PC (atalhos de teclado).
     const left = this.player.controllers.find((c) => c.hand === 'left');
     if (this.player.xr && left) {
       left.obj.add(this.palette.mesh);
-      this.palette.mesh.position.set(0, 0.06, -0.2);
+      this.palette.mesh.position.set(0, 0.07, -0.22);
       this.palette.mesh.rotation.set(-Math.PI / 3, 0, 0);
     } else {
       this.player.camera.add(this.palette.mesh);
-      this.palette.mesh.position.set(-0.36, -0.12, -0.6);
+      this.palette.mesh.position.set(-0.36, -0.1, -0.6);
       this.palette.mesh.rotation.set(0, 0.35, 0);
     }
     this.drawPalette();
-    toast(this.player.xr ? 'Construção: gatilho coloca, B gira, grip direito apaga, Y sai.' : 'Construção: 1-8 escolhe peça, 9 troca produto, R gira, X apagar, B sai.');
+    toast(this.player.xr
+      ? 'Construção: gatilho coloca/aperta botões da paleta, B gira, grip direito apaga, Y sai.'
+      : 'Construção: 1-9/0 ou Q/E peça · T item/cor · F textura · P pintar · [ ] tamanho · R gira · X apagar · B sai.');
   }
 
   exitBuild() {
@@ -442,20 +487,43 @@ export class Interaction {
     toast('Saiu do modo construção.');
   }
 
+  private choosePiece(i: number) {
+    const n = PIECES.length;
+    i = ((i % n) + n) % n;
+    const spec = PIECES[i];
+    if (!this.plan().pieces.includes(spec.type)) { toast(`${spec.label}: só no plano Premium (terrenos a partir de ${fmtBRL(PREMIUM_FROM_PRICE)}).`); return; }
+    this.pieceIdx = i; this.itemIdx = 0; this.deleting = this.painting = false;
+    if (spec.type === 'modelo' && !this.items().length) toast(this.player.xr ? 'Nenhum modelo enviado. Envie pelo PC em "Meus arquivos".' : 'Nenhum modelo enviado ainda: abra o terreno e use "Meus arquivos".');
+    if (spec.type === 'logo' && !this.items().length) toast('Nenhuma logo enviada ainda: use "Meus arquivos" (no PC).');
+    this.drawPalette();
+  }
+
   private drawPalette() {
-    const lot = this.buildLot!;
-    const tpl = PRODUCT_TEMPLATES[this.productIdx];
+    const lot = this.buildLot!, plan = this.plan();
+    const spec = PIECES[this.pieceIdx], it = this.item(), sk = this.skin();
+    const scalable = spec.type === 'modelo' || spec.type === 'logo' || spec.type === 'neon';
+    const mode = this.deleting ? 'APAGAR: aponte uma peça e clique' : this.painting ? `PINTAR: clique numa parede/piso para aplicar "${sk?.name ?? 'padrão'}"` : `${spec.label} · giro ${this.rot * 90}°${scalable ? ` · tamanho ${Math.round(this.scale * 100)}%` : ''}`;
     this.palette.show({
-      title: `Construir ${lot.mega ? 'Lote Central' : lot.label}`,
-      subtitle: this.deleting ? 'APAGAR: aponte uma peça e clique' : `Peça: ${PIECES[this.pieceIdx].label} · giro ${this.rot * 90}°`,
-      lines: [`Produto novo: ${tpl.name} (${fmtCents(tpl.priceCents)})`],
-      columns: 3,
+      title: `${lot.label} · plano ${plan.name}`,
+      subtitle: mode,
+      lines: [
+        `Item: ${it ? it.label : spec.type === 'modelo' || spec.type === 'logo' ? '(nenhum enviado)' : '—'}`,
+        `Textura de parede/piso: ${sk ? sk.name : 'padrão'}`,
+      ],
+      columns: 4,
       buttons: [
-        ...PIECES.map((p, i) => ({ label: `${i + 1} ${p.label}`, color: i === this.pieceIdx && !this.deleting ? '#2e7d32' : '#1e88e5', onClick: () => { this.pieceIdx = i; this.deleting = false; this.drawPalette(); } })),
-        { label: '9 Tipo produto', onClick: () => { this.productIdx = (this.productIdx + 1) % PRODUCT_TEMPLATES.length; this.drawPalette(); } },
-        { label: 'R Girar', onClick: () => { this.rot = (this.rot + 1) % 4; this.drawPalette(); } },
-        { label: this.deleting ? 'X Apagar: SIM' : 'X Apagar', color: this.deleting ? '#c62828' : '#6d4c41', onClick: () => { this.deleting = !this.deleting; this.drawPalette(); } },
-        { label: 'B Sair', color: '#546e7a', onClick: () => this.exitBuild() },
+        ...PIECES.map((p, i) => {
+          const locked = !plan.pieces.includes(p.type);
+          return { label: `${p.label}${locked ? ' ★' : ''}`, color: locked ? '#455a64' : i === this.pieceIdx && !this.deleting && !this.painting ? '#2e7d32' : '#1e88e5', onClick: () => this.choosePiece(i) };
+        }),
+        { label: 'Item/cor ▶', onClick: () => this.handle([{ a: 'nextItem' }]) },
+        { label: 'Textura ▶', onClick: () => this.handle([{ a: 'nextSkin' }]) },
+        { label: this.painting ? 'Pintar: SIM' : 'Pintar', color: this.painting ? '#ef6c00' : '#6d4c41', onClick: () => this.handle([{ a: 'paint' }]) },
+        { label: 'Girar', onClick: () => this.handle([{ a: 'rotate' }]) },
+        { label: 'Menor', onClick: () => this.handle([{ a: 'scaleDown' }]) },
+        { label: 'Maior', onClick: () => this.handle([{ a: 'scaleUp' }]) },
+        { label: this.deleting ? 'Apagar: SIM' : 'Apagar', color: this.deleting ? '#c62828' : '#6d4c41', onClick: () => this.handle([{ a: 'delete' }]) },
+        { label: 'Sair', color: '#546e7a', onClick: () => this.exitBuild() },
       ],
     });
   }
@@ -464,28 +532,51 @@ export class Interaction {
   private placement(h: Hit | null): Piece | null {
     if (!h || h.kind === 'panel' || !this.buildLot) return null;
     const type = PIECES[this.pieceIdx].type;
-    const [, , d] = specOf(type).size;
-    const fine = type === 'produto' || type === 'luminaria';
+    const it = this.item();
+    if ((type === 'modelo' || type === 'logo') && !it) return null;
+    const base: Piece = { id: '', type, x: 0, y: 0, z: 0, rot: this.rot };
+    if (type === 'modelo') { base.assetId = String(it!.value); base.scale = this.scale; }
+    if (type === 'logo') { base.assetId = String(it!.value); base.scale = this.scale; }
+    if (isLight(type)) base.color = Number(it?.value ?? LIGHT_COLORS[0].hex);
+    if (type === 'neon') base.scale = this.scale;
+    if (SKINNABLE.includes(type) && this.skin()) base.skin = this.skin()!.id;
+    const [w, h0, d] = pieceSize(base, this.ctx().uploads, this.ctx().storeName);
+    const fine = type === 'produto' || type === 'modelo' || type === 'logo' || isLight(type);
     const snap = (v: number) => (fine ? Math.round(v / 0.05) * 0.05 : Math.round(v / 0.5) * 0.5);
+    const onWall = h.kind === 'piece' && Math.abs(h.normal.y) < 0.5;
+    const wallMount = type === 'logo' || type === 'neon' || type === 'led';
     let x: number, y: number, z: number;
+    if (wallMount && onWall) {
+      // Presa na parede, virada para fora; o centro fica onde o raio acertou.
+      const n = h.normal;
+      base.rot = Math.abs(n.x) > Math.abs(n.z) ? (n.x > 0 ? 1 : 3) : (n.z > 0 ? 0 : 2);
+      x = h.point.x + n.x * 0.01; z = h.point.z + n.z * 0.01; y = h.point.y - (type === 'led' ? 0 : h0 / 2);
+      return { ...base, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, z: Math.round(z * 100) / 100 };
+    }
     if (h.kind === 'ground') { x = h.point.x; z = h.point.z; y = CITY.CURB; }
     else if (h.normal.y > 0.5) { x = h.point.x; z = h.point.z; y = h.point.y; }
-    else if (h.normal.y < -0.5 && type === 'luminaria') { x = h.point.x; z = h.point.z; y = h.point.y - 0.1; }
+    else if (h.normal.y < -0.5) { x = h.point.x; z = h.point.z; y = h.point.y - h0; }
     else { x = h.point.x + h.normal.x * (d / 2 + 0.01); z = h.point.z + h.normal.z * (d / 2 + 0.01); y = h.obj.position.y; }
-    return { id: '', type, x: snap(x), y: Math.round(y * 100) / 100, z: snap(z), rot: this.rot };
+    // Lâmpada clicada no chão fica pendurada na altura do teto (3 m).
+    if (type === 'lampada' && !(h.kind === 'piece' && h.normal.y < -0.5)) y += 3 - 0.75;
+    void w;
+    return { ...base, x: snap(x), y: Math.round(y * 100) / 100, z: snap(z) };
   }
 
   private updateGhost(h: Hit | null) {
-    if (this.mode !== 'build' || this.deleting) { this.setGhost(null); return; }
+    if (this.mode !== 'build' || this.deleting || this.painting) { this.setGhost(null); return; }
     const p = this.placement(h);
     if (!p) { this.setGhost(null); return; }
-    const ok = fitsInLot(p, this.buildLot!);
-    const key = `${p.type}:${this.productIdx}:${ok}`;
+    const ok = fitsInLot(p, this.buildLot!, this.ctx().uploads, this.ctx().storeName);
+    const key = `${p.type}:${p.assetId}:${p.color}:${p.scale}:${this.itemIdx}:${ok}`;
     if (key !== this.ghostKey) {
       this.setGhost(null);
-      const tpl = PRODUCT_TEMPLATES[this.productIdx];
-      const sample: Piece = { ...p, product: p.type === 'produto' ? { sku: '', name: '', priceCents: 0, stock: 0, description: '', shape: tpl.shape, color: tpl.color } : undefined };
-      const g = pieceObject(sample);
+      const sample: Piece = { ...p, x: 0, y: 0, z: 0, rot: 0 };
+      if (p.type === 'produto') { const t = PRODUCT_TEMPLATES[Number(this.item()?.value ?? 0)]; sample.product = { sku: '', name: '', priceCents: 0, stock: 0, description: '', shape: t.shape, color: t.color }; }
+      // Prévia: caixa do tamanho certo (modelos enviados) ou a própria peça, translúcida.
+      const g = p.type === 'modelo'
+        ? (() => { const [w, hh, d] = pieceSize(p, this.ctx().uploads); const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.BoxGeometry(w, hh, d).translate(0, hh / 2, 0))); return o; })()
+        : pieceObject(sample, { ...this.ctx(), user: null });
       const gm = new THREE.MeshBasicMaterial({ color: ok ? 0x76ff03 : 0xff1744, transparent: true, opacity: 0.45, depthWrite: false });
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = gm; o.castShadow = false; } });
       this.ghost = g; this.ghostKey = key;
@@ -498,28 +589,49 @@ export class Interaction {
     if (this.ghost && !m) { this.scene.remove(this.ghost); this.ghost = null; this.ghostKey = ''; }
   }
 
+  private save(lotId: string, pieces: Piece[]) {
+    try { this.buildings.render(this.api.savePieces(lotId, pieces)); }
+    catch (e) { toast(e instanceof MarketError ? e.message : 'Não foi possível salvar.'); }
+  }
+
   private buildAt(h: Hit | null) {
     const lot = this.buildLot!;
     const st = this.api.lots().get(lot.id);
     if (!st) return;
     if (this.deleting) {
-      if (h?.kind === 'piece' && h.lotId === lot.id) {
-        this.api.savePieces(lot.id, st.pieces.filter((p) => p.id !== h.pieceId));
-        this.buildings.render(this.api.lots().get(lot.id)!);
-      }
+      if (h?.kind === 'piece' && h.lotId === lot.id) this.save(lot.id, st.pieces.filter((p) => p.id !== h.pieceId));
+      return;
+    }
+    if (this.painting) {
+      if (h?.kind !== 'piece' || h.lotId !== lot.id) return;
+      const target = st.pieces.find((p) => p.id === h.pieceId);
+      if (!target || !SKINNABLE.includes(target.type)) return toast('Só paredes, pisos, lajes e balcões recebem textura.');
+      this.save(lot.id, st.pieces.map((p) => (p.id === target.id ? { ...p, skin: this.skin()?.id } : p)));
       return;
     }
     const p = this.placement(h);
     if (!p) return;
-    if (!fitsInLot(p, lot)) return toast('Fora do seu terreno.');
-    if (st.pieces.length >= 2000) return toast('Limite de 2000 peças por terreno no protótipo.');
+    if (!fitsInLot(p, lot, st.uploads, st.storeName)) return toast('Fora do seu terreno.');
     p.id = `pc_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     if (p.type === 'produto') {
-      const tpl = PRODUCT_TEMPLATES[this.productIdx];
+      const tpl = PRODUCT_TEMPLATES[Number(this.item()?.value ?? 0)];
       p.product = { sku: `SKU-${p.id.slice(3, 11).toUpperCase()}`, name: tpl.name, priceCents: tpl.priceCents, stock: 10, description: tpl.description, shape: tpl.shape, color: tpl.color };
     }
-    const next: LotState = this.api.savePieces(lot.id, [...st.pieces, p]);
-    this.buildings.render(next);
+    if (p.type === 'modelo') {
+      // Modelo enviado já entra como produto à venda (o dono pode tirar da venda depois).
+      const up = st.uploads.find((u) => u.id === p.assetId)!;
+      p.product = { sku: `SKU-${p.id.slice(3, 11).toUpperCase()}`, name: up.name.replace(/\.[^.]+$/, ''), priceCents: 9990, stock: 10, description: '', shape: 'caixa', color: 0 };
+    }
+    this.save(lot.id, [...st.pieces, p]);
+  }
+
+  /* ------------------------------ arquivos do dono (PC) ------------------------------ */
+
+  async openUploads(lot: Lot) {
+    await openUploadsModal(lot, this.api, this.user!, () => {
+      const st = this.api.lots().get(lot.id);
+      if (st) this.buildings.render(st);
+    });
   }
 
   /* ------------------------------ util ------------------------------ */

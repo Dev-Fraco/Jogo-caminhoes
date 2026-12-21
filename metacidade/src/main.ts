@@ -10,6 +10,7 @@ import { Player } from './player';
 import { LocalMarketApi } from './market/api';
 import { Buildings, setBuilderAssets } from './market/builder';
 import { loadAssets } from './assets';
+import { IdbBlobStore, UserAssets } from './market/userAssets';
 import { askAddress, Interaction } from './interaction';
 import { openForm, toast } from './ui/modal';
 import { fmtCents } from './market/types';
@@ -80,9 +81,10 @@ const SPAWN = { x: 4, z: m.z1 + CITY.SIDEWALK + CITY.ROAD + 2 };
 player.teleport(SPAWN.x, CITY.CURB, SPAWN.z, 0);
 
 const api = new LocalMarketApi();
-const buildings = new Buildings(physics);
+const userAssets = new UserAssets(new IdbBlobStore());
+const buildings = new Buildings(physics, userAssets);
 scene.add(buildings.group);
-const ui = new Interaction(scene, layout, city, player, api, buildings);
+const ui = new Interaction(scene, layout, city, player, api, buildings, userAssets);
 ui.refreshLots();
 
 // ---------- tela inicial ----------
@@ -148,6 +150,7 @@ renderer.setAnimationLoop((now: number) => {
   const f = player.feet;
   traffic.update(dt, t, f);
   for (const l of city.lods) l.update(f);
+  buildings.updateLights(f, dt);
   // A sombra do sol acompanha o jogador (área de 90 m), presa à grade do mapa de sombra para não "tremer".
   const texel = (2 * SH) / sun.shadow.mapSize.x;
   const sx = Math.round(f.x / texel) * texel, sz = Math.round(f.z / texel) * texel;

@@ -23,6 +23,12 @@
 - **Segurança**: verificação das empresas vendedoras (CNPJ, KYC), moderação de construções, antifraude,
   reembolso e chargeback.
 
+### Arquivos enviados pelos lojistas
+- Hoje os modelos e imagens são validados e guardados só no navegador. Na versão real: upload para um armazenamento (S3/R2) com CDN, validação de novo no servidor (formato, tamanho, triângulos), conversão automática para GLB comprimido (Draco/meshopt + texturas KTX2) e versões leves para distância.
+- Moderação de conteúdo (imagens e modelos) antes de aparecerem para todos.
+- Logos e marcas: verificar que quem envia é dono da marca (documento/CNPJ ou contato oficial) para evitar lojas falsas de marcas famosas.
+- O plano (Básico/Premium) precisa ser verificado no servidor; o cliente só mostra.
+
 ## 3. Próximos passos sugeridos
 1. Visual realista (modelos 3D e texturas PBR profissionais; provavelmente Unity + Quest).
 2. Servidor com contas e banco de dados; multiplayer para ver outros jogadores.

@@ -11,8 +11,8 @@ describe('mercado', () => {
   it('terreno só pode ser vendido uma vez e só o dono constrói', () => {
     const store = mem();
     const api = new LocalMarketApi(store);
-    api.buyLot('L-0-0-1', 250000, 'pay_1');
-    expect(() => api.buyLot('L-0-0-1', 250000, 'pay_2')).toThrow(MarketError);
+    api.buyLot('L-0-0-1', 250000, 'pay_1', 'basico');
+    expect(() => api.buyLot('L-0-0-1', 250000, 'pay_2', 'basico')).toThrow(MarketError);
     // Outro jogador (outro perfil) não pode mexer.
     const raw = JSON.parse(store.m.get('metacidade.v1')!);
     raw.profile.id = 'outro';
@@ -24,7 +24,7 @@ describe('mercado', () => {
   it('pedido exige endereço válido, baixa estoque e chega na loja', () => {
     const store = mem();
     const owner = new LocalMarketApi(store);
-    owner.buyLot('L-1-1-2', 100000, 'pay');
+    owner.buyLot('L-1-1-2', 100000, 'pay', 'basico');
     owner.savePieces('L-1-1-2', [{ id: 'p1', type: 'produto', x: 0, y: 0, z: 0, rot: 0, product: { sku: 'TV1', name: 'TV', priceCents: 199900, stock: 1, description: '', shape: 'tela', color: 0 } }]);
     expect(() => owner.placeOrder('L-1-1-2', 'TV1', 1, 'pay')).toThrow('endereço');
     expect(() => owner.saveProfile({ address: { ...addr, cep: '123' } })).toThrow('CEP');

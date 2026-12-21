@@ -1,4 +1,30 @@
-export type PieceType = 'piso' | 'parede' | 'vidro' | 'laje' | 'prateleira' | 'balcao' | 'luminaria' | 'produto';
+export type PieceType =
+  | 'piso' | 'parede' | 'vidro' | 'laje' | 'prateleira' | 'balcao' | 'produto'
+  /** Modelo 3D enviado pelo dono (pode ser vendido como produto). */
+  | 'modelo'
+  /** Imagem do dono (logo) presa numa parede. */
+  | 'logo'
+  /** Só no plano Premium: iluminação. */
+  | 'lampada' | 'led' | 'neon';
+export type PlanId = 'basico' | 'premium';
+export type UploadKind = 'model' | 'texture' | 'logo';
+
+/** Arquivo enviado pelo dono do terreno (o conteúdo fica guardado à parte, pelo id). */
+export interface UploadedAsset {
+  id: string;
+  kind: UploadKind;
+  name: string;
+  /** Extensão original: glb, gltf, fbx, obj, 3ds, png, jpg, webp. */
+  ext: string;
+  bytes: number;
+  /** Modelos: número de triângulos. */
+  triangles?: number;
+  /** Imagens: largura / altura. */
+  aspect?: number;
+  /** Modelos: medidas em metros (largura, altura, profundidade) depois de ajustar a escala. */
+  size?: [number, number, number];
+  uploadedAt: string;
+}
 export type ProductShape = 'caixa' | 'garrafa' | 'bola' | 'tela';
 
 export interface Product {
@@ -20,6 +46,14 @@ export interface Piece {
   rot: number;
   color?: number;
   product?: Product;
+  /** modelo / logo: id do arquivo enviado. */
+  assetId?: string;
+  /** Paredes, pisos, lajes e balcões: textura enviada pelo dono no lugar da padrão. */
+  skin?: string;
+  /** Tamanho relativo (modelo, logo, neon). */
+  scale?: number;
+  /** Texto do letreiro neon. */
+  text?: string;
 }
 
 export interface Address {
@@ -46,7 +80,9 @@ export interface LotState {
   webhookUrl: string;
   boughtAt: string;
   paymentId: string;
+  plan: PlanId;
   pieces: Piece[];
+  uploads: UploadedAsset[];
 }
 
 export type OrderStatus = 'pago' | 'enviado_ao_lojista' | 'despachado' | 'entregue' | 'cancelado';
