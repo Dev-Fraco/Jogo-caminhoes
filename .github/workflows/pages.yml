@@ -26,6 +26,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
+      # MetaCidade (WebXR para Meta Quest) publicada em /cidade/ no mesmo site
+      - run: npm ci && npm test && npm run build
+        working-directory: metacidade
+      - run: cp -r metacidade/dist dist/cidade
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: deployment

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MetaCidade — terrenos virtuais</title>
+    <link rel="stylesheet" href="./src/ui/hud.css" />
+  </head>
+  <body>
+    <div id="hud">
+      <div id="crosshair"></div>
+      <div id="info"></div>
+      <div id="help">
+        <b>MetaCidade</b><br />
+        WASD andar · Shift correr · Espaço pular · Mouse olhar<br />
+        Clique: selecionar terreno / produto · M mapa · Esc solta o mouse
+      </div>
+    </div>
+    <div id="start">
+      <div class="card">
+        <h1>MetaCidade</h1>
+        <p>Uma cidade só de terrenos. Compre o seu, construa e venda produtos reais.</p>
+        <div class="row">
+          <button id="btn-desktop">Entrar (teclado e mouse)</button>
+          <span id="vr-slot"></span>
+        </div>
+        <p class="small">No Meta Quest: abra este endereço no navegador do óculos e toque em <b>ENTRAR NO VR</b>.</p>
+        <p class="small warn">Protótipo: pagamentos e pedidos são simulados (nenhum dinheiro real é cobrado).</p>
+      </div>
+    </div>
+    <div id="modal" class="hidden"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
