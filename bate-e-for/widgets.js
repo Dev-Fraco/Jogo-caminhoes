@@ -4,6 +4,7 @@
 // Os dados do jogo ainda são de EXEMPLO (etiqueta "exemplo"): o reconhecimento das cartas vem nas próximas etapas.
 import * as THREE from './lib/three.module.min.js';
 import { analyzeFor, EXEMPLO, label as cardLabel } from './rules.js';
+import { rec, onRec, setMode, undo, newGame, fromModel } from './recognizer.js';
 
 export const C = {
   a1: '#8b5cf6', a2: '#22d3ee', ink: '#ffffff', sub: 'rgba(235,238,248,0.66)', faint: 'rgba(235,238,248,0.38)',
@@ -193,23 +194,33 @@ function playWidget() {
 const HIST = [['K', 'c'], ['4', 'h'], ['9', 'd'], ['2', 's'], ['J', 'h'], ['6', 'c'], ['Q', 's'], ['3', 'd'], ['10', 'h'], ['A', 'c'], ['5', 's'], ['7', 'd']];
 function historyWidget() {
   const W = 0.36, H = 0.17;
-  const root = widget('historico', W, H, (g, w, h) => {
-    title(g, w, 'Já saíram', null, true);
-    txt(g, `${HIST.length}`, w - 230, 74, 40, C.ink, 800, 'right');
-    txt(g, '/104', w - 228, 76, 28, C.faint, 600);
-  });
-  const n = HIST.length, step = 0.026;
-  HIST.forEach(([r, s], i) => {
-    const c = card3D(r, s, 0.05);
-    const u = i - (n - 1) / 2;
-    c.position.set(u * step, -0.022 - Math.abs(u) * Math.abs(u) * 0.0006, 0.004 + i * 0.0009);
-    c.rotation.z = -u * 0.045;
-    if (i === n - 1) { c.position.y += 0.012; c.position.z += 0.004; } // a última que saiu fica destacada
-    root.userData.body.add(c);
-  });
-  const last = glow(C.a2, 0.09, 0.4);
-  last.position.set(((n - 1) / 2) * step, -0.01, 0.003);
-  root.userData.body.add(last);
+  let list = HIST.map(([r, s]) => ({ r, s })), example = true;
+  const root = widget('historico', W, H, () => {});
+  const ud = root.userData;
+  const fan = new THREE.Group(); ud.body.add(fan);
+  const last = glow(C.a2, 0.09, 0.4); ud.body.add(last);
+  const render = () => {
+    ud.face.redraw((g, w) => {
+      title(g, w, 'Já saíram', null, example);
+      txt(g, `${list.length}`, w - (example ? 230 : 120), 74, 40, C.ink, 800, 'right');
+      txt(g, '/104', w - (example ? 228 : 118), 76, 28, C.faint, 600);
+      if (!list.length) txt(g, 'Nenhuma carta no lixo ainda', 46, 230, 32, C.sub, 500);
+    });
+    fan.clear();
+    const shown = list.slice(-14), n = shown.length, step = Math.min(0.026, 0.3 / Math.max(1, n));
+    shown.forEach((c, i) => {
+      const m = card3D(c.r, c.s, 0.05);
+      const u = i - (n - 1) / 2;
+      m.position.set(u * step, -0.022 - u * u * 0.0006, 0.004 + i * 0.0009);
+      m.rotation.z = -u * 0.045;
+      if (i === n - 1) { m.position.y += 0.012; m.position.z += 0.004; } // a última que saiu fica destacada
+      fan.add(m);
+    });
+    last.visible = n > 0;
+    last.position.set(((n - 1) / 2) * step, -0.01, 0.003);
+  };
+  render();
+  ud.setCards = (cards, isExample) => { list = cards; example = isExample; render(); };
   return root;
 }
 
@@ -387,6 +398,7 @@ function menuWidget(actions) {
 const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')}%`;
 const isRed = (c) => c.s === 'h' || c.s === 'd';
 function forWidget(estado = EXEMPLO) {
+  let example = true;
   const W = 0.4, H = 0.26, CW = Math.round(W * PX), CH = Math.round(H * PX);
   let view = 'resumo', draws = 1, regions = [];
   const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
@@ -396,7 +408,7 @@ function forWidget(estado = EXEMPLO) {
   const drawResumo = (g, w, h, a) => {
     title(g, w, 'Chance do For', null, false);
     g.font = `700 40px ${F}`;
-    chip(g, 86 + g.measureText('Chance do For').width + 18, 74, 'exemplo', 24, { fill: 'rgba(139,92,246,0.22)', color: '#c4b5fd', weight: 600 });
+    if (example) chip(g, 86 + g.measureText('Chance do For').width + 18, 74, 'exemplo', 24, { fill: 'rgba(139,92,246,0.22)', color: '#c4b5fd', weight: 600 });
     // número grande
     g.font = `800 132px ${F}`; g.fillStyle = aurora(g, 46, 150, 420, 260); g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText(pct(a.chance), 42, 200);
@@ -410,6 +422,7 @@ function forWidget(estado = EXEMPLO) {
       x -= cw + 12;
     }
     // uma linha por jogo pronto
+    if (!a.jogos.length) txt(g, 'Você ainda não tem jogo pronto na mão', 48, 380, 32, C.sub, 500);
     a.jogos.forEach((j, i) => {
       const y = 360 + i * 104;
       g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.roundRect(40, y - 44, w - 80, 88, 26); g.fill();
@@ -431,7 +444,7 @@ function forWidget(estado = EXEMPLO) {
   };
 
   const drawDetalhes = (g, w, h, a) => {
-    title(g, w, 'For: carta por carta', null, true);
+    title(g, w, 'For: carta por carta', null, example);
     let y = 160;
     for (const j of a.jogos) {
       txt(g, `${j.tipo === 'trinca' ? 'Trinca' : 'Sequência'} ${j.jogo.map(cardLabel).join(' ')}`, 46, y, 30, C.sub, 600);
@@ -468,17 +481,92 @@ function forWidget(estado = EXEMPLO) {
     pulse = 1; render();
     return true;
   };
-  ud.setEstado = (e) => { estado = e; render(); };
+  ud.setEstado = (e, isExample) => { estado = e; example = isExample; render(); };
   ud.tick = (t, dt) => { ud.baseTick(t, dt); pulse = Math.max(0, pulse - dt * 5); ud.body.scale.multiplyScalar(1 - 0.025 * pulse); };
+  return root;
+}
+
+// ---------- 9. Leitura da câmera (painel clicável) ----------
+// Escolha o que o óculos está lendo: a sua mão ou o lixo. Mostra o que ele vê agora e o que já salvou.
+function readerWidget() {
+  const W = 0.38, H = 0.25, CW = Math.round(W * PX), CH = Math.round(H * PX);
+  let regions = [], toast = '', toastAt = 0, dirty = true;
+  const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
+  const root = widget('leitura', W, H, () => {});
+  const ud = root.userData;
+  const MODES = [['mao', 'Minha mão'], ['lixo', 'Lixo'], ['pausa', 'Pausar']];
+  const statusChip = () => {
+    if (rec.status === 'pronto') return [`lendo · ${rec.ms || '…'} ms`, C.ok];
+    if (rec.status === 'carregando') return ['carregando o leitor…', C.mid];
+    if (rec.status === 'erro') return ['erro no leitor', C.bad];
+    return ['desligado', C.faint];
+  };
+  const draw = (g, w, h) => {
+    regions = [];
+    title(g, w, 'Leitura da câmera', null, false);
+    const [st, col] = statusChip();
+    chip(g, w - 46, 74, st, 26, { align: 'right', fill: 'rgba(255,255,255,0.08)', color: col, weight: 600 });
+    txt(g, toast && performance.now() - toastAt < 4000 ? toast : (rec.status === 'erro' ? rec.error.slice(0, 60) : 'Olhe para as cartas por um instante para salvar'), 46, 126, 26, toast ? '#a5f3fc' : C.sub, 500);
+    // modo (botões)
+    let x = 46;
+    for (const [m, lab] of MODES) {
+      const on = rec.mode === m;
+      const cw = chip(g, x, 196, lab, 32, { fill: on ? (x0, c2) => aurora(g, x0, 0, x0 + c2, 0) : 'rgba(255,255,255,0.10)' });
+      area(x, 196 - 32, cw, 64, () => setMode(m));
+      x += cw + 12;
+    }
+    // o que vê agora
+    txt(g, 'Vendo agora', 46, 278, 26, C.faint, 600);
+    const uniq = new Map();
+    for (const d of rec.now) if (!uniq.has(d.name) || uniq.get(d.name) < d.score) uniq.set(d.name, d.score);
+    x = 220;
+    if (!uniq.size) txt(g, rec.status === 'pronto' ? 'nenhuma carta' : '–', x, 278, 28, C.sub, 500);
+    for (const [n, sc] of [...uniq].slice(0, 7)) {
+      const c = fromModel(n), stable = rec.stable.includes(c.r + c.s);
+      x += chip(g, x, 278, `${cardLabel(c)} ${Math.round(sc * 100)}%`, 26, { fill: stable ? 'rgba(52,211,153,0.18)' : 'rgba(255,255,255,0.08)', color: stable ? C.ok : C.ink, weight: 600 }) + 8;
+    }
+    // mão salva
+    txt(g, `Sua mão (${rec.hand.length})`, 46, 352, 26, C.faint, 600);
+    x = 260;
+    for (const c of rec.hand.slice(0, 10)) x += chip(g, x, 352, cardLabel(c), 26, { color: c.s === 'h' || c.s === 'd' ? '#ff8aa0' : C.ink, weight: 700 }) + 6;
+    txt(g, `Lixo: ${rec.lixo.length} cartas`, 46, 420, 26, C.faint, 600);
+    // ações
+    const fy = h - 62;
+    let bw = chip(g, 46, fy, '↶ Desfazer', 28, { fill: 'rgba(255,255,255,0.10)' });
+    area(46, fy - 30, bw, 60, undo);
+    const nx = 46 + bw + 12;
+    bw = chip(g, nx, fy, 'Nova partida', 28, { fill: 'rgba(251,113,133,0.16)', color: C.bad });
+    area(nx, fy - 30, bw, 60, newGame);
+  };
+  const render = () => { ud.face.redraw(draw); dirty = false; };
+  render();
+  onRec((ev) => {
+    if (ev.type === 'change' && ev.what === 'lixo') { toast = `Salvo no lixo: ${cardLabel(ev.card)}`; toastAt = performance.now(); }
+    if (ev.type === 'change' && ev.what === 'mao') { toast = `Mão salva: ${rec.hand.length} cartas`; toastAt = performance.now(); }
+    dirty = true;
+  });
+  let pulse = 0, acc = 0;
+  ud.front.userData.click = (u, v) => {
+    const x = u * CW, y = v * CH;
+    const r = regions.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+    if (!r) return false; // fora dos botões: deixa agarrar o painel
+    r.fn(); pulse = 1; render();
+    return true;
+  };
+  ud.tick = (t, dt) => {
+    ud.baseTick(t, dt);
+    pulse = Math.max(0, pulse - dt * 5); ud.body.scale.multiplyScalar(1 - 0.025 * pulse);
+    acc += dt; if (dirty && acc > 0.2) { acc = 0; render(); } // redesenha no máximo 5 vezes por segundo
+  };
   return root;
 }
 
 // Posição inicial de cada um, relativa à sua cabeça: [direita, cima, frente] em metros.
 export const SLOTS = {
   jogada: [0, 0.14, 0.85], luz: [0.4, 0.15, 0.8], historico: [-0.46, 0.1, 0.8], chances: [-0.46, -0.13, 0.8],
-  amigo: [0.46, -0.12, 0.85], for: [0, -0.1, 0.8], menu: [-0.32, -0.36, 0.6], lixo: [0.3, -0.55, 0.5],
+  amigo: [0.86, 0.02, 0.8], for: [0, -0.1, 0.8], leitura: [0.46, -0.13, 0.8], menu: [-0.32, -0.36, 0.6], lixo: [0.3, -0.55, 0.5],
 };
 
 export function buildWidgets(actions) {
-  return [forWidget(), playWidget(), lightWidget(), historyWidget(), friendWidget(), oddsWidget(), discardWidget(), menuWidget(actions)];
+  return [readerWidget(), forWidget(), playWidget(), lightWidget(), historyWidget(), friendWidget(), oddsWidget(), discardWidget(), menuWidget(actions)];
 }

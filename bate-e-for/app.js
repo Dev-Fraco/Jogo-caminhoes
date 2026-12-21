@@ -4,6 +4,8 @@ import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { buildWidgets, SLOTS, glowTexture } from './widgets.js';
+import { rec, onRec, startRecognition, estadoAtual } from './recognizer.js';
+import { EXEMPLO } from './rules.js';
 
 // Espera a fonte do tema (Plus Jakarta Sans) carregar antes de desenhar os painéis; se a internet demorar, segue com a fonte do sistema.
 await Promise.race([
@@ -193,12 +195,26 @@ renderer.setAnimationLoop(() => {
 const luz = widgets.find((w) => w.userData.id === 'luz');
 setInterval(() => { const r = analyze(); luz.userData.set(r, cam.error); }, 200);
 
+// Cartas lidas pela câmera → painéis. Enquanto nada foi lido, os painéis mostram o exemplo.
+const byId = (id) => widgets.find((w) => w.userData.id === id);
+function syncPanels() {
+  const real = rec.hand.length > 0 || rec.lixo.length > 0;
+  byId('for').userData.setEstado(real ? estadoAtual() : EXEMPLO, !real);
+  if (real) byId('historico').userData.setCards(rec.lixo, false);
+  else byId('historico').userData.setCards(EXEMPLO.lixo, true);
+}
+onRec((ev) => { if (ev.type === 'change') syncPanels(); });
+syncPanels();
+// ?ort=local usa uma cópia local do leitor (para testes); o normal é baixar da CDN.
+const ortBase = new URLSearchParams(location.search).get('ort') === 'local' ? new URL('./lib/ort/', location.href).href : undefined;
+const startReader = () => { if (cam.video) startRecognition(ortBase ? { ortBase } : {}); };
+
 // ---------- entrar / sair ----------
 async function enterXR() {
   try {
     // A sessão precisa ser pedida já no toque do botão; a câmera liga em paralelo.
     const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] });
-    startCamera();
+    startCamera().then(startReader);
     await renderer.xr.setSession(s);
     session = s;
     document.body.classList.add('in-xr');
@@ -217,6 +233,7 @@ async function enterPreview() {
   camera.rotation.set(-0.12, 0, 0);
   layout();
   await startCamera();
+  startReader();
   report();
 }
 
@@ -236,6 +253,8 @@ function report() {
     `Câmera em uso: ${tr ? `${tr.label} ${st.width || '?'}x${st.height || '?'}` : 'nenhuma'}${cam.error ? ` (erro: ${cam.error})` : ''}`,
     `Quadros/s: ${cam.fps ? cam.fps.toFixed(1) : '–'}`,
     cam.m ? `Luz: brilho ${cam.m.mean.toFixed(0)}, contraste ${cam.m.contrast.toFixed(0)}, reflexo ${(cam.m.hot * 100).toFixed(1)}%, nitidez ${cam.m.sharp.toFixed(1)} → ${cam.result?.verdict}` : 'Luz: –',
+    `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
+    `Mão salva: ${rec.hand.length} cartas · lixo: ${rec.lixo.length}`,
     `Erros: ${errors.join(' || ') || 'nenhum'}`,
   ].join('\n');
 }

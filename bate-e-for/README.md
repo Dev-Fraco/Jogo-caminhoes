@@ -10,6 +10,11 @@ Projeto separado do jogo de futebol deste repositório: tudo fica nesta pasta e 
 - Aponte e aperte o gatilho (ou faça a pinça) para agarrar, mover e girar. Com as duas mãos no mesmo objeto, muda o tamanho. A alavanca do controle afasta ou aproxima o objeto agarrado. "Arrumar" no menu traz tudo de volta para a sua frente.
 - O indicador de luz usa a câmera de verdade (`light.js`). Os dados do jogo ainda são de **exemplo**, até o reconhecimento das cartas ficar pronto.
 
+## Reconhecimento das cartas
+- `detector.worker.js`: roda o modelo de cartas (YOLO11n em ONNX, via onnxruntime-web da CDN jsDelivr) fora da tela principal. Usa WebGPU quando o navegador tem; senão, WebAssembly.
+- `recognizer.js`: manda imagens da câmera para o modelo, só confirma uma carta vista em 3 das últimas 5 leituras e guarda a partida (modo "Minha mão" ou "Lixo"), com desfazer e nova partida.
+- `model/cards-640.onnx`: o modelo. Origem: shrimantasatpati/yolov11_playing_cards_detection no Hugging Face (licença MIT), exportado para ONNX.
+
 ## Arquivos
 - `index.html`: tela inicial.
 - `app.js`: cena, realidade mista (WebXR), apontar e agarrar, prévia.
