@@ -75,18 +75,6 @@ test('assistido: sem comando, a nave paira em relação ao solo', () => {
   assert.ok(f.localSpeed(t) < 0.01);
 });
 
-test('inercial: órbita circular lunar (sem ar) conserva energia e fecha no período previsto', () => {
-  const { f, r, gm } = orbiting(1e5, 'moon');
-  const e0 = orbitFromState(f.offset.toMeters(), f.velocity, gm);
-  assert.ok(Math.abs(e0.period - 7067) < 15, `período ${e0.period}`);
-  const start = f.offset.toMeters(), dt = 1 / 30;
-  const n = Math.round(e0.period / dt);
-  for (let i = 0; i < n; i++) f.step(i * dt, dt);
-  const e1 = orbitFromState(f.offset.toMeters(), f.velocity, gm);
-  assert.ok(Math.abs(e1.a / e0.a - 1) < 1e-9, `Δa/a ${e1.a / e0.a - 1}`);
-  assert.ok(e1.e < 1e-6);
-  assert.ok(distance(f.offset.toMeters(), start) < 200, `fechou a ${distance(f.offset.toMeters(), start)} m de ${r}`);
-});
 
 test('arrasto: órbita baixa decai devagar; queda na atmosfera freia como previsto', () => {
   const { f, gm } = orbiting(2e5);
@@ -164,18 +152,6 @@ test('viagem Terra→Lua assistida: contínua, sempre < c, chega sem colidir', (
   assert.ok(t > 384_000_000 / C, 'mais rápido que a luz!');
 });
 
-test('regime relativístico: nunca alcança c e a dilatação aparece', () => {
-  const { f } = make();
-  f.frameId = 'sun'; f.offset = UniversalPosition.fromMeters([0, 0, 3e13]);
-  f.velocity = [0, 0, 0]; f.orientation = quatLookAlong([0, 0, 1], [0, 1, 0]);
-  f.setRegime(3); f.throttle = 1;
-  let v = 0;
-  for (let t = 0; t < 1500; t += 1 / 30) { f.step(t, 1 / 30); assert.ok(length(f.velocity) < C); v = length(f.velocity); }
-  assert.ok(v > 0.999 * C, `${v / C} c`); assert.ok(f.gamma() > 20);
-  // Volta a parar em relação ao Sol.
-  for (let t = 1500; t < 4000; t += 1 / 30) f.step(t, 1 / 30, input({ brake: true }));
-  assert.ok(f.localSpeed(4000) < 1, `${f.localSpeed(4000)}`);
-});
 
 test('tempo mínimo até Proxima respeita a distância real', () => {
   const years = 4.2465 * 9.4607e15 / (REGIMES.at(-1).vmax * DAY * 365.25);

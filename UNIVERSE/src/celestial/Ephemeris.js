@@ -9,6 +9,8 @@ import { ORBITS, orbitAxes, orbitState } from './moonOrbits.js';
 import { BODY_BY_ID } from '../data/bodies.js';
 import { AU, DAY, DEG } from '../core/constants.js';
 import { addScaled, cross, dot, normalize, scale } from '../core/vec3.js';
+import { STAR_BODIES, STAR_BODY_BY_ID } from '../data/starSystems.js';
+import { starBodySpin, starBodyState } from './starOrbits.js';
 import { SimulationClock } from '../core/SimulationClock.js';
 
 const SEGMENT = 600;
@@ -28,16 +30,23 @@ const SPAN = Object.fromEntries(Object.entries(ORBITS).map(([id, o]) => {
 }));
 // A série de Plutão tem degraus de até centenas de metros (integração numérica): um trecho de um dia os alisa.
 SPAN.pluto = DAY;
+// Planetas de outras estrelas chegam a dar a volta em 18 h: trechos curtos, com o mesmo critério das luas.
+for (const b of STAR_BODIES) {
+  let h = SEGMENT;
+  if (b.orbit) while (b.orbit.a * ((2 * Math.PI * h) / (b.orbit.period * DAY * (1 - b.orbit.e) ** 1.5)) ** 4 / 384 > 0.03 && h > 5) h /= 2;
+  SPAN[b.id] = h;
+}
 
 export class Ephemeris {
   #segments = new Map();
   constructor(epochMs) { this.epochMs = epochMs; }
 
-  static supports(id) { return id in NAMES || id in ORBITS; }
+  static supports(id) { return id in NAMES || id in ORBITS || id in STAR_BODY_BY_ID; }
 
-  /** Estado exato das séries (sem interpolação). m e m/s, baricêntrico, ICRF. */
+  /** Estado exato das séries (sem interpolação). m e m/s, ICRF, a partir do baricentro do sistema do astro (o Solar ou o de outra estrela). */
   sample(id, t) {
     const days = SimulationClock.daysJ2000(this.epochMs, t);
+    if (id in STAR_BODY_BY_ID) return starBodyState(id, days);
     if (!(id in NAMES)) {
       // Luas e planetas anões: órbita ajustada à JPL Horizons, somada ao astro que os prende.
       const parent = BODY_BY_ID[id].parent, smooth = parent === 'pluto' && this.state(parent, t);
@@ -52,6 +61,7 @@ export class Ephemeris {
   /** { pole, x }: polo norte e direção da longitude 0 no ICRF. */
   #axis(id, t) {
     const days = SimulationClock.daysJ2000(this.epochMs, t);
+    if (id in STAR_BODY_BY_ID) return starBodySpin(id, days);
     if (id in SPIN) {
       const [ra, dec, w0, rate] = SPIN[id], pole = [Math.cos(dec * DEG) * Math.cos(ra * DEG), Math.cos(dec * DEG) * Math.sin(ra * DEG), Math.sin(dec * DEG)];
       const node = normalize(cross([0, 0, 1], pole)), W = mod360(w0 + rate * days) * DEG;

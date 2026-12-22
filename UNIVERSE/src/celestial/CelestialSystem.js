@@ -3,8 +3,10 @@
  * É a única porta de acesso à posição de um astro.
  */
 import { BODIES, BODY_BY_ID } from '../data/bodies.js';
-import { WORMHOLES, WORMHOLE_BY_ID } from '../data/wormholes.js';
-import { AU, DEG } from '../core/constants.js';
+import { SOLAR_GATE, WORMHOLES, starGate } from '../data/wormholes.js';
+import { STAR_BODIES, STAR_BODY_BY_ID, STAR_SYSTEMS, SYSTEM_BY_ID } from '../data/starSystems.js';
+import { crossingSeconds } from '../travel/crossing.js';
+import { AU, DEG, PC } from '../core/constants.js';
 import {
   ICRF_TO_ECLIPTIC, ICRF_TO_GALACTIC, ICRF_TO_SUPERGALACTIC, GALACTIC_CENTER_FROM_SUN,
 } from '../core/astroFrames.js';
@@ -15,32 +17,73 @@ import { Ephemeris } from './Ephemeris.js';
 import { airDensity, soundSpeed } from './airDensity.js';
 import { makeShape } from './shape.js';
 
+const ALL = Object.freeze([...BODIES, ...STAR_BODIES]), SUN_ABSOLUTE_V = 4.83;
+
 export class CelestialSystem {
   constructor(epochMs) {
     this.ephemeris = new Ephemeris(epochMs);
-    this.bodies = BODIES;
-    this.wormholes = WORMHOLES;           // ficção; ver data/wormholes.js
-    this.shapes = Object.fromEntries(BODIES.map((b) => [b.id, makeShape(b)]));
+    this.recent = new Map();
+    this.shapes = Object.fromEntries(ALL.map((b) => [b.id, makeShape(b)]));
     this.terrain = new Map();             // id → TerrainField, quando há relevo
     this.frames = new ReferenceFrames();
-    this.soi = Object.fromEntries(BODIES.map((b) => [b.id, this.#influenceRadius(b)]));
+    this.soi = Object.fromEntries(ALL.map((b) => [b.id, this.#influenceRadius(b)]));
+    // Bocas estelares: uma em cada sistema. A gêmea é a do destino escolhido, por isso é lida na hora.
+    const origin = new UniversalPosition(), self = this;
+    this.origins = { sol: origin, ...Object.fromEntries(STAR_SYSTEMS.map((s) => [s.id, UniversalPosition.fromMeters(scale(s.direction, s.distance))])) };
+    this.destinations = { sol: 'alfacen', ...Object.fromEntries(STAR_SYSTEMS.map((s) => [s.id, 'sol'])) };
+    this.gates = Object.fromEntries([['sol', SOLAR_GATE], ...STAR_SYSTEMS.map((s) => [s.id, starGate(s)])].map(([id, g]) => [id, Object.freeze({ ...g,
+      get twin() { return self.gates[self.destinations[id]].id; }, get name() { return `Boca estelar para ${self.destinations[id] === 'sol' ? 'o Sistema Solar' : self.systemName(self.destinations[id])}`; } })]));
+    this.holes = Object.fromEntries([...WORMHOLES, ...Object.values(this.gates)].map((w) => [w.id, w]));
+    this.enter('sol');
     this.#registerFrames();
   }
 
+  /**
+   * Sistema estelar em que a nave está. `bodies` e `wormholes` são só os dele: os outros ficam a anos-luz.
+   * @returns {boolean} mudou de sistema?
+   */
+  enter(id) {
+    if (this.active === id) return false;
+    this.active = id;
+    this.bodies = id === 'sol' ? BODIES : SYSTEM_BY_ID[id].bodies;
+    this.star = this.bodies[0];                                     // a principal
+    this.wormholes = id === 'sol' ? [...WORMHOLES, this.gates.sol] : [this.gates[id]];     // ficção; ver data/wormholes.js
+    return true;
+  }
+  systemOf(bodyId) { return STAR_BODY_BY_ID[bodyId]?.system ?? 'sol'; }
+  systemName(id) { return id === 'sol' ? 'Sistema Solar' : SYSTEM_BY_ID[id].name; }
+  /** Distância entre dois sistemas (m) e duração da travessia da boca estelar entre eles (s). */
+  systemDistance(a, b) { return this.origins[a].distanceTo(this.origins[b]); }
+  crossingTime(w) { return crossingSeconds(this.systemDistance(this.systemOf(w.anchor), this.systemOf(this.holes[w.twin].anchor))); }
+  /** Escolhe aonde leva a boca estelar do sistema `from`. */
+  setDestination(id, from = this.active) {
+    if (!(id in this.origins)) throw new Error(`Sistema desconhecido: ${id}`);
+    if (id === from) return false;
+    this.destinations[from] = id; return true;
+  }
+
   body(id) {
-    const b = BODY_BY_ID[id];
+    const b = BODY_BY_ID[id] ?? STAR_BODY_BY_ID[id];
     if (!b) throw new Error(`Astro desconhecido: ${id}`);
     return b;
   }
 
   /** Qualquer destino: astro ou buraco de minhoca. */
-  place(id) { return WORMHOLE_BY_ID[id] ?? this.body(id); }
-  wormholePosition(id, t) { const w = WORMHOLE_BY_ID[id]; return this.state(w.anchor, t).position.plus(w.offset); }
+  place(id) { return this.holes[id] ?? this.body(id); }
+  wormholePosition(id, t) { const w = this.holes[id]; return this.state(w.anchor, t).position.plus(w.offset); }
 
-  /** @returns {import('../core/contracts.js').BodyState} */
+  /**
+   * Um passo de voo pergunta o mesmo estado várias vezes, no início e no fim do passo: guarda os dois últimos instantes de cada astro.
+   * @returns {import('../core/contracts.js').BodyState} não modificar
+   */
   state(id, t) {
-    const s = this.ephemeris.state(id, t);
-    return { position: UniversalPosition.fromMeters(s.position), velocity: s.velocity };
+    let m = this.recent.get(id);
+    if (!m) this.recent.set(id, m = { t0: NaN, s0: null, t1: NaN, s1: null });
+    if (m.t0 === t) return m.s0;
+    if (m.t1 === t) return m.s1;
+    const s = this.ephemeris.state(id, t), far = STAR_BODY_BY_ID[id];
+    m.t1 = m.t0; m.s1 = m.s0; m.t0 = t;
+    return (m.s0 = { position: far ? this.origins[far.system].plus(s.position) : UniversalPosition.fromMeters(s.position), velocity: s.velocity });
   }
 
   /** Raio da esfera de influência de Laplace: a·(m/M)^(2/5), com a = distância na época inicial. */
@@ -48,15 +91,15 @@ export class CelestialSystem {
     if (!b.parent) return Infinity;
     const a = length(sub(this.ephemeris.state(b.id, 0).position, this.ephemeris.state(b.parent, 0).position));
     // Em luas minúsculas a esfera de influência fica dentro do próprio corpo: vale então a vizinhança, só para referência.
-    return Math.max(3 * b.radius, a * (b.gm / BODY_BY_ID[b.parent].gm) ** 0.4);
+    return Math.max(3 * b.radius, a * (b.gm / this.body(b.parent).gm) ** 0.4);
   }
 
   /**
    * Astro cuja gravidade domina em `position` (o mais interno da hierarquia).
    * Histerese de 2% em torno do atual evita alternância na fronteira.
    */
-  dominantBody(position, t, currentId = 'sun') {
-    let best = 'sun', bestSoi = Infinity;
+  dominantBody(position, t, currentId = this.star.id) {
+    let best = this.star.id, bestSoi = Infinity;
     for (const b of this.bodies) {
       if (!b.parent) continue;
       const limit = this.soi[b.id] * (b.id === currentId ? 1.02 : 1);
@@ -109,20 +152,34 @@ export class CelestialSystem {
   }
 
   /**
-   * Magnitude aparente de um astro iluminado pelo Sol, vista de `observer`: esfera de Lambert com
+   * Magnitude aparente de uma estrela ou de um astro iluminado por ela, vista de `observer`: esfera de Lambert com
    * o albedo geométrico do catálogo. Aproximação (anéis de Saturno e retroespalhamento ficam fora).
    */
   apparentMagnitude(id, observer, t) {
     const b = this.body(id);
-    const p = this.state(id, t).position, sun = this.state('sun', t).position;
-    const toObs = observer.minus(p), toSun = sun.minus(p);
-    const d = length(toObs), r = length(toSun);
-    const SUN_V = -26.74;
-    if (id === 'sun') return SUN_V + 5 * Math.log10(d / AU);
+    const p = this.state(id, t).position, star = this.starFor(b), d = length(observer.minus(p));
+    const SUN_V = (star.absoluteV ?? SUN_ABSOLUTE_V) - 31.572;       // da estrela, a 1 UA
+    if (b.kind === 'estrela') return SUN_V + 5 * Math.log10(d / AU);
+    const toObs = observer.minus(p), toSun = this.state(star.id, t).position.minus(p), r = length(toSun);
     const a = Math.acos(Math.max(-1, Math.min(1, dot(toObs, toSun) / (d * r))));
     const phase = Math.max(1e-6, (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI);
     return SUN_V - 2.5 * Math.log10(b.albedo * phase * (b.radius / d) ** 2 * (AU / r) ** 2);
   }
+
+  /** Estrela que ilumina o astro: a principal do sistema dele. */
+  starFor(b) { return b.system ? SYSTEM_BY_ID[b.system].bodies[0] : BODIES[0]; }
+  /** Estrela que mais ilumina o ponto `position`: a de maior fluxo entre as do sistema ativo. */
+  lightAt(position, t) {
+    let best = null;
+    for (const b of this.bodies) {
+      if (b.kind !== 'estrela') continue;
+      const offset = position.minus(this.state(b.id, t).position), distance = length(offset), flux = (b.luminosity ?? 1) / distance ** 2;
+      if (!best || flux > best.flux) best = { star: b, offset, distance, flux };
+    }
+    return best;
+  }
+  /** Magnitude do Sol visto de outro sistema. */
+  sunMagnitude(distance) { return SUN_ABSOLUTE_V + 5 * Math.log10(distance / (10 * PC)); }
 
   #registerFrames() {
     const f = this.frames, origin = new UniversalPosition();
@@ -137,7 +194,7 @@ export class CelestialSystem {
     f.register({ id: 'ssb', parentId: 'interstellar', level: ScaleLevel.STELLAR_SYSTEM, name: 'Baricêntrico ICRF', origin: () => origin });
     f.register({ id: 'ecliptic', parentId: 'ssb', level: ScaleLevel.STELLAR_SYSTEM, name: 'Eclíptica J2000 baricêntrica',
       origin: () => origin, axes: () => ICRF_TO_ECLIPTIC });
-    for (const b of this.bodies) {
+    for (const b of ALL) {
       const base = { level: ScaleLevel.PLANETARY, origin: (t) => this.state(b.id, t).position, velocity: (t) => this.state(b.id, t).velocity };
       f.register({ ...base, id: b.id, parentId: b.parent ?? 'ssb', name: `${b.name} — centrado, sem rotação` });
       f.register({ ...base, id: `${b.id}-fixed`, parentId: b.id, name: `${b.name} — fixo à superfície`,

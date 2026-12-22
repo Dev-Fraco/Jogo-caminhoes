@@ -62,14 +62,15 @@ export class FlightModel {
     this.dynamicPressure = 0;            // Pa
     this.airSpeed = 0;                   // m/s em relação ao ar
     this.turnRate = TURN_RATE;           // rad/s do alinhamento automático
+    this.transit = null;                 // { from, to, t, duration } dentro de um buraco de minhoca (ficção)
     this.warp = null;                    // { speed } com a dobra ligada (ficção; ver regimes.js)
   }
 
   /** @param {number} height altura do centro da nave sobre o terreno do local (m) */
   placeOnPad(site, height, t) {
     const fixed = this.system.shapes[site.bodyId].surfaceVector(site.lat, site.lon, (site.elevation ?? 0) + height);
-    this.climbing = false; this.throttle = 0; this.alignDirection = null; this.warp = null;
-    this.frameId = site.bodyId;
+    this.climbing = false; this.throttle = 0; this.alignDirection = null; this.warp = null; this.transit = null;
+    this.system.enter(this.system.systemOf(site.bodyId)); this.frameId = site.bodyId;
     const off = this.system.fixedToInertial(site.bodyId, fixed, t);
     const { up, east, north } = this.system.localTriad(site.bodyId, off, t);
     const h = (site.heading * Math.PI) / 180;
@@ -144,6 +145,7 @@ export class FlightModel {
 
   /** Por que a dobra não pode ligar agora, ou null. */
   warpBlock(t) {
+    if (this.transit) return 'travessia';
     if (this.landed || this.climbing) return 'pouso';
     const b = this.system.body(this.frameId), altitude = this.groundAltitude(t);
     if (altitude < (b.atmosphere ? 1.2e5 : 2e4)) return 'altitude';
@@ -201,7 +203,11 @@ export class FlightModel {
     return true;
   }
 
-  /** Entrou numa boca de buraco de minhoca neste passo? Sai pela gêmea, no mesmo rumo e com a mesma velocidade local. */
+  /**
+   * Entrou numa boca de buraco de minhoca neste passo? A nave passa a existir junto da gêmea, parada em relação a ela, e só é solta
+   * quando a travessia termina: enquanto isso o destino é carregado. Entre bocas do mesmo sistema o rumo se mantém;
+   * numa boca estelar a saída aponta para a estrela, para a chegada mostrar aonde se chegou.
+   */
   #wormholes(t, h, before) {
     const start = this.system.state(this.frameId, t).position.plusPosition(before), end = this.universal(t + h);
     for (const w of this.system.wormholes) {
@@ -210,10 +216,19 @@ export class FlightModel {
       if (dd === 0 || length(p0) <= w.radius || dot(p0, d) >= 0) continue;
       const closest = addScaled(p0, d, clamp(-dot(p0, d) / dd, 0, 1));
       if (length(closest) > w.radius) continue;
-      const out = this.system.place(w.twin), rel = this.velocityRelativeTo(w.anchor, t + h), way = scale(d, 1 / Math.sqrt(dd));
-      this.#adoptFrame(out.anchor, t + h, UniversalPosition.fromMeters(addScaled(out.offset, way, w.radius * 1.02)), rel);
+      const out = this.system.place(w.twin), duration = this.system.crossingTime(w);
+      let rel = this.velocityRelativeTo(w.anchor, t + h), way = scale(d, 1 / Math.sqrt(dd));
       this.#endWarp('travessia');
-      this.bus?.emit('flight:wormhole', { from: w.id, to: out.id });
+      const changed = this.system.enter(this.system.systemOf(out.anchor));
+      if (w.gate) {
+        const goal = normalize(this.system.state(this.system.star.id, t + h).position.minus(this.system.wormholePosition(out.id, t + h)));
+        this.orientation = quatLookAlong(goal, Math.abs(goal[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]); this.angular = [0, 0, 0];
+        rel = scale(goal, Math.min(length(rel), 2e6)); way = goal;
+      }
+      this.throttle = Math.min(this.throttle, 0.5); this.alignDirection = null;
+      this.#adoptFrame(out.anchor, t + h, UniversalPosition.fromMeters(addScaled(out.offset, way, out.radius * 1.02)), rel);
+      this.transit = { from: w.id, to: out.id, t: 0, duration, distance: this.system.systemDistance(this.system.systemOf(w.anchor), this.system.active) };
+      this.bus?.emit('flight:wormhole', { from: w.id, to: out.id, duration, system: changed ? this.system.active : null });
       return true;
     }
     return false;
@@ -225,7 +240,18 @@ export class FlightModel {
     for (let i = 0; i < n; i++) this.#substep(t + i * h, h, input);
   }
 
+  /** Dentro do túnel: só o tempo passa. A posição é a da saída, que acompanha o seu astro. */
+  #cross(h) {
+    const c = this.transit;
+    this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0; this.angular = [0, 0, 0];
+    c.t += h;
+    if (c.t < c.duration) return;
+    this.transit = null;
+    this.bus?.emit('flight:wormhole-exit', { from: c.from, to: c.to });
+  }
+
   #substep(t, h, input) {
+    if (this.transit) { this.#cross(h); return; }
     if (input.throttleSet !== null && input.throttleSet !== undefined) this.throttle = clamp(input.throttleSet, 0, 1);
     this.throttle = clamp(this.throttle + input.throttleRate * 0.45 * h, 0, 1);
     if (input.brake) this.throttle = 0;

@@ -64,7 +64,11 @@ test('travessia nos dois sentidos: sai pela gêmea, no mesmo rumo e velocidade; 
     const dir = normalize([0.3, 0.8, -0.5]), { f, nav, log } = space(w.anchor, addScaled(w.offset, dir, -w.radius * 12)); nav.setTarget(w.id);
     aim(f, dir); f.setRegime(2); f.throttle = 1;
     let t = 0; for (; t < 120 && !log.length; t += 1 / 60) { f.step(t, 1 / 60); }
-    assert.deepEqual(log[0], { from: w.id, to: w.twin });
+    assert.deepEqual(log[0], { from: w.id, to: w.twin, duration: 15, system: null });
+    // 15 s dentro do túnel: parada junto da saída, sem responder aos comandos.
+    const held = f.offset.toMeters(); let inside = 0;
+    for (; f.transit; t += 1 / 60, inside += 1 / 60) { f.step(t, 1 / 60, { ...NEUTRAL_INPUT, yaw: 1 }); assert.deepEqual(f.offset.toMeters(), held); }
+    assert.ok(Math.abs(inside - 15) < 0.05, `${inside} s`);
     const twin = system.place(w.twin), rel = sub(f.offset.toMeters(), twin.offset);
     assert.equal(f.frameId, twin.anchor); assert.ok(length(rel) > w.radius && length(rel) < w.radius * 1.1);
     assert.ok(length(sub(normalize(f.velocity), dir)) < 1e-3);
