@@ -7,10 +7,11 @@
 import { C } from '../core/constants.js';
 
 /**
- * Dobra: motor FICCIONAL que desloca a nave junto com o espaço ao redor, a 5× a velocidade da luz.
+ * Dobra: motor FICCIONAL que desloca a nave junto com o espaço ao redor, a 5, 50 ou 500 vezes a velocidade da luz.
  * Não passa pela cinemática relativística: a velocidade própria da nave segue < c e o tempo de bordo é o normal.
  */
-export const WARP_SPEED = 5 * C;
+export const WARP_FACTORS = Object.freeze([5, 50, 500]);
+export const WARP_SPEED = WARP_FACTORS[0] * C;
 
 export const REGIMES = Object.freeze([
   Object.freeze({ id: 'atmosferico', name: 'Atmosférico', vmax: 1_500, accel: 60 }),

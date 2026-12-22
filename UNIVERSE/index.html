@@ -70,13 +70,17 @@
     <button type="button" data-command="command:regime" data-arg='{"index":1}'>Orbital</button>
     <button type="button" data-command="command:regime" data-arg='{"index":2}'>Interplanetário</button>
     <button type="button" data-command="command:regime" data-arg='{"index":3}'>Relativístico</button>
-    <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":0}' aria-pressed="false">5×<span class="wide-only"> luz</span></button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":1}' aria-pressed="false">50×</button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":2}' aria-pressed="false">500×</button>
   </div>
   <div class="tools">
-    <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":0}' aria-pressed="false">5× luz</button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":1}' aria-pressed="false">50×</button>
+    <button type="button" class="warp" data-command="command:warp-set" data-arg='{"index":2}' aria-pressed="false">500×</button>
     <button type="button" data-command="command:labels-toggle" id="names" aria-pressed="true">Nomes</button>
     <button type="button" data-command="command:map-toggle">Mapa</button>
-    <button type="button" data-command="command:stars-toggle" id="stars-open">Estrelas</button>
+    <button type="button" data-command="command:stars-toggle" id="stars-open">Viajar</button>
     <button type="button" data-command="command:vr" id="vr-open" hidden>VR</button>
     <button type="button" data-command="command:orion-toggle">ORION</button>
     <button type="button" data-command="command:stand-toggle" id="stand">Levantar</button>
@@ -109,8 +113,9 @@
   <div id="summary-body"></div>
 </section>
 <section id="stars" aria-label="Estrelas" hidden>
-  <header><div><h2>Para qual estrela?</h2><p id="stars-here" class="dim"></p></div><button type="button" id="stars-map">Mapa</button><button type="button" id="stars-close">Fechar</button></header>
-  <p class="dim">A boca estelar leva à estrela que você escolher aqui. Voe até ela e entre: a travessia dura de 15 segundos a 1 minuto, conforme a distância.</p>
+  <header><div><h2>Para onde?</h2><p id="stars-here" class="dim"></p></div><button type="button" id="stars-map">Mapa</button><button type="button" id="stars-close">Fechar</button></header>
+  <p class="dim">A boca estelar leva à estrela, ao buraco negro, à nebulosa ou à galáxia que você escolher aqui. Voe até ela e entre: a travessia dura de 15 segundos a 1 minuto, conforme a distância.</p>
+  <div id="stars-jump" role="group" aria-label="Ir para"></div>
   <div id="stars-list"></div>
 </section>
 <section id="map" aria-label="Mapa do sistema estelar" hidden>
@@ -147,7 +152,7 @@
     <p><kbd>A</kbd> <kbd>D</kbd></p><p>Deslocar para os lados</p>
     <p><kbd>Espaço</kbd> <kbd>X</kbd></p><p>Frear e cortar a potência</p>
     <p><kbd>1</kbd> a <kbd>4</kbd></p><p>Regime de propulsão</p>
-    <p><kbd>5</kbd></p><p>Dobra: 5× a velocidade da luz, para onde o nariz aponta. Freia sozinha ao chegar</p>
+    <p><kbd>5</kbd> <kbd>6</kbd> <kbd>7</kbd></p><p>Dobra: 5, 50 ou 500 vezes a velocidade da luz, para onde o nariz aponta. Freia sozinha ao chegar</p>
     <p><kbd>N</kbd></p><p>Mostrar ou esconder o nome dos astros e dos buracos de minhoca</p>
     <p><kbd>Z</kbd></p><p>Alternar entre voo assistido e inercial</p>
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
@@ -170,7 +175,7 @@
   <h2>Dados e créditos</h2>
   <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Marte: relevo MGS MOLA e cor Viking. Mercúrio: MESSENGER. Luas, Ceres, Vesta, Plutão e Caronte: mosaicos da USGS Astrogeology e da NASA/JPL (Voyager, Galileo, Cassini, Dawn, New Horizons; NASA/JPL-Caltech/SSI/LPI, JHUAPL/SwRI). Júpiter: baseado em “Jupiter”, de Nestaeric (sketchfab.com/Nestaeric), CC BY 4.0, cores alteradas. Saturno: Solar System Scope e Nestaeric, CC BY 4.0, cores alteradas; anéis de imagem da Cassini. Órbitas das luas: ajuste próprio aos vetores da NASA/JPL Horizons. Asteroides: elementos orbitais da NASA/JPL. Exoplanetas: NASA Exoplanet Archive, operado pelo Caltech sob contrato com a NASA. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
   <p>As estrelas e os exoplanetas são reais, com órbitas e tamanhos medidos ou estimados. A aparência deles é inventada: nenhum foi visto de perto.</p>
-  <p>Os buracos de minhoca e a dobra a 5× a luz são ficção: nenhum buraco de minhoca foi observado até hoje e nada conhecido viaja mais rápido que a luz.</p>
+  <p>Os buracos de minhoca e a dobra são ficção: nenhum buraco de minhoca foi observado até hoje e nada conhecido viaja mais rápido que a luz.</p>
   <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo e as nuvens mais finos que os dados são procedurais. A gravidade a bordo também é ficção. A ORION funciona por regras, sem modelo de linguagem.</p>
   <button type="button" id="help-close">Voltar ao voo</button>
   <button type="button" id="help-pad">Voltar à plataforma</button>

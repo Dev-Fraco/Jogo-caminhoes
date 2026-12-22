@@ -29,7 +29,7 @@ export class VrLabels {
     for (const s of this.slots) if (s.id && !list.some((l) => l.id === s.id)) { s.id = null; s.mesh.visible = false; }
     for (const l of list) {
       const s = this.slots.find((x) => x.id === l.id) ?? this.slots.find((x) => !x.id); if (!s) break;
-      const text = `${l.name}  ${formatDistance(l.distance)}${l.note ?? ''}${l.more ? `  +${l.more}` : ''}`;
+      const text = `${l.name}  ${l.far ?? formatDistance(l.distance)}${l.note ?? ''}${l.more ? `  +${l.more}` : ''}`;
       // O texto muda no máximo a cada meio segundo: enviar textura custa.
       if (s.id !== l.id || (s.text !== text && now > s.at + 500)) {
         const { g } = s; g.clearRect(0, 0, 768, 64); g.font = `${l.strong ? '700 ' : ''}34px B612, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineJoin = 'round';

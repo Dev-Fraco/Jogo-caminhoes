@@ -61,3 +61,9 @@
 **ADR-30 · Modo VR com laço próprio.** O gerenciador WebXR do three.js fixa os planos de corte por quadro, e aqui cada camada do universo tem os seus. `src/vr/` conversa direto com o WebXR: a cena é composta uma vez e desenhada por olho. No visor não há planos externos, tremor nem giro contínuo ao andar, porque enjoam. O perfil VR é próprio e não aparece na tela inicial.
 
 **ADR-31 · Imagem preta no Quest 3.** No primeiro teste em um Quest 3 real houve som sem imagem. A causa exata não foi confirmada: o simulador não reproduz. Foram retiradas as diferenças em relação ao caminho mais usado: contexto WebGL já criado compatível com o visor, suavização pelo caminho padrão do WebGL 2 (sem `WEBGL_multisampled_render_to_texture`), amostras juntadas uma vez por quadro, quadro do visor com alfa e profundidade. O jogo confere a própria imagem dentro do visor, troca de caminho se ela estiver preta e, na saída, mostra um relatório (`src/vr/VrReport.js`; nada é enviado). `?vr=compativel` liga o modo mais leve.
+
+**ADR-32 · Dobra em três velocidades.** 5, 50 e 500 vezes a luz, a pedido. O freio perto dos astros é o mesmo, proporcional à distância. Nem 500 vezes a luz serve para sair da galáxia (Andrômeda ficaria a 5 mil anos): isso continua com a boca estelar, em até 1 minuto.
+
+**ADR-33 · Buracos negros, nebulosas e galáxias como sistemas.** São destinos da boca estelar, no mesmo formato das estrelas (`src/data/deepSystems.js`). `shines` marca o corpo central, estrela ou buraco negro. A boca fica do lado da Terra, para a foto real servir de fundo. As fotos aparecem ampliadas, porque no tamanho verdadeiro seriam pontos.
+
+**ADR-34 · Lente gravitacional.** Cada ponto do quadro segue um raio de luz pela métrica de Schwarzschild, em 64 passos (36 no VR e no perfil Econômico). A sombra e o anel saem da conta. Só roda a menos de 4.000 raios do horizonte.

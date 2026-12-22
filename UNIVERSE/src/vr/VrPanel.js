@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { SUGGESTIONS } from '../orion/Orion.js';
 import { formatDistance } from '../ui/format.js';
-import { lightYears, starRows } from '../ui/StarsPanel.js';
+import { STAR_GROUPS, lightYears, starRows } from '../ui/StarsPanel.js';
 import { GROUPS } from '../data/summaries.js';
 import { REGIMES } from '../travel/regimes.js';
 
@@ -43,8 +43,10 @@ export class VrPanel {
       const t = app.clock.t, here = flight.universal(t), far = (p) => here.distanceTo(p.twin ? system.wormholePosition(p.id, t) : system.state(p.id, t).position);
       return { title: 'Destinos', text: system.systemName(system.active), items: [...system.bodies, ...system.wormholes].map((p) => ({ label: p.name, note: formatDistance(far(p)), on: p.id === navigation.targetId, act: () => { bus.emit('command:target-set', { id: p.id }); this.#go('menu'); } })) };
     }
-    if (this.page === 'estrelas') {
-      return { title: 'Para qual estrela?', text: 'A boca estelar leva à estrela escolhida aqui.', items: starRows(system, app.journal).map((r) => ({ label: r.name, note: `${lightYears(r.distance)}, ${Math.round(r.seconds)} s`, on: r.chosen,
+    if (this.page === 'estrelas') return { title: 'Viajar para onde?', text: 'A boca estelar leva ao lugar escolhido aqui, em 15 segundos a 1 minuto.', items: STAR_GROUPS.map(([type, name]) => ({ label: name, note: `${starRows(system, app.journal).filter((r) => r.type === type).length} lugares`, act: () => this.#go(`estrelas/${type}`) })) };
+    if (this.page.startsWith('estrelas/')) {
+      const type = this.page.slice(9);
+      return { title: STAR_GROUPS.find(([k]) => k === type)[1], text: 'Escolha, siga até a boca estelar e entre nela.', items: starRows(system, app.journal).filter((r) => r.type === type).map((r) => ({ label: r.name, note: `${lightYears(r.distance)}, ${Math.round(r.seconds)} s`, on: r.chosen,
         act: () => { bus.emit('command:gate-set', { system: r.id }); bus.emit('command:target-set', { id: system.gates[system.active].id }); this.#go('menu'); } })) };
     }
     if (this.page.startsWith('resumo')) {
@@ -61,14 +63,14 @@ export class VrPanel {
     }
     if (this.page === 'ajuda') {
       return { title: 'Controles', long: true, room: 13, text: ['MÃO DIREITA', 'Manche: virar a nave. Gatilho: escolher no painel.', 'A: alinhar ao destino. B: trocar o destino.', 'Botão lateral: descer. Apertar o manche: recentralizar a vista.',
-        'MÃO ESQUERDA', 'Manche para a frente e para trás: potência. Para os lados: inclinar.', 'Gatilho: frear. Botão lateral: subir (segure para decolar).', 'X: abrir este painel. Y: dobra 5× luz.', 'Apertar o manche: levantar ou sentar.',
+        'MÃO ESQUERDA', 'Manche para a frente e para trás: potência. Para os lados: inclinar.', 'Gatilho: frear. Botão lateral: subir (segure para decolar).', 'X: abrir este painel. Y: liga e desliga a dobra.', 'Apertar o manche: levantar ou sentar.',
         'DE PÉ', 'Manche esquerdo: andar. Manche direito: girar.'].join('\n'), items: [{ label: 'Entendi', act: () => {}, close: true }] };
     }
     const walking = app.walker.active, state = app.snapshot?.state ?? '';
     return { title: target ? `Destino: ${target.name}` : 'Sem destino', text: `${state}. Regime ${REGIMES[flight.regime].name}.`, items: [
       flight.landed || app.launch.phase === 'contagem' ? { label: app.launch.phase === 'contagem' ? 'Cancelar contagem' : 'Decolar', act: send('command:launch'), close: true } : { label: 'Alinhar ao destino', on: app.aligning, act: send('command:align-target'), close: true },
-      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Estrelas', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') }, { label: 'Resumos', act: () => this.#go('resumos') },
-      { label: 'Dobra 5× luz', on: !!flight.warp, act: send('command:warp-toggle') }, { label: walking ? 'Sentar' : 'Levantar', act: send('command:stand-toggle'), close: true },
+      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Viajar', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') }, { label: 'Resumos', act: () => this.#go('resumos') },
+      ...[5, 50, 500].map((k, index) => ({ label: `Dobra ${k}× luz`, on: !!flight.warp && flight.warpLevel === index, act: send('command:warp-set', { index }) })), { label: walking ? 'Sentar' : 'Levantar', act: send('command:stand-toggle'), close: true },
       { label: 'Regime mais lento', act: send('command:regime', { delta: -1 }) }, { label: 'Regime mais rápido', act: send('command:regime', { delta: 1 }) },
       { label: 'Assistência', on: flight.assist, act: send('command:assist-toggle') }, { label: 'Potência zero', act: send('command:throttle-zero') },
       { label: 'Nomes', on: app.hud.showLabels, act: send('command:labels-toggle') }, { label: 'Som', on: !app.audio.muted, act: send('command:mute-toggle') },

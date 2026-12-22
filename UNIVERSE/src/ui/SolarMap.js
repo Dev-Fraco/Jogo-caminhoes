@@ -23,7 +23,7 @@ export class SolarMap {
     this.paths = new Map(); this.hits = []; this.asteroids = null;
     bus.on('command:map-toggle', () => this.toggle());
     bus.on('system:changed', () => { this.follow = system.star.id; this.selected = null; this.shown = false; this.paths.clear(); this.basis = null; for (const b of this.root.querySelectorAll('[data-map=internos], [data-map=cinturao]')) b.hidden = system.active !== 'sol'; if (this.open) this.toggle(true); });
-    $('map-summary').addEventListener('click', () => bus.emit('command:summary', { id: this.system.holes[this.selected] ? `buraco:${this.selected}` : this.system.body(this.selected).kind === 'estrela' && this.selected !== 'sun' ? `sistema:${this.system.active}` : `astro:${this.selected}` }));
+    $('map-summary').addEventListener('click', () => bus.emit('command:summary', { id: this.system.holes[this.selected] ? `buraco:${this.selected}` : this.system.body(this.selected).shines && this.selected !== 'sun' ? `sistema:${this.system.active}` : `astro:${this.selected}` }));
     $('map-stars').addEventListener('click', () => { this.toggle(false); bus.emit('command:stars-toggle'); });
     $('map-close').addEventListener('click', () => this.toggle(false));
     $('map-target').addEventListener('click', () => { if (this.selected) { bus.emit('command:target-set', { id: this.selected }); this.#card(); } });
@@ -143,8 +143,8 @@ export class SolarMap {
     };
     const order = [...shown].sort((a, b) => (b.id === this.selected) - (a.id === this.selected) || (a.parent === top ? 0 : 1) - (b.parent === top ? 0 : 1) || b.radius - a.radius);
     for (const b of order) {
-      const p = at.get(b.id), x = X(p), y = Y(p), r = Math.max(b.kind === 'estrela' ? 5 : b.parent === top ? 3.2 : 2.2, b.radius / mpp);
-      g.fillStyle = COLOR[b.id] ?? (b.kind === 'estrela' ? (b.temperature < 4200 ? '#ffb27a' : b.temperature > 7000 ? '#cfe0ff' : '#ffe9b8') : '#b9bdbe'); g.beginPath(); g.arc(x, y, Math.min(r, 4000), 0, 7); g.fill();
+      const p = at.get(b.id), x = X(p), y = Y(p), r = Math.max(b.shines ? 5 : b.parent === top ? 3.2 : 2.2, b.radius / mpp);
+      g.fillStyle = COLOR[b.id] ?? (b.shines ? (b.temperature < 4200 ? '#ffb27a' : b.temperature > 7000 ? '#cfe0ff' : '#ffe9b8') : '#b9bdbe'); g.beginPath(); g.arc(x, y, Math.min(r, 4000), 0, 7); g.fill();
       if (b.id === s.target) { g.strokeStyle = SIGNAL; g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.stroke(); }
       label(b.id, b.name, x, y, Math.min(r, 400), INK);
     }

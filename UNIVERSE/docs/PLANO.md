@@ -8,11 +8,19 @@ Uma etapa só começa com a anterior verde em `npm test` e `npm run test:e2e`.
 | **2. Terra e Lua completas** ✅* | contagem regressiva e decolagem cinematográfica; relevo real por blocos; mapas de maior resolução; achatamento; nuvens volumétricas; arrasto; sombras; som dos motores | decolar, sobrevoar os Andes e a Lua com relevo a 30 qps num Android intermediário |
 | **3. Sistema Solar e nave** ✅* | superfícies de todos os planetas, anéis, luas principais (JPL), cinturões; interior caminhável; mapa; ORION local | sobrevoar os 8 planetas; andar do cockpit ao dormitório |
 | **4. Estrelas** ✅ | posições 3D, sistemas múltiplos, exoplanetas (NASA), geração procedural rotulada, aberração e Doppler, progressão | visitar Alfa Centauri em 18 s pela boca estelar (ADR-26) |
-| **5. Galáxias** | Via Láctea em 3D, nebulosas, aglomerados, Nuvens de Magalhães, M31, M33 | sair da Via Láctea sem saltos |
-| **6. Fenômenos** | buracos negros com lente gravitacional, Sgr A*, pulsares, supernovas, buracos de minhoca, eventos raros, música | travessia contínua |
+| **5. Galáxias** ✅ | Via Láctea no céu e vista de fora, 34 fotos do Hubble e do Webb no lugar verdadeiro, 7 nebulosas e 6 galáxias visitáveis, 78 mil estrelas a mais | sair da Via Láctea sem tela de carregamento |
+| **6. Fenômenos** (em parte) | feito: 4 buracos negros com lente gravitacional, pulsar do Caranguejo; falta: supernovas, eventos raros, música. Plano original: buracos negros com lente gravitacional, Sgr A*, pulsares, supernovas, buracos de minhoca, eventos raros, música | travessia contínua |
 | **7. Lançamento** | app Android, KTX2, avaliação do WebGPU, acessibilidade, história | loja e web |
 
 \* Funcional e testada em navegador. **A meta de 30 qps num Android intermediário ainda não foi medida em aparelho real.**
+
+## Limitações conhecidas das etapas 5 e 6
+- Nebulosas e galáxias são a foto real, vista do lado da Terra. Não há volume: ao voar de lado, ela não muda.
+- Nas galáxias, a estrela que serve de ponto de observação é inventada, e há poucas galáxias de fundo.
+- A Via Láctea vista de fora é uma reconstrução por fórmula, não uma imagem medida.
+- Os buracos negros são calculados sem rotação. O disco de gás tem cor e brilho ilustrativos, e a nave para longe do horizonte.
+- O pulsar do Caranguejo ainda não pisca.
+- O custo do buraco negro no Quest 3 não foi medido no aparelho; no modo VR a conta usa menos passos.
 
 ## Extra: modo VR ✅
 Meta Quest 3 pelo navegador, com os controles Touch. Testado só com um visor simulado (IWER); falta o teste no aparelho.
@@ -21,7 +29,7 @@ Meta Quest 3 pelo navegador, com os controles Touch. Testado só com um visor si
 - São 17 sistemas escolhidos, com 41 planetas. As outras estrelas do céu não podem ser visitadas.
 - Os exoplanetas são esferas sem relevo, com aparência inventada. Não há luas, porque nenhuma foi confirmada.
 - A aberração e o efeito Doppler valem para o céu e a posição dos astros; a cor dos planetas vistos em alta velocidade não muda.
-- Os resumos de galáxias são só para leitura: ainda não se pode ir até elas. As estrelas do céu que não podem ser visitadas não têm resumo próprio.
+- As estrelas do céu que não podem ser visitadas não têm resumo próprio.
 - O diário guarda os lugares visitados neste navegador. A posição da nave ainda não é salva.
 - Modo VR: sem sombras projetadas, sem nuvens volumosas e sem brilho difuso, para manter dois olhos a 72 quadros por segundo. O desempenho no Quest 3 não foi medido.
 - Modo VR: exige os controles (as mãos livres não funcionam) e página https. O mapa não está no painel do visor; destinos e estrelas estão.

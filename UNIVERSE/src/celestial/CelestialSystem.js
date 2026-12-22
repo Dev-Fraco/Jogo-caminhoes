@@ -159,7 +159,7 @@ export class CelestialSystem {
     const b = this.body(id);
     const p = this.state(id, t).position, star = this.starFor(b), d = length(observer.minus(p));
     const SUN_V = (star.absoluteV ?? SUN_ABSOLUTE_V) - 31.572;       // da estrela, a 1 UA
-    if (b.kind === 'estrela') return SUN_V + 5 * Math.log10(d / AU);
+    if (b.shines) return SUN_V + 5 * Math.log10(d / AU);
     const toObs = observer.minus(p), toSun = this.state(star.id, t).position.minus(p), r = length(toSun);
     const a = Math.acos(Math.max(-1, Math.min(1, dot(toObs, toSun) / (d * r))));
     const phase = Math.max(1e-6, (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI);
@@ -172,7 +172,7 @@ export class CelestialSystem {
   lightAt(position, t) {
     let best = null;
     for (const b of this.bodies) {
-      if (b.kind !== 'estrela') continue;
+      if (!b.shines) continue;
       const offset = position.minus(this.state(b.id, t).position), distance = length(offset), flux = (b.luminosity ?? 1) / distance ** 2;
       if (!best || flux > best.flux) best = { star: b, offset, distance, flux };
     }

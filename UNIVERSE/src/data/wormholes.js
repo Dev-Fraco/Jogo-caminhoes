@@ -23,4 +23,6 @@ export const WORMHOLES = Object.freeze([
 const gate = (id, anchor, distance, direction) => Object.freeze({ id, anchor, gate: true, kind: 'buraco de minhoca', category: Category.FICTIONAL, radius: 600 * km,
   offset: Object.freeze(scale(normalize(direction), distance)) });
 export const SOLAR_GATE = gate('wh-estelar', 'earth', 520_000 * km, [-0.62, 0.3, 0.72]);
-export const starGate = (s) => gate(`wh-${s.id}`, s.gate.anchor, s.gate.distance, [0.55 * Math.cos(s.distance), 0.55 * Math.sin(s.distance), 0.6]);
+export const starGate = (s) => gate(`wh-${s.id}`, s.gate.anchor, s.gate.distance,
+  // Onde há uma foto no céu, a boca fica do lado de cá: quem chega vê o astro com a nebulosa ou a galáxia atrás dele.
+  s.photo || s.wide ? s.face.map((c, i) => -c + [0.22, -0.14, 0.17][i] * (s.outside ? 0.6 : 1)) : [0.55 * Math.cos(s.distance), 0.55 * Math.sin(s.distance), 0.6]);

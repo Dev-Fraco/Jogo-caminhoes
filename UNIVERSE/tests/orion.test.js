@@ -39,11 +39,14 @@ test('ORION leva a outras estrelas pela boca estelar', () => {
   assert.deepEqual(gate.splice(0).map((s) => s[0]), ['command:gate-set', 'command:target-set', 'command:align-target']);
   assert.match(orion.ask('leve-me a Kepler-186 f'), /Kepler-186, a 5\d\d anos-luz/);
   assert.match(orion.ask('fale de Alfa Centauri'), /4,3 anos-luz.*80 anos/);
-  assert.match(orion.ask('que estrelas posso visitar?'), /17 estrelas.*Proxima/);
+  assert.match(orion.ask('que estrelas posso visitar?'), /34 lugares.*Proxima/);
   assert.match(orion.ask('fale de Proxima Centauri b'), /Massa.*Descoberto em 2016/);
   assert.match(orion.ask('voltar para casa'), /Já estamos no Sistema Solar/);
   assert.match(orion.ask('quais os planetas de trappist-1?'), /TRAPPIST-1 b.*TRAPPIST-1 h/);
   assert.match(orion.ask('quais os planetas?'), /Mercúrio.*Netuno/);
+  assert.match(orion.ask('leve-me a um buraco negro'), /leva a Sagitário A\*, a 26\.\d+ anos-luz.*55 segundos/);
+  assert.match(orion.ask('leve-me a Andrômeda'), /leva a Andrômeda.*60 segundos/); assert.match(orion.ask('leve-me aos Pilares da Criação'), /Pilares/);
+  assert.match(orion.ask('fale de Cygnus X-1'), /Hawking/); assert.match(orion.ask('leve-me ao buraco de minhoca'), /minhoca|[Bb]oca/);
   system.enter('sirius');
   assert.match(orion.ask('leve-me a Marte'), /leva ao Sistema Solar/);
 });

@@ -43,3 +43,6 @@
 #walk-sit { background: var(--ink); color: #0a1013; font-weight: 700; padding: 12px 20px; min-height: 44px; border-radius: 4px; text-shadow: none; }
 #hud.walking > :is(.place, .target, .flight, .regimes, #launch) { visibility: hidden; }
 #hud.walking #reticle { opacity: .55; }
+@media (max-width: 1300px) { :root:not(.is-touch) .tools { gap: 4px; } :root:not(.is-touch) .tools button { padding: 10px 8px; font-size: 13px; } }
+@media (max-width: 1040px) { :root:not(.is-touch) .tools { flex-wrap: wrap-reverse; width: calc(100vw - 280px); } }
+.tag.deep i { border-color: #d9b8ff; border-radius: 0; transform: rotate(45deg); } .tag.deep span { color: #e2ccff; opacity: .85; }

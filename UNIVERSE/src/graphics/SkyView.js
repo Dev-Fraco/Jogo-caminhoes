@@ -1,11 +1,13 @@
 /**
- * Céu: estrelas do Yale Bright Star Catalogue nas posições reais (J2000/ICRF) e astros distantes
+ * Céu: estrelas do Yale Bright Star Catalogue e, mais fracas, do Hipparcos, nas posições reais (J2000/ICRF), a Via Láctea,
+ * nebulosas e galáxias (DeepSkyView) e astros distantes
  * como pontos com posição e brilho calculados. Cada estrela tem distância (medida, ou estimada pelo tipo espectral:
  * ver tools/build-stars.mjs), então o céu visto de outro sistema é outro.
  */
 import * as THREE from 'three';
 import { DEG } from '../core/constants.js';
 import { starFragment, starVertex } from './shaders/sky.glsl.js';
+import { DeepSkyView } from './DeepSkyView.js';
 import catalogUrl from '../../assets/stars/bsc5.json?url';
 
 /** Temperatura a partir de B−V (Ballesteros 2012, EPL 97, 34008). */
@@ -38,22 +40,32 @@ export class SkyView {
     this.bodyPoints = new THREE.Points(g, this.material);
     this.bodyPoints.frustumCulled = false;
     this.scene.add(this.bodyPoints);
+    this.deep = new DeepSkyView(this.scene, this.uniforms); this.deep.pointMaterial = this.material; this.deep.enter(null, [0, 0, 0]);
   }
   async load() {
     this.catalog = await (await fetch(catalogUrl)).json();
     this.#buildStars();
+    // O resto do céu chega em segundo plano; sem estes arquivos, ficam as estrelas do catálogo principal.
+    const small = this.profile.textureSize < 4096;
+    this.deep.load(small).then(() => this.deep.enter(this.system ?? null, this.parsecs ?? [0, 0, 0]), (e) => console.warn(`céu profundo: ${e.message}`));
+    fetch(new URL('sky/stars.bin', document.baseURI)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => {
+      const d = new DataView(b); this.faint = Array.from({ length: b.byteLength / 8 }, (_, i) => { const o = i * 8; return [0, d.getUint16(o, true) * 360 / 65536, d.getInt16(o + 2, true) * 90 / 32767, d.getUint8(o + 4) / 25, d.getUint8(o + 5) / 80 - 0.5, 0, 0, 0, '', 20_000 / d.getUint16(o + 6, true)]; });
+      this.#buildStars();
+    }).catch((e) => console.warn(`estrelas fracas: ${e.message}`));
   }
+  /** A nave entrou em outro sistema. */
+  enter(system, parsecs) { this.system = system; this.parsecs = parsecs; this.deep.enter(system, parsecs); }
   setProfile(p) { this.profile = p; if (this.catalog) this.#buildStars(); }
 
   #buildStars() {
-    const rows = this.catalog.filter((s) => s[3] <= this.profile.starLimit), n = rows.length;
+    const rows = [...this.catalog, ...(this.faint ?? [])].filter((s) => s[3] <= this.profile.starLimit), n = rows.length;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), flux = new Float32Array(n), near = new Float32Array(n);
     rows.forEach(([hr, ra, dec, mag, bv, , , , , distance], i) => {
       const c = Math.cos(dec * DEG);
       pos.set([c * Math.cos(ra * DEG), c * Math.sin(ra * DEG), Math.sin(dec * DEG)], i * 3);
       const k = blackbodyColor(temperatureFromBV(bv ?? 0.6));
       col.set([k.r, k.g, k.b], i * 3);
-      flux[i] = this.hidden.includes(hr) ? 0 : fluxOf(mag); near[i] = 1 / distance;
+      flux[i] = hr && this.hidden.includes(hr) ? 0 : fluxOf(mag); near[i] = 1 / distance;
     });
     this.stars?.geometry.dispose();
     if (this.stars) this.scene.remove(this.stars);

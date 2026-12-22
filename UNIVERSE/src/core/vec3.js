@@ -90,3 +90,6 @@ export function quatRotateTowards(from, to, maxAngle) {
   const step = quatFromAxisAngle([d[0] / s, d[1] / s, d[2] / s], maxAngle);
   return { q: quatNormalize(quatMul(step, from)), remaining: angle - maxAngle };
 }
+
+/** Sorteio repetível (mulberry32): a mesma semente dá sempre a mesma sequência em [0,1). */
+export function seededRandom(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

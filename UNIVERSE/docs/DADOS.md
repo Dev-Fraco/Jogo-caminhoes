@@ -32,6 +32,10 @@
 | Exoplanetas (`src/data/exoplanets.json`) | NASA Exoplanet Archive, tabela `pscomppars`, consultada em dezembro de 2026 (`tools/build-exoplanets.py`). This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program | dado público, com crédito |
 | Pares de estrelas | Alfa Centauri: Akeson et al. 2021; Sirius: Bond et al. 2017; Kepler-16: Doyle et al. 2011; Betelgeuse: Joyce et al. 2020 | valores publicados |
 | Distância das estrelas do céu | paralaxe de Yale quando confiável; senão, estimativa própria pelo tipo espectral (`tools/spectral.mjs`) | ver ADR-29 |
+| Estrelas fracas, até magnitude 9 (78 mil) | ESA, catálogo Hipparcos, nova redução (van Leeuwen 2007) | CC BY-NC 3.0 IGO: só uso não comercial |
+| Via Láctea no céu | NASA/Goddard SVS 4851, Deep Star Maps 2020 (Gaia, Hipparcos, Tycho) | domínio público, com crédito |
+| Fotos de nebulosas e galáxias | ESA/Hubble e ESA/Webb; crédito de cada uma em `src/data/deepsky.json` e no resumo dela | CC BY 4.0 |
+| Buracos negros | GRAVITY 2019 e 2020; Miller-Jones et al. 2021; El-Badry et al. 2023; Event Horizon Telescope 2019 | valores publicados |
 | Asteroides e transnetunianos (4.701) | NASA/JPL, elementos orbitais dos numerados (`ELEMENTS.NUMBR`) | dado público |
 | Fichas da ORION e resumos (`src/data/facts.js`, `summaries.js`) | NASA Science, JPL, NSSDC, IAU; galáxias: NASA, ESA, GRAVITY 2019, Sawala et al. 2025 | redação própria |
 | Atmosfera da Terra | Hillaire 2020; Bruneton & Neyret 2008 | coeficientes publicados |
@@ -54,13 +58,15 @@ A luz da Lua usa ~12% de refletância média: o mapa do CGI Moon Kit é realçad
 `real-confirmado`, `real-incompleto`, `procedural` e `ficticio` (`src/data/categories.js`). No catálogo de estrelas, só 366 das 5.080 têm paralaxe com erro ≤ 20%; as demais ficam como incompletas, com direção e brilho confiáveis, mas a distância é estimada pelo tipo espectral. Os exoplanetas também são `real-incompleto`: ver ADR-28.
 
 ## O que é ficção
-Os buracos de minhoca, as bocas estelares (`src/data/wormholes.js`), o túnel da travessia e a dobra a 5× a luz. Nenhum buraco de minhoca foi observado.
+Os buracos de minhoca, as bocas estelares (`src/data/wormholes.js`), o túnel da travessia e a dobra a 5, 50 ou 500 vezes a luz. Também as estrelas chamadas “Farol”, pontos de observação perto das galáxias. Nenhum buraco de minhoca foi observado.
 
 ## O que é procedural ou ilustrativo
+A Via Láctea vista de fora; o disco de gás dos buracos negros; as estrelas em volta de Sagitário A* e as galáxias de fundo fora da Via Láctea (posições sorteadas); as bordas das fotos de nebulosas, onde a imagem acaba. As fotos no céu estão ampliadas, e o resumo de cada uma diz quanto.
+
 O relevo e a textura mais finos que os dados de cada região, inclusive as crateras pequenas da Lua; a forma e a posição exata das nuvens (o mapa usado é fixo e foi girado em longitude, não é a meteorologia do dia); o terreno aplainado em torno da plataforma; a arquitetura da plataforma e da torre; a nave, sua propulsão, a gravidade a bordo e os sons; as faixas de nuvens de Vênus, Urano, Netuno e Titã; o detalhe fino das nuvens de Júpiter e Saturno; as crateras pequenas das luas desenhadas como esfera; a névoa nos limbos; a cor e o desenho de todos os exoplanetas; a granulação e as manchas das estrelas vistas de perto; a orientação da órbita dos exoplanetas no céu.
 
 ## Aviso para uso comercial
-Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. Nada dessas missões está no jogo hoje.
+Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. **O jogo usa o Hipparcos** nas estrelas fracas (`public/sky/stars.bin`): antes de vender o jogo ou pôr anúncios, apague esse arquivo ou troque a fonte. Sem ele, o céu volta às 5 mil estrelas de Yale.
 
 ## Regerar os arquivos
-`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py`, `build-rocky.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`. Mapas das luas: `build-maps.py`. Órbitas: `fetch-moons.py` e `fit-moons.py`. Asteroides: `build-asteroids.py`. Exoplanetas: `build-exoplanets.py`.
+Céu profundo: `fetch-deepsky.py` e `build-sky.py`. `node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py`, `build-rocky.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`. Mapas das luas: `build-maps.py`. Órbitas: `fetch-moons.py` e `fit-moons.py`. Asteroides: `build-asteroids.py`. Exoplanetas: `build-exoplanets.py`.

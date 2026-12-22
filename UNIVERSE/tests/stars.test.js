@@ -18,7 +18,8 @@ test('travessia: 15 s no mínimo, 60 s para fora da galáxia, sempre crescente c
   assert.equal(crossingSeconds(0.77 * MPC), 60); assert.equal(crossingSeconds(163_000 * LY), 60);      // Andrômeda e Grande Nuvem de Magalhães
   let last = 0; for (let d = LY; d < 1e6 * LY; d *= 1.3) { const s = crossingSeconds(d); assert.ok(s >= last && s >= 15 && s <= 60); last = s; }
   const s = new CelestialSystem(EPOCH), order = [...STAR_SYSTEMS].sort((a, b) => a.distance - b.distance).map((x) => { s.setDestination(x.id); return s.crossingTime(s.gates.sol); });
-  assert.deepEqual(order, [...order].sort((a, b) => a - b)); assert.ok(order[0] > 17 && order.at(-1) < 50);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b)); assert.ok(order[0] > 17 && order.at(-1) === 60);
+  for (const x of STAR_SYSTEMS) if (x.outside) { s.setDestination(x.id); assert.equal(s.crossingTime(s.gates.sol), 60, x.id); }
 });
 test('sistemas: ids únicos, distâncias e categorias declaradas', () => {
   const s = new CelestialSystem(EPOCH); s.enter('sol');

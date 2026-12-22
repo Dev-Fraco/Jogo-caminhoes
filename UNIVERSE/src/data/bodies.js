@@ -23,7 +23,7 @@ const G = (o) => B({ kind: 'planeta', parent: 'sun', detail: 'esfera', look: 'ga
 const VOYAGER = 'Voyager 2 viu só o hemisfério sul; o norte é reconstrução ilustrativa';
 
 export const BODIES = Object.freeze([
-  B({ id: 'sun', name: 'Sol', kind: 'estrela', parent: null, gm: 132712440041.279419 * km3, radius: 695_700 * km,
+  B({ id: 'sun', name: 'Sol', kind: 'estrela', shines: true, parent: null, gm: 132712440041.279419 * km3, radius: 695_700 * km,
     albedo: 0, detail: 'superficie', floor: 350_000 * km, temperature: 5772 }),
   B({ id: 'mercury', name: 'Mercúrio', kind: 'planeta', parent: 'sun', gm: 22031.868551 * km3, radius: 2439.7 * km, albedo: 0.142,
     detail: 'superficie', floor: 60, maxHeight: 4600, minHeight: -5700, tone: 0.5, surface: 'Relevo e cor medidos pela MESSENGER' }),

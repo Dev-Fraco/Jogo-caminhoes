@@ -9,10 +9,15 @@
  *
  * Suposições, por não haver medida: longitude do nó, fase orbital e rotação de todos os exoplanetas; inclinação de 90° quando só se conhece a massa mínima.
  * O movimento próprio das estrelas é ignorado.
+ *
+ * Também são destinos os buracos negros, as nebulosas e as galáxias (deepSystems.js). Neles `type` diz o que são e `photo` é a foto do Hubble ou do Webb que enche o céu.
  */
 import { AU, DEG, PC } from '../core/constants.js';
+import { GALACTIC_CENTER_FROM_SUN } from '../core/astroFrames.js';
+import { normalize, scale, sub } from '../core/vec3.js';
 import { Category } from './categories.js';
 import DATA from './exoplanets.json' with { type: 'json' };
+import { DEEP_SYSTEMS } from './deepSystems.js';
 
 const km = 1e3, GM_SUN = 1.32712440041279419e20, R_SUN = 695_700 * km, GM_EARTH = 3.986004355e14, R_EARTH = 6371 * km;
 /** Número estável em [0,1) a partir de um texto: mesmas suposições em toda partida. */
@@ -25,9 +30,14 @@ const LOOKS = {
 const lookOf = (radius, temp) => (radius < 2 && temp > 1500 ? 'lava' : radius > 6 ? 'gigante' : radius > 1.75 ? 'nevoa' : temp > 1100 ? 'lava' : temp < 220 ? 'gelo' : 'rocha');
 
 function star(system, s, i) {
-  return Object.freeze({ id: `${system.id}-${s.key ?? 'a'}`, name: s.name, kind: 'estrela', system: system.id, parent: i ? `${system.id}-${system.stars[0].key ?? 'a'}` : null, gm: s.mass * GM_SUN, radius: s.radius * R_SUN, albedo: 0, detail: 'esfera',
-    floor: 0.5 * s.radius * R_SUN, temperature: s.teff, luminosity: s.lum, absoluteV: s.V - 5 * Math.log10(system.distance / 10), category: Category.CONFIRMED,
-    surface: 'Cor pela temperatura medida; granulação procedural', fact: s.fact ?? '' });
+  if (s.hole) {
+    const radius = 2 * s.mass * GM_SUN / (299_792_458 ** 2);      // horizonte de Schwarzschild
+    return Object.freeze({ id: `${system.id}-${s.key ?? 'a'}`, name: s.name, kind: 'buraco negro', shines: true, hole: Object.freeze({ disc: s.disc ?? 0, spin: s.spin ?? 0.4 }), system: system.id, parent: i ? `${system.id}-${system.stars[0].key ?? 'a'}` : null, gm: s.mass * GM_SUN, mass: s.mass,
+      radius, albedo: 0, detail: 'esfera', floor: 11 * radius, keep: 14, temperature: s.teff ?? 6000, luminosity: s.lum ?? 1e-6, absoluteV: 30, category: Category.INCOMPLETE, surface: 'Imagem calculada pela curvatura da luz; o disco de gás é ilustrativo', fact: s.fact ?? '' });
+  }
+  return Object.freeze({ id: `${system.id}-${s.key ?? 'a'}`, name: s.name, kind: 'estrela', shines: true, pulsar: s.pulsar ?? 0, system: system.id, parent: i ? `${system.id}-${system.stars[0].key ?? 'a'}` : null, gm: s.mass * GM_SUN, radius: s.radius * R_SUN, albedo: 0, detail: 'esfera',
+    floor: 0.5 * s.radius * R_SUN, temperature: s.teff, luminosity: s.lum, absoluteV: s.V - 5 * Math.log10(system.distance / 10), category: s.invented ? Category.PROCEDURAL : Category.CONFIRMED,
+    surface: s.invented ? 'Estrela inventada, só para servir de ponto de observação' : 'Cor pela temperatura medida; granulação procedural', fact: s.fact ?? '' });
 }
 function planet(system, row) {
   const [, label, P, published, mass, radius, e, incl, temp, massKind, radiusGuess, year, method] = row, letter = label.at(-1), name = `${system.planetName ?? system.name} ${letter}`, look = lookOf(radius, temp);
@@ -52,7 +62,7 @@ function make(s) {
   const { ra, dec } = system, c = Math.cos(dec * DEG), direction = Object.freeze([c * Math.cos(ra * DEG), c * Math.sin(ra * DEG), Math.sin(dec * DEG)]);
   const stars = system.stars.map((x, i) => star(system, x, i)), planets = DATA.planets.filter((r) => r[0] === s.host).map((r) => planet(system, r));
   const pair = system.stars[1]?.orbit;
-  return Object.freeze({ id: s.id, name: s.name, direction, distance: system.distance * PC, hr: Object.freeze(s.hr ?? []), intro: s.intro, bodies: Object.freeze([...stars, ...planets]), planets: planets.length,
+  return Object.freeze({ id: s.id, name: s.name, type: s.type ?? 'estrela', photo: s.photo ?? null, outside: !!s.outside, crowd: s.crowd ?? '', wide: s.wide ?? 0, face: Object.freeze(s.face ? normalize(sub(GALACTIC_CENTER_FROM_SUN, scale(direction, system.distance * PC))) : direction), direction, distance: system.distance * PC, hr: Object.freeze(s.hr ?? []), intro: s.intro, bodies: Object.freeze([...stars, ...planets]), planets: planets.length,
     // Par de estrelas: elementos relativos (B em torno de A) e a fração da distância que cabe a cada uma, pelo baricentro.
     pair: pair && Object.freeze({ ...pair, a: pair.a * AU, i: pair.i * DEG, node: pair.node * DEG, peri: pair.peri * DEG, share: system.stars[1].mass / (system.stars[0].mass + system.stars[1].mass) }),
     gate: Object.freeze({ anchor: s.gate.at ? `${s.id}-${s.gate.at}` : stars[0].id, distance: s.gate.distance * AU }), first: s.first ? `${s.id}-${s.first}` : stars[0].id });
@@ -99,6 +109,7 @@ export const STAR_SYSTEMS = Object.freeze([
     intro: 'É uma supergigante vermelha: se estivesse no lugar do Sol, chegaria além da órbita de Marte. A distância e o tamanho ainda são incertos.' }),
   make({ id: 'kepler186', name: 'Kepler-186', host: 'Kepler-186', gate: { distance: 0.3 }, first: 'pf',
     intro: 'O planeta f foi o primeiro do tamanho da Terra achado na zona em que água líquida seria possível, em 2014.' }),
+  ...DEEP_SYSTEMS.map(make),
   make({ id: 'kepler452', name: 'Kepler-452', host: 'Kepler-452', gate: { distance: 0.75 }, first: 'pb',
     intro: 'É uma estrela muito parecida com o Sol. O planeta b, se existir mesmo, leva 385 dias para dar a volta; parte dos astrônomos acha que o sinal pode ser ruído.' }),
 ]);

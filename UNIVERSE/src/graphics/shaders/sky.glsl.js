@@ -27,11 +27,11 @@ void main() {
     flux = min(40.0, flux * clamp(D * D * D, 1e-4, 50.0));
     tone *= vec3(clamp(pow(D, -0.7), 0.25, 2.0), 1.0, clamp(pow(D, 0.7), 0.15, 2.0));
   }
-  if (flux < 0.0045) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vColor = vec3(0.0); return; }
+  if (flux < 0.0004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vColor = vec3(0.0); return; }
 #endif
   // Tamanho cresce devagar com o fluxo; a energia que não cabe no tamanho vai para o brilho.
   float size = clamp(1.5 + 1.15 * log2(1.0 + flux * 6.0), 1.5, 9.0) * uPx;
-  vColor = tone * min(6.0, 0.10 + flux * 2.6) * uVisible;
+  vColor = tone * min(6.0, 0.10 * min(1.0, pow(flux / 0.0055, 0.72)) + flux * 2.6) * uVisible;
   gl_PointSize = max(size, 1.5);
   gl_Position = projectionMatrix * viewMatrix * vec4(n * 1000.0, 1.0);
 }`;

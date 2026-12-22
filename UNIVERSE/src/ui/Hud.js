@@ -20,9 +20,10 @@ export class Hud {
     bus.on('system:changed', () => this.#build()); bus.on('gate:changed', () => this.#build());
     bus.on('command:labels-toggle', () => { this.showLabels = !this.showLabels; $('names').setAttribute('aria-pressed', String(this.showLabels)); });
     bus.on('flight:warp-changed', ({ active, reason }) => {
-      for (const w of document.querySelectorAll('.warp')) w.setAttribute('aria-pressed', String(active));
-      if (reason !== 'travessia') this.notice({ ligada: 'Dobra ligada: até 5× a velocidade da luz', desligada: 'Dobra desligada', chegada: 'Dobra encerrada: destino à frente' }[reason]);
+      this.warpOn = active; this.#warpButtons();
+      if (reason !== 'travessia') this.notice({ ligada: `Dobra ligada: até ${this.warpFactor} vezes a velocidade da luz`, desligada: 'Dobra desligada', chegada: 'Dobra encerrada: destino à frente' }[reason]);
     });
+    this.warpFactor = 5; bus.on('flight:warp-level', ({ factor }) => { this.warpFactor = factor; if (this.warpOn) this.notice(`Dobra: até ${factor} vezes a velocidade da luz`); this.#warpButtons(); });
     bus.on('flight:wormhole', ({ duration }) => this.notice(`Travessia iniciada: ${Math.round(duration)} segundos`));
     bus.on('flight:wormhole-exit', ({ to }) => { const { anchor } = system.place(to), home = system.systemOf(anchor); this.notice(home === 'sol' ? `Você está perto de ${system.body(anchor).name}` : `Você chegou a ${system.systemName(home)}`); });
     const list = $('targets');
@@ -41,25 +42,29 @@ export class Hud {
     bus.on('quality:changed', ({ profile, reason }) => say(`Gráficos: ${profile}${reason ? ` (${reason})` : ''}`));
     bus.on('stream:error', ({ id }) => say(`Falha ao carregar ${id}; nova tentativa em instantes`));
   }
+  /** Etiqueta de um astro, boca ou objeto do céu, criada na primeira vez que aparece. */
+  #label(b) {
+    const old = this.labels.get(b.id); if (old) return old;
+    const { system, bus } = this, aim = (id) => bus.emit('command:target-set', { id });
+    const tag = document.createElement('button'), label = document.createElement('span');
+    tag.type = 'button'; tag.className = b.twin ? 'tag hole' : b.deep ? 'tag deep' : 'tag'; tag.hidden = true; tag.tabIndex = -1;
+    tag.setAttribute('aria-label', b.deep ? `Resumo: ${b.name}` : b.id === 'sol' ? 'Voltar ao Sistema Solar' : `Definir destino: ${b.name}`);
+    tag.append(document.createElement('i'), label);
+    // O Sol visto de outra estrela: tocar nele aponta a boca estelar para casa.
+    tag.addEventListener('click', () => { tag.blur(); if (b.deep) { bus.emit('command:summary', { id: `foto:${b.id.slice(4)}` }); return; } if (b.id === 'sol') bus.emit('command:gate-set', { system: 'sol' }); aim(b.id === 'sol' ? system.gates[system.active].id : b.id); });
+    $('labels').append(tag);
+    const entry = { tag, label, text: '' }; this.labels.set(b.id, entry); return entry;
+  }
   /** Etiquetas e lista de destinos do sistema em que a nave está. */
   #build() {
     const { system, bus } = this, list = $('targets'), aim = (id) => bus.emit('command:target-set', { id });
     for (const { tag } of this.labels.values()) tag.remove();
     this.labels.clear();
     const home = system.active === 'sol' ? [] : [{ id: 'sol', name: 'Sol', twin: true }];
-    for (const b of [...system.bodies, ...system.wormholes, ...home]) {
-      const tag = document.createElement('button'), label = document.createElement('span');
-      tag.type = 'button'; tag.className = b.twin ? 'tag hole' : 'tag'; tag.hidden = true; tag.tabIndex = -1;
-      tag.setAttribute('aria-label', b.id === 'sol' ? 'Voltar ao Sistema Solar' : `Definir destino: ${b.name}`);
-      tag.append(document.createElement('i'), label);
-      // O Sol visto de outra estrela: tocar nele aponta a boca estelar para casa.
-      tag.addEventListener('click', () => { if (b.id === 'sol') bus.emit('command:gate-set', { system: 'sol' }); aim(b.id === 'sol' ? system.gates[system.active].id : b.id); tag.blur(); });
-      $('labels').append(tag);
-      this.labels.set(b.id, { tag, label, text: '' });
-    }
+    for (const b of [...system.bodies, ...system.wormholes, ...home]) this.#label(b);
     // Cada lua logo depois do seu planeta.
     const top = system.star.id, listed = [...system.bodies.filter((b) => !b.parent || b.parent === top).flatMap((b) => [b, ...system.bodies.filter((m) => b.id !== top && m.parent === b.id)]), ...system.wormholes];
-    const stars = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Escolher outra estrela…', className: 'wide' });
+    const stars = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Outra estrela, buraco negro ou galáxia…', className: 'wide' });
     stars.addEventListener('click', () => { list.hidden = true; bus.emit('command:stars-toggle'); });
     list.replaceChildren(stars, ...listed.map((b) => {
       const el = document.createElement('button');
@@ -96,6 +101,7 @@ export class Hud {
    * Nomes na tela, todo quadro. `list` = [{id, name, distance, x, y, behind}] só com o que está no campo de visão,
    * do mais importante para o menos; nomes que se cobririam descem uma linha.
    */
+  #warpButtons() { for (const w of document.querySelectorAll('.warp')) w.setAttribute('aria-pressed', String(!!this.warpOn && w.dataset.arg === `{"index":${[5, 50, 500].indexOf(this.warpFactor)}}`)); }
   names(all) {
     // De longe, a lua e a boca que acompanham um planeta caem no mesmo ponto: viram um nome só.
     const list = [], at = new Map(all.map((p) => [p.id, p]));
@@ -113,7 +119,7 @@ export class Hud {
     const seen = new Set(), used = this.readouts.flatMap((r) => { const rows = []; for (let y = r.top + 8; y < r.bottom + 8; y += 16) rows.push({ x: r.left, y, width: r.width }); return rows; });
     if (!this.targetMarker.hidden) { const r = $('marker-target-label').getBoundingClientRect(); used.push({ x: r.left, y: r.top + 9, width: r.width }); }
     if (this.showLabels) for (const p of list) {
-      const l = this.labels.get(p.id), text = `${p.name}  ${formatDistance(p.distance)}${p.note ?? ''}`;
+      const l = this.#label(p), text = `${p.name}  ${p.far ?? formatDistance(p.distance)}${p.note ?? ''}`;
       const x = p.x * innerWidth, y = p.y * innerHeight, width = text.length * 7 + 18;
       if (this.busy.some((r) => x + 60 > r.left && x < r.right && y + 10 > r.top && y - 10 < r.bottom)) continue;
       // Procura uma linha livre perto do ponto, abaixo e acima; sem lugar, fica só o ponto.
@@ -156,7 +162,7 @@ export class Hud {
     this.#set('altitude-label', `Altitude · ${s.bodyName}`);
     this.#set('ground', s.ground !== null && s.ground < 60_000 && !s.landed ? `solo a ${formatDistance(Math.max(0, s.ground))}` : '');
     this.#launch(s);
-    this.#set('regime', s.warp ? 'Dobra 5c' : s.regime);
+    this.#set('regime', s.warp ? `Dobra ${this.warpFactor}×` : s.regime);
     this.#set('power', `${Math.round(s.throttle * 100)}%`);
     $('power-bar').style.transform = `scaleX(${s.throttle})`;
     this.#set('assist', s.assist ? 'Assistido' : 'Inercial');

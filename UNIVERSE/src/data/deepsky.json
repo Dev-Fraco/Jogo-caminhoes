@@ -1,0 +1,716 @@
+{
+ "orion": {
+  "id": "heic0601a",
+  "ra": 83.79054,
+  "dec": -5.41398,
+  "size": [
+   30.03,
+   30.03
+  ],
+  "north": 0.0,
+  "cell": [
+   4,
+   4,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "NASA, ESA, M. Robberto (Space Telescope Science Institute / ESA ) and the Hubble Space Telescope Orion Treasury Project Team"
+ },
+ "carina": {
+  "id": "heic0707a",
+  "ra": 161.12,
+  "dec": -59.59652,
+  "size": [
+   24.6,
+   11.92
+  ],
+  "north": -50.3,
+  "cell": [
+   344,
+   4,
+   332,
+   161
+  ],
+  "pixels": [
+   2048,
+   992
+  ],
+  "credit": "NASA, ESA, N. Smith (University of California, Berkeley), and The Hubble Heritage Team (STScI/AURA)"
+ },
+ "pilares": {
+  "id": "heic1501a",
+  "ra": 274.71967,
+  "dec": -13.83944,
+  "size": [
+   4.53,
+   4.72
+  ],
+  "north": 35.0,
+  "cell": [
+   684,
+   4,
+   318,
+   332
+  ],
+  "pixels": [
+   1473,
+   1536
+  ],
+  "credit": "NASA, ESA/Hubble and the Hubble Heritage Team"
+ },
+ "caranguejo": {
+  "id": "heic0515a",
+  "ra": 83.63554,
+  "dec": 22.01524,
+  "size": [
+   6.41,
+   6.41
+  ],
+  "north": 0.0,
+  "cell": [
+   1024,
+   4,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA / Hubble )"
+ },
+ "anel": {
+  "id": "heic1310a",
+  "ra": 283.39671,
+  "dec": 33.02893,
+  "size": [
+   2.1,
+   2.1
+  ],
+  "north": 11.7,
+  "cell": [
+   1364,
+   4,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "NASA, ESA, and C. Robert O’Dell (Vanderbilt University)."
+ },
+ "cabeca": {
+  "id": "heic1307a",
+  "ra": 85.25413,
+  "dec": -2.45331,
+  "size": [
+   5.78,
+   6.04
+  ],
+  "north": 103.0,
+  "cell": [
+   1704,
+   4,
+   318,
+   332
+  ],
+  "pixels": [
+   1470,
+   1536
+  ],
+  "credit": "NASA, ESA, and the Hubble Heritage Team (AURA / STScI )"
+ },
+ "veu": {
+  "id": "heic1520a",
+  "ra": 311.42758,
+  "dec": 30.96498,
+  "size": [
+   7.11,
+   4.74
+  ],
+  "north": 137.7,
+  "cell": [
+   4,
+   344,
+   332,
+   221
+  ],
+  "pixels": [
+   1536,
+   1024
+  ],
+  "credit": "NASA, ESA, Hubble Heritage Team"
+ },
+ "borboleta": {
+  "id": "heic0910h",
+  "ra": 258.43233,
+  "dec": -37.10348,
+  "size": [
+   2.35,
+   2.74
+  ],
+  "north": -128.4,
+  "cell": [
+   344,
+   344,
+   285,
+   332
+  ],
+  "pixels": [
+   1318,
+   1536
+  ],
+  "credit": "NASA, ESA and the Hubble SM4 ERO Team"
+ },
+ "olhogato": {
+  "id": "heic0414a",
+  "ra": 269.63858,
+  "dec": 66.63282,
+  "size": [
+   1.17,
+   1.17
+  ],
+  "north": 144.6,
+  "cell": [
+   684,
+   344,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "ESA, NASA, HEIC and The Hubble Heritage Team (STScI / AURA )"
+ },
+ "tarantula": {
+  "id": "heic1206a",
+  "ra": 84.57117,
+  "dec": -69.1259,
+  "size": [
+   13.41,
+   10.73
+  ],
+  "north": 35.0,
+  "cell": [
+   1024,
+   344,
+   332,
+   266
+  ],
+  "pixels": [
+   1536,
+   1229
+  ],
+  "credit": "NASA, ESA"
+ },
+ "bolha": {
+  "id": "heic1608a",
+  "ra": 350.17537,
+  "dec": 61.19122,
+  "size": [
+   5.19,
+   4.93
+  ],
+  "north": 33.6,
+  "cell": [
+   1364,
+   344,
+   332,
+   315
+  ],
+  "pixels": [
+   1536,
+   1459
+  ],
+  "credit": "NASA, ESA, Hubble Heritage Team"
+ },
+ "helix": {
+  "id": "heic0307a",
+  "ra": 337.41592,
+  "dec": -20.83884,
+  "size": [
+   26.64,
+   26.64
+  ],
+  "north": 0.4,
+  "cell": [
+   1704,
+   344,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "NASA, NOAO, ESA, the Hubble Helix Nebula Team, M. Meixner (STScI ), and T.A. Rector (NRAO)."
+ },
+ "lagoa": {
+  "id": "heic1808a",
+  "ra": 270.91425,
+  "dec": -24.38049,
+  "size": [
+   3.19,
+   4.02
+  ],
+  "north": -45.1,
+  "cell": [
+   4,
+   684,
+   263,
+   332
+  ],
+  "pixels": [
+   1218,
+   1536
+  ],
+  "credit": "NASA, ESA, STScI"
+ },
+ "penhascos": {
+  "id": "weic2205a",
+  "ra": 159.21263,
+  "dec": -58.62002,
+  "size": [
+   7.29,
+   4.22
+  ],
+  "north": -103.0,
+  "cell": [
+   344,
+   684,
+   332,
+   192
+  ],
+  "pixels": [
+   1536,
+   890
+  ],
+  "credit": "NASA, ESA, CSA, and STScI More Information"
+ },
+ "anelsul": {
+  "id": "weic2207b",
+  "ra": 151.75704,
+  "dec": -40.43643,
+  "size": [
+   2.42,
+   2.25
+  ],
+  "north": -112.0,
+  "cell": [
+   684,
+   684,
+   332,
+   309
+  ],
+  "pixels": [
+   1536,
+   1430
+  ],
+  "credit": "NASA, ESA, CSA, STScI, and the Webb ERO Production Team More Information"
+ },
+ "rho": {
+  "id": "weic2316a",
+  "ra": 246.62733,
+  "dec": -24.38539,
+  "size": [
+   6.65,
+   6.23
+  ],
+  "north": 80.6,
+  "cell": [
+   1024,
+   684,
+   332,
+   311
+  ],
+  "pixels": [
+   1536,
+   1438
+  ],
+  "credit": "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI) More Information"
+ },
+ "pilareswebb": {
+  "id": "weic2216b",
+  "ra": 274.72992,
+  "dec": -13.85174,
+  "size": [
+   4.21,
+   7.3
+  ],
+  "north": -2.6,
+  "cell": [
+   1364,
+   684,
+   192,
+   332
+  ],
+  "pixels": [
+   887,
+   1536
+  ],
+  "credit": "NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI). More Information"
+ },
+ "casa": {
+  "id": "weic2330a",
+  "ra": 350.84975,
+  "dec": 58.81505,
+  "size": [
+   6.04,
+   6.92
+  ],
+  "north": 0.0,
+  "cell": [
+   1704,
+   684,
+   290,
+   332
+  ],
+  "pixels": [
+   1341,
+   1536
+  ],
+  "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent) More Information"
+ },
+ "aguia": {
+  "id": "heic0506b",
+  "ra": 274.81746,
+  "dec": -13.75654,
+  "size": [
+   3.21,
+   6.5
+  ],
+  "north": 96.8,
+  "cell": [
+   4,
+   1024,
+   164,
+   332
+  ],
+  "pixels": [
+   759,
+   1536
+  ],
+  "credit": "NASA, ESA, and The Hubble Heritage Team (STScI / AURA )"
+ },
+ "andromeda": {
+  "id": "heic2501a",
+  "ra": 10.93242,
+  "dec": 41.38581,
+  "size": [
+   140.6,
+   32.88
+  ],
+  "north": -125.0,
+  "cell": [
+   344,
+   1024,
+   332,
+   78
+  ],
+  "pixels": [
+   2048,
+   479
+  ],
+  "credit": "NASA, ESA, B. Williams (University of Washington)"
+ },
+ "triangulo": {
+  "id": "heic1901a",
+  "ra": 23.49192,
+  "dec": 30.67168,
+  "size": [
+   20.18,
+   11.36
+  ],
+  "north": -105.3,
+  "cell": [
+   684,
+   1024,
+   332,
+   187
+  ],
+  "pixels": [
+   1536,
+   865
+  ],
+  "credit": "NASA, ESA, and M. Durbin, J. Dalcanton, and B. F. Williams (University of Washington)"
+ },
+ "rodamoinho": {
+  "id": "heic0506a",
+  "ra": 202.46808,
+  "dec": 47.21317,
+  "size": [
+   9.56,
+   6.64
+  ],
+  "north": -91.9,
+  "cell": [
+   1024,
+   1024,
+   332,
+   230
+  ],
+  "pixels": [
+   1536,
+   1066
+  ],
+  "credit": "NASA, ESA, S. Beckwith (STScI ), and The Hubble Heritage Team (STScI / AURA )"
+ },
+ "sombrero": {
+  "id": "opo0328a",
+  "ra": 189.99704,
+  "dec": -11.62275,
+  "size": [
+   9.57,
+   5.36
+  ],
+  "north": -5.0,
+  "cell": [
+   1364,
+   1024,
+   332,
+   186
+  ],
+  "pixels": [
+   1536,
+   861
+  ],
+  "credit": "NASA / ESA and The Hubble Heritage Team (STScI / AURA )"
+ },
+ "charuto": {
+  "id": "heic0604a",
+  "ra": 148.97917,
+  "dec": 69.68171,
+  "size": [
+   7.91,
+   6.17
+  ],
+  "north": 50.1,
+  "cell": [
+   1704,
+   1024,
+   332,
+   259
+  ],
+  "pixels": [
+   1536,
+   1197
+  ],
+  "credit": "NASA, ESA and the Hubble Heritage Team (STScI / AURA ). Acknowledgment: J. Gallagher (University of Wisconsin), M. Mountain (STScI ) and P. Puxley (NSF)."
+ },
+ "cata": {
+  "id": "heic0602a",
+  "ra": 210.89463,
+  "dec": 54.30101,
+  "size": [
+   13.2,
+   10.32
+  ],
+  "north": -3.5,
+  "cell": [
+   4,
+   1364,
+   332,
+   260
+  ],
+  "pixels": [
+   1536,
+   1201
+  ],
+  "credit": "NASA, ESA"
+ },
+ "antenas": {
+  "id": "heic0615a",
+  "ra": 180.47033,
+  "dec": -18.88049,
+  "size": [
+   3.27,
+   3.25
+  ],
+  "north": -30.6,
+  "cell": [
+   344,
+   1364,
+   332,
+   329
+  ],
+  "pixels": [
+   1536,
+   1524
+  ],
+  "credit": "Credit: NASA, ESA, and the Hubble Heritage Team (STScI / AURA )- ESA / Hubble Collaboration. Acknowledgement: B. Whitmore (Space Telescope Science Institute ) and James Long (ESA/Hubble)."
+ },
+ "quinteto": {
+  "id": "weic2208a",
+  "ra": 338.99821,
+  "dec": 33.9584,
+  "size": [
+   6.34,
+   6.08
+  ],
+  "north": -62.0,
+  "cell": [
+   684,
+   1364,
+   332,
+   318
+  ],
+  "pixels": [
+   1536,
+   1473
+  ],
+  "credit": "NASA, ESA, CSA, and STScI More Information"
+ },
+ "campowebb": {
+  "id": "weic2209a",
+  "ra": 110.78567,
+  "dec": -73.44977,
+  "size": [
+   2.27,
+   2.31
+  ],
+  "north": 35.0,
+  "cell": [
+   1024,
+   1364,
+   325,
+   332
+  ],
+  "pixels": [
+   1505,
+   1536
+  ],
+  "credit": "NASA, ESA, CSA, and STScI More Information"
+ },
+ "ultracampo": {
+  "id": "heic1406a",
+  "ra": 92.29117,
+  "dec": 20.45907,
+  "size": [
+   3.97,
+   3.97
+  ],
+  "north": -145.1,
+  "cell": [
+   1364,
+   1364,
+   332,
+   332
+  ],
+  "pixels": [
+   1536,
+   1536
+  ],
+  "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA)"
+ },
+ "ngc1300": {
+  "id": "heic0503a",
+  "ra": 106.02138,
+  "dec": -3.84682,
+  "size": [
+   2.84,
+   2.82
+  ],
+  "north": 0.2,
+  "cell": [
+   1704,
+   1364,
+   332,
+   330
+  ],
+  "pixels": [
+   1536,
+   1528
+  ],
+  "credit": "NASA, ESA, and The Hubble Heritage Team (AURA / STScI )"
+ },
+ "m83": {
+  "id": "heic1403a",
+  "ra": 204.25154,
+  "dec": -29.86319,
+  "size": [
+   7.52,
+   4.89
+  ],
+  "north": -84.7,
+  "cell": [
+   4,
+   1704,
+   332,
+   216
+  ],
+  "pixels": [
+   1536,
+   999
+  ],
+  "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA) Acknowledgement: William Blair (Johns Hopkins University)"
+ },
+ "bode": {
+  "id": "heic0710a",
+  "ra": 148.89108,
+  "dec": 69.07226,
+  "size": [
+   18.85,
+   12.67
+  ],
+  "north": 114.0,
+  "cell": [
+   344,
+   1704,
+   332,
+   223
+  ],
+  "pixels": [
+   1536,
+   1032
+  ],
+  "credit": "NASA, ESA and the Hubble Heritage Team (STScI / AURA ). Acknowledgment: A. Zezas and J. Huchra (Harvard-Smithsonian Center for Astrophysics)"
+ },
+ "ngc346": {
+  "id": "weic2301a",
+  "ra": 14.768,
+  "dec": -72.17381,
+  "size": [
+   4.11,
+   5.96
+  ],
+  "north": -5.4,
+  "cell": [
+   684,
+   1704,
+   229,
+   332
+  ],
+  "pixels": [
+   1058,
+   1536
+  ],
+  "credit": "NASA, ESA, CSA, STScI, A. Pagan (STScI) More Information"
+ },
+ "pinguim": {
+  "id": "weic2420a",
+  "ra": 144.42929,
+  "dec": 2.75667,
+  "size": [
+   2.23,
+   3.11
+  ],
+  "north": -18.5,
+  "cell": [
+   1024,
+   1704,
+   238,
+   332
+  ],
+  "pixels": [
+   1100,
+   1536
+  ],
+  "credit": "NASA, ESA, CSA, STScI More Information"
+ }
+}

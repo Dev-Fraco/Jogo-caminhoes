@@ -21,7 +21,7 @@ import {
 } from '../core/vec3.js';
 import { CelestialSystem } from '../celestial/CelestialSystem.js';
 import { celerity, gammaOf, velocityFromCelerity, velocityInFrame } from './relativity.js';
-import { REGIMES, WARP_SPEED } from './regimes.js';
+import { REGIMES, WARP_FACTORS } from './regimes.js';
 
 const MAX_SUBSTEP = 1 / 60;
 const TURN_RATE = 0.7;           // rad/s com o comando no máximo
@@ -63,6 +63,7 @@ export class FlightModel {
     this.airSpeed = 0;                   // m/s em relação ao ar
     this.turnRate = TURN_RATE;           // rad/s do alinhamento automático
     this.transit = null;                 // { from, to, t, duration } dentro de um buraco de minhoca (ficção)
+    this.warpLevel = 0;                  // índice em WARP_FACTORS
     this.warp = null;                    // { speed } com a dobra ligada (ficção; ver regimes.js)
   }
 
@@ -113,7 +114,7 @@ export class FlightModel {
    */
   referenceVelocity(t) {
     const b = this.system.body(this.frameId);
-    if (b.kind === 'estrela') return [0, 0, 0];
+    if (b.shines) return [0, 0, 0];
     const off = this.offset.toMeters();
     const k = 1 - smoothstep(1e5, 2e6, length(off) - b.radius);
     return k > 0 ? scale(this.system.surfaceVelocity(this.frameId, off, t), k) : [0, 0, 0];
@@ -138,6 +139,13 @@ export class FlightModel {
       this.throttle = clamp(fwd / REGIMES[this.regime].vmax, 0, 1);
     } else this.throttle = 0;            // desligar assistência = motores cortados, voo livre
     this.bus?.emit('flight:assist-changed', { enabled: on });
+  }
+
+  /** Velocidade máxima da dobra escolhida (m/s). */
+  get warpMax() { return WARP_FACTORS[this.warpLevel] * C; }
+  setWarpLevel(i) {
+    const n = clamp(i, 0, WARP_FACTORS.length - 1); if (n === this.warpLevel) return;
+    this.warpLevel = n; this.bus?.emit('flight:warp-level', { factor: WARP_FACTORS[n] });
   }
 
   /** Deslocamento da dobra, em m/s no ICRF. Não é velocidade própria da nave. */
@@ -171,10 +179,10 @@ export class FlightModel {
   /** Velocidade máxima de dobra aqui, freando para parar antes do que estiver à frente. */
   #warpLimit(t) {
     const dir = this.forward(), here = this.universal(t);
-    let limit = WARP_SPEED, arrived = false;
+    let limit = this.warpMax, arrived = false;
     for (const b of this.system.bodies) {
       const off = b.id === this.frameId ? this.offset.toMeters() : here.minus(this.system.state(b.id, t).position);
-      const r = length(off), along = -dot(dir, off), miss = Math.sqrt(Math.max(0, r * r - along * along)), stop = WARP_MARGIN * b.radius;
+      const r = length(off), along = -dot(dir, off), miss = Math.sqrt(Math.max(0, r * r - along * along)), stop = (b.keep ?? WARP_MARGIN) * b.radius;
       if (along > 0 && miss < stop) {
         limit = Math.min(limit, WARP_BRAKE * Math.max(0, r - stop));
         if (r < stop + 0.1 * b.radius) arrived = true;
@@ -195,7 +203,7 @@ export class FlightModel {
     const { limit, arrived } = this.#warpLimit(t);
     if (arrived) { this.#endWarp('chegada'); return false; }
     this.throttle = 0; this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0;
-    this.speedLimit = limit; this.limitCause = limit < WARP_SPEED ? 'proximidade' : 'regime';
+    this.speedLimit = limit; this.limitCause = limit < this.warpMax ? 'proximidade' : 'regime';
     this.warp.speed = Math.min(limit, this.warp.speed * Math.exp(2.2 * h) + 1e6 * h);
     const rest = this.referenceVelocity(t), k = 1 - Math.exp(-h / 0.5);
     this.velocity = add(this.velocity, scale(sub(rest, this.velocity), k));

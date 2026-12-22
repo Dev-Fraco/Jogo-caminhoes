@@ -209,6 +209,34 @@ async function system() {
   assert.deepEqual(errors, []);
 }
 
+/** Buracos negros, nebulosas e galáxias: escolher na lista, atravessar e ver. */
+async function deepSky() {
+  const { page, errors } = await open({ viewport: { width: 640, height: 360 } });
+  await page.keyboard.press('KeyB'); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#stars-list h3')].map((h) => h.textContent)), ['Estrelas', 'Buracos negros', 'Nebulosas', 'Galáxias']);
+  await page.click('#stars-list [data-system="sgra"]');
+  await page.waitForFunction(() => __universe.sky.faint?.length > 7e4 && __universe.sky.deep.sphere.visible, null, { timeout: 30_000 });
+  const seen = await page.evaluate(async () => {
+    const a = __universe, f = a.flight, S = a.system, out = {}; a.playing = false; f.landed = null; f.climbing = false;
+    const draw = async () => { a.playing = true; a.frame(0.0001); a.playing = false; await new Promise((r) => setTimeout(r, 30)); };
+    for (const to of ['sgra', 'gaiabh1', 'orion', 'andromeda', 'vialactea', 'sol']) {
+      const g = S.gates[S.active]; a.bus.emit('command:gate-set', { system: to }); f.frameId = g.anchor; f.offset = f.offset.constructor.fromMeters(g.offset.map((c, i) => c - (i === 0 ? 2 * g.radius : 0))); f.velocity = f.referenceVelocity(a.clock.t); f.setRegime(1); f.turnRate = 60;
+      for (let i = 0; i < 60 * 120 && !f.transit; i++) { f.alignDirection = [1, 0, 0]; f.throttle = 1; f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, 1); }
+      const t0 = a.clock.t; f.alignDirection = null; f.throttle = 0; while (f.transit && a.clock.t < t0 + 70) { f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, 1); }
+      const seconds = a.clock.t - t0, d = a.sky.deep, first = S.bodies.find((b) => b.hole) ?? S.star, frame = f.frameId;
+      if (first.hole) { f.frameId = first.id; f.offset = f.offset.constructor.fromMeters([first.radius * 20, 0, 0]); f.velocity = [0, 0, 0]; f.alignDirection = [-1, 0, 0]; f.turnRate = 60; for (let i = 0; i < 30; i++) f.step(a.clock.t, 1 / 60); }
+      for (let i = 0; i < 60; i++) { await draw(); if (i > 3 && (!d.backdrop || d.backdrop.visible)) break; }
+      const low = first.hole ? (f.offset = f.offset.constructor.fromMeters([first.radius * 2, 0, 0]), f.step(a.clock.t, 1 / 60), Math.hypot(...f.offset.toMeters()) / first.radius) : null;
+      out[to] = { seconds, active: S.active, frame, photo: !!d.backdrop?.visible, sphere: d.sphere.visible, galaxy: !!d.galaxy?.visible, hole: a.blackHole.uniforms.uD.value, topic: document.getElementById('summary-subject').textContent, low, names: d.shown.length };
+    }
+    a.playing = true; return out;
+  });
+  console.log('céu profundo', JSON.stringify(seen));
+  assert.ok(Math.abs(seen.sgra.seconds - 54.9) < 1); assert.equal(Math.round(seen.andromeda.seconds), 60); for (const [id, s] of Object.entries(seen)) assert.equal(s.active, id);
+  assert.ok(Math.abs(seen.gaiabh1.hole - 20) < 1); assert.ok(seen.sgra.low > 10.9, 'não entra no horizonte'); assert.ok(seen.orion.photo && seen.orion.sphere && !seen.orion.galaxy); assert.ok(seen.andromeda.photo && !seen.andromeda.sphere);
+  assert.ok(seen.vialactea.galaxy && !seen.vialactea.sphere); assert.ok(seen.sol.sphere && !seen.sol.photo && seen.sol.names > 30);
+  assert.deepEqual(errors, []);
+}
+
 /** Lista de estrelas, boca estelar, chegada a Alfa Centauri e a TRAPPIST-1, diário e volta à plataforma. */
 async function stars() {
   const { page, errors } = await open({ viewport: { width: 640, height: 360 } });
@@ -301,7 +329,7 @@ async function summaries() {
   await page.waitForFunction(() => document.getElementById('summary-subject').textContent === 'Terra', null, { timeout: 25_000 });
   await page.click('#summary-open'); assert.equal(await title(), 'Terra');
   await page.screenshot({ path: `${out}resumos.png`, timeout: 30_000 });
-  for (const [tab, name, expected] of [['estrelas', 'Sirius', 'Sirius'], ['planetas', 'TRAPPIST-1 e', 'TRAPPIST-1 e'], ['galaxias', 'Andrômeda', 'Andrômeda'], ['buracos', 'A travessia', 'A travessia'], ['velocidades', 'Dobra 5× luz', 'Dobra 5× luz']]) {
+  for (const [tab, name, expected] of [['estrelas', 'Sirius', 'Sirius'], ['planetas', 'TRAPPIST-1 e', 'TRAPPIST-1 e'], ['galaxias', 'Andrômeda', 'Andrômeda'], ['buracos', 'A travessia', 'A travessia'], ['velocidades', 'Dobra: mais rápido que a luz', 'Dobra: mais rápido que a luz']]) {
     await page.click(`#summary-tabs [data-tab="${tab}"]`); await page.click(`#summary-body button:text-is("${name}")`); assert.equal(await title(), expected);
   }
   await page.click('#summary-tabs [data-tab="planetas"]'); await page.click('#summary-body button:text-is("Saturno")'); await page.click('.summary-go');
@@ -318,7 +346,7 @@ async function summaries() {
   assert.deepEqual(errors, []);
 }
 
-const all = { resumos: summaries, vr: headset, 'vr-defeito': faulty, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+const all = { resumos: summaries, vr: headset, 'vr-defeito': faulty, estrelas: stars, profundo: deepSky, computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

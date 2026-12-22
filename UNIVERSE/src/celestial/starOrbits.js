@@ -30,7 +30,7 @@ export function keplerState(o, days, { north, east, away }) {
 /** {p, v} local do astro no dia `days` (J2000). */
 export function starBodyState(id, days) {
   const b = STAR_BODY_BY_ID[id], system = SYSTEM_BY_ID[b.system], axes = triad(system);
-  if (b.kind === 'estrela') {
+  if (b.shines) {
     if (!system.pair) return { p: [0, 0, 0], v: [0, 0, 0] };
     const r = keplerState(system.pair, days, axes), k = b.parent ? 1 - system.pair.share : -system.pair.share;
     return { p: scale(r.p, k), v: scale(r.v, k) };
@@ -46,7 +46,7 @@ export function starBodyState(id, days) {
  */
 export function starBodySpin(id, days) {
   const b = STAR_BODY_BY_ID[id];
-  if (b.kind === 'estrela') return { pole: [0, 0, 1], x: [1, 0, 0] };
+  if (b.shines) return { pole: [0, 0, 1], x: [1, 0, 0] };
   const s = keplerState(b.orbit, days, triad(SYSTEM_BY_ID[b.system])), pole = normalize(cross(s.p, s.v)), toStar = normalize(scale(s.p, -1));
   if (b.measured.a < 0.25) return { pole, x: toStar };
   const start = normalize(cross(pole, [0.31, 0.52, 0.79])), W = 2 * Math.PI * (((days * 24) / (10 + 30 * seeded(id))) % 1);

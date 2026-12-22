@@ -38,3 +38,9 @@ export function formatLatLon({ lat, lon }) {
   return `${nf(Math.abs(lat), 3)}° ${lat < 0 ? 'S' : 'N'}  ${nf(Math.abs(lon), 3)}° ${lon < 0 ? 'O' : 'L'}`;
 }
 export const formatNumber = nf;
+
+/** Distância em anos-luz, por extenso nas escalas grandes. */
+export function formatLightYears(d) {
+  const y = d / 9_460_730_472_580_800;
+  return y >= 1e9 ? `${formatNumber(y / 1e9, 1)} bilhões de anos-luz` : y >= 1e6 ? `${formatNumber(y / 1e6, y < 1e8 ? 1 : 0)} milhões de anos-luz` : `${formatNumber(y, y < 100 ? 1 : 0)} anos-luz`;
+}

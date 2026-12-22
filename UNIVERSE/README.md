@@ -1,6 +1,6 @@
 # UNIVERSE
 
-Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 4 de 7: Sistema Solar, 17 sistemas estelares, nave caminhável, mapa, ORION e modo VR.
+Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 5 de 7: Sistema Solar, 17 sistemas estelares, 4 buracos negros, nebulosas, galáxias, nave caminhável, mapa, ORION e modo VR.
 
 ```
 npm install
@@ -11,7 +11,7 @@ npm run test:e2e   # navegador real; requer Playwright
 
 **Primeiro voo:** `G` (ou *Iniciar contagem regressiva*) faz o lançamento completo; qualquer comando de voo assume os controles. Para decolar sem contagem, segure `R` (ou *Subir*). Depois, escolha *Orbital* (`2`), aponte para cima, acelere com `W`. Fora da atmosfera, `F` alinha à Lua e `4` libera o regime relativístico. A nave freia sozinha ao se aproximar.
 
-`V` alterna a vista (no lançamento, câmeras externas ou cabine) e `M` liga e desliga o som. `5` liga a dobra a 5× a luz (ficção), `N` mostra ou esconde os nomes dos astros e buracos de minhoca.
+`V` alterna a vista (no lançamento, câmeras externas ou cabine) e `M` liga e desliga o som. `5`, `6` e `7` ligam a dobra a 5, 50 e 500 vezes a luz (ficção), `N` mostra ou esconde os nomes dos astros e buracos de minhoca.
 
 `L` levanta da poltrona para andar pela nave (`W A S D`, `Shift` para correr) e senta de volta perto dela. `Tab` abre o mapa. `O` abre a ORION: peça “leve-me a Saturno”, “onde estou?” ou “quanto pesa 70 kg em Marte?”.
 

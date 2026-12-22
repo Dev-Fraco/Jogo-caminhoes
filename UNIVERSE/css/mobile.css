@@ -43,3 +43,5 @@
 }
 
 .is-touch .tools #stars-open { display: none; }   /* no celular, a lista abre pelo Mapa e pelo Destino */
+.is-touch .wide-only { display: none; }
+@media (max-width: 860px) and (orientation: landscape) { .is-touch .regimes { gap: 3px; } .is-touch .regimes button { padding: 0 4px; font-size: 11px; } }
