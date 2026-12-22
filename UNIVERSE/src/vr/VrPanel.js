@@ -20,6 +20,7 @@ export function surface(w, h, width) {
   return { mesh, texture, g: canvas.getContext('2d') };
 }
 export function wrap(g, text, width) {
+  if (text.includes('\n')) return text.split('\n').flatMap((t) => wrap(g, t, width));
   const lines = []; let line = '';
   for (const word of text.split(/\s+/)) { const next = line ? `${line} ${word}` : word; if (line && g.measureText(next).width > width) { lines.push(line); line = word; } else line = next; }
   return line ? [...lines, line] : lines;
@@ -59,7 +60,9 @@ export class VrPanel {
       return { title: 'ORION', text: this.answer, items: [...SUGGESTIONS, 'O que já visitamos?', 'O que há por perto?', 'Voltar ao Sistema Solar'].map((q) => ({ label: q, act: () => { this.answer = app.orion.ask(q); } })) };
     }
     if (this.page === 'ajuda') {
-      return { title: 'Controles', text: 'Manche direito: guiar a nave. Manche esquerdo: potência, e inclinar para os lados. Aperto esquerdo sobe, aperto direito desce. Gatilho esquerdo freia. A alinha ao destino, B troca o destino, Y liga a dobra, X abre este painel. Apertar o manche esquerdo: levantar ou sentar. Apertar o direito: recentralizar a vista.', items: [] };
+      return { title: 'Controles', long: true, room: 13, text: ['MÃO DIREITA', 'Manche: virar a nave. Gatilho: escolher no painel.', 'A: alinhar ao destino. B: trocar o destino.', 'Botão lateral: descer. Apertar o manche: recentralizar a vista.',
+        'MÃO ESQUERDA', 'Manche para a frente e para trás: potência. Para os lados: inclinar.', 'Gatilho: frear. Botão lateral: subir (segure para decolar).', 'X: abrir este painel. Y: dobra 5× luz.', 'Apertar o manche: levantar ou sentar.',
+        'DE PÉ', 'Manche esquerdo: andar. Manche direito: girar.'].join('\n'), items: [{ label: 'Entendi', act: () => {}, close: true }] };
     }
     const walking = app.walker.active, state = app.snapshot?.state ?? '';
     return { title: target ? `Destino: ${target.name}` : 'Sem destino', text: `${state}. Regime ${REGIMES[flight.regime].name}.`, items: [
@@ -81,7 +84,7 @@ export class VrPanel {
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = INK; g.font = font(44, true); g.fillText(c.title, 44, 74, W - 88);
     g.fillStyle = DIM; let size = 30, lines;
-    const room = c.long ? 11 : c.items.length ? 4 : 14;
+    const room = c.long ? c.room ?? 11 : c.items.length ? 4 : 14;
     do { g.font = font(size); lines = wrap(g, c.text, W - 88); size -= 2; } while (lines.length > room && size > 20);
     lines.slice(0, room + 1).forEach((l, i) => g.fillText(l, 44, 122 + i * (size + 10)));
     const top = c.long ? H - 228 : lines.length > 2 ? 278 : 190, cw = (W - 88 - 16) / 2, rh = lines.length > 2 ? 82 : 99;

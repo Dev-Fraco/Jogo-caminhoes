@@ -252,6 +252,9 @@ async function headset() {
   const stick = (hand, x, y) => page.evaluate(([h, x, y]) => __visor.controllers[h].updateAxes('thumbstick', x, y), [hand, x, y]);
   assert.ok(await page.isVisible('#vr-open')); await page.click('#vr-open'); await until(page, () => __universe.vr.active && __universe.vr.views?.length === 2);
   await until(page, () => __universe.planets.get('earth')?.basicTexturesReady());
+  // Primeira entrada: os controles aparecem; X fecha.
+  assert.equal(await page.evaluate(() => __universe.vr.panel.open && __universe.vr.panel.page), 'ajuda'); await page.screenshot({ path: `${out}vr-controles.png`, timeout: 30_000 });
+  await hold('left', 'x-button', () => !__universe.vr.panel.open);
   // Céu nos dois olhos: a camada de fora precisa sobreviver às seguintes.
   await page.waitForTimeout(500); const shot = (await page.screenshot({ path: `${out}vr.png`, timeout: 30_000 })).toString('base64');
   const sky = await page.evaluate(async (b64) => { const i = new Image(); i.src = `data:image/png;base64,${b64}`; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 640, height: 320 }), g = c.getContext('2d'); g.drawImage(i, 0, 0); return [160, 480].map((x) => [...g.getImageData(x, 90, 1, 1).data]); }, shot);
@@ -275,7 +278,21 @@ async function headset() {
   assert.ok(Math.abs(yaw - await page.evaluate(() => __universe.walker.yaw) - Math.PI / 6) < 1e-6, 'giro de 30°');
   await stick('left', 0, -1); await page.waitForFunction(() => __universe.walker.stride > 0.5, null, { timeout: 15_000 }); await stick('left', 0, 0);
   await page.evaluate(() => __universe.vr.session.end()); await until(page, () => !__universe.vr.active && !__universe.pipeline.eye);
+  const said = await page.textContent('#vr-report-text'); assert.match(said, /Cena: com imagem; saída: com imagem/); assert.doesNotMatch(said, /Erro|passou/);
+  await page.screenshot({ path: `${out}vr-relatorio.png`, timeout: 30_000 }); await page.click('#vr-report-ok');
   assert.deepEqual(errors, []);
+}
+
+/** Visor com defeito: imagem preta troca de perfil sozinha; falha repetida devolve a pessoa à página, com a explicação. */
+async function faulty() {
+  const iwer = readFileSync(fileURLToPath(new URL('../../node_modules/iwer/build/iwer.min.js', import.meta.url)), 'utf8');
+  const { page } = await open({ viewport: { width: 480, height: 240 } }, { quality: 'vr', init: `${iwer};window.__visor = new IWER.XRDevice(IWER.metaQuest3, { stereoEnabled: true }); __visor.installRuntime({ forceInstall: true });` });
+  await page.evaluate(() => { const p = __universe.pipeline, layer = p.layer.bind(p); p.layer = (...a) => { if (__universe.profile.id === 'vr-compativel') layer(...a); }; });
+  await page.click('#vr-open'); await until(page, () => __universe.vr.report?.frames > 32);
+  assert.equal(await page.evaluate(() => __universe.profile.id), 'vr-compativel');
+  await page.evaluate(() => { __universe.pipeline.begin = () => { throw new Error('defeito de teste'); }; });
+  await until(page, () => !__universe.vr.active && document.getElementById('vr-report').open);
+  const said = await page.textContent('#vr-report-text'); assert.match(said, /passou ao perfil compatível/); assert.match(said, /Erro: defeito de teste/);
 }
 
 /** Aba Resumos: assunto da situação, listas, ligações, destino, e acesso pelo mapa, pelas estrelas e pela ORION. */
@@ -301,7 +318,7 @@ async function summaries() {
   assert.deepEqual(errors, []);
 }
 
-const all = { resumos: summaries, vr: headset, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+const all = { resumos: summaries, vr: headset, 'vr-defeito': faulty, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

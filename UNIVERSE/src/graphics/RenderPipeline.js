@@ -20,10 +20,17 @@ function clipProjection(camera) {
 
 export class RenderPipeline {
   constructor(canvas) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
+    const attributes = { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
+    // Num visor autônomo o contexto já nasce compatível: convertê-lo depois pode fazer o navegador perdê-lo.
+    if (/OculusBrowser|Quest \d/i.test(navigator.userAgent)) attributes.xrCompatible = true;
+    const gl = canvas.getContext('webgl2', attributes), extension = gl.getExtension.bind(gl), blit = gl.blitFramebuffer.bind(gl);
+    // Suavização de bordas sempre pelo caminho padrão do WebGL 2, igual em todo aparelho. O atalho do Quest descarta amostras entre chamadas.
+    gl.getExtension = (name) => (name === 'WEBGL_multisampled_render_to_texture' ? null : extension(name));
+    // O quadro soma várias camadas no mesmo alvo; juntar as amostras uma vez, no fim, basta.
+    gl.blitFramebuffer = (...a) => { if (!this.composing) blit(...a); };
+    this.renderer = new THREE.WebGLRenderer({ canvas, context: gl, ...attributes });
     this.renderer.autoClear = false;
-    // No navegador do Quest, o three.js descarta as amostras depois de cada render(). Aqui um quadro soma várias chamadas no mesmo
-    // alvo: sem isto só a última camada sobraria. O descarte é apenas uma dica de desempenho.
+    // O three.js pode descartar as amostras depois de cada render(); aqui isso apagaria as camadas anteriores.
     this.renderer.getContext().invalidateFramebuffer = () => {};
     this.renderer.toneMapping = THREE.NoToneMapping;      // feito no passe final
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -36,7 +43,7 @@ export class RenderPipeline {
       blending: THREE.AdditiveBlending, uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFlow: { value: new THREE.Vector2(0.5, 0.5) } } }));
     this.warp = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: finalVertex, fragmentShader: warpFragment, transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.AdditiveBlending, uniforms: { uStreak: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlow: { value: new THREE.Vector2(0.5, 0.5) } } }));
-    this.scale = 1;
+    this.scale = 1; this.nothing = new THREE.Scene(); this.composing = false;
   }
   /** Ar incandescente à frente da nave; flow = ponto da tela para onde ela se move. */
   drawHeat(heat, time, flow) {
@@ -59,7 +66,7 @@ export class RenderPipeline {
     this.profile = profile;
     this.renderer.shadowMap.enabled = profile.shadows;
     this.target?.dispose(); this.bloom?.dispose();
-    this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: profile.msaa, depthBuffer: true, stencilBuffer: false });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: profile.msaa, depthBuffer: true, stencilBuffer: false, resolveDepthBuffer: false });
     this.bloom = profile.bloom ? new UnrealBloomPass(new THREE.Vector2(4, 4), 0.28, 0.55, 4.5) : null;
     this.resize();
   }
@@ -88,6 +95,7 @@ export class RenderPipeline {
   get pixelsPerRadian() { return this.renderHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
 
   begin() {
+    this.composing = true;
     this.renderer.info.reset();
     this.renderer.setRenderTarget(this.target);
     this.renderer.setClearColor(0x000000, 1);
@@ -102,6 +110,8 @@ export class RenderPipeline {
   }
   /** @param {null|{target:THREE.WebGLRenderTarget, viewport:{x,y,width,height}}} output onde pôr a imagem pronta; null = tela */
   end(output = null) {
+    this.composing = false;
+    if (this.target.samples) this.renderer.render(this.nothing, this.camera);   // junta as amostras
     if (this.bloom) this.bloom.render(this.renderer, null, this.target, 0, false);
     if (output) { const { x, y, width, height } = output.viewport; output.target.viewport.set(x, y, width, height); output.target.scissor.set(x, y, width, height); output.target.scissorTest = true; }
     this.renderer.setRenderTarget(output?.target ?? null);

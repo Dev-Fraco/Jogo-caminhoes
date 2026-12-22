@@ -255,11 +255,11 @@ export class App {
     this.fps = (this.fps ?? 60) * 0.95 + (1000 / Math.max(1, ms)) * 0.05;
   }
   /** Chamado pelo modo VR ao entrar e ao sair. */
-  vrChanged(on, profile) {
+  vrChanged(on, profile = 'vr') {
     this.view = 'cockpit'; this.input.keys.clear(); this.input.stick = [0, 0]; this.input.look = [0, 0];
     this.map.toggle(false); this.starsPanel.toggle(false); this.orionPanel.toggle(false); this.summaryPanel.toggle(false);
     if (on && !this.playing) this.start();
-    this.setQuality(on ? 'vr' : profile);
+    this.setQuality(profile);
   }
 
   frame(dt) {

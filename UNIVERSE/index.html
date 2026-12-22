@@ -97,6 +97,12 @@
   <p id="notice" role="status"></p>
 </div>
 
+<dialog id="vr-report" aria-labelledby="vr-report-title">
+  <h2 id="vr-report-title">A imagem apareceu no visor?</h2>
+  <p>Se ficou tudo preto, tente o modo compatível: a página recarrega com gráficos mais leves. Se continuar, tire uma foto do texto abaixo.</p>
+  <pre id="vr-report-text"></pre>
+  <div class="actions"><button type="button" id="vr-report-ok">Sim, apareceu</button><button type="button" id="vr-report-safe">Ficou preto, usar modo compatível</button></div>
+</dialog>
 <section id="summary" aria-label="Resumos" hidden>
   <header><p class="strong">Resumos</p><button type="button" id="summary-close">Fechar</button></header>
   <div id="summary-tabs" role="group" aria-label="Assuntos"></div>

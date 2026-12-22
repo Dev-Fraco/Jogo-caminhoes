@@ -1,6 +1,7 @@
 /** Ponto de entrada: verifica recursos, cria o App e liga a tela inicial. */
 import { App } from './App.js';
 import { VrSession } from './vr/VrSession.js';
+import { bindReport } from './vr/VrReport.js';
 import { probeCapabilities } from './graphics/capabilities.js';
 import { LAUNCH_SITES } from './data/launchSites.js';
 
@@ -17,7 +18,7 @@ function initialEpoch() {
   return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 13);
 }
 function fail(message) {
-  $('intro').classList.remove('gone');
+  $('intro').hidden = false; $('intro').classList.remove('gone');
   $('intro-status').textContent = message;
   $('start').disabled = true;
 }
@@ -33,6 +34,7 @@ async function vrButtons(app, begin) {
     if (HEADSET) { $('vr-note').textContent = 'O modo VR não está liberado nesta página. Ela precisa estar aberta em uma aba própria, com endereço https.'; $('vr-note').hidden = false; }
     return;
   }
+  bindReport(); if (app.vr.safe) { $('start-vr').textContent = 'Jogar em VR (modo compatível)'; }
   $('start-vr').hidden = $('vr-open').hidden = false; $('start-vr').disabled = false;
   $('start-vr').addEventListener('click', () => { enter(); if (!app.playing) begin(); });
 }
@@ -42,14 +44,14 @@ async function boot() {
   if (!caps.webgl2) { fail('Este navegador não oferece WebGL 2. Atualize o navegador ou o driver de vídeo para jogar.'); return; }
   if (!caps.hdr) { fail('A placa de vídeo não aceita renderização HDR (EXT_color_buffer_float), necessária para a luz do jogo.'); return; }
   const canvas = $('view');
-  const app = new App(canvas, caps, { epochMs: initialEpoch(), quality: params.get('q') ?? (HEADSET && navigator.xr ? 'vr' : null), site: LAUNCH_SITES[params.get('local')], perf: params.has('perf') });
+  const app = new App(canvas, caps, { epochMs: initialEpoch(), quality: params.get('q') ?? (HEADSET && navigator.xr ? (params.get('vr') === 'compativel' ? 'vr-compativel' : 'vr') : null), site: LAUNCH_SITES[params.get('local')], perf: params.has('perf') });
   window.__universe = app;                    // acesso para os testes automatizados
   $('intro-site').textContent = app.site.name;
   markQuality(app.profile.id);
   for (const b of document.querySelectorAll('[data-quality]')) {
     b.addEventListener('click', () => { app.bus.emit('command:quality', { profile: b.dataset.quality }); markQuality(b.dataset.quality); });
   }
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('O sistema retirou a placa de vídeo do jogo. Recarregue a página para continuar.'); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); app.vr.contextLost(); fail('O sistema retirou a placa de vídeo do jogo. Recarregue a página para continuar.'); });
   const help = $('help');
   app.bus.on('command:help-toggle', () => { if (help.open) help.close(); else { document.exitPointerLock?.(); help.showModal(); } });
   $('help-pad').addEventListener('click', () => { help.close(); app.bus.emit('command:return-to-pad'); });

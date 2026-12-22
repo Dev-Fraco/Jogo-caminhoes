@@ -9,6 +9,7 @@ import { PILOT_EYE } from '../spacecraft/ShipModel.js';
 import { Edges, WalkInput, flightInput } from './controls.js';
 import { VrLabels } from './VrLabels.js';
 import { VrMessages, VrPanel } from './VrPanel.js';
+import { VrReport } from './VrReport.js';
 
 const Y = [0, 1, 0], v = (p) => [p.x, p.y, p.z], q = (o) => [o.x, o.y, o.z, o.w];
 const yawOf = (o) => { const f = quatRotate(o, [0, 0, -1]); return Math.hypot(f[0], f[2]) > 0.2 ? Math.atan2(-f[0], -f[2]) : 0; };
@@ -19,6 +20,7 @@ export class VrSession {
   constructor(app) {
     this.app = app; this.active = false; this.session = null;
     this.eyes = [0, 1].map(() => ({ far: new THREE.PerspectiveCamera(), near: new THREE.PerspectiveCamera(), ship: new THREE.PerspectiveCamera() }));
+    this.safe = new URLSearchParams(location.search).get('vr') === 'compativel';
     this.edges = new Edges(); this.walkInput = new WalkInput();
   }
   static async supported() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
@@ -42,6 +44,14 @@ export class VrSession {
     this.caster = new THREE.Raycaster();
   }
 
+  /** Quadro do visor. `basic` = tudo no padrão do navegador, o caso mais usado em outros jogos. */
+  #frameLayer(basic) {
+    const { renderer } = this.app.pipeline;
+    this.layer = new XRWebGLLayer(this.session, renderer.getContext(), basic ? {} : { antialias: false, depth: true, stencil: false, ignoreDepthValues: true });
+    this.session.updateRenderState({ baseLayer: this.layer, depthNear: 0.1, depthFar: 1000 });
+    this.target = new THREE.WebGLRenderTarget(this.layer.framebufferWidth, this.layer.framebufferHeight, { depthBuffer: false });
+  }
+
   /** Chamar dentro do clique: o navegador exige. */
   async enter() {
     if (this.session) return;
@@ -50,20 +60,20 @@ export class VrSession {
     session.addEventListener('end', () => this.#left());
     try {
       await gl.makeXRCompatible();
-      this.layer = new XRWebGLLayer(session, gl, { alpha: false, antialias: false, depth: false, stencil: false });
-      session.updateRenderState({ baseLayer: this.layer, depthNear: 0.1, depthFar: 1000 });
+      this.#frameLayer(this.safe);
       this.space = await session.requestReferenceSpace('local');
       this.space.addEventListener('reset', () => { this.origin = null; });
       if (session.frameRate && session.supportedFrameRates && session.supportedFrameRates.includes?.(72)) session.updateTargetFrameRate(72).catch(() => {});
     } catch (e) { session.end().catch(() => {}); throw e; }
     this.#build();
-    this.target = new THREE.WebGLRenderTarget(this.layer.framebufferWidth, this.layer.framebufferHeight, { depthBuffer: false });
-    renderer.setRenderTargetFramebuffer(this.target, this.layer.framebuffer);
     this.origin = null; this.last = null; this.idle = 0; this.normal = app.profile.id; this.walkPitch = 0;
-    document.exitPointerLock?.(); app.vrChanged(true);
+    document.exitPointerLock?.(); app.vrChanged(true, this.safe ? 'vr-compativel' : 'vr');
+    this.report = new VrReport(); this.failures = 0; this.basic = this.safe;
     this.active = true;
     app.bus.emit('vr:changed', { active: true });
-    this.messages.say('X abre o painel. Manche direito guia a nave; o esquerdo dá potência.', 9);
+    // Na primeira entrada, os controles aparecem na frente do piloto.
+    if (this.taught) this.messages.say('X abre o painel. Manche direito guia a nave; o esquerdo dá potência.', 9);
+    else { this.taught = true; this.panel.toggle(true); this.panel.page = 'ajuda'; this.panel.draw(); this.fresh = true; }
     session.requestAnimationFrame((t, f) => this.#frame(t, f));
   }
   #left() {
@@ -73,16 +83,26 @@ export class VrSession {
     this.panel.toggle(false); this.messages.mesh.visible = false; for (const h of Object.values(this.hands)) h.group.visible = false;
     app.pipeline.setEye(null); app.vrChanged(false, this.normal);
     app.pipeline.renderer.setRenderTarget(null); app.bus.emit('vr:changed', { active: false });
+    this.report.show(this.report.text(app, this.layer));
   }
+  /** O sistema tomou a placa de vídeo: sem sair, a pessoa ficaria no escuro só com o som. */
+  contextLost() { if (!this.active) return; this.report.error('o sistema retirou a placa de vídeo do jogo'); this.session.end().catch(() => {}); }
 
   #frame(now, frame) {
     if (!this.active) return;
     const { session, app } = this; session.requestAnimationFrame((t, f) => this.#frame(t, f));
     const ms = this.last === null ? 14 : now - this.last; this.last = now;
-    const pose = frame.getViewerPose(this.space); if (!pose) return;
-    this.#track(frame, pose);
-    app.frame(clamp(ms / 1000, 0.001, 0.1));
-    app.sampleFrame(ms);
+    const { report } = this, pose = frame.getViewerPose(this.space); if (!pose) { report.lost++; return; }
+    report.frames++; report.ms += ms;
+    try {
+      this.#track(frame, pose);
+      app.frame(clamp(ms / 1000, 0.001, 0.1));
+      app.sampleFrame(Math.min(ms, 240));                  // lento demais também conta: a resolução precisa baixar
+      this.failures = 0;
+    } catch (e) {
+      console.error(e); report.error(e); app.pipeline.composing = false;
+      if (++this.failures === 20) session.end().catch(() => {});   // volta à página com a explicação, em vez de deixar tudo preto
+    }
   }
 
   /** Posição de tudo que o visor informa, em relação à pose neutra da pessoa. */
@@ -150,9 +170,19 @@ export class VrSession {
   }
   #pulse(id, strength, ms) { try { this.pads[id]?.hapticActuators?.[0]?.pulse?.(strength, ms)?.catch?.(() => {}); } catch { /* sem vibração */ } }
 
+  /** Confere a imagem algumas vezes no começo e, se estiver preta, troca de caminho sem sair do visor. */
+  #check(viewport) {
+    const { report, app } = this; if (![30, 120, 300].includes(report.frames)) return;
+    const gl = app.pipeline.renderer.getContext(), out = report.checkOutput(gl, viewport), scene = report.checkScene(app.pipeline);
+    if (!scene && app.profile.id !== 'vr-compativel') { report.notes.push('Cena preta: passou ao perfil compatível'); this.wanted = 'vr-compativel'; }
+    else if (scene && out === false && !this.basic) { report.notes.push('Saída preta: passou ao quadro padrão'); this.basic = true; this.wanted = 'quadro'; }
+  }
+
   /** @param {(far, ship, near, output) => void} draw @param pose devolvida por `pose()` @param {number[]} Q orientação da nave no ICRF */
   draw(draw, pose, Q) {
+    if (this.wanted === 'quadro') { this.wanted = null; this.#frameLayer(true); return; }   // vale a partir do próximo quadro
     this.#interface(pose, this.app.pipeline.exposure);
+    this.app.pipeline.renderer.setRenderTargetFramebuffer(this.target, this.layer.framebuffer);
     this.views.forEach((view, i) => {
       const cams = this.eyes[i] ?? (this.eyes[i] = { far: new THREE.PerspectiveCamera(), near: new THREE.PerspectiveCamera(), ship: new THREE.PerspectiveCamera() }), at = this.place(view), o = quatMul(Q, at.q), { camera } = this.app.pipeline;
       for (const c of Object.values(cams)) { c.userData.projection = view.projection; c.fov = camera.fov; c.aspect = camera.aspect; }
@@ -160,7 +190,9 @@ export class VrSession {
       cams.ship.position.set(...at.p); cams.ship.quaternion.set(...at.q);
       for (const c of Object.values(cams)) c.updateMatrixWorld(true);
       draw(cams.far, cams.ship, cams.near, { target: this.target, viewport: view.viewport });
+      if (!i) this.#check(view.viewport);
     });
+    if (this.wanted) { const id = this.wanted; this.wanted = null; this.app.setQuality(id); }
   }
   drawLabels(pipeline, camera) { if (this.active && this.labels.scene.visible) pipeline.layer(this.labels.scene, 1, 500, camera); }
 }
