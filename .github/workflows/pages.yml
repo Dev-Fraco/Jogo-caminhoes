@@ -1,7 +1,15 @@
 name: Versão web (iPhone / navegador)
 
+# O GitHub Pages guarda um site só: cada publicação troca o anterior inteiro. Por isso este fluxo monta tudo junto:
+#   /           Vida Real FC e, em /vr/, o Lume (ramo escolhido em "jogo")
+#   /universe/  UNIVERSE (ramo em que o fluxo é disparado)
+# Rodar o pages.yml de um ramo sem esta versão publica só o Vida Real FC e tira o /universe/ do ar até rodar este de novo.
 on:
   workflow_dispatch: # botão "Run workflow" na aba Actions
+    inputs:
+      jogo:
+        description: Ramo do Vida Real FC e do Lume
+        default: claude/nifty-curie-ywovqr
   push:
     branches: [main]
 
@@ -22,10 +30,27 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.jogo || github.ref }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
+      - name: Código do UNIVERSE
+        uses: actions/checkout@v4
+        with: { path: universe-src, sparse-checkout: UNIVERSE }
+      - name: Testes e montagem do UNIVERSE
+        working-directory: universe-src/UNIVERSE
+        run: |
+          npm ci
+          npm test
+          npm run build
+          node tools/pack-terrain.mjs dist
+      - name: Junta os jogos
+        run: |
+          test ! -e dist/universe
+          cp -r universe-src/UNIVERSE/dist dist/universe
+          for f in dist/index.html dist/vr/index.html dist/universe/index.html dist/universe/terrain/index.json; do test -s "$f"; done
+          du -sh dist
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: deployment
