@@ -118,6 +118,7 @@ export class PlanetView {
       const best = sizes.map((w) => this.streaming.get(`tex:${file}-${w}`)).filter(Boolean).at(-1);
       this.uniforms[uniform].value = best ?? this.fallback[uniform];
     }
+    for (const m of this.meshes.values()) this.#bindTiles(m, m.userData.node, m.userData.tile);
   }
   /** O mínimo para desenhar: mapas de 1.024 px e a cor das seis faces. */
   basicTexturesReady() {
@@ -203,7 +204,8 @@ export class PlanetView {
         this.meshes.set(n.id, mesh); this.group.add(mesh);
       }
       mesh.geometry = geometry;
-      this.#bindTiles(mesh, n, reliefOf(n), colors);
+      mesh.userData.tile = reliefOf(n);
+      this.#bindTiles(mesh, n, mesh.userData.tile, colors);
       const c = geometry.userData.center;
       mesh.matrix.makeTranslation(c[0] - cam[0], c[1] - cam[1], c[2] - cam[2]);
       mesh.matrixWorldNeedsUpdate = true;
@@ -268,7 +270,7 @@ export class PlanetView {
     const { field, streaming } = this, u = n.u0 + n.size / 2, v = n.v0 + n.size / 2, d = mesh.userData;
     const place = (out, t) => { const k = 2 ** (t.level - n.level); out.set(n.ix * k - t.x, n.iy * k - t.y, k, 0); };
     let t = field.find('c', n.face, u, v, Math.max(0, n.level + this.profile.colorBias));
-    colors.set(t.key, Math.max(colors.get(t.key) ?? 0, n.level));
+    colors?.set(t.key, Math.max(colors.get(t.key) ?? 0, n.level));
     while (t.level > 0 && !streaming.isReady(this.#id('color', t.key))) t = field.find('c', n.face, u, v, t.level - 1);
     d.color = streaming.get(this.#id('color', t.key)); place(d.colorUV, t);
     d.relief = streaming.get(this.#id('relief', relief.key)); place(d.reliefUV, relief);

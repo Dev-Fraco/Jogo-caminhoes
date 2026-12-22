@@ -309,7 +309,7 @@ export class App {
 
   /** Adaptação do olho: lenta, entre superfície clara e espaço. */
   #exposure(dt, light) {
-    const bright = clamp(light.sky / 1.6 + 0.25 * light.sun[1], 0, 1);
+    const bright = clamp(light.sky / 1.6 + 0.65 * light.sun[1], 0, 1);
     const target = 0.85 - 0.45 * bright;
     this.pipeline.exposure += (target - this.pipeline.exposure) * (this.playing ? 1 - Math.exp(-dt * 1.2) : 1);
   }

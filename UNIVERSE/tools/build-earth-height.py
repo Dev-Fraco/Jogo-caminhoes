@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import binary_dilation, median_filter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from terrain_common import N, box, encode_heights, lonlat, tile_dirs  # noqa: E402
@@ -70,11 +71,25 @@ def sample(z, lon, lat):
     return out
 
 
+def despike(h, spacing):
+    """Remove falhas da fonte: saltos acima de ~65° entre pontos vizinhos, impossíveis nesta resolução."""
+    limit, seed = 2.2 * spacing, np.zeros(h.shape, bool)
+    a, b = np.abs(np.diff(h, axis=0)) > limit, np.abs(np.diff(h, axis=1)) > limit
+    seed[1:] |= a; seed[:-1] |= a; seed[:, 1:] |= b; seed[:, :-1] |= b
+    if not seed.any():
+        return h
+    smooth = median_filter(h, 7)
+    bad = binary_dilation(seed, iterations=3) & (np.abs(h - smooth) > 0.6 * spacing)
+    return np.where(bad, smooth, h)
+
+
 def bake(job):
     f, l, x, y = job
     ss = 2
     lon, lat = lonlat(tile_dirs(f, l, x, y, ss), F)
     h = box(sample(ZOOM[l], lon, lat), ss)
+    if l >= 5:
+        h = despike(h, 10_018_754 / 2 ** l / 504)
     if l >= 2 and h.max() <= 0.5:
         return job, 0                       # só oceano: usa o nível acima
     data = encode_heights(np.maximum(h, -40), QUANT[l])   # fundo do mar não é visível

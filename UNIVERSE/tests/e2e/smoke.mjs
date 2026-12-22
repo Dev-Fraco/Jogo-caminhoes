@@ -102,7 +102,39 @@ async function mobile() {
   assert.deepEqual(errors, []);
 }
 
-const results = await Promise.allSettled([desktop(), mobile()]);
+async function launch() {
+  const { page, errors } = await open({ viewport: { width: 640, height: 360 } });
+  await page.keyboard.press('KeyG'); await until(page, () => __universe.launch.phase === 'contagem');
+  await until(page, () => /T−/.test(document.getElementById('launch-time').textContent));
+  assert.ok(await page.evaluate(() => document.getElementById('hud').classList.contains('cinema')), 'plano externo');
+  await page.keyboard.press('KeyG'); await until(page, () => __universe.launch.phase === 'parada' && __universe.flight.landed);
+  await page.keyboard.press('KeyM'); assert.equal(await page.evaluate(() => __universe.audio.muted), true);
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.evaluate(() => __universe.audio.ctx.state), 'running');
+  // Contagem e subida completas: a física anda em 1/60 s, com um quadro desenhado a cada 2 s simulados.
+  const log = await page.evaluate(async () => {
+    const a = __universe, f = a.flight, N = { pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, throttleRate: 0, throttleSet: null, brake: false };
+    a.playing = false; a.bus.emit('command:launch');
+    const log = { views: [], clips: [], smoke: 0, ground: Infinity };
+    a.bus.on('audio:voice', (e) => log.clips.push(e.clip));
+    for (let i = 0; i < 60 * 100 && a.launch.active; i++) {
+      f.step(a.clock.t, 1 / 60, a.launch.update(1 / 60, f, a.clock.t, N)); a.clock.advance(1 / 60, 1);
+      if (i % 120 === 0) { a.playing = true; a.frame(0.0001); a.playing = false; log.views.push(a.pose.external); log.ground = Math.min(log.ground, a.agl); await new Promise((r) => setTimeout(r)); }
+    }
+    a.frame(0); log.altitude = f.altitude(a.clock.t); log.phase = a.launch.phase; log.external = a.pose.external; log.audio = a.audio.levels;
+    return log;
+  });
+  console.log('lançamento', JSON.stringify(log));
+  assert.equal(log.phase, 'concluida'); assert.ok(log.altitude > 9000); assert.equal(log.external, false);
+  assert.ok(log.views.includes(true) && log.views.includes(false)); assert.equal(log.clips.at(-1), 'comandos'); assert.equal(log.clips.filter((c) => /^n/.test(c)).length, 10);
+  assert.ok(log.ground > 1); assert.ok(log.audio.rumble > 0);
+  await page.evaluate(() => { __universe.playing = true; __universe.bus.emit('command:help-toggle'); });
+  await page.click('#help-pad'); await until(page, () => __universe.flight.landed);
+  await page.screenshot({ path: `${out}plataforma.png`, timeout: 30_000 });
+  assert.deepEqual(errors, []);
+}
+
+const results = await Promise.allSettled([desktop(), mobile(), launch()]);
 await browser.close(); server.close();
-results.forEach((r, i) => console.log(['computador', 'celular'][i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));
+results.forEach((r, i) => console.log(['computador', 'celular', 'lançamento'][i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));
 process.exit(results.every((r) => r.status === 'fulfilled') ? 0 : 1);

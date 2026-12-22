@@ -51,6 +51,11 @@ void aerial(vec3 d, vec3 sun, float dist, float hEnd, float jitter, out vec3 L, 
   float k = length(dir); dir /= k;
   vec2 s = shell(dir);
   float t1 = min(s.y, dist * k);
+  // De longe, o meio de cada triângulo fica abaixo da esfera; sem este corte o ar somaria brilho a mais ali.
+  if (uCamH > 10.0) {
+    float b = dot(uCamKm, dir), r = length(uCamKm), q = b * b - (r - uRadiusKm) * (r + uRadiusKm);
+    if (q > 0.0 && b < 0.0) t1 = min(t1, -b - sqrt(q));
+  }
   L = vec3(0.0); T = vec3(1.0);
   if (t1 > s.x) scatter(dir, sun, s.x, t1, uCamH < hEnd + 3.0 ? 1.0 : -1.0, jitter, L, T);
 }`;

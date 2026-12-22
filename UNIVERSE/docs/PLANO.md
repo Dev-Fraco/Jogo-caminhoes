@@ -5,18 +5,27 @@ Uma etapa só começa com a anterior verde em `npm test` e `npm run test:e2e`.
 | Etapa | Conteúdo | Pronta quando |
 |---|---|---|
 | **1. Fundação** ✅ | coordenadas, origem móvel, voo, streaming, Terra e Lua básicas, nave provisória, HUD, teclado, mouse e toque | testes desta pasta |
-| **2. Terra e Lua completas** | contagem regressiva e decolagem cinematográfica; relevo real por blocos; mapas de maior resolução; achatamento; nuvens volumétricas; arrasto; sombras; som dos motores | decolar, sobrevoar os Andes e a Lua com relevo a 30 qps num Android intermediário |
+| **2. Terra e Lua completas** ✅* | contagem regressiva e decolagem cinematográfica; relevo real por blocos; mapas de maior resolução; achatamento; nuvens volumétricas; arrasto; sombras; som dos motores | decolar, sobrevoar os Andes e a Lua com relevo a 30 qps num Android intermediário |
 | **3. Sistema Solar e nave** | superfícies de todos os planetas, anéis, luas principais (JPL), cinturões; interior caminhável; mapa; ORION local | sobrevoar os 8 planetas; andar do cockpit ao dormitório |
 | **4. Estrelas** | posições 3D, sistemas múltiplos, exoplanetas (NASA), geração procedural rotulada, aberração e Doppler, progressão | visitar Alfa Centauri pela regra decidida em DECISOES.md |
 | **5. Galáxias** | Via Láctea em 3D, nebulosas, aglomerados, Nuvens de Magalhães, M31, M33 | sair da Via Láctea sem saltos |
 | **6. Fenômenos** | buracos negros com lente gravitacional, Sgr A*, pulsares, supernovas, buracos de minhoca, eventos raros, música | travessia contínua |
 | **7. Lançamento** | app Android, KTX2, avaliação do WebGPU, acessibilidade, história | loja e web |
 
+\* Funcional e testada em navegador. **A meta de 30 qps num Android intermediário ainda não foi medida em aparelho real.**
+
+## Limitações conhecidas da etapa 2
+- Cor da Terra: ~10 km por ponto fora dos recortes. Nos recortes, de ~600 m a 10 m (só em Alcântara).
+- Relevo global: ~2,5 km por ponto; 620 m nos Andes e Himalaia; 155 m nos picos; 39 m em Alcântara. Abaixo disso o detalhe é procedural.
+- Terras abaixo do nível do mar (Mar Morto, Países Baixos) aparecem na altitude zero.
+- As nuvens seguem um mapa fixo, não a meteorologia do dia. No Econômico são uma camada fina.
+- Não há chuva, ondas geométricas, cidades nem árvores.
+- A sombra do relevo tem a resolução do bloco de dados e se atualiza a cada ~1° de movimento do Sol.
+- A nave e a plataforma são provisórias.
+
 ## Limitações conhecidas da etapa 1
 - Planetas além de Terra e Lua são pontos de luz com posição e brilho calculados. O HUD avisa.
-- Terra e Lua não têm relevo geométrico. A Lua usa mapa de 1.024 px e fica borrada em voo baixo.
-- As nuvens são uma camada fina; não há arrasto nem chuva.
-- Não há contagem regressiva, som, ORION, mapa, interior caminhável, progressão ou salvamento.
+- Não há ORION, mapa, interior caminhável, progressão ou salvamento.
 - A nave é provisória.
 - WebGPU é só detectado.
 - Sem teste em Android real.

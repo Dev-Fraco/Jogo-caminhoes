@@ -36,5 +36,5 @@ test('camadas lógicas não importam Three.js nem o DOM', () => {
       assert.ok(!/\bdocument\.|\bwindow\./.test(src), `${dir}/${f} usa o DOM`);
     }
   }
-  assert.ok(existsSync(new URL('../assets/planets/earth-day-4096.webp', import.meta.url)));
+  assert.ok(existsSync(new URL('../assets/planets/earth-night-4096.webp', import.meta.url)));
 });

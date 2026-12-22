@@ -41,7 +41,7 @@ export class RenderPipeline {
     this.renderer.shadowMap.enabled = profile.shadows;
     this.target?.dispose(); this.bloom?.dispose();
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: profile.msaa, depthBuffer: true, stencilBuffer: false });
-    this.bloom = profile.bloom ? new UnrealBloomPass(new THREE.Vector2(4, 4), 0.28, 0.55, 2.4) : null;
+    this.bloom = profile.bloom ? new UnrealBloomPass(new THREE.Vector2(4, 4), 0.28, 0.55, 4.5) : null;
     this.resize();
   }
   setScale(s) { this.scale = s; this.resize(); }

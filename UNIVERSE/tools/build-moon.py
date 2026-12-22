@@ -32,7 +32,7 @@ def mapped(path, dtype):
 
 
 LOLA, WAC = mapped(sys.argv[1], '<i2'), mapped(sys.argv[2], 'u1')
-BASE = np.asarray(Image.open(ROOT / 'assets/planets/moon-color-1024.webp').convert('RGB')).astype(np.float32)
+BASE = np.asarray(Image.open(ROOT / 'tools/sources/moon-color-1024.webp').convert('RGB')).astype(np.float32)
 # Versões reduzidas para os níveis globais.
 RED = {}
 

@@ -22,6 +22,18 @@
 
 **ADR-11 · Altitude mínima de voo.** Implementa "sem pousos": 25 m na Terra, 2 km na Lua (até haver relevo), 100 km nos demais planetas, 350.000 km no Sol.
 
+**ADR-12 · Relevo em pirâmide de blocos próprios.** 512×512 pontos por bloco, na mesma divisão da malha, com recortes finos onde vale a pena. Um serviço externo de mapas exigiria rede em voo, chave e termos de uso. Compressão sem perda sobre passo adaptado à rugosidade.
+
+**ADR-13 · Elipsoide WGS 84.** Substitui o ADR-07. A altitude é medida sobre o elipsoide e o HUD mostra também a altura sobre o solo.
+
+**ADR-14 · Atmosfera no espaço esticado.** O cálculo do ar estica o eixo polar por a/b, e ali o elipsoide é uma esfera. A mesma função pinta céu, solo e nuvens.
+
+**ADR-15 · "Sem pousos" com relevo.** Substitui a parte do ADR-11 sobre Terra e Lua: a nave segue o terreno com uma margem suave e desvia de montanhas; nunca toca o solo. A única superfície de apoio é a plataforma de partida, onde "Voltar à plataforma" (na Ajuda) recoloca a nave.
+
+**ADR-16 · Lançamento interrompível.** A sequência só sugere comandos; qualquer comando de voo do jogador a encerra. A câmera externa existe só nesses planos e na vista externa; a primeira pessoa continua principal, e `V` mantém a cabine durante todo o lançamento.
+
+**ADR-17 · Som físico.** Fora da nave, o volume segue a densidade do ar e chega a zero no vácuo. Dentro, os motores são ouvidos pela estrutura.
+
 ## Ponto em aberto: precisa da sua decisão antes da etapa 4
 
 O documento pede três coisas que, juntas, entram em conflito: visitar estrelas reais, nunca passar da luz e não ter aceleração temporal. Em tempo real, a nave chega a Marte em minutos e a Netuno em cerca de 4 horas, mas **a Proxima Centauri em 4,2 anos**.

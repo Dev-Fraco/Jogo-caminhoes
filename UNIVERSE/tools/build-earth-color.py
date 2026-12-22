@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/terrain/earth/c'
 REGIONS = json.loads((ROOT / 'tools/regions.json').read_text())['earth']
 BASE = np.asarray(Image.open(sys.argv[1]).convert('RGB'))
-WATER = np.asarray(Image.open(ROOT / 'assets/planets/earth-masks-2048.webp').convert('RGB'))[..., 0]
+WATER = np.asarray(Image.open(ROOT / 'tools/sources/earth-masks-2048.webp').convert('RGB'))[..., 0]
 
 
 def lin(c):

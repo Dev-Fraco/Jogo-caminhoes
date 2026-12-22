@@ -1,6 +1,6 @@
 # UNIVERSE — Arquitetura técnica
 
-Estado: **Etapa 1 (fundação) concluída.** O que ainda não existe está marcado como *planejado*.
+Estado: **Etapa 2 (Terra e Lua completas) concluída.** O que ainda não existe está marcado como *planejado*.
 Documentos irmãos: [PLANO.md](PLANO.md) (etapas), [DECISOES.md](DECISOES.md) (decisões e pontos em aberto), [DADOS.md](DADOS.md) (fontes e licenças).
 
 ## 1. As dificuldades centrais e a resposta a cada uma
@@ -25,7 +25,7 @@ travel/  celestial/              ← lógica pura
 core/  data/                     ← lógica pura, sem dependências
 ```
 
-Regra verificada por teste: `core`, `data`, `travel` e `celestial` não importam Three.js nem tocam no DOM. Por isso a física e as coordenadas rodam em Node, sem navegador.
+Regra verificada por teste: `core`, `data`, `travel` e `celestial` (e `audio/mix.js`) não importam Three.js nem tocam no DOM. Por isso a física e as coordenadas rodam em Node, sem navegador.
 
 ```
 UNIVERSE/
@@ -37,17 +37,20 @@ UNIVERSE/
 │   ├── core/       UniversalPosition, ReferenceFrames, astroFrames, SimulationClock,
 │   │               StreamingManager, EventBus, contracts, vec3, constants
 │   ├── data/       bodies, atmospheres, launchSites, categories
-│   ├── celestial/  Ephemeris, CelestialSystem, PlanetQuadtree, WorldStreamer
-│   ├── travel/     FlightModel, Navigation, orbits, relativity, regimes
-│   ├── graphics/   RenderPipeline, PlanetView, SkyView, SunView, transmittance, quality, shaders/
-│   ├── spacecraft/ ShipModel, CockpitDisplay, LaunchPad, materials
+│   ├── celestial/  Ephemeris, CelestialSystem, PlanetQuadtree, WorldStreamer,
+│   │               shape (elipsoide), airDensity, terrain/ (cube, tiles, detail, TerrainField)
+│   ├── audio/      mix (regras), AudioEngine (WebAudio)
+│   ├── travel/     LaunchSequence, FlightModel, Navigation, orbits, relativity, regimes
+│   ├── graphics/   RenderPipeline, PlanetView, CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, transmittance, quality, shaders/
+│   ├── spacecraft/ ShipModel, CockpitDisplay, LaunchPad, ExhaustSmoke, materials
 │   └── ui/         Hud, InputManager, TouchControls, format
 ├── assets/         planets/ (WebP) · stars/ (catálogo)
+├── public/         terrain/ (blocos de relevo e cor) · audio/ (falas)
 ├── tools/          geração reproduzível dos assets
 └── tests/          *.test.js (Node) · e2e/ (Chromium)
 ```
 
-`src/systems/` (progressão, eventos, ORION), `src/audio/`, `assets/audio/`, `assets/effects/` e `assets/spacecraft/` serão criadas quando tiverem conteúdo. Não há pastas nem funções vazias.
+`src/systems/` (progressão, eventos, ORION), `assets/effects/` e `assets/spacecraft/` serão criadas quando tiverem conteúdo. Não há pastas nem funções vazias.
 
 ## 3. Universal Coordinate System
 
@@ -78,7 +81,9 @@ A cada quadro, `App.#render` calcula `câmera − astro` em ponto fixo e só ent
 **`PlanetQuadtree`** decide *quais blocos* da superfície. Um bloco só dá lugar aos filhos quando todos os filhos visíveis estão prontos.
 **`StreamingManager`** executa: fila por prioridade, concorrência limitada, teto de ms por quadro para geometria, cancelamento, novas tentativas com espera crescente, histerese de 8 s e descarte por orçamento. Item em demanda nunca é descartado.
 
-*Planejado:* relevo real por blocos (etapa 2), setores de estrelas (etapa 4) e galáxias (etapa 5) usam o mesmo gerenciador, como novos grupos de demanda.
+**Relevo e cor** entram pelo mesmo gerenciador: a malha de um bloco espera o relevo dele, enquanto o pai continua na tela.
+
+*Planejado:* setores de estrelas (etapa 4) e galáxias (etapa 5) usam o mesmo gerenciador, como novos grupos de demanda.
 
 ## 6. Renderização
 Alvo HDR (`HalfFloat`) → camadas de trás para frente → bloom → ACES, sRGB e pontilhado.
@@ -86,18 +91,23 @@ Alvo HDR (`HalfFloat`) → camadas de trás para frente → bloom → ACES, sRGB
 1. Estrelas e astros-ponto. 2. Sol e planetas por distância, cada um com planos de corte próprios. 3. Plataforma. 4. Nave.
 
 - **Atmosfera:** Rayleigh, Mie e ozônio integrados por pixel, com tabela de transmitância calculada na CPU. O espalhamento múltiplo é aproximado.
-- **Superfície:** mapa real; abaixo de ~10 km por pixel, ruído procedural.
+- **Superfície:** `TerrainField` é a fonte única de altura para malha, voo e altímetro. Cada bloco vira, num worker, um mapa com inclinação e sombra projetada pelo relevo; abaixo da resolução dos dados há ruído procedural.
+- **Nuvens:** marcha por volume em meia resolução perto da camada (Alto e Ultra) e camada plana de longe; as duas se fundem.
+- **Lançamento:** nas vistas externas, plataforma, nave e fumaça dividem a mesma profundidade. A sombra da nave vem de uma silhueta invisível.
 - **Sol:** tamanho aparente real, com escurecimento de limbo.
 
 ## 7. Viagem
 - Variável integrada: celeridade `u = γv`. A velocidade `v = u/√(1+u²/c²)` é menor que c por construção.
 - **Assistido:** a alavanca define velocidade; aceleração limitada pelo regime; motores compensam a gravidade.
 - **Inercial:** a alavanca define empuxo; gravidade do astro dominante com integrador simplético. Órbitas reais são possíveis.
+- **Ar:** densidade da atmosfera-padrão de 1976, arrasto quadrático e limite de velocidade pela pressão dinâmica.
+- **Terreno:** a nave olha à frente, sobe diante de montanhas e nunca toca o solo.
+- **Lançamento:** `LaunchSequence` é uma máquina de estados pura que devolve comandos, falas e planos de câmera.
 - **Limite por proximidade:** proporcional à altitude e à distância de frenagem relativística.
 - O relógio corre 1:1. O tempo próprio da nave é acumulado à parte.
 
 ## 8. Comunicação entre módulos
-Comandos (`command:*`) saem da interface; fatos (`flight:*`, `nav:*`, `scale:*`, `stream:*`) saem dos sistemas. A lista única está em `core/contracts.js` e o `EventBus` recusa nomes fora dela. Progressão, ORION, eventos e áudio serão ouvintes desses fatos, sem alterar os emissores. O estado contínuo é lido pelo retrato (`snapshot`) montado no `App`.
+Comandos (`command:*`) saem da interface; fatos (`flight:*`, `nav:*`, `scale:*`, `stream:*`) saem dos sistemas. A lista única está em `core/contracts.js` e o `EventBus` recusa nomes fora dela. O áudio já é um ouvinte desses fatos; progressão, ORION e eventos também serão ouvintes desses fatos, sem alterar os emissores. O estado contínuo é lido pelo retrato (`snapshot`) montado no `App`.
 
 ## 9. Desempenho no Android
 

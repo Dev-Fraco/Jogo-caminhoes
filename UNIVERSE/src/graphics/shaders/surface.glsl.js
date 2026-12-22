@@ -76,7 +76,10 @@ void main() {
   float distM = length(posF);
   vec3 V = -posF / distM;
   float footprint = max(length(dFdx(posF)), length(dFdy(posF)));
-  float fine = detailNoise(footprint);
+  // Saias e paredes quase verticais não recebem relevo aparente (surgiriam como fios escuros entre blocos).
+  vec3 flatN = cross(dFdx(posF), dFdy(posF));
+  float wall = 1.0 - smoothstep(0.03, 0.12, abs(dot(flatN, up)) / max(1e-12, length(flatN)));
+  float fine = detailNoise(footprint) * (1.0 - wall);
   vec4 relief = texture2D(uRelief, tileUV(uReliefUV));
   vec4 tex = texture2D(uColor, tileUV(uColorUV));
   vec3 albedo = tex.rgb;
@@ -111,14 +114,16 @@ void main() {
   float spec = a2 / (3.14159 * dd * dd) * (0.02 + 0.98 * pow(1.0 - max(0.0, dot(H, V)), 5.0)) * 0.25;
   color += water * (sun * spec * step(0.0, muSun) + sky * fres * 1.2);
   // Luzes noturnas: só onde o Sol já se pôs.
-  float night = sampleMap(uNight, dir, 0.0).r;
+  // O mapa noturno inclui o solo ao luar; só o que passa dele é luz de cidade.
+  float night = max(0.0, sampleMap(uNight, dir, 0.0).r - 0.26) * 1.9;
   color += vec3(1.0, 0.72, 0.42) * night * night * 2.6 * (1.0 - smoothstep(-0.12, 0.02, muSun)) * (1.0 + fine);
   vec3 L, Tr;
   aerial(-V, uSun, distM * 0.001, hKm, ign(gl_FragCoord.xy), L, Tr);
   color = color * Tr + L * uSunE;
 #else
   N = bump(N, posF, fine * (2.2 + 6.0 * min(slope, 0.6)));
-  albedo *= 1.0 + fine * 0.22;
+  // O mapa do CGI Moon Kit tem o contraste esticado (média linear 0,30); a Lua real reflete ~12%.
+  albedo *= 0.40 * (1.0 + fine * 0.22);
   // Lommel–Seeliger: poeira escura sem escurecimento de borda, como a Lua cheia real.
   float mu0 = max(0.0, dot(N, uSun)), mu = max(0.0, dot(N, V));
   float sunlit = shadow * smoothstep(-0.03, 0.004, muSun);

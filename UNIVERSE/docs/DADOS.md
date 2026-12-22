@@ -7,7 +7,15 @@
 | Raios, albedos | IAU WGCCRE; NASA NSSDC | dado público |
 | Rotação | IAU WGCCRE via `astronomy-engine`; Terra por tempo sideral | — |
 | Estrelas (5.080, até magnitude 6) | Yale Bright Star Catalogue, 5ª ed. (V/50), via `@johnmorrisdotca/hoshi-stars` 1.3.0; paralaxes do catálogo de Yale (I/238A). This work made use of the VizieR catalogue access tool, CDS, Strasbourg | pacote MIT; catálogo público, com crédito |
-| Terra: dia, noite, água, relevo | NASA Blue Marble / Black Marble, via `three-globe` 2.45.7 | imagens públicas; pacote MIT |
+| Terra: relevo | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen/AWS): SRTM e GMTED2010 (USGS/NASA), ETOPO1 (NOAA), 3DEP e fontes nacionais | dados abertos, com crédito às fontes |
+| Terra: cor nos recortes | ESA WorldCover, mosaico Sentinel-2 de 2021. Contém dados Copernicus Sentinel modificados | CC BY 4.0, crédito obrigatório |
+| Terra: forma | WGS 84 | público |
+| Ar: densidade e som | U.S. Standard Atmosphere 1976 | público |
+| Lua: relevo | NASA LRO LOLA, LDEM 118 m | domínio público |
+| Lua: detalhe de tom | NASA/GSFC/ASU, LROC WAC, mosaico 100 m | domínio público, com crédito |
+| Falas | Piper, voz `pt_BR-faber-medium` | conjunto de dados CC0; voz sintética |
+| Motores, vento, cabine | sintetizados no jogo | próprios |
+| Terra: dia, noite, água | NASA Blue Marble / Black Marble, via `three-globe` 2.45.7 | imagens públicas; pacote MIT |
 | Terra: nuvens | `three-globe` 2.45.7, que credita `turban/webgl-earth` | **confirmar a origem antes de publicar em loja** |
 | Lua | NASA SVS CGI Moon Kit (LROC), via `wakusei-planets` 1.4.0 | domínio público |
 | Atmosfera da Terra | Hillaire 2020; Bruneton & Neyret 2008 | coeficientes publicados |
@@ -19,14 +27,19 @@
 Maior erro angular visto do Sol: 17″ (Saturno). Em distância: Terra ~1.500 km, Marte ~3.200 km, Netuno ~334.000 km.
 Basta para ver e navegar. Para luas e asteroides (etapa 3), as posições virão da própria Horizons.
 
+## Validação do relevo
+`tests/terrain.test.js` compara o relevo gravado com altitudes publicadas: Everest (8.849 m), Aconcágua (6.961 m), Mont Blanc (4.808 m), El Alto (4.061 m), Brasília e a profundidade de Tycho. Picos ficam de 30 a 150 m mais baixos porque os dados fazem a média de cada ponto.
+
+A luz da Lua usa ~12% de refletância média: o mapa do CGI Moon Kit é realçado para visualização e foi reescalado.
+
 ## Categorias
 `real-confirmado`, `real-incompleto`, `procedural` e `ficticio` (`src/data/categories.js`). No catálogo de estrelas, só 366 das 5.080 têm paralaxe com erro ≤ 20%; as demais ficam como incompletas, com direção e brilho confiáveis, mas distância não.
 
 ## O que é procedural ou ilustrativo
-Textura e microrrelevo do solo abaixo de ~10 km; crateras pequenas da Lua; a arquitetura da plataforma; a nave e sua propulsão.
+O relevo e a textura mais finos que os dados de cada região, inclusive as crateras pequenas da Lua; a forma e a posição exata das nuvens (o mapa usado é fixo e foi girado em longitude, não é a meteorologia do dia); o terreno aplainado em torno da plataforma; a arquitetura da plataforma e da torre; a nave, sua propulsão e os sons.
 
 ## Aviso para uso comercial
 Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. Nada dessas missões está no jogo hoje.
 
 ## Regerar os arquivos
-`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho).
+`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Falas: `build-voice.py`.
