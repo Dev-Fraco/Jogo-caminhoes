@@ -4,7 +4,7 @@
 // Os dados do jogo ainda são de EXEMPLO (etiqueta "exemplo"): o reconhecimento das cartas vem nas próximas etapas.
 import * as THREE from './lib/three.module.min.js';
 import { analyzeFor, EXEMPLO, label as cardLabel } from './rules.js';
-import { rec, onRec, setMode, undo, newGame, fromModel } from './recognizer.js';
+import { rec, onRec, setMode, undo, newGame, fromModel, esquecerMao } from './recognizer.js';
 import { cam } from './light.js';
 
 export const C = {
@@ -513,7 +513,7 @@ function readerWidget(actions = {}) {
   const area = (x, y, w, h, fn) => regions.push({ x, y, w, h, fn });
   const root = widget('leitura', W, H, () => {});
   const ud = root.userData;
-  const MODES = [['mao', 'Minha mão'], ['lixo', 'Lixo'], ['pausa', 'Pausar']];
+  const MODES = [['auto', 'Lendo (automático)'], ['pausa', 'Pausar']];
   const statusChip = () => {
     if (!cam.video) return ['sem câmera', C.bad];
     if (rec.status === 'pronto') return [`lendo · ${rec.ms || '…'} ms`, C.ok];
@@ -546,7 +546,7 @@ function readerWidget(actions = {}) {
       x += chip(g, x, 278, `${cardLabel(c)} ${Math.round(sc * 100)}%`, 26, { fill: stable ? 'rgba(52,211,153,0.18)' : 'rgba(255,255,255,0.08)', color: stable ? C.ok : C.ink, weight: 600 }) + 8;
     }
     // mão salva
-    const juntando = !rec.hand.length && rec.mode === 'mao' && rec.vistasMao?.length;
+    const juntando = !rec.hand.length && rec.mode !== 'pausa' && rec.vistasMao?.length;
     const lista = juntando ? rec.vistasMao.map(fromModelKey) : rec.hand;
     txt(g, juntando ? `Juntando (${lista.length})` : `Sua mão (${rec.hand.length})`, 46, 352, 26, juntando ? '#a5f3fc' : C.faint, 600);
     x = 260;
@@ -559,12 +559,15 @@ function readerWidget(actions = {}) {
     const nx = 46 + bw + 12;
     bw = chip(g, nx, fy, 'Partida…', 28, { fill: 'rgba(255,255,255,0.10)' });
     area(nx, fy - 30, bw, 60, actions.partida || newGame);
+    const ex = nx + bw + 12;
+    bw = chip(g, ex, fy, 'Esquecer mão vista', 28, { fill: 'rgba(255,255,255,0.10)' });
+    area(ex, fy - 30, bw, 60, esquecerMao);
   };
   const render = () => { ud.face.redraw(draw); dirty = false; };
   render();
   onRec((ev) => {
     if (ev.type === 'change' && ev.what === 'lixo') { toast = `Salvo no lixo: ${cardLabel(ev.card)}`; toastAt = performance.now(); }
-    if (ev.type === 'change' && ev.what === 'mao') { toast = `Mão lida: ${rec.hand.length} cartas`; toastAt = performance.now(); }
+    if (ev.type === 'change' && ev.what === 'mao' && ev.cartas?.length) { toast = `Mão vista: ${ev.cartas.length} cartas`; toastAt = performance.now(); }
     if (ev.type === 'aviso') { toast = ev.texto; toastAt = performance.now(); }
     dirty = true;
   });

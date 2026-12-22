@@ -57,6 +57,108 @@ function painel(id, W, H, desenhar, opts = {}) {
   return root;
 }
 
+
+// ---------------- 0. Mesa ao vivo (painel principal) ----------------
+// Tudo o que importa num olhar: a jogada recomendada, a sua mão em cartas grandes e o lixo.
+// Cartas desenhadas como cartas de verdade: fundo branco, número e naipe grandes, vermelho ou preto.
+function cartaGrande(g, k, x, y, w, { destaque = null, apagada = false, rotulo = null } = {}) {
+  const h = w * 1.4, r = w * 0.1;
+  g.save();
+  if (apagada) g.globalAlpha = 0.45;
+  g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = w * 0.12; g.shadowOffsetY = w * 0.04;
+  g.fillStyle = k ? '#fbfbfd' : 'rgba(255,255,255,0.08)';
+  g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+  g.shadowColor = 'transparent';
+  if (!k) {
+    g.strokeStyle = 'rgba(255,255,255,0.28)'; g.setLineDash([w * 0.08, w * 0.06]); g.lineWidth = w * 0.025;
+    g.beginPath(); g.roundRect(x, y, w, h, r); g.stroke(); g.setLineDash([]);
+    txt(g, '?', x + w / 2, y + h / 2, w * 0.5, 'rgba(255,255,255,0.4)', 700, 'center');
+  } else {
+    const cor = red(k) ? '#d91a3c' : '#0f172a', v = k.slice(0, -1), sym = SIMBOLO[naipe(k)];
+    g.fillStyle = cor; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    const fs = v === '10' ? w * 0.42 : w * 0.5;
+    g.font = `800 ${fs}px ${F}`; g.fillText(v, x + w * 0.09, y + w * 0.52);
+    g.font = `700 ${w * 0.36}px ${F}`; g.fillText(sym, x + w * 0.1, y + w * 0.9);
+    g.font = `700 ${w * 0.62}px ${F}`; g.textAlign = 'right'; g.fillText(sym, x + w * 0.92, y + h - w * 0.12);
+  }
+  if (destaque) {
+    g.strokeStyle = destaque; g.lineWidth = w * 0.06;
+    g.beginPath(); g.roundRect(x - w * 0.03, y - w * 0.03, w * 1.06, h + w * 0.06, r * 1.2); g.stroke();
+  }
+  g.restore();
+  if (rotulo) chip(g, x + w / 2, y + h + w * 0.2, rotulo[0], Math.max(20, w * 0.15), { align: 'center', fill: rotulo[1], color: '#fff', weight: 800 });
+  return h;
+}
+const ACAO_COR = { comprar_lixo: '#34d399', comprar_monte: '#22d3ee', descartar: '#fb7185', bater: '#fbbf24', declarar_for: '#fbbf24', aguardar: 'rgba(235,238,248,0.8)', ler_mao: '#a5f3fc' };
+
+function painelMesaAoVivo(ctx) {
+  return painel('mesa', 0.64, 0.5, (g, w, h, botao) => {
+    const a = ctx.analise(1), vis = ctx.visao?.() || {};
+    const M = 50;
+    // ---- linha de cima: de quem é a vez + estado da câmera ----
+    const e = a?.estado;
+    const vez = !e ? 'Sem partida' : e.fase === 'fim' ? 'Partida encerrada' : e.vez === e.eu ? `Sua vez · ${e.fase === 'comprar' ? 'comprar' : 'descartar'}` : `Vez de ${e.jogadores[e.vez]}`;
+    chip(g, M, 62, vez, 30, { fill: e && e.vez === e.eu ? GRAD(g) : 'rgba(255,255,255,0.10)', weight: 800 });
+    const cam = !vis.temCam ? ['câmera desligada', 'rgba(251,113,133,0.3)'] : vis.status !== 'pronto' ? ['carregando leitor…', 'rgba(251,191,36,0.25)'] : vis.pausa ? ['leitura pausada', 'rgba(255,255,255,0.1)'] : ['● lendo a mesa', 'rgba(52,211,153,0.22)'];
+    chip(g, w - M, 62, cam[0], 26, { align: 'right', fill: cam[1], weight: 700 });
+    if (!a) { txt(g, 'Comece uma partida (Menu → Partida)', M, 220, 52, C.ink, 800); return; }
+
+    // ---- jogada recomendada ----
+    const r = a.estrategia;
+    g.save(); g.font = `800 64px ${F}`;
+    let tit = r.titulo; while (g.measureText(tit).width > w - 2 * M && tit.length > 4) tit = tit.slice(0, -2) + '…';
+    g.restore();
+    txt(g, tit, M, 165, 64, ACAO_COR[r.acao] || C.ink, 800);
+    if (r.razoes?.[0]) linha(g, r.razoes[0], M, 228, w - 2 * M, 30, C.sub, 500);
+
+    // ---- minha mão ----
+    const m = a.minhaMao, mao = e.maos[e.eu];
+    const yM = 300, nCartas = e.maos[e.eu].n, cw = Math.min(150, Math.floor((w - 2 * M - 60) / Math.max(nCartas, 1)) - 10);
+    if (!m.conhecida) {
+      const vistas = (vis.vistas || []).slice(0, mao.n);
+      txt(g, `Sua mão: vi ${vistas.length} de ${mao.n}`, M, yM - 18, 34, '#a5f3fc', 800);
+      txt(g, 'mostre o leque aberto, devagar', M + 430, yM - 18, 28, C.sub, 500);
+      for (let i = 0; i < mao.n; i++) cartaGrande(g, vistas[i] || null, M + i * (cw + 14), yM + 40, cw, { apagada: false });
+    } else {
+      const jogos = m.jogosProntos || [], usados = [];
+      for (const j of jogos) usados.push(...j);
+      const resto = [...m.mao]; for (const k of usados) { const i = resto.indexOf(k); if (i >= 0) resto.splice(i, 1); }
+      txt(g, m.falta === 0 ? 'Sua mão · 3 jogos: pode bater!' : `Sua mão · faltam ${m.falta} para bater`, M, yM - 18, 34, m.falta === 0 ? C.ok : C.ink, 800);
+      let x = M;
+      let marcada = false; // com duas cartas iguais, só uma ganha a marca
+      const marca = (k) => { if (!marcada && r.carta === k && ['descartar', 'bater'].includes(r.acao)) { marcada = true; return ['#fb7185', ['descarte', 'rgba(225,29,72,0.9)']]; } return [null, null]; };
+      for (const j of jogos) {
+        const x0 = x;
+        for (const k of j) { const [d, rot] = marca(k); cartaGrande(g, k, x, yM + 40, cw, { destaque: d, rotulo: rot }); x += cw + 8; }
+        g.fillStyle = 'rgba(52,211,153,0.85)'; g.beginPath(); g.roundRect(x0, yM + 40 + cw * 1.4 + 14, x - x0 - 8, 8, 4); g.fill();
+        x += 22;
+      }
+      for (const k of resto) { const [d, rot] = marca(k); cartaGrande(g, k, x, yM + 40, cw, { destaque: d, rotulo: rot }); x += cw + 8; }
+    }
+
+    // ---- último registro (com desfazer): mostra em tempo real o que a memória guardou ----
+    const ult = ctx.partida.log.filter((x) => x.status === 'ok').slice(-1)[0];
+    if (ult) {
+      const quem = ult.jogador != null ? (ult.jogador === e.eu ? 'Você' : e.jogadores[ult.jogador]) : '';
+      const carta = ult.carta ? nome(ult.carta) : ult.tipo === 'compra_monte' ? '(carta não vista)' : ult.tipo === 'minha_mao' ? `${ult.cartas.length} cartas` : '';
+      const yU = h - 50;
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.roundRect(M - 10, yU - 34, w - 2 * M + 20, 68, 20); g.fill();
+      linha(g, `Último registro: ${quem} ${ACAO[ult.tipo] || ult.tipo} ${carta}${ult.origem === 'camera' ? ' (câmera)' : ''}`, M + 8, yU, w - 2 * M - 260, 30, C.ink, 600);
+      botao(g, w - M, yU, '↶ Desfazer', () => ctx.partida.desfazer(), { align: 'right', size: 28, fill: 'rgba(255,255,255,0.14)' });
+    }
+
+    // ---- lixo ----
+    const yL = 640, lix = e.lixo.slice().reverse();
+    txt(g, `Lixo · ${e.lixo.length} carta${e.lixo.length === 1 ? '' : 's'}`, M, yL, 34, C.ink, 800);
+    txt(g, `monte: ${Math.round(e.monte)}`, M + 330, yL, 28, C.sub, 500);
+    if (!lix.length) { txt(g, 'olhe para o lixo: cada carta nova é guardada', M, yL + 90, 30, C.sub, 500); return; }
+    const pegar = r.acao === 'comprar_lixo';
+    cartaGrande(g, lix[0], M, yL + 40, 190, { destaque: pegar ? '#34d399' : 'rgba(255,255,255,0.9)', rotulo: pegar ? ['pegue', 'rgba(16,185,129,0.95)'] : ['em cima', 'rgba(255,255,255,0.18)'] });
+    let x = M + 230;
+    for (const k of lix.slice(1, 10)) { cartaGrande(g, k, x, yL + 70, 115, { apagada: true }); x += 128; }
+  });
+}
+
 // ---------------- 1. Minha mão ----------------
 function painelMao(ctx) {
   let compras = 1;
@@ -372,7 +474,7 @@ function painelPartida(ctx) {
 
 // ---------------- Menu: lista de todos os painéis ----------------
 export const NOMES_PAINEIS = {
-  estrategia: 'Inteligência estratégica', mao: 'Minha mão', for: 'Chance do For', adversarios: 'Adversários', memoria: 'Memória da partida',
+  mesa: 'Mesa ao vivo', estrategia: 'Inteligência estratégica', mao: 'Minha mão', for: 'Chance do For', adversarios: 'Adversários', memoria: 'Memória da partida',
   registro: 'Registro manual', aprendizado: 'Aprendizado', partida: 'Partida', leitura: 'Leitura da câmera', luz: 'Iluminação', historico: 'Lixo (cartas)', lixo: 'Anel do lixo',
 };
 function painelMenu(ctx) {
@@ -381,7 +483,7 @@ function painelMenu(ctx) {
     let y = 150;
     for (const [id, lab] of Object.entries(NOMES_PAINEIS)) {
       const on = ctx.visivel(id);
-      botao(g, 46, y, `${on ? '●' : '○'}  ${lab}`, () => ctx.alternar(id), { size: 24, fill: on ? 'rgba(139,92,246,0.28)' : 'rgba(255,255,255,0.06)', color: on ? C.ink : C.sub, weight: 600 });
+      botao(g, 46, y, `${on ? '●' : '○'}  ${lab}`, () => ctx.alternar(id), { size: 27, fill: on ? 'rgba(139,92,246,0.28)' : 'rgba(255,255,255,0.06)', color: on ? C.ink : C.sub, weight: 600 });
       y += 58;
     }
     const fy = h - 56;
@@ -393,14 +495,16 @@ function painelMenu(ctx) {
 
 export function construirPaineis(ctx) {
   const registro = painelRegistro(ctx); // define ctx.cartaEscolhida, usada pela Memória
-  const ps = [painelEstrategia(ctx), painelMao(ctx), painelAdversarios(ctx), painelMemoria(ctx), registro, painelAprendizado(ctx), painelPartida(ctx), painelMenu(ctx)];
+  const ps = [painelMesaAoVivo(ctx), painelEstrategia(ctx), painelMao(ctx), painelAdversarios(ctx), painelMemoria(ctx), registro, painelAprendizado(ctx), painelPartida(ctx), painelMenu(ctx)];
   return ps;
 }
 
 // Posição inicial de cada painel em volta da cabeça: [direita, cima, frente] em metros.
 export const SLOTS = {
-  estrategia: [0, 0.17, 0.85], mao: [-0.47, 0.12, 0.8], for: [0, -0.13, 0.82], adversarios: [0.49, 0.1, 0.8],
-  leitura: [0.47, -0.22, 0.8], luz: [-0.86, 0.2, 0.7], menu: [-0.47, -0.3, 0.76], historico: [-0.86, -0.12, 0.7],
+  mesa: [0, 0.0, 0.85],
+  estrategia: [0, 0.17, 0.85], mao: [-0.47, 0.12, 0.8], for: [0.57, -0.03, 0.78], adversarios: [0.49, 0.1, 0.8],
+  leitura: [0.47, -0.22, 0.8], luz: [-0.86, 0.2, 0.7], menu: [-0.5, -0.05, 0.78], historico: [-0.86, -0.12, 0.7],
   memoria: [-0.9, -0.05, 0.62], registro: [0, -0.4, 0.62], aprendizado: [0.9, -0.05, 0.62], partida: [0, 0, 0.62], lixo: [0.3, -0.55, 0.5],
 };
-export const VISIVEIS_PADRAO = ['estrategia', 'mao', 'for', 'adversarios', 'leitura', 'menu'];
+export const VISIVEIS_PADRAO = ['mesa', 'for', 'menu'];
+export const VERSAO_LAYOUT = 2; // mudou o conjunto de painéis: layouts antigos voltam ao padrão

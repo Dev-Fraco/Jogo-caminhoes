@@ -37,6 +37,12 @@ export function interpretarNovaNoLixo(e, carta, conf) {
   const topo = e.lixo[e.lixo.length - 1];
   if (carta === topo || e.fase === 'fim') return { eventos: [] };
   const j = e.vez;
+  // Antes da primeira jogada: é a carta virada do lixo no começo da partida.
+  if (!e.lixo.length && e.turno === 1 && !e.ultimaCompra) return { eventos: [{ tipo: 'lixo_inicial', carta, ...base(conf) }], obs: `lixo começou com ${nome(carta)}` };
+  // A carta de cima foi pega e a de baixo apareceu de novo: quem está na vez comprou do lixo.
+  if (e.fase === 'comprar' && e.lixo.length >= 2 && carta === e.lixo[e.lixo.length - 2] && e.batedor !== j) {
+    return { eventos: [{ tipo: 'compra_lixo', jogador: j, ...base(conf) }], obs: `${e.jogadores[j]} pegou ${nome(topo)} do lixo` };
+  }
   if (e.fase === 'descartar') return { eventos: [{ tipo: 'descarte', jogador: j, carta, ...base(conf) }] };
   // ainda na fase de comprar: a pessoa comprou do monte sem a câmera ver (carta desconhecida) e descartou
   return {

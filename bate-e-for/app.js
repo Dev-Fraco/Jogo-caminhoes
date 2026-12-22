@@ -4,8 +4,8 @@ import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { buildWidgets, glowTexture } from './widgets.js';
-import { rec, onRec, startRecognition, keyOf, pump } from './recognizer.js';
-import { construirPaineis, SLOTS, VISIVEIS_PADRAO } from './paineis.js';
+import { rec, onRec, startRecognition, keyOf, pump, setLimiteMao, esquecerCarta, esquecerMao } from './recognizer.js';
+import { construirPaineis, SLOTS, VISIVEIS_PADRAO, VERSAO_LAYOUT } from './paineis.js';
 import { Partida } from './core/partida.js';
 import { Acervo } from './core/acervo/acervo.js';
 import { armazemIDB, armazemMemoria } from './core/acervo/armazem.js';
@@ -59,6 +59,7 @@ const byId = (id) => widgets.find((w) => w.userData.id === id);
 const ctx = {
   partida,
   analise: (compras = 1) => partida.analise(compras),
+  visao: () => ({ vistas: rec.vistasMao, temCam: !!cam.video, status: rec.status, pausa: rec.mode === 'pausa' }),
   visivel: (id) => byId(id)?.visible ?? false,
   alternar: (id) => setVisivel(id, !ctx.visivel(id), true),
   arrumar: () => layout(true),
@@ -74,7 +75,8 @@ widgets.forEach((w) => (w.userData.pick || []).forEach((m) => { m.userData.root 
 // ---------- layout: o que está aberto e onde (salvo no aparelho) ----------
 // As posições são guardadas em relação à sua cabeça no momento em que tudo foi arrumado;
 // na próxima vez os painéis voltam ao mesmo lugar em volta de você.
-const salvo = partida.banco.layout() || {};
+let salvo = partida.banco.layout() || {};
+if (salvo.versao !== VERSAO_LAYOUT) salvo = { versao: VERSAO_LAYOUT };
 const abertos = new Set(salvo.abertos || VISIVEIS_PADRAO);
 const ancora = { pos: new THREE.Vector3(), yaw: 0, ok: false };
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
@@ -134,7 +136,7 @@ function salvarLayout() {
     if (w.parent !== scene) continue;
     pos[w.userData.id] = { p: w.position.clone().sub(ancora.pos).applyAxisAngle(EIXO_Y, -ancora.yaw).toArray(), q: inv.clone().multiply(w.quaternion).toArray(), s: w.scale.x };
   }
-  salvo.pos = pos; salvo.abertos = [...abertos];
+  salvo.pos = pos; salvo.abertos = [...abertos]; salvo.versao = VERSAO_LAYOUT;
   partida.banco.gravarLayout(salvo);
 }
 
@@ -277,10 +279,26 @@ setInterval(() => { const r = analyze(); luz.userData.set(r, cam.error); }, 200)
 // O leitor confirma as cartas; o núcleo decide o que aquilo significa (compra, descarte…) pela vez de cada um.
 const confianca = () => { const s = rec.now.filter((d) => d.score >= 0.5).map((d) => d.score); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : 0.5; };
 const aviso = (texto) => rec.listeners.forEach((f) => f({ type: 'aviso', texto }));
+// Quantas cartas a sua mão pode ter agora (uma a mais na sua vez de comprar: a carta nova).
+const tamMao = () => { const e = partida.estado; if (!e) return 10; const n = e.maos[e.eu].n; return n + (e.vez === e.eu && e.fase === 'comprar' ? 1 : 0); };
+setLimiteMao(tamMao);
+onRec((ev) => { if (ev.type === 'change' || ev.type === 'status' || ev.type === 'mode') byId('mesa')?.userData.sujo?.(); });
+setInterval(() => byId('mesa')?.userData.sujo?.(), 1000); // estado da câmera
+let maoTimer = null;
 onRec((ev) => {
   if (ev.type !== 'change') return;
   let i = null;
-  if (ev.what === 'mao') i = partida.daCameraMao(rec.hand.map(keyOf), confianca());
+  if (ev.what === 'mao') {
+    // espera a lista parar de mudar por um instante; só manda ao núcleo quando a mão está completa
+    clearTimeout(maoTimer);
+    maoTimer = setTimeout(() => {
+      const e = partida.estado, cartas = rec.vistasMao;
+      if (!e || cartas.length < e.maos[e.eu].n) return;
+      const r = partida.daCameraMao(cartas, confianca());
+      if (r?.aviso) aviso(r.aviso); else if (r?.obs) aviso(r.obs);
+    }, 700);
+    return;
+  }
   if (ev.what === 'lixo') i = partida.daCameraLixo(keyOf(ev.card), confianca());
   if (i?.aviso) aviso(i.aviso);
   else if (i?.obs) aviso(i.obs);
@@ -310,6 +328,11 @@ function sincronizar(ev) {
   widgets.forEach((w) => w.userData.sujo?.());
 }
 partida.on(sincronizar);
+partida.on((ev) => {
+  const e = partida.estado;
+  if (ev?.tipo === 'nova' || ev?.tipo === 'apagada') esquecerMao();
+  if (ev?.tipo === 'evento' && ev.evento?.tipo === 'descarte' && e && ev.evento.jogador === e.eu && ev.evento.carta) esquecerCarta(ev.evento.carta);
+});
 const lerCadastro = async () => { ctx.cadastrados = (await acervo.listarJogadores()).map((j) => j.nome); byId('partida')?.userData.sujo?.(); };
 partida.on((ev) => { if (ev?.tipo === 'contexto' || ev?.tipo === 'aprendeu') lerCadastro(); });
 lerCadastro();
