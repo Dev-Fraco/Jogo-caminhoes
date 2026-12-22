@@ -35,7 +35,7 @@ export const BODIES = Object.freeze([
   B({ id: 'moon', name: 'Lua', kind: 'satélite natural', parent: 'earth', gm: 4902.800118 * km3, radius: 1737.4 * km, albedo: 0.12,
     detail: 'superficie', floor: 40, maxHeight: 10_800, minHeight: -9300, tone: 0.40 }),
   B({ id: 'mars', name: 'Marte', kind: 'planeta', parent: 'sun', gm: 42828.375816 * km3, radius: 3389.5 * km, albedo: 0.17,
-    equatorialRadius: 3396.19 * km, flattening: 1 / 169.894, maxHeight: 21_300, minHeight: -8300, tone: 1.35, detail: 'superficie', floor: 40, atmosphere: 'mars',
+    equatorialRadius: 3396.19 * km, flattening: 1 / 169.894, maxHeight: 21_300, minHeight: -8300, tone: 1.35, detail: 'superficie', extraLevels: 1, soil: true, floor: 40, atmosphere: 'mars',
     air: { density: 0.020, scale: 11_100, sound: 240 }, surface: 'Relevo medido pela Mars Global Surveyor, cor pelas Viking' }),
   M({ id: 'phobos', name: 'Fobos', parent: 'mars', gm: 7.087e-4 * km3, radius: 11.08 * km, albedo: 0.071, floor: 1.5 * km, surface: 'Forma real irregular aproximada por esfera; mosaico Mars Express' }),
   M({ id: 'deimos', name: 'Deimos', parent: 'mars', gm: 9.62e-5 * km3, radius: 6.2 * km, albedo: 0.068, floor: 1 * km, surface: 'Forma real irregular aproximada por esfera; mapa Viking' }),

@@ -11,11 +11,12 @@ import { BODIES } from './bodies.js';
 import { CATEGORY_LABEL, Category } from './categories.js';
 import { describe } from './describe.js';
 import { DEEP_BY_KEY, DEEP_SKY, magnification } from './deepsky.js';
+import { DEPOT, STATION } from './places.js';
 import { FACTS } from './facts.js';
 import MOONS from './orbits.json' with { type: 'json' };
 import { STAR_BODY_BY_ID, STAR_SYSTEMS, SYSTEM_BY_ID } from './starSystems.js';
 
-export const GROUPS = Object.freeze([['estrelas', 'Estrelas'], ['planetas', 'Planetas e luas'], ['negros', 'Buracos negros'], ['nebulosas', 'Nebulosas'], ['galaxias', 'Galáxias'], ['buracos', 'Buracos de minhoca'], ['velocidades', 'Velocidades']]);
+export const GROUPS = Object.freeze([['missoes', 'Missões'], ['estrelas', 'Estrelas'], ['planetas', 'Planetas e luas'], ['negros', 'Buracos negros'], ['nebulosas', 'Nebulosas'], ['galaxias', 'Galáxias'], ['buracos', 'Buracos de minhoca'], ['velocidades', 'Velocidades']]);
 const YEAR_DAYS = { mercury: 87.97, venus: 224.7, earth: 365.26, mars: 686.98, jupiter: 4332.6, saturn: 10759, uranus: 30685, neptune: 60190, pluto: 90560, ceres: 1680, vesta: 1326 };
 const lightYears = formatLightYears;
 const EARTH = BODIES.find((b) => b.id === 'earth');
@@ -56,6 +57,8 @@ export class Summaries {
       if (speed === 'velocidade:dobra' || speed === 'velocidade:relativistico') out.push(speed);
       // Longe de qualquer estrela, a situação é a galáxia.
       if (here.distanceTo(system.state(system.star.id, t).position) > 0.1 * LY) out.push('galaxia:via-lactea');
+      if (flight.docked) out.push('missao:estacao');
+      else if (flight.frameId === 'mars' && this.ship.mission && system.positionOf(DEPOT.id, t).distanceTo(here) < 2e4) out.push('missao:jezero');
       out.push(frame);
     }
     out.push(speed);
@@ -72,12 +75,13 @@ export class Summaries {
     return `velocidade:${v > 0.02 * C ? 'relativistico' : v > 30_000 ? 'planetario' : v > 1_500 ? 'orbital' : 'atmosferico'}`;
   }
   /** Assunto de um astro ou boca. Estrela de outro sistema abre o resumo do sistema dela. */
-  idOf(id) { const b = STAR_BODY_BY_ID[id]; return b?.shines ? `sistema:${b.system}` : this.ship.system.holes[id] ? `buraco:${id}` : `astro:${id}`; }
+  idOf(id) { const b = STAR_BODY_BY_ID[id]; return b?.shines ? `sistema:${b.system}` : this.ship.system.places[id] ? this.ship.system.places[id].summary : this.ship.system.holes[id] ? `buraco:${id}` : `astro:${id}`; }
 
   /** Lista de um grupo: [título da seção, ids]. O sistema em que a nave está vem primeiro. */
   group(name) {
     const { system } = this.ship, stars = [...STAR_SYSTEMS].sort((a, b) => (b.id === system.active) - (a.id === system.active));
     const of = (type) => STAR_SYSTEMS.filter((s) => s.type === type).map((s) => `sistema:${s.id}`), photos = DEEP_SKY.filter((d) => photoGroup(d) === name).map((d) => `foto:${d.key}`);
+    if (name === 'missoes') return [['', ['missao:jezero', 'missao:estacao', 'missao:nave']]];
     if (name === 'estrelas') return [['', ['astro:sun', ...of('estrela')]]];
     if (name === 'negros') return [['', of('buraco negro')]];
     if (name === 'nebulosas') return [['Dá para visitar', of('nebulosa')], ['Fotos do Hubble e do James Webb', photos]];
@@ -93,14 +97,37 @@ export class Summaries {
   /** @returns {{id, group, title, kind, text:string[], facts:string[][], note?:string, links:string[], target?:string, gate?:string}} */
   topic(id) {
     const i = id.indexOf(':'), kind = id.slice(0, i), key = id.slice(i + 1);
-    const base = { astro: () => this.#body(key), sistema: () => this.#system(key), galaxia: () => this.#galaxy(key), foto: () => this.#photo(key), buraco: () => this.#hole(key), velocidade: () => this.#speed(key) }[kind]?.();
+    const base = { missao: () => this.#mission(key), astro: () => this.#body(key), sistema: () => this.#system(key), galaxia: () => this.#galaxy(key), foto: () => this.#photo(key), buraco: () => this.#hole(key), velocidade: () => this.#speed(key) }[kind]?.();
     if (!base) throw new Error(`Resumo desconhecido: ${id}`);
     return { id, links: [], facts: [], ...base };
   }
 
   #distance(p) {
     const { system, flight, clock } = this.ship, t = clock.t;
-    return Math.max(0, flight.universal(t).distanceTo(p.twin ? system.wormholePosition(p.id, t) : system.state(p.id, t).position) - p.radius);
+    return Math.max(0, flight.universal(t).distanceTo(system.positionOf(p.id, t)) - p.radius);
+  }
+  #mission(id) {
+    const { system, flight, mission, work, navigation } = this.ship, sol = system.active === 'sol', aim = (p) => (sol && navigation.targetId !== p.id && !flight.docked ? p.id : null);
+    if (id === 'jezero') {
+      const have = mission ? [...mission.tubes].map((i) => DEPOT.tubes[i].name) : [], stage = mission?.stage ?? 'tubos';
+      return { group: 'missoes', title: 'Resgate em Jezero', kind: 'Missão em Marte, sem pousar',
+        text: ['O robô Perseverance chegou à cratera Jezero, em Marte, em fevereiro de 2021. Entre dezembro de 2022 e janeiro de 2023 ele deixou dez tubos no chão, num lugar chamado Three Forks, como reserva para uma missão futura.',
+          'Voe até o depósito, pare a nave e aperte o botão de ação: um drone desce, pega o tubo e volta. São dez. Depois, pairando sobre o robô, desça o cabo para içá-lo. No fim, entregue tudo na Estação Espacial.'],
+        facts: [['Situação', { tubos: `${have.length} de ${DEPOT.tubes.length} tubos a bordo`, robo: 'Tubos a bordo; falta o robô', entregar: 'Tudo a bordo; falta entregar', concluida: 'Cumprida' }[stage]], ...(have.length ? [['A bordo', have.join(', ')]] : [])],
+        note: 'Os tubos, os nomes e o que há neles são reais. A missão, o drone e o cabo são ficção, e o lugar é aproximado. O robô de verdade já saiu de lá: em 2026 ele explora a borda da cratera.',
+        target: aim(stage === 'entregar' ? STATION : DEPOT), action: stage === 'concluida' ? ['Recomeçar a missão', 'command:mission-restart'] : null, links: ['astro:mars', 'missao:estacao'] };
+    }
+    if (id === 'estacao') return { group: 'missoes', title: STATION.name, kind: 'Laboratório em órbita da Terra', target: aim(STATION), links: ['astro:earth', 'missao:jezero'],
+      text: ['É o maior objeto que a humanidade já montou no espaço: tem o tamanho de um campo de futebol e recebe tripulações sem parar desde novembro de 2000.', 'Para acoplar, chegue a menos de 3 km e aperte o botão de ação: a nave dá a volta e encosta sozinha. Dá para fazer à mão também: alinhe com os anéis de luz e encoste devagar, a menos de 1 m/s.'],
+      facts: [['Altitude', 'cerca de 420 km'], ['Velocidade', '7,7 km/s'], ['Uma volta', '93 minutos'], ['Largura', '109 metros'], ['Situação', flight.docked ? 'Nave acoplada' : 'Nave solta']],
+      note: 'Modelo da NASA. A altitude e a inclinação da órbita são reais; o ponto da órbita em que ela está agora é ilustrativo. A porta é a da frente do módulo Harmony.' };
+    if (id === 'nave') {
+      const due = work?.pending ?? [];
+      return { group: 'missoes', title: 'Tarefas dentro da nave', kind: 'Manutenção, telescópio e amostras', links: ['missao:jezero', 'missao:estacao'],
+        text: ['Levante da poltrona e ande até os aparelhos. O filtro de ar fica na parede do fundo da sala. O computador e o reator ficam no laboratório, junto com a tela do telescópio e a estante de amostras. Luz verde: em dia. Luz âmbar: precisa de você.', 'No reator, aperte quando o plasma ficar branco, três vezes. Enquanto ele espera, a dobra acelera pela metade. Nada disso põe a viagem em risco.'],
+        facts: [['Esperando você', due.length ? due.map((j) => j.name).join(', ') : 'nada, tudo em dia'], ['Manutenções feitas', String(work?.done ?? 0)]], note: 'As fotos do telescópio são reais, do Hubble e do James Webb.' };
+    }
+    throw new Error(`Missão desconhecida: ${id}`);
   }
   #body(id) {
     const { system, flight, clock, navigation } = this.ship, b = system.body(id), home = system.systemOf(id), here = home === system.active, near = id === flight.frameId, d = near ? Math.max(0, flight.altitude(clock.t)) : this.#distance(b), solid = !['gas', 'nuvens'].includes(b.look) && !b.shines;
@@ -165,7 +192,7 @@ export class Summaries {
   }
   /** Procura um assunto pelo nome, já sem acentos. */
   find(q, plain) {
-    const extra = { 'galaxia:via-lactea': 'galaxia', 'sistema:sgra': 'buraco negro', 'buraco:geral': 'minhoca', 'velocidade:luz': 'velocidade da luz', 'velocidade:dobra': 'dobra', 'velocidade:comparar': 'velocidade' };
+    const extra = { 'missao:jezero': 'missao', 'missao:nave': 'manutencao', 'galaxia:via-lactea': 'galaxia', 'sistema:sgra': 'buraco negro', 'buraco:geral': 'minhoca', 'velocidade:luz': 'velocidade da luz', 'velocidade:dobra': 'dobra', 'velocidade:comparar': 'velocidade' };
     const names = [...DEEP_SKY.map((d) => [plain(d.name), `foto:${d.key}`]), ...Object.entries(GALAXIES).map(([id, g]) => [plain(g.title), `galaxia:${id}`]), ...Object.entries(extra).map(([id, n]) => [n, id])].sort((a, b) => b[0].length - a[0].length);
     return names.find(([n]) => q.includes(n))?.[1] ?? null;
   }

@@ -8,7 +8,7 @@ import { clamp, quatFromAxisAngle, quatMul, quatRotate, sub, add } from '../core
 import { PILOT_EYE } from '../spacecraft/ShipModel.js';
 import { Edges, WalkInput, flightInput } from './controls.js';
 import { VrLabels } from './VrLabels.js';
-import { VrMessages, VrPanel } from './VrPanel.js';
+import { VrMessages, VrPanel, VrPrompt } from './VrPanel.js';
 import { VrReport } from './VrReport.js';
 
 const Y = [0, 1, 0], v = (p) => [p.x, p.y, p.z], q = (o) => [o.x, o.y, o.z, o.w];
@@ -29,7 +29,7 @@ export class VrSession {
   #build() {
     if (this.panel) return;
     const { app } = this;
-    this.labels = new VrLabels(); this.messages = new VrMessages();
+    this.labels = new VrLabels(); this.messages = new VrMessages(); this.prompt = new VrPrompt();
     this.panel = new VrPanel(app, { exit: () => this.session?.end(), recenter: () => { this.origin = null; } });
     app.bus.on('orion:say', ({ text }) => this.active && this.messages.say(text)); app.hud.onNotice = (text) => this.active && this.messages.say(text);
     const body = new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.5 });
@@ -40,7 +40,7 @@ export class VrSession {
       ray.renderOrder = 60; ray.visible = false; g.add(grip, ring, ray); g.visible = false;
       return [id, { group: g, ray }];
     }));
-    app.ship.scene.add(this.panel.mesh, this.messages.mesh, this.hands.left.group, this.hands.right.group);
+    app.ship.scene.add(this.panel.mesh, this.messages.mesh, this.prompt.mesh, this.hands.left.group, this.hands.right.group);
     this.caster = new THREE.Raycaster();
   }
 
@@ -80,7 +80,7 @@ export class VrSession {
     const { app } = this, was = this.active;
     this.active = false; this.session = null;
     if (!was) return;
-    this.panel.toggle(false); this.messages.mesh.visible = false; for (const h of Object.values(this.hands)) h.group.visible = false;
+    this.panel.toggle(false); this.messages.mesh.visible = this.prompt.mesh.visible = false; for (const h of Object.values(this.hands)) h.group.visible = false;
     app.pipeline.setEye(null); app.vrChanged(false, this.normal);
     app.pipeline.renderer.setRenderTarget(null); app.bus.emit('vr:changed', { active: false });
     this.report.show(this.report.text(app, this.layer));
@@ -135,6 +135,7 @@ export class VrSession {
     if (L.includes(4)) { this.panel.toggle(); this.fresh = true; }
     if (L.includes(5)) bus.emit('command:warp-toggle'); if (L.includes(3)) bus.emit('command:stand-toggle');
     if (R.includes(4)) bus.emit('command:align-target'); if (R.includes(5)) bus.emit('command:target-next'); if (R.includes(3)) this.origin = null;
+    if (!this.panel.open && R.includes(0) && this.app.act()) this.#pulse('right', 0.5, 25);
     this.fired = [...(R.includes(0) ? ['right'] : []), ...(L.includes(0) ? ['left'] : [])];
   }
 
@@ -153,6 +154,7 @@ export class VrSession {
     const ahead = (mesh, distance, drop, tilt) => { mesh.position.set(...add(pose.local, quatRotate(turn, [0, -drop, -distance]))); mesh.quaternion.set(...quatMul(turn, quatFromAxisAngle([1, 0, 0], -tilt))); };
     if (panel.open && this.fresh) { ahead(panel.mesh, 0.95, 0.1, 0.1); this.fresh = false; }
     messages.update(); if (messages.fresh) { ahead(messages.mesh, 1.15, 0.2, 0.15); messages.fresh = false; }
+    this.prompt.update(panel.open ? null : this.app.action); if (this.prompt.mesh.visible) { ahead(this.prompt.mesh, 1.1, 0.4, 0.3); this.prompt.mesh.material.color.setScalar(gain); }
     panel.mesh.material.color.setScalar(gain); messages.mesh.material.color.setScalar(gain);
     let best = null; panel.mesh.updateMatrixWorld();
     for (const [id, h] of Object.entries(hands)) {

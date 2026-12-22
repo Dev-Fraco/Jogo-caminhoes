@@ -3,6 +3,9 @@
 Estado: **Etapa 2 (Terra e Lua completas) concluída.** O que ainda não existe está marcado como *planejado*.
 Documentos irmãos: [PLANO.md](PLANO.md) (etapas), [DECISOES.md](DECISOES.md) (decisões e pontos em aberto), [DADOS.md](DADOS.md) (fontes e licenças).
 
+## Missão, estação e tarefas
+`data/places.js` descreve os lugares; `CelestialSystem.spot` dá posição e velocidade. `travel/Mission.js` e `spacecraft/ShipWork.js` são lógica pura e gravam no navegador; `App.act()` escolhe a ação do momento. Imagem: `graphics/MarsSurface.js` (pedras, depósito), `StationView.js` e `spacecraft/WorkView.js`.
+
 ## 1. As dificuldades centrais e a resposta a cada uma
 
 | Dificuldade | Resposta |

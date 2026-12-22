@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Quarters } from './Quarters.js';
+import { WorkView } from './WorkView.js';
 import { ROOMS, WINDOWS } from './interior.js';
 import { makeMaterials } from './materials.js';
 
@@ -58,7 +59,8 @@ export class ShipModel {
     this.scene.add(this.interior, this.exterior);
     this.#buildInterior();
     this.quarters = new Quarters(this.materials, this.displayTexture);
-    this.interior.add(this.quarters.group, this.quarters.seat);
+    this.work = new WorkView(this.materials);
+    this.interior.add(this.quarters.group, this.quarters.seat, this.work.group);
     this.#buildExterior();
     this.#buildLights();
     this.setView('cockpit');
@@ -242,7 +244,7 @@ export class ShipModel {
   /**
    * @param {object} s direções nos eixos da nave
    */
-  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, lift, time, walker }) {
+  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, lift, time, walker, work, mission }) {
     const inside = this.view !== 'externa', walking = this.view === 'andando';
     const focus = walking ? [0, 0.6, walker.z] : inside ? [0, 0.6, EZ] : [0, 0, 0], d = inside ? 6 : 30;
     this.sun.target.position.set(...focus);
@@ -260,6 +262,7 @@ export class ShipModel {
       this.lamps.forEach((l, i) => { const { r, d: far } = near[i]; l.position.set(...r.lamp); l.intensity = 5 * Math.max(0, Math.min(1, (near[2].d - far) / 1.5)); });
     }
     this.quarters.update({ doors: walker.doors, power: p0(throttle, thrusting), time });
+    this.work.update(work, mission, walking, time, this.quarters.glow.color);
     this.throttleLever.rotation.x = 0.5 - throttle * 1.0;
     this.stick.rotation.set(input.pitch * 0.25, -input.yaw * 0.18, -input.roll * 0.3);
     const p = thrusting * (0.25 + 0.75 * throttle);

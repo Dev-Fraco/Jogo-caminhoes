@@ -32,7 +32,7 @@ export class SummaryPanel {
     const t = this.summaries.topic(id), { bus, system } = this; this.#frame(tab); this.shown = id;
     if (tab === 'agora') this.handle.classList.remove('fresh');
     this.facts = el('dl', ''); this.#facts(t);
-    const go = t.target ? button('Definir como destino', () => { bus.emit('command:target-set', { id: t.target }); this.toggle(false); }, 'summary-go')
+    const go = t.action ? button(t.action[0], () => { bus.emit(t.action[1]); this.open(id); }, 'summary-go') : t.target ? button('Definir como destino', () => { bus.emit('command:target-set', { id: t.target }); this.toggle(false); }, 'summary-go')
       : t.gate ? button(`Apontar a boca estelar para ${t.gate === 'sol' ? 'o Sistema Solar' : system.systemName(t.gate)}`, () => { bus.emit('command:gate-set', { system: t.gate }); bus.emit('command:target-set', { id: system.gates[system.active].id }); this.toggle(false); }, 'summary-go') : null;
     this.body.replaceChildren(el('h2', '', t.title), el('p', 'dim', t.kind), ...(t.image ? [Object.assign(el('img', 'summary-image'), { src: new URL(t.image, document.baseURI).href, alt: t.title, decoding: 'async' })] : []), ...t.text.map((x) => el('p', '', x)), this.facts, ...(t.note ? [el('p', 'summary-note', t.note)] : []), ...(go ? [go] : []),
       ...(links.length ? [el('h3', 'dim', tab === 'agora' ? 'Também nesta situação' : 'Veja também'), this.#links(links)] : []));

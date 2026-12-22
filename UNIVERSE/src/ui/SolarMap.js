@@ -23,7 +23,7 @@ export class SolarMap {
     this.paths = new Map(); this.hits = []; this.asteroids = null;
     bus.on('command:map-toggle', () => this.toggle());
     bus.on('system:changed', () => { this.follow = system.star.id; this.selected = null; this.shown = false; this.paths.clear(); this.basis = null; for (const b of this.root.querySelectorAll('[data-map=internos], [data-map=cinturao]')) b.hidden = system.active !== 'sol'; if (this.open) this.toggle(true); });
-    $('map-summary').addEventListener('click', () => bus.emit('command:summary', { id: this.system.holes[this.selected] ? `buraco:${this.selected}` : this.system.body(this.selected).shines && this.selected !== 'sun' ? `sistema:${this.system.active}` : `astro:${this.selected}` }));
+    $('map-summary').addEventListener('click', () => bus.emit('command:summary', { id: this.system.places[this.selected] ? this.system.places[this.selected].summary : this.system.holes[this.selected] ? `buraco:${this.selected}` : this.system.body(this.selected).shines && this.selected !== 'sun' ? `sistema:${this.system.active}` : `astro:${this.selected}` }));
     $('map-stars').addEventListener('click', () => { this.toggle(false); bus.emit('command:stars-toggle'); });
     $('map-close').addEventListener('click', () => this.toggle(false));
     $('map-target').addEventListener('click', () => { if (this.selected) { bus.emit('command:target-set', { id: this.selected }); this.#card(); } });
@@ -173,12 +173,13 @@ export class SolarMap {
     this.cardAt = performance.now();
     const id = this.selected, card = $('map-card');
     if (!id || id === 'ship') { card.hidden = true; return; }
-    const { system } = this, b = system.place(id), s = this.state(), pos = b.twin ? system.wormholePosition(id, s.t) : system.state(id, s.t).position, d = s.ship.distanceTo(pos);
+    const { system } = this, b = system.place(id), s = this.state(), pos = system.positionOf(id, s.t), d = s.ship.distanceTo(pos);
     card.hidden = false;
     $('map-name').textContent = b.name;
     $('map-kind').textContent = b.twin ? 'Fenômeno fictício' : b.kind[0].toUpperCase() + b.kind.slice(1);
     const lines = [`A ${formatDistance(Math.max(0, d - b.radius))} da nave; a luz leva ${formatDuration(d / 299_792_458)}`];
     if (b.system) lines.push(...describe(b), b.surface);
+    else if (b.spot) lines.push(b.info, b.note);
     else if (!b.twin) {
       lines.push(`Raio de ${formatDistance(b.radius)}`);
       if (b.parent) { const T = this.#period(b); lines.push(`Volta em torno ${b.parent === 'sun' ? 'do Sol' : `de ${system.body(b.parent).name}`}: ${formatDuration(T * DAY)}`); }

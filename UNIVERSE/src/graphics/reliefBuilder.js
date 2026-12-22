@@ -34,7 +34,15 @@ export function createReliefBuilder() {
       cache.set(`${body}/${tileKey(level, face, x, y)}`, { ...tile, h: h.slice() });
       if (cache.size > 40) for (const [k, t] of cache) if (t.level === 3) { cache.delete(k); break; }
     }
-    const map = buildReliefMap(tile, radius, sun, undefined, outside(body));
+    // O vizinho só existe aqui em baixa resolução, e a altura dele pode diferir dezenas de metros da do bloco fino.
+    // Sem acertar a borda, a diferença viraria uma parede e projetaria uma faixa de sombra que não existe.
+    const coarse = outside(body), n = 2 ** level, lo = [x, y].map((c) => (c / n) * 2 - 1), hi = lo.map((c) => c + 2 / n);
+    const near = level <= 3 ? coarse : (f, u, v) => {
+      const o = coarse(f, u, v); if (o === null || f !== face) return o;
+      const a = clamp(u, lo[0], hi[0]), b = clamp(v, lo[1], hi[1]), edge = coarse(f, a, b); if (edge === null) return o;
+      return o - edge + bicubic(h, ((a + 1) / 2 * n - x) * INNER + 3.5, ((b + 1) / 2 * n - y) * INNER + 3.5) * q;
+    };
+    const map = buildReliefMap(tile, radius, sun, undefined, near);
     return reshade ? { map } : { map, h, q };
   }
 }

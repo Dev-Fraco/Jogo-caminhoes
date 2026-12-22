@@ -305,6 +305,11 @@ async function headset() {
   const yaw = await page.evaluate(() => __universe.walker.yaw); await stick('right', 1, 0); await until(page, () => __universe.walker.yaw < Math.PI - 0.5); await stick('right', 0, 0);
   assert.ok(Math.abs(yaw - await page.evaluate(() => __universe.walker.yaw) - Math.PI / 6) < 1e-6, 'giro de 30°');
   await stick('left', 0, -1); await page.waitForFunction(() => __universe.walker.stride > 0.5, null, { timeout: 15_000 }); await stick('left', 0, 0);
+  // Gatilho direito, com o painel fechado, faz a ação do momento.
+  await hold('left', 'thumbstick', () => !__universe.walker.active || (Object.assign(__universe.walker, { x: 0, z: -5.3 }), false));
+  await page.evaluate(() => { const a = __universe, f = a.flight, F = a.system.stationFrame(a.clock.t); f.frameId = 'earth'; f.climbing = false; f.throttle = 0; f.offset = f.offset.constructor.fromMeters(F.offset.map((c, i) => c + F.z[i] * 120)); f.velocity = F.velocity; });
+  await until(page, () => __universe.vr.prompt.mesh.visible && __universe.action?.label.startsWith('Acoplar')); await hold('right', 'trigger', () => __universe.flight.docking === 'auto');
+  await page.waitForFunction(() => __universe.station.ready, null, { timeout: 30_000 }); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}vr-estacao.png`, timeout: 30_000 });
   await page.evaluate(() => __universe.vr.session.end()); await until(page, () => !__universe.vr.active && !__universe.pipeline.eye);
   const said = await page.textContent('#vr-report-text'); assert.match(said, /Cena: com imagem; saída: com imagem/); assert.doesNotMatch(said, /Erro|passou/);
   await page.screenshot({ path: `${out}vr-relatorio.png`, timeout: 30_000 }); await page.click('#vr-report-ok');
@@ -346,7 +351,45 @@ async function summaries() {
   assert.deepEqual(errors, []);
 }
 
-const all = { resumos: summaries, vr: headset, 'vr-defeito': faulty, estrelas: stars, profundo: deepSky, computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+/** Missão em Jezero, acoplagem na estação e tarefas dentro da nave, pelo botão de ação, pela tecla e pela ORION. */
+async function mission() {
+  const { page, errors } = await open({ viewport: { width: 800, height: 450 } }); page.setDefaultTimeout(20_000);
+  const say = () => page.textContent('#action-label'), ready = (label) => page.waitForFunction((l) => document.getElementById('action-label').textContent.startsWith(l) && !document.getElementById('action').classList.contains('waiting'), label, { timeout: 25_000 }).catch(async (e) => { throw new Error(`${label}: ${JSON.stringify(await page.evaluate(() => ({ acao: __universe.action, near: __universe.mission.near, tubos: [...__universe.mission.tubes], op: __universe.mission.op, falas: __falas })))}`, { cause: e }); });
+  await page.evaluate(() => { window.__falas = []; __universe.bus.on('orion:say', ({ text }) => __falas.push(text)); });
+  // Sobre o depósito, a 45 m do chão.
+  await page.evaluate(() => {
+    const a = __universe, f = a.flight, D = a.system.places.deposito; f.landed = null; f.climbing = false; f.frameId = 'mars';
+    window.__pairar = (dt = 0) => { const t = a.clock.t + dt, s = a.system.spot(D, t), tr = a.system.localTriad('mars', s.offset, t); f.offset = f.offset.constructor.fromMeters(s.offset.map((c, i) => c + tr.up[i] * 45 + tr.east[i] * -8)); f.velocity = f.referenceVelocity(t); f.throttle = 0; }; __pairar();
+  });
+  await page.waitForFunction(() => { __pairar(); return __universe.surface?.rocks.count > 100 && __universe.surface.depot.model && __universe.system.terrain.get('mars').loadedLevels[0] >= 11; }, null, { timeout: 45_000, polling: 300 });
+  await page.evaluate(() => { const f = __universe.flight, w = f.step.bind(f); window.__voar = w; f.step = (_, dt) => __pairar(dt); });      // paira: o voo tem testes próprios
+  await ready('Buscar'); assert.match(await page.textContent('#mission-open'), /buscar as amostras/); await page.screenshot({ path: `${out}missao-deposito.png`, timeout: 30_000 });
+  await page.keyboard.press('KeyJ'); await until(page, () => __universe.mission.op?.kind === 'tubo'); await until(page, () => __universe.surface.depot.drone.visible);
+  const finish = () => page.evaluate(() => { __universe.mission.op.t = __universe.mission.op.duration - 0.01; });
+  await finish(); await until(page, () => __universe.mission.tubes.size === 1 && /Amostras: 1 de 10/.test(document.getElementById('mission-open').textContent));
+  for (let i = 1; i < 10; i++) { await ready('Buscar'); if (i % 2) await page.click('#action'); else await page.evaluate(() => __universe.orionPanel.ask('busque a amostra')); await page.waitForFunction(() => __universe.mission.op); await finish(); await page.waitForFunction((n) => __universe.mission.tubes.size === n, i + 1); }
+  await ready('Içar o robô'); await page.click('#action'); await page.waitForFunction(() => __universe.mission.op?.kind === 'robo'); await page.evaluate(() => { __universe.mission.op.t = 20; }); await until(page, () => __universe.surface.depot.cable.visible); await page.screenshot({ path: `${out}missao-robo.png`, timeout: 30_000 });
+  await finish(); await until(page, () => __universe.mission.stage === 'entregar' && __universe.navigation.targetId === 'iss' && !__universe.surface.depot.rover.visible);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('universe.missao'))); assert.equal(saved.tubes.length, 10); assert.equal(saved.rover, true);
+  // Estação: acoplagem automática, entrega e saída.
+  await page.evaluate(() => { const a = __universe, f = a.flight, F = a.system.stationFrame(a.clock.t); f.step = window.__voar; f.frameId = 'earth'; f.offset = f.offset.constructor.fromMeters(F.offset.map((c, i) => c + F.z[i] * 190 + F.x[i] * 25)); f.velocity = F.velocity; });
+  await ready('Acoplar'); await page.waitForFunction(() => __universe.station.ready, null, { timeout: 30_000 }); await page.click('#action'); await page.waitForFunction(() => __universe.flight.docking === 'auto');
+  await page.evaluate(() => { const a = __universe; for (let i = 0; i < 9000 && !a.flight.docked; i++) { a.flight.step(a.clock.t, 1 / 30); a.clock.advance(1 / 30, 1); } }); assert.equal(await page.evaluate(() => __universe.flight.docked), 'iss');
+  await ready('Entregar'); await page.screenshot({ path: `${out}estacao.png`, timeout: 30_000 }); await page.click('#action'); await until(page, () => __universe.mission.stage === 'concluida'); assert.ok(await page.evaluate(() => __falas.some((t) => /missão cumprida/.test(t))));
+  await page.click('#mission-open'); assert.equal(await page.textContent('#summary-body h2'), 'Resgate em Jezero'); await page.click('#summary-close');
+  // Acoplado, dá para andar pela nave: filtro, telescópio e reator.
+  await page.evaluate(() => { __universe.work.wear.filtro = __universe.work.wear.reator = 1; }); await page.keyboard.press('KeyL'); await until(page, () => __universe.walker.active);
+  const go = (x, z, yaw) => page.evaluate(([x, z, yaw]) => { Object.assign(__universe.walker, { x, z, yaw, pitch: -0.05 }); }, [x, z, yaw]);
+  await go(1.0, -0.5, Math.PI); await ready('Trocar o filtro'); await page.keyboard.press('KeyJ'); await page.waitForFunction(() => __universe.work.wear.filtro < 0.1);
+  await go(0.75, 4.95, 0.1); await ready('Próxima foto'); await page.click('#action'); await until(page, () => __universe.work.photo === 1 && __universe.ship.work.shown === 1); await page.waitForTimeout(600); await page.screenshot({ path: `${out}telescopio.png`, timeout: 30_000 });
+  await go(0, 5.2, Math.PI); await ready('Estabilizar'); await page.click('#action');
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => { __universe.work.busy.t = 0.001; }); await page.evaluate(() => __universe.act()); }
+  await until(page, () => __universe.work.wear.reator < 0.1 && !__universe.work.busy);
+  await go(0, -5.3, 0); await page.keyboard.press('KeyL'); await ready('Desacoplar'); assert.equal(await say(), 'Desacoplar'); await page.click('#action'); await until(page, () => !__universe.flight.docked);
+  assert.deepEqual(errors, []);
+}
+
+const all = { missao: mission, resumos: summaries, vr: headset, 'vr-defeito': faulty, estrelas: stars, profundo: deepSky, computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

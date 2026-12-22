@@ -18,8 +18,10 @@ import { FlightModel } from './travel/FlightModel.js';
 import { LaunchSequence, shake } from './travel/LaunchSequence.js';
 import { Navigation } from './travel/Navigation.js';
 import { orbitFromState } from './travel/orbits.js';
+import { Mission } from './travel/Mission.js';
 import { Journal } from './travel/Journal.js';
 import { aberrate } from './travel/relativity.js';
+import { DEPOT, STATION } from './data/places.js';
 import { SYSTEM_BY_ID } from './data/starSystems.js';
 import { REGIMES } from './travel/regimes.js';
 import { RenderPipeline } from './graphics/RenderPipeline.js';
@@ -31,11 +33,14 @@ import { SkyView, blackbodyColor } from './graphics/SkyView.js';
 import { SunView } from './graphics/SunView.js';
 import { TINT, WormholeView } from './graphics/WormholeView.js';
 import { BlackHoleView } from './graphics/BlackHoleView.js';
+import { StationView } from './graphics/StationView.js';
+import { MarsSurface } from './graphics/MarsSurface.js';
 import { TunnelView } from './graphics/TunnelView.js';
 import { DynamicResolution, PROFILES, pickProfile } from './graphics/quality.js';
 import { CockpitDisplay } from './spacecraft/CockpitDisplay.js';
 import { LaunchPad, PAD_TOP } from './spacecraft/LaunchPad.js';
 import { GEAR_HEIGHT, PILOT_EYE, ShipModel } from './spacecraft/ShipModel.js';
+import { JOBS, ShipWork } from './spacecraft/ShipWork.js';
 import { ROOMS, Walker } from './spacecraft/interior.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { Hud } from './ui/Hud.js';
@@ -110,11 +115,12 @@ export class App {
     this.touch.enable(caps.touch);
     this.hud = new Hud(this.bus, this.system);
     this.journal = new Journal(this.bus, this.system, savedStorage());
+    this.mission = new Mission(this.bus, savedStorage()); this.work = new ShipWork(this.bus, savedStorage()); this.station = new StationView(); this.station.setEnvironment(this.ship.scene.environment);
     this.starsPanel = new StarsPanel(this.bus, this.system, this.journal);
     this.map = new SolarMap(this.bus, this.system, () => ({ t: this.clock.t, epochMs: this.system.ephemeris.epochMs, ship: this.flight.universal(this.clock.t), forward: this.flight.forward(), target: this.navigation.targetId }));
-    this.summaries = new Summaries({ system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock });
+    this.summaries = new Summaries({ system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, mission: this.mission, work: this.work });
     this.summaryPanel = new SummaryPanel(this.bus, this.system, this.summaries);
-    this.orion = new Orion({ summaries: this.summaries, journal: this.journal, system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
+    this.orion = new Orion({ summaries: this.summaries, journal: this.journal, system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, mission: this.mission, work: this.work, act: () => this.act(), bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
     this.orionPanel = new OrionPanel(this.bus, this.orion);
     this.walker = new Walker(); this.vr = new VrSession(this);
     this.view = 'cockpit';
@@ -146,6 +152,7 @@ export class App {
   }
 
   #clearViews() {
+    this.surface?.dispose(); this.surface = null;
     for (const p of this.planets.values()) { this.planetScene.remove(p.group); p.dispose(); }
     this.planets.clear();
     for (const v of this.balls.values()) v.dispose();
@@ -170,13 +177,16 @@ export class App {
     });
     on('command:warp-toggle', () => {
       const why = this.launch.active ? 'pouso' : flight.setWarp(!flight.warp, this.clock.t);
-      if (why) this.hud.notice({ pouso: 'Decole antes de ligar a dobra', altitude: 'Suba mais: a dobra só liga acima de 120 km (20 km na Lua)', obstaculo: 'Há um astro à frente: aponte para o espaço livre', travessia: 'Espere a travessia terminar' }[why]);
+      if (why) this.hud.notice({ acoplada: 'Desacople da estação antes de ligar a dobra', pouso: 'Decole antes de ligar a dobra', altitude: 'Suba mais: a dobra só liga acima de 120 km (20 km na Lua)', obstaculo: 'Há um astro à frente: aponte para o espaço livre', travessia: 'Espere a travessia terminar' }[why]);
     });
     this.bus.on('flight:wormhole', ({ system }) => {
       this.flash = this.shakeScale ? 1 : 0.25; this.aligning = false;
       if (system) this.#arrive(system);
     });
     this.bus.on('flight:wormhole-exit', () => { this.flash = this.shakeScale ? 0.35 : 0; });
+    on('command:action', () => this.act());
+    on('command:mission-restart', () => { this.mission.restart(); this.hud.notice('Missão recomeçada: os tubos voltaram ao chão'); });
+    this.#events();
     on('command:gate-set', ({ system }) => { if (this.system.setDestination(system)) this.bus.emit('gate:changed', { system }); });
     on('command:view-toggle', () => {
       // Durante o lançamento, a tecla escolhe entre os planos externos e a cabine.
@@ -285,9 +295,47 @@ export class App {
       const t0 = clock.t;
       flight.step(t0, dt, this.launch.update(dt, flight, t0, input));
       clock.advance(dt, flight.gamma());
+      this.mission.update(dt, this.#nearDepot(clock.t)); this.work.update(dt, walker.active ? walker : null, !!flight.warp); flight.warpTune = this.work.warpTune;
       if (!Number.isFinite(clock.t)) throw new Error('relógio inválido');
     }
+    this.#offer();
     this.#render(dt, input);
+  }
+
+  /** Nave em relação ao depósito de Jezero: metros a leste, para cima e ao norte. null = longe. */
+  #nearDepot(t) {
+    const { flight, system } = this; if (flight.frameId !== DEPOT.anchor || flight.warp || flight.altitude(t) > 5000) return null;
+    const { offset, up } = system.spot(DEPOT, t), rel = sub(flight.offset.toMeters(), offset); if (length(rel) > 5000) return null;
+    const { east, north } = system.localTriad(DEPOT.anchor, offset, t); return { at: [dot(rel, east), dot(rel, up), dot(rel, north)], speed: flight.localSpeed(t) };
+  }
+  /** A ação do momento, a mesma para tecla, botão, controle do visor e ORION. */
+  #action() {
+    const { flight, mission, work, walker, clock } = this; if (!this.playing || flight.transit || this.launch.active) return null;
+    if (walker.active) return work.action(walker, mission);
+    if (flight.docked) return mission.cargo ? { label: 'Entregar as amostras e o robô', run: () => mission.deliver() } : { label: 'Desacoplar', run: () => flight.undock() };
+    if (flight.docking) return { label: flight.docking === 'auto' ? 'Acoplagem automática' : 'Saindo da estação', why: 'Em andamento' };
+    if (!flight.dockBlock(clock.t)) return { label: 'Acoplar à estação', run: () => flight.dock(clock.t) };
+    return mission.action();
+  }
+  #offer() {
+    const a = this.action = this.#action(), key = a ? `${a.label}|${a.why ?? ''}` : ''; if (key === this.offered) return; this.offered = key;
+    this.bus.emit('action:changed', { label: a?.label ?? null, why: a?.why ?? null, ready: !!a?.run });
+  }
+  /** @returns {boolean} havia o que fazer? */
+  act() { const a = this.#action(); if (!a?.run) { if (a?.why) this.hud.notice(`${a.label}: ${a.why.toLowerCase()}`); return false; } a.run(); this.#offer(); return true; }
+
+  #events() {
+    const { bus, mission } = this, say = (text) => bus.emit('orion:say', { text }), note = (t) => this.hud.notice(t);
+    bus.on('flight:docked', () => { this.aligning = false; say(mission.cargo ? 'Acoplagem confirmada. Podemos entregar as amostras e o robô à equipe da estação.' : 'Acoplagem confirmada. Bem-vindo à Estação Espacial Internacional.'); });
+    bus.on('flight:undocked', () => note('Desacoplado: a nave se afasta sozinha')); bus.on('flight:dock-cancelled', () => note('Acoplagem automática cancelada: os comandos são seus')); bus.on('flight:station-guard', () => note('Muito perto da estação: aproxime-se pela frente'));
+    bus.on('mission:operation', ({ kind, index, state }) => {
+      const tube = DEPOT.tubes[index];
+      if (state === 'comeco') note(kind === 'tubo' ? `Drone a caminho: ${tube.name}` : 'Descendo o cabo');
+      else if (state === 'perdida') say('Nos afastamos demais e recolhi o equipamento. Volte para perto e tente de novo.');
+      else if (kind === 'tubo') { const n = mission.tubes.size, all = DEPOT.tubes.length; say(n === all ? 'Os dez tubos estão a bordo. Falta o robô: paire sobre ele para içar.' : `${tube.name} a bordo: ${tube.content}. ${n} de ${all}.`); } else say('Robô a bordo. Agora é levar tudo à Estação Espacial.');
+    });
+    bus.on('mission:changed', ({ stage }) => { if (stage === 'entregar') bus.emit('command:target-set', { id: STATION.id }); if (stage === 'concluida') say('Entrega feita. As primeiras amostras de Marte chegaram à órbita da Terra: missão cumprida.'); });
+    bus.on('ship:work', ({ id, state, text }) => { if (state === 'pendente') say(`${JOBS.find((j) => j.id === id).name}: hora da manutenção. ${id === 'filtro' ? 'Fica na sala comum.' : 'Fica no laboratório.'}`); else if (state === 'foto' || state === 'exame' || state === 'feito') say(text); else if (state === 'erro') note('Fora do ponto'); else if (state === 'acerto') note('Certo'); });
   }
 
   /** Potência dos jatos de sustentação: a da sequência ou a do comando do jogador. */
@@ -366,13 +414,14 @@ export class App {
       if (detailed && w.tier > 0 && !view) {
         view = new PlanetView(b, { renderer: pipeline.renderer, streaming, profile: this.profile, field: system.terrain.get(w.id), relief: this.relief });
         this.planets.set(w.id, view); view.group.visible = false; this.planetScene.add(view.group);
-      } else if (view && w.tier === 0) { this.planetScene.remove(view.group); view.dispose(); this.planets.delete(w.id); view = null; }
+      } else if (view && w.tier === 0) { if (w.id === 'mars') { this.surface?.dispose(); this.surface = null; } this.planetScene.remove(view.group); view.dispose(); this.planets.delete(w.id); view = null; }
       let drawn = false;
       if (view) {
         const seen = this.#seen(off, system.ephemeris.rotation(w.id, t).axes, this.#sunDirectionAt(w.id, t));
         view.requestTextures(w.tier, w.priority);
         view.update({ ...seen, sunE });
         drawn = view.meshes.size > 0 && view.basicTexturesReady();
+        if (w.id === 'mars') this.#mars(view, t);
         if (drawn) layers.push({ d, view });
       }
       if (hasBallView(b)) drawn = this.#ball(b, w, off, d, t, layers);
@@ -385,7 +434,7 @@ export class App {
     for (const v of this.balls.values()) v.bindTextures();
     this.sky.updateBodies(points, Math.max(1, pipeline.renderHeight / 900));
 
-    let light = this.#lighting(t, eye, sunDir, sunE, tint);
+    let light = this.light = this.#lighting(t, eye, sunDir, sunE, tint);
     if (transit) {   // dentro do túnel, a cabine recebe a luz dele
       const glow = this.#holeTint(system.place(transit.to)), pulse = 0.75 + 0.25 * Math.sin(transit.t * 2.1) * this.shakeScale;
       light = { ...light, sun: glow.map((c) => (0.08 + 0.3 * c) * pulse), sky: 0.35, veil: 0 };
@@ -396,6 +445,7 @@ export class App {
       const off = add(here.minus(system.wormholePosition(w.id, t)), eye), d = length(off);
       if (d < 3e9 && !transit) layers.push({ d, hole: w, direction: aberrate(scale(off, -1 / d), beta) });
     }
+    this.#stationLayer(t, eye, sunDir, light, transit, layers);
     layers.sort((a, b) => b.d - a.d);
     if (transit) this.tunnel.update(flight.forward(), transit, this.#holeTint(system.place(transit.from)), this.#holeTint(system.place(transit.to), true), !this.shakeScale);
     const home = offsets.get(this.site.bodyId);
@@ -438,7 +488,8 @@ export class App {
         } else if (l.hole) {
           this.holeView.update(l.direction, l.d, l.hole.radius, this.#holeTint(l.hole), camera, now);
           pipeline.layer(this.holeView.scene, 1, 60_000, camera);
-        } else if (l.ball) {
+        } else if (l.station) pipeline.layer(l.station.scene, ...l.station.depthRange(), near);
+        else if (l.ball) {
           l.ball.face(camera);
           pipeline.layer(l.ball.scene, ...l.ball.depthRange(), camera);
         } else {
@@ -459,6 +510,19 @@ export class App {
     else pipeline.layer(this.ship.scene, 0.05, 200, shipCamera);
     if (smoke && together) pipeline.layer(this.pad.smoke.scene, 0.5, 70_000, near, false);
     pipeline.end(output);
+  }
+
+  #mars(view, t) {
+    const { flight, system } = this; if (this.surface && this.surface.view !== view) { this.surface.dispose(); this.surface = null; }
+    if (flight.frameId !== 'mars' || this.agl > 2e4) return;
+    this.surface ??= new MarsSurface(view, this.profile, this.ship.scene.environment);
+    this.surface.update({ light: this.light ?? { sun: [0.4, 0.4, 0.4], sky: 0.5 }, irradiance: SUN_IRRADIANCE, height: this.agl, ship: system.inertialToFixed('mars', flight.offset.toMeters(), t), mission: this.mission, time: performance.now() / 1000, renderer: this.pipeline.renderer });
+  }
+  /** Estação: só perto dela, e se a Terra não estiver no meio. */
+  #stationLayer(t, eye, sunDirection, light, transit, layers) {
+    const { flight, system } = this; if (flight.frameId !== STATION.anchor || transit) return;
+    const frame = system.stationFrame(t), rel = sub(frame.offset, add(flight.offset.toMeters(), eye)), d = length(rel); if (d > 2e5) return;
+    if (this.station.update({ rel, frame, sunDirection, light, guide: !flight.docked && this.hud.showLabels })) layers.push({ d, station: this.station });
   }
 
   /** Como o astro é visto da nave: a alta velocidade a imagem dele se desloca para a frente e gira junto (aberração). */
@@ -569,7 +633,7 @@ export class App {
     const { flight, ship } = this, inv = quatConj(flight.orientation);
     const thrusting = flight.transit ? 0.5 : flight.warp ? 1 : flight.landed ? 0 : flight.assist ? clamp((this.launch.active ? 0 : 0.18) + flight.throttle * (this.launch.active ? 2 : 1), 0, 1) : flight.throttle > 0 ? 1 : 0;
     ship.update({ sunDirection: quatRotate(inv, sunDir), sunColor: light.sun, upDirection: quatRotate(inv, light.up), skyLight: light.sky,
-      throttle: flight.throttle, input, landed: !!flight.landed || flight.climbing, thrusting, lift: this.lift, time: this.clock.t, walker: this.walker });
+      throttle: flight.throttle, input, landed: !!flight.landed || flight.climbing, thrusting, lift: this.lift, time: this.clock.t, walker: this.walker, work: this.work, mission: this.mission });
   }
 
   /** Projeta uma direção ICRF na tela (fração 0–1). */
@@ -585,16 +649,17 @@ export class App {
     const out = [], inv = quatConj(flight.orientation);
     if (flight.transit) return out;
     const home = system.active === 'sol' ? [] : [{ id: 'sol', name: 'Sol', radius: 0, sun: true }];
-    for (const p of [...system.bodies, ...system.wormholes, ...home]) {
+    const spots = system.spots.filter((p) => flight.offsetFrom(p.anchor, t).reduce((m, c) => Math.max(m, Math.abs(c)), 0) < 3e7);
+    for (const p of [...system.bodies, ...system.wormholes, ...spots, ...home]) {
       if (p.id === this.navigation.targetId) continue;                  // já tem o marcador de destino
-      const to = p.sun ? system.origins.sol.minus(here) : p.twin ? system.wormholePosition(p.id, t).minus(here) : scale(flight.offsetFrom(p.id, t), -1), d = length(to);
+      const to = p.sun ? system.origins.sol.minus(here) : p.twin || p.spot ? system.positionOf(p.id, t).minus(here) : scale(flight.offsetFrom(p.id, t), -1), d = length(to);
       if (p.id === flight.frameId && d < p.radius * 3) continue;        // é o chão ou enche a janela
       const dir = aberrate(scale(to, 1 / d), this.beta), s = this.#project(dir);
       if (!s.visible) continue;
       if (!this.pose.external) { const [, y, z] = quatRotate(inv, dir); if (y < -DASHBOARD_SLOPE * Math.abs(z)) continue; }   // atrás do painel
       // Escondido pelo astro de referência (abaixo do horizonte ou atrás dele)?
-      const along = -dot(own, to) / d, behind = p.id !== flight.frameId && along > 0 && d > along && r * r - along * along < R * R;
-      out.push({ id: p.id, name: p.name, distance: Math.max(0, d - p.radius), near: p.twin ? p.anchor : p.parent, hole: !!p.twin, direction: dir, x: s.x, y: s.y, behind });
+      const along = -dot(own, to) / d, behind = p.id !== flight.frameId && !(p.spot && d < 3e4) && along > 0 && d > along && r * r - along * along < R * R;
+      out.push({ id: p.id, name: p.name, distance: Math.max(0, d - p.radius), near: p.twin || p.spot ? p.anchor : p.parent, hole: !!p.twin, direction: dir, x: s.x, y: s.y, behind });
     }
     // Buracos negros, nebulosas e galáxias: nome e distância na direção certa.
     if (!this.pose.external || flight.altitude(t) > 1e5) for (const d of this.sky.deep.shown ?? []) {
@@ -634,6 +699,7 @@ export class App {
     const now = performance.now() / 1000, air = system.air(b.id, altitude);
     const snapshot = {
       ground: isPlanet ? this.agl : null, density: air.density, mach: flight.airSpeed / air.sound, launch: { phase: this.launch.phase, T: this.launch.T }, landed: !!flight.landed, cinema: this.launch.active && this.launch.shot() !== null,
+      mission: this.mission.stage === 'tubos' && !this.mission.tubes.size && flight.frameId !== 'mars' && this.navigation.targetId !== DEPOT.id ? '' : this.mission.line,
       speed, altitude, assist: flight.assist, speedLimit: flight.speedLimit, gamma: flight.gamma(), throttle: flight.warp ? flight.warp.speed / flight.warpMax : flight.throttle,
       warp: !!flight.warp, regime: REGIMES[flight.regime].name, bodyName: b.name, nearGround: isPlanet && altitude < 1e5, target, level,
       pitch: Math.asin(clamp(dot(fwd, up), -1, 1)), roll: Math.atan2(-dot(right, up), dot(shipUp, up)),
@@ -654,12 +720,14 @@ export class App {
     if (this.walker.active) return 'Piloto fora do assento: rumo mantido';
     if (this.launch.phase === 'contagem') return 'Contagem regressiva';
     if (this.launch.active) return 'Subida automática';
+    if (f.docked) return 'Acoplada à estação';
+    if (f.docking) return 'Acoplagem automática';
     if (f.landed) return 'Na plataforma';
     if (f.climbing) return 'Decolando';
     if (f.warp) return f.limitCause === 'proximidade' ? 'Dobra: freando perto de um astro' : 'Em dobra';
     if (this.aligning) return 'Alinhando ao destino';
     if (input.brake) return 'Freando';
-    return f.assist ? `Limite ${{ regime: 'do regime', proximidade: 'por proximidade', ar: 'pela resistência do ar' }[f.limitCause]}` : f.throttle > 0 ? 'Empuxo' : 'Queda livre';
+    return f.assist ? `Limite ${{ regime: 'do regime', proximidade: 'por proximidade', ar: 'pela resistência do ar', estacao: 'perto da estação' }[f.limitCause]}` : f.throttle > 0 ? 'Empuxo' : 'Queda livre';
   }
   #orbitText(f, b, altitude) {
     if (f.assist || f.landed || b.shines) return '';

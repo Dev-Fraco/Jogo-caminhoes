@@ -8,7 +8,7 @@ import { ATMOSPHERES } from '../data/atmospheres.js';
 import { buildChunk, chunkIndices, selectChunks } from '../celestial/PlanetQuadtree.js';
 import { FACES } from '../celestial/terrain/cube.js';
 import { tileKey } from '../celestial/terrain/tiles.js';
-import { dot, length, mulMV } from '../core/vec3.js';
+import { dot, length, mulMV, smoothstep } from '../core/vec3.js';
 import { CloudVolume } from './CloudVolume.js';
 import { buildTransmittance } from './transmittance.js';
 import { TILE_BYTES, loadTexture, loadTileTexture, reliefTexture, solidTexture, terrainSource, textureBytes } from './assets.js';
@@ -62,7 +62,7 @@ export class PlanetView {
       this.shellKm = shape.a / 1e3 + atm.height;
       Object.assign(u, {
         uTrans: { value: lut }, uAtmH: { value: atm.height },
-        uCamKm: { value: new THREE.Vector3() }, uCamH: { value: 0 }, uRadiusKm: { value: shape.a / 1e3 }, uShellKm: { value: this.shellKm }, uStretch: { value: shape.stretch },
+        uCamKm: { value: new THREE.Vector3() }, uCamH: { value: 0 }, uRadiusKm: { value: shape.a / 1e3 }, uGroundKm: { value: shape.a / 1e3 }, uShellKm: { value: this.shellKm }, uStretch: { value: shape.stretch },
         uRayleigh: { value: new THREE.Vector3(...atm.rayleigh) }, uOzone: { value: new THREE.Vector3(...atm.ozone) },
         uRayH: { value: atm.rayleighH }, uMieS: { value: atm.mieScattering }, uMieE: { value: atm.mieExtinction },
         uMieH: { value: atm.mieH }, uMieG: { value: atm.mieG }, uOzC: { value: atm.ozoneCenter }, uOzW: { value: atm.ozoneWidth },
@@ -73,6 +73,13 @@ export class PlanetView {
       if (profile.cloudShadows) defines.CLOUD_SHADOWS = 1;
     }
     this.surfaceMaterial = new THREE.ShaderMaterial({ vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: u, defines });
+    if (body.soil) {
+      defines.HAS_SOIL = 1; this.soil = [];
+      for (const [uniform, file] of [['uSoil', 'ground-soil'], ['uWide', 'ground-wide'], ['uRock', 'ground-rock']]) {
+        const flat = solidTexture(128, 128, 128); this.soil.push(flat); u[uniform] = { value: flat };
+        loadTexture(this.renderer, file, 'rgb').then((t) => { if (this.gone) t.dispose(); else { this.soil.push(t); u[uniform].value = t; } }, (e) => console.warn(e.message));
+      }
+    }
     if (!atm) return;
     if (body.ocean) defines.HAS_OCEAN = 1;
 
@@ -159,6 +166,8 @@ export class PlanetView {
       this.atmosphere.matrixWorldNeedsUpdate = true;
       u.uCamKm.value.set(cam[0] / 1e3, cam[1] / 1e3, (cam[2] * shape.stretch) / 1e3);
       u.uCamH.value = Math.max(0.001, alt / 1e3);
+      // Em Marte há bacias quilômetros abaixo do nível de referência: vistas de dentro, o céu desce até o chão delas.
+      if (!body.ocean) u.uGroundKm.value = (shape.a + (body.minHeight ?? 0) * (1 - smoothstep(3e4, 1.2e5, alt))) / 1e3;
     }
     this.altitude = alt;
   }
@@ -183,7 +192,7 @@ export class PlanetView {
     const reliefReady = (n) => streaming.isReady(this.#id('relief', reliefOf(n).key));
     const nodes = this.nodes ??= new Map();
     const { draw, want } = selectChunks({ camera: cam, radius: field.shape.a, ground: this.ground, maxHeight: body.maxHeight ?? 0,
-      detail: profile.chunkDetail, maxLevel: profile.maxLevel,
+      detail: profile.chunkDetail, maxLevel: profile.maxLevel + (body.extraLevels ?? 0),
       isReady: (id) => streaming.isReady(prefix + id) && nodes.has(id) && reliefReady(nodes.get(id)) });
     const chunks = [], tiles = new Map();
     for (const { node, priority } of want) {
@@ -315,6 +324,7 @@ export class PlanetView {
 
   dispose() {
     for (const g of ['chunks', 'relief', 'colors', 'tex']) this.streaming.dropGroup(`${g}:${this.body.id}`);
+    this.gone = true; for (const t of this.soil ?? []) t.dispose();
     this.surfaceMaterial.dispose(); this.volume?.dispose();
     this.uniforms.uTrans?.value.dispose();
     for (const m of [this.clouds, this.atmosphere]) { m?.geometry.dispose(); m?.material.dispose(); }

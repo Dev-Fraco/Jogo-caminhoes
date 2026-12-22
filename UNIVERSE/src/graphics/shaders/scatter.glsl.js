@@ -7,7 +7,7 @@ import { TRANSMITTANCE_GLSL } from './common.glsl.js';
 export const SCATTER_GLSL = /* glsl */`
 ${TRANSMITTANCE_GLSL}
 uniform vec3 uCamKm, uRayleigh, uOzone;
-uniform float uCamH, uRadiusKm, uShellKm, uStretch, uRayH, uMieS, uMieE, uMieH, uMieG, uOzC, uOzW;
+uniform float uCamH, uGroundKm, uRadiusKm, uShellKm, uStretch, uRayH, uMieS, uMieE, uMieH, uMieG, uOzC, uOzW;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 /** Entrada e saída da casca de ar a partir da câmera; y < x = não cruza. */

@@ -20,6 +20,10 @@
 | Terra: nuvens | `three-globe` 2.45.7, que credita `turban/webgl-earth` | **confirmar a origem antes de publicar em loja** |
 | Lua | NASA SVS CGI Moon Kit (LROC), via `wakusei-planets` 1.4.0 | domínio público |
 | Marte: relevo e cor | NASA MGS MOLA (463 m) e Viking (925 m), mosaicos USGS Astrogeology | domínio público |
+| Marte: cratera Jezero | USGS Astrogeology, mosaicos de navegação do pouso da Mars 2020 (CTX 20 m e 5 m; HiRISE), `tools/build-jezero.py` | domínio público |
+| Marte: grão do solo de perto | Poly Haven: dry_ground_rocks, aerial_ground_rock, rocks_ground_05 (`tools/build-ground.py`); são solos da Terra, usados só como textura | CC0 |
+| Depósito Three Forks: tubos e conteúdo | NASA/JPL-Caltech, missão Mars 2020 | dado público |
+| Modelos do robô Perseverance e da Estação Espacial | NASA 3D Resources, simplificados para o jogo | uso livre conforme as regras de mídia da NASA; não sugerir apoio da agência |
 | Mercúrio: relevo e cor | NASA MESSENGER, DEM e MDIS (665 m), USGS Astrogeology | domínio público |
 | Io, Europa, Ganimedes, Calisto, Caronte, Ceres, Vesta, Fobos | mosaicos USGS Astrogeology (Voyager, Galileo, New Horizons, Dawn, Mars Express) | domínio público |
 | Mimas, Encélado, Tétis, Dione, Reia, Jápeto, Tritão, Plutão | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute; Plutão: NASA/JHUAPL/SwRI; via `astraeus-data` 0.15.1 | uso livre com crédito |
@@ -61,6 +65,8 @@ A luz da Lua usa ~12% de refletância média: o mapa do CGI Moon Kit é realçad
 Os buracos de minhoca, as bocas estelares (`src/data/wormholes.js`), o túnel da travessia e a dobra a 5, 50 ou 500 vezes a luz. Também as estrelas chamadas “Farol”, pontos de observação perto das galáxias. Nenhum buraco de minhoca foi observado.
 
 ## O que é procedural ou ilustrativo
+A missão de resgate, o drone e o cabo são ficção. As pedras de Marte, o lugar exato dos tubos no chão e a posição do robô ao lado deles são ilustrativos. A estação fica na órbita certa, mas não no ponto em que está no dia.
+
 A Via Láctea vista de fora; o disco de gás dos buracos negros; as estrelas em volta de Sagitário A* e as galáxias de fundo fora da Via Láctea (posições sorteadas); as bordas das fotos de nebulosas, onde a imagem acaba. As fotos no céu estão ampliadas, e o resumo de cada uma diz quanto.
 
 O relevo e a textura mais finos que os dados de cada região, inclusive as crateras pequenas da Lua; a forma e a posição exata das nuvens (o mapa usado é fixo e foi girado em longitude, não é a meteorologia do dia); o terreno aplainado em torno da plataforma; a arquitetura da plataforma e da torre; a nave, sua propulsão, a gravidade a bordo e os sons; as faixas de nuvens de Vênus, Urano, Netuno e Titã; o detalhe fino das nuvens de Júpiter e Saturno; as crateras pequenas das luas desenhadas como esfera; a névoa nos limbos; a cor e o desenho de todos os exoplanetas; a granulação e as manchas das estrelas vistas de perto; a orientação da órbita dos exoplanetas no céu.
@@ -69,4 +75,4 @@ O relevo e a textura mais finos que os dados de cada região, inclusive as crate
 Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. **O jogo usa o Hipparcos** nas estrelas fracas (`public/sky/stars.bin`): antes de vender o jogo ou pôr anúncios, apague esse arquivo ou troque a fonte. Sem ele, o céu volta às 5 mil estrelas de Yale.
 
 ## Regerar os arquivos
-Céu profundo: `fetch-deepsky.py` e `build-sky.py`. `node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py`, `build-rocky.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`. Mapas das luas: `build-maps.py`. Órbitas: `fetch-moons.py` e `fit-moons.py`. Asteroides: `build-asteroids.py`. Exoplanetas: `build-exoplanets.py`.
+Jezero: `build-jezero.py` e `build-ground.py`. Céu profundo: `fetch-deepsky.py` e `build-sky.py`. `node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py`, `build-rocky.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`. Mapas das luas: `build-maps.py`. Órbitas: `fetch-moons.py` e `fit-moons.py`. Asteroides: `build-asteroids.py`. Exoplanetas: `build-exoplanets.py`.

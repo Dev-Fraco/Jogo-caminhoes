@@ -26,6 +26,8 @@ export class Hud {
     this.warpFactor = 5; bus.on('flight:warp-level', ({ factor }) => { this.warpFactor = factor; if (this.warpOn) this.notice(`Dobra: até ${factor} vezes a velocidade da luz`); this.#warpButtons(); });
     bus.on('flight:wormhole', ({ duration }) => this.notice(`Travessia iniciada: ${Math.round(duration)} segundos`));
     bus.on('flight:wormhole-exit', ({ to }) => { const { anchor } = system.place(to), home = system.systemOf(anchor); this.notice(home === 'sol' ? `Você está perto de ${system.body(anchor).name}` : `Você chegou a ${system.systemName(home)}`); });
+    bus.on('action:changed', ({ label, why, ready }) => { const el = $('action'); el.hidden = !label; el.classList.toggle('waiting', !ready); this.#set('action-label', label ?? ''); this.#set('action-why', why ?? ''); });
+    $('mission-open').addEventListener('click', () => bus.emit('command:summary', { id: 'missao:jezero' }));
     const list = $('targets');
     $('target-open').addEventListener('click', () => { list.hidden = !list.hidden; });
     const say = (text) => this.notice(text), name = (id) => system.body(id).name;
@@ -61,14 +63,14 @@ export class Hud {
     for (const { tag } of this.labels.values()) tag.remove();
     this.labels.clear();
     const home = system.active === 'sol' ? [] : [{ id: 'sol', name: 'Sol', twin: true }];
-    for (const b of [...system.bodies, ...system.wormholes, ...home]) this.#label(b);
+    for (const b of [...system.bodies, ...system.wormholes, ...system.spots, ...home]) this.#label(b);
     // Cada lua logo depois do seu planeta.
     const top = system.star.id, listed = [...system.bodies.filter((b) => !b.parent || b.parent === top).flatMap((b) => [b, ...system.bodies.filter((m) => b.id !== top && m.parent === b.id)]), ...system.wormholes];
     const stars = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Outra estrela, buraco negro ou galáxia…', className: 'wide' });
     stars.addEventListener('click', () => { list.hidden = true; bus.emit('command:stars-toggle'); });
-    list.replaceChildren(stars, ...listed.map((b) => {
+    list.replaceChildren(stars, ...[...system.spots, ...listed].map((b) => {
       const el = document.createElement('button');
-      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id; if (b.kind === 'satélite natural') el.className = 'moon'; if (b.gate) el.className = 'wide';
+      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id; if (b.kind === 'satélite natural') el.className = 'moon'; if (b.gate || b.spot) el.className = 'wide';
       el.addEventListener('click', () => { aim(b.id); list.hidden = true; });
       return el;
     }));
@@ -167,6 +169,7 @@ export class Hud {
     $('power-bar').style.transform = `scaleX(${s.throttle})`;
     this.#set('assist', s.assist ? 'Assistido' : 'Inercial');
     this.#set('state', s.state);
+    this.#set('mission-open', s.mission); $('mission-open').hidden = !s.mission;
     this.#set('level', s.system && s.level < 3 ? s.system.name : LEVEL_INFO[s.level].name);
     this.#set('position', s.latLon && s.level === 1 ? formatLatLon(s.latLon) : `${s.ecliptic.map((c) => formatNumber(c / AU, 4)).join('  ')} UA`);
     this.#set('clock', s.date.toISOString().slice(0, 19).replace('T', '  ') + ' UTC');
@@ -180,8 +183,8 @@ export class Hud {
     this.#set('target-light', t ? formatDuration(t.lightTime) : '—');
     if (t) {
       const b = this.system.place(t.id);
-      this.#set('target-info', b.twin ? `Saída perto de ${this.system.body(this.system.place(b.twin).anchor).name}. Travessia de ${Math.round(this.system.crossingTime(b))} s. Voe para dentro da esfera.` : b.measured ? describe(b)[0] : b.system ? describe(b)[0] : `${b.kind[0].toUpperCase() + b.kind.slice(1)} · raio ${formatDistance(b.radius)} · gravidade ${formatNumber(b.gm / b.radius ** 2, 2)} m/s²`);
-      this.#set('target-category', CATEGORY_LABEL[b.category] + (b.surface ? ` · ${b.surface}` : ''));
+      this.#set('target-info', b.spot ? b.info : b.twin ? `Saída perto de ${this.system.body(this.system.place(b.twin).anchor).name}. Travessia de ${Math.round(this.system.crossingTime(b))} s. Voe para dentro da esfera.` : b.measured ? describe(b)[0] : b.system ? describe(b)[0] : `${b.kind[0].toUpperCase() + b.kind.slice(1)} · raio ${formatDistance(b.radius)} · gravidade ${formatNumber(b.gm / b.radius ** 2, 2)} m/s²`);
+      this.#set('target-category', b.spot ? b.note : CATEGORY_LABEL[b.category] + (b.surface ? ` · ${b.surface}` : ''));
     } else { this.#set('target-info', ''); this.#set('target-category', ''); }
     this.#set('marker-target-label', t ? `${t.name}  ${formatDistance(t.surfaceDistance)}` : '');
     if (s.perf !== undefined) this.#set('perf', s.perf);

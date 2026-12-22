@@ -71,6 +71,23 @@ vec3 reliefGradient(vec2 e, vec3 d) {
   return q * (uFace[1] * s.x + uFace[2] * s.y - uFace[0] * (u * s.x + v * s.y));
 }
 
+#ifdef HAS_SOIL
+uniform sampler2D uSoil, uWide, uRock;
+/**
+ * Chão de perto: fotos de solo da Terra (CC0), repetidas no plano da face. A cor continua a do mapa: a foto só dá grão e relevo.
+ * Cada camada aparece em duas escalas giradas entre si, para a repetição não saltar aos olhos. xy = inclinação; z = brilho relativo.
+ */
+vec3 ground(float bright, float slope) {
+  vec2 p = vec2(dot(vDetail, uFace[1]), dot(vDetail, uFace[2])), q = vec2(3.0 * p.x + 4.0 * p.y, 3.0 * p.y - 4.0 * p.x);
+  vec3 fine = texture2D(uSoil, p / 8.0).rgb - 0.5, mid = texture2D(uSoil, q / 128.0).rgb - 0.5, wide = texture2D(uWide, q / 512.0).rgb - 0.5;
+  vec3 slab = texture2D(uRock, p / 16.0).rgb - 0.5, slab2 = texture2D(uRock, q / 256.0).rgb - 0.5;
+  // Lajes de rocha onde o mapa é claro, nas encostas e em manchas.
+  float patchy = vnoise(vDetail / 64.0, 64.0) * 0.6 + vnoise(vDetail / 16.0, 256.0) * 0.4;
+  float rock = smoothstep(0.52, 0.66, patchy * 0.75 + bright * 0.35 + slope * 0.9 + slab.z * 0.25);
+  vec3 sand = fine * vec3(1.0, 1.0, 1.0) + mid * 0.8 + wide * vec3(0.8, 0.8, 1.2);
+  return mix(sand, slab * 1.5 + slab2 * 0.9 + vec3(0.0, 0.0, 0.03), rock);
+}
+#endif
 void main() {
   vec3 dir = normalize(vDir), up = normalize(dir * vec3(1.0, 1.0, uFlat));
   vec3 posF = uToFixed * -vToCam;
@@ -126,6 +143,12 @@ void main() {
   // Atmosfera rala sobre solo seco: Marte.
   N = bump(N, posF, fine * (1.8 + 7.0 * min(slope, 0.6)));
   albedo *= 1.0 + fine * 0.26;
+#ifdef HAS_SOIL
+  float close = (1.0 - smoothstep(0.6, 6.0, footprint)) * (1.0 - wall);
+  vec3 g = ground(clamp(dot(albedo, vec3(1.6)), 0.0, 1.0), slope) * close;
+  N = normalize(N + (uFace[1] * g.x + uFace[2] * g.y) * 1.15);
+  albedo *= clamp(1.0 + g.z * 1.7, 0.25, 2.4);
+#endif
   vec3 P = uCamKm + posF * 0.001 * vec3(1.0, 1.0, uStretch);
   float hKm = max(0.0, length(P) - uRadiusKm);
   float day = smoothstep(-0.12, 0.25, muSun);

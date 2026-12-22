@@ -14,6 +14,16 @@ Uma etapa só começa com a anterior verde em `npm test` e `npm run test:e2e`.
 
 \* Funcional e testada em navegador. **A meta de 30 qps num Android intermediário ainda não foi medida em aparelho real.**
 
+## Extra: missão em Marte, estação e tarefas ✅
+Dez tubos e o robô em Jezero, recolhidos por um drone e um cabo sem pousar; acoplagem na Estação Espacial; filtro, computador e reator para cuidar; telescópio e estante de amostras. No VR, o gatilho direito faz a ação do momento.
+
+Limitações:
+- O robô está junto do depósito por escolha do jogo. O de verdade já saiu de lá.
+- A posição de cada tubo no chão, a dos degraus finos do relevo e a das pedras são ilustrativas.
+- A estação segue a altitude e a inclinação reais, mas não a posição do dia. O modelo não gira os painéis.
+- Não dá para entrar na estação: o astronauta não sai da nave.
+- Desempenho em Marte e perto da estação ainda não medido num Quest 3.
+
 ## Limitações conhecidas das etapas 5 e 6
 - Nebulosas e galáxias são a foto real, vista do lado da Terra. Não há volume: ao voar de lado, ela não muda.
 - Nas galáxias, a estrela que serve de ponto de observação é inventada, e há poucas galáxias de fundo.

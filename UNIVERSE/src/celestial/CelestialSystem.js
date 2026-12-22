@@ -5,6 +5,7 @@
 import { BODIES, BODY_BY_ID } from '../data/bodies.js';
 import { SOLAR_GATE, WORMHOLES, starGate } from '../data/wormholes.js';
 import { STAR_BODIES, STAR_BODY_BY_ID, STAR_SYSTEMS, SYSTEM_BY_ID } from '../data/starSystems.js';
+import { PLACES, STATION } from '../data/places.js';
 import { crossingSeconds } from '../travel/crossing.js';
 import { AU, DEG, PC } from '../core/constants.js';
 import {
@@ -33,6 +34,7 @@ export class CelestialSystem {
     this.destinations = { sol: 'alfacen', ...Object.fromEntries(STAR_SYSTEMS.map((s) => [s.id, 'sol'])) };
     this.gates = Object.fromEntries([['sol', SOLAR_GATE], ...STAR_SYSTEMS.map((s) => [s.id, starGate(s)])].map(([id, g]) => [id, Object.freeze({ ...g,
       get twin() { return self.gates[self.destinations[id]].id; }, get name() { return `Boca estelar para ${self.destinations[id] === 'sol' ? 'o Sistema Solar' : self.systemName(self.destinations[id])}`; } })]));
+    this.places = Object.fromEntries(PLACES.map((p) => [p.id, p]));
     this.holes = Object.fromEntries([...WORMHOLES, ...Object.values(this.gates)].map((w) => [w.id, w]));
     this.enter('sol');
     this.#registerFrames();
@@ -48,6 +50,7 @@ export class CelestialSystem {
     this.bodies = id === 'sol' ? BODIES : SYSTEM_BY_ID[id].bodies;
     this.star = this.bodies[0];                                     // a principal
     this.wormholes = id === 'sol' ? [...WORMHOLES, this.gates.sol] : [this.gates[id]];     // ficção; ver data/wormholes.js
+    this.spots = id === 'sol' ? PLACES : [];                         // estação e depósito: ver data/places.js
     return true;
   }
   systemOf(bodyId) { return STAR_BODY_BY_ID[bodyId]?.system ?? 'sol'; }
@@ -68,8 +71,29 @@ export class CelestialSystem {
     return b;
   }
 
-  /** Qualquer destino: astro ou buraco de minhoca. */
-  place(id) { return this.holes[id] ?? this.body(id); }
+  /** Qualquer destino: astro, buraco de minhoca, estação ou depósito. */
+  place(id) { return this.holes[id] ?? this.places[id] ?? this.body(id); }
+  positionOf(id, t) {
+    if (this.holes[id]) return this.wormholePosition(id, t);
+    const p = this.places[id];
+    return p ? this.state(p.anchor, t).position.plus(this.spot(p, t).offset) : this.state(id, t).position;
+  }
+  /** Lugar em relação ao centro do seu astro (ICRF): deslocamento (m), velocidade (m/s) e zênite. */
+  spot(p, t) {
+    if (p.station) { const f = this.stationFrame(t); return { offset: f.offset, velocity: f.velocity, up: f.y }; }
+    const shape = this.shapes[p.anchor], field = this.terrain.get(p.anchor), d = normalize(shape.surfaceVector(p.lat, p.lon));
+    const h = field ? (field.tiles.size ? field.height(d, 4) : p.elevation) : 0, offset = this.fixedToInertial(p.anchor, shape.surfaceVector(p.lat, p.lon, h), t);
+    return { offset, velocity: this.surfaceVelocity(p.anchor, offset, t), up: this.localTriad(p.anchor, offset, t).up };
+  }
+  /** Estação em órbita circular, sempre com a mesma face para a Terra. Eixos do modelo no ICRF. */
+  stationFrame(t) {
+    if (this.stationAt === t) return this.stationNow;
+    const { altitude, inclination: i, node, phase } = STATION, { gm, equatorialRadius, radius } = this.body('earth'), r = (equatorialRadius ?? radius) + altitude, n = Math.sqrt(gm / r ** 3), a = phase + n * t;
+    const p = [Math.cos(node), Math.sin(node), 0], q = [-Math.sin(node) * Math.cos(i), Math.cos(node) * Math.cos(i), Math.sin(i)], mix = (x, y) => p.map((c, k) => c * x + q[k] * y);
+    const y = mix(Math.cos(a), Math.sin(a)), z = mix(-Math.sin(a), Math.cos(a));
+    this.stationAt = t;
+    return (this.stationNow = { offset: scale(y, r), velocity: scale(z, r * n), x: cross(y, z), y, z, rate: n });
+  }
   wormholePosition(id, t) { const w = this.holes[id]; return this.state(w.anchor, t).position.plus(w.offset); }
 
   /**

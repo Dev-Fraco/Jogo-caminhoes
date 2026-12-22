@@ -40,8 +40,8 @@ export class VrPanel {
   #content() {
     const { app } = this, { bus, flight, system, navigation } = app, send = (e, d) => () => bus.emit(e, d), target = navigation.targetId && system.place(navigation.targetId);
     if (this.page === 'destinos') {
-      const t = app.clock.t, here = flight.universal(t), far = (p) => here.distanceTo(p.twin ? system.wormholePosition(p.id, t) : system.state(p.id, t).position);
-      return { title: 'Destinos', text: system.systemName(system.active), items: [...system.bodies, ...system.wormholes].map((p) => ({ label: p.name, note: formatDistance(far(p)), on: p.id === navigation.targetId, act: () => { bus.emit('command:target-set', { id: p.id }); this.#go('menu'); } })) };
+      const t = app.clock.t, here = flight.universal(t), far = (p) => here.distanceTo(system.positionOf(p.id, t));
+      return { title: 'Destinos', text: system.systemName(system.active), items: [...system.spots, ...system.bodies, ...system.wormholes].map((p) => ({ label: p.name, note: formatDistance(far(p)), on: p.id === navigation.targetId, act: () => { bus.emit('command:target-set', { id: p.id }); this.#go('menu'); } })) };
     }
     if (this.page === 'estrelas') return { title: 'Viajar para onde?', text: 'A boca estelar leva ao lugar escolhido aqui, em 15 segundos a 1 minuto.', items: STAR_GROUPS.map(([type, name]) => ({ label: name, note: `${starRows(system, app.journal).filter((r) => r.type === type).length} lugares`, act: () => this.#go(`estrelas/${type}`) })) };
     if (this.page.startsWith('estrelas/')) {
@@ -52,7 +52,7 @@ export class VrPanel {
     if (this.page.startsWith('resumo')) {
       const S = app.summaries, [, group, id] = this.page.split('/'), link = (k) => ({ label: S.topic(k).title, act: () => this.#go(`resumo//${k}`) });
       if (id) {
-        const t = S.topic(id), go = t.target ? { label: 'Definir como destino', act: send('command:target-set', { id: t.target }), close: true } : t.gate ? { label: 'Apontar a boca estelar para lá', act: () => { bus.emit('command:gate-set', { system: t.gate }); bus.emit('command:target-set', { id: system.gates[system.active].id }); }, close: true } : null;
+        const t = S.topic(id), go = t.action ? { label: t.action[0], act: send(t.action[1]) } : t.target ? { label: 'Definir como destino', act: send('command:target-set', { id: t.target }), close: true } : t.gate ? { label: 'Apontar a boca estelar para lá', act: () => { bus.emit('command:gate-set', { system: t.gate }); bus.emit('command:target-set', { id: system.gates[system.active].id }); }, close: true } : null;
         return { title: t.title, long: true, text: [...t.text, t.facts.slice(0, 4).map(([k, x]) => `${k}: ${x}`).join('; '), t.note ?? ''].join(' '), items: [...(go ? [go] : []), { label: 'Mais resumos', act: () => this.#go('resumos') }] };
       }
       if (group) return { title: GROUPS.find(([k]) => k === group)[1], text: 'Escolha um resumo.', items: S.group(group).flatMap(([, ids]) => ids).map(link) };
@@ -62,14 +62,15 @@ export class VrPanel {
       return { title: 'ORION', text: this.answer, items: [...SUGGESTIONS, 'O que já visitamos?', 'O que há por perto?', 'Voltar ao Sistema Solar'].map((q) => ({ label: q, act: () => { this.answer = app.orion.ask(q); } })) };
     }
     if (this.page === 'ajuda') {
-      return { title: 'Controles', long: true, room: 13, text: ['MÃO DIREITA', 'Manche: virar a nave. Gatilho: escolher no painel.', 'A: alinhar ao destino. B: trocar o destino.', 'Botão lateral: descer. Apertar o manche: recentralizar a vista.',
+      return { title: 'Controles', long: true, room: 13, text: ['MÃO DIREITA', 'Manche: virar a nave. Gatilho: escolher no painel, ou fazer a ação mostrada.', 'A: alinhar ao destino. B: trocar o destino.', 'Botão lateral: descer. Apertar o manche: recentralizar a vista.',
         'MÃO ESQUERDA', 'Manche para a frente e para trás: potência. Para os lados: inclinar.', 'Gatilho: frear. Botão lateral: subir (segure para decolar).', 'X: abrir este painel. Y: liga e desliga a dobra.', 'Apertar o manche: levantar ou sentar.',
         'DE PÉ', 'Manche esquerdo: andar. Manche direito: girar.'].join('\n'), items: [{ label: 'Entendi', act: () => {}, close: true }] };
     }
     const walking = app.walker.active, state = app.snapshot?.state ?? '';
-    return { title: target ? `Destino: ${target.name}` : 'Sem destino', text: `${state}. Regime ${REGIMES[flight.regime].name}.`, items: [
+    const todo = app.action?.run ? [{ label: app.action.label, on: true, act: () => app.act(), close: true }] : [];
+    return { title: target ? `Destino: ${target.name}` : 'Sem destino', text: `${state}. Regime ${REGIMES[flight.regime].name}.`, items: [...todo,
       flight.landed || app.launch.phase === 'contagem' ? { label: app.launch.phase === 'contagem' ? 'Cancelar contagem' : 'Decolar', act: send('command:launch'), close: true } : { label: 'Alinhar ao destino', on: app.aligning, act: send('command:align-target'), close: true },
-      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Viajar', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') }, { label: 'Resumos', act: () => this.#go('resumos') },
+      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Viajar', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') }, { label: 'Resumos', act: () => this.#go('resumos') }, { label: 'Missões', note: app.mission.line, act: () => this.#go('resumo/missoes') },
       ...[5, 50, 500].map((k, index) => ({ label: `Dobra ${k}× luz`, on: !!flight.warp && flight.warpLevel === index, act: send('command:warp-set', { index }) })), { label: walking ? 'Sentar' : 'Levantar', act: send('command:stand-toggle'), close: true },
       { label: 'Regime mais lento', act: send('command:regime', { delta: -1 }) }, { label: 'Regime mais rápido', act: send('command:regime', { delta: 1 }) },
       { label: 'Assistência', on: flight.assist, act: send('command:assist-toggle') }, { label: 'Potência zero', act: send('command:throttle-zero') },
@@ -129,4 +130,14 @@ export class VrMessages {
     this.texture.needsUpdate = true; this.until = performance.now() + seconds * 1000; this.fresh = true;
   }
   update() { this.mesh.visible = performance.now() < this.until; }
+}
+
+/** Placa pequena e fixa com a ação do momento: o gatilho direito a executa. */
+export class VrPrompt {
+  constructor() { Object.assign(this, surface(1024, 144, 0.62)); this.mesh.renderOrder = 48; this.key = ''; }
+  update(action) {
+    const key = action ? `${action.label}|${action.why ?? ''}` : ''; this.mesh.visible = !!action; if (key === this.key || !action) { this.key = key; return; }
+    this.key = key; const { g } = this; g.clearRect(0, 0, 1024, 144); g.fillStyle = action.run ? 'rgba(232, 183, 101, .95)' : 'rgba(8, 14, 18, .82)'; g.beginPath(); g.roundRect(0, 0, 1024, 144, 12); g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = action.run ? '#14100a' : INK; g.font = font(44, true); g.fillText(action.label, 512, 62, 980); g.font = font(32); g.fillText(action.run ? 'Gatilho direito' : action.why ?? '', 512, 114, 980); this.texture.needsUpdate = true;
+  }
 }

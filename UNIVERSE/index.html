@@ -41,6 +41,7 @@
     <p class="row"><span class="dim">Rumo</span> <span id="heading" class="num"></span></p>
     <p id="orbit" class="dim"></p>
     <p id="perf" class="num dim"></p>
+    <button type="button" id="mission-open"></button>
     <button type="button" id="summary-open"><span class="strong">Resumos</span> <span id="summary-subject"></span></button>
   </section>
 
@@ -94,6 +95,7 @@
     <button type="button" id="launch-button" data-command="command:launch"></button>
   </section>
 
+  <button type="button" id="action" data-command="command:action" hidden><span id="action-label"></span> <span id="action-why" class="dim"></span> <kbd>J</kbd></button>
   <div id="reticle"><i id="stick-dot"></i></div>
   <div id="marker-prograde" class="marker" hidden><i></i></div>
   <div id="marker-target" class="marker" hidden><i></i><b></b><span id="marker-target-label" class="num"></span></div>
@@ -157,6 +159,7 @@
     <p><kbd>Z</kbd></p><p>Alternar entre voo assistido e inercial</p>
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
     <p>Botão direito</p><p>Olhar em volta</p>
+    <p><kbd>J</kbd></p><p>A ação do momento, mostrada no botão: buscar amostras, içar o robô, acoplar, entregar, manutenção</p>
     <p><kbd>L</kbd></p><p>Levantar e andar pela nave: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> movem, <kbd>Shift</kbd> apressa, o mouse vira a cabeça</p>
     <p><kbd>Tab</kbd></p><p>Mapa do sistema em que você está</p>
     <p><kbd>I</kbd></p><p>Resumos: sobre o lugar e a situação do momento</p>

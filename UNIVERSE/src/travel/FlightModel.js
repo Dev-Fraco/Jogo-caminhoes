@@ -19,6 +19,7 @@ import {
   add, addScaled, clamp, dot, length, mulMV, mulMtV, normalize, quatFromAxisAngle, quatFromBasis, quatIdentity,
   quatLookAlong, quatMul, quatNormalize, quatRotate, quatRotateTowards, scale, smoothstep, sub,
 } from '../core/vec3.js';
+import { STATION } from '../data/places.js';
 import { CelestialSystem } from '../celestial/CelestialSystem.js';
 import { celerity, gammaOf, velocityFromCelerity, velocityInFrame } from './relativity.js';
 import { REGIMES, WARP_FACTORS } from './regimes.js';
@@ -35,6 +36,9 @@ const WARP_MARGIN = 2.5;         // raios: a dobra para a esta distância do cen
 const WARP_HOLE_MARGIN = 10;     // idem, para buracos de minhoca
 const BALLISTIC = 6000;          // kg/m², massa ÷ (coeficiente de arrasto × área)
 const DRAG_SHARE = 0.6;          // fração do empuxo que o modo assistido gasta contra o ar
+
+/** Ponta do nariz, onde fica o anel de acoplagem (m, eixos da nave). */
+export const DOCK_NOSE = Object.freeze([0, 0, -11.6]);
 
 export const NEUTRAL_INPUT = Object.freeze({
   pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, throttleRate: 0, throttleSet: null, brake: false,
@@ -63,6 +67,9 @@ export class FlightModel {
     this.airSpeed = 0;                   // m/s em relação ao ar
     this.turnRate = TURN_RATE;           // rad/s do alinhamento automático
     this.transit = null;                 // { from, to, t, duration } dentro de um buraco de minhoca (ficção)
+    this.docked = null;                  // id da estação a que a nave está presa
+    this.docking = null;                 // 'auto' | 'saida': aproximação ou saída automática
+    this.warpTune = 1;                   // aceleração da dobra; cai enquanto o reator espera manutenção
     this.warpLevel = 0;                  // índice em WARP_FACTORS
     this.warp = null;                    // { speed } com a dobra ligada (ficção; ver regimes.js)
   }
@@ -70,7 +77,7 @@ export class FlightModel {
   /** @param {number} height altura do centro da nave sobre o terreno do local (m) */
   placeOnPad(site, height, t) {
     const fixed = this.system.shapes[site.bodyId].surfaceVector(site.lat, site.lon, (site.elevation ?? 0) + height);
-    this.climbing = false; this.throttle = 0; this.alignDirection = null; this.warp = null; this.transit = null;
+    this.climbing = false; this.throttle = 0; this.alignDirection = null; this.warp = null; this.transit = null; this.docked = null; this.docking = null;
     this.system.enter(this.system.systemOf(site.bodyId)); this.frameId = site.bodyId;
     const off = this.system.fixedToInertial(site.bodyId, fixed, t);
     const { up, east, north } = this.system.localTriad(site.bodyId, off, t);
@@ -116,6 +123,14 @@ export class FlightModel {
     const b = this.system.body(this.frameId);
     if (b.shines) return [0, 0, 0];
     const off = this.offset.toMeters();
+    // Perto da estação, parado é parado em relação a ela.
+    if (b.id === STATION.anchor && length(off) > b.radius + 1.5e5) {
+      const f = this.system.stationFrame(t), near = 1 - smoothstep(2e4, 1.5e5, length(sub(off, f.offset)));
+      if (near > 0) return add(scale(this.#restVelocity(b, off, t), 1 - near), scale(f.velocity, near));
+    }
+    return this.#restVelocity(b, off, t);
+  }
+  #restVelocity(b, off, t) {
     const k = 1 - smoothstep(1e5, 2e6, length(off) - b.radius);
     return k > 0 ? scale(this.system.surfaceVelocity(this.frameId, off, t), k) : [0, 0, 0];
   }
@@ -154,6 +169,7 @@ export class FlightModel {
   /** Por que a dobra não pode ligar agora, ou null. */
   warpBlock(t) {
     if (this.transit) return 'travessia';
+    if (this.docked || this.docking) return 'acoplada';
     if (this.landed || this.climbing) return 'pouso';
     const b = this.system.body(this.frameId), altitude = this.groundAltitude(t);
     if (altitude < (b.atmosphere ? 1.2e5 : 2e4)) return 'altitude';
@@ -204,7 +220,7 @@ export class FlightModel {
     if (arrived) { this.#endWarp('chegada'); return false; }
     this.throttle = 0; this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0;
     this.speedLimit = limit; this.limitCause = limit < this.warpMax ? 'proximidade' : 'regime';
-    this.warp.speed = Math.min(limit, this.warp.speed * Math.exp(2.2 * h) + 1e6 * h);
+    this.warp.speed = Math.min(limit, this.warp.speed * Math.exp(2.2 * this.warpTune * h) + 1e6 * h);
     const rest = this.referenceVelocity(t), k = 1 - Math.exp(-h / 0.5);
     this.velocity = add(this.velocity, scale(sub(rest, this.velocity), k));
     this.offset = this.offset.plus(scale(add(this.velocity, this.warpVelocity()), h));
@@ -274,6 +290,8 @@ export class FlightModel {
         this.bus?.emit('flight:liftoff', { bodyId });
       } else { this.#followSurface(t + h); return; }
     }
+    if (this.docked) { this.#followStation(t + h); return; }
+    if (this.docking && this.#dockStep(t, h, input)) return;
     if (this.climbing && this.groundAltitude(t) > LIFTOFF_CLIMB) this.climbing = false;
 
     this.#rotate(h, input);
@@ -297,7 +315,79 @@ export class FlightModel {
 
     if (this.#wormholes(t, h, before)) return;
     this.#collide(t, h, before);
+    if (!this.landed) this.#stationContact(t + h);
     this.#updateFrame(t + h);
+  }
+
+  /** Nave nos eixos da estação: posição do bico e do centro, velocidade relativa e desalinho (rad). null = longe. */
+  stationView(t) {
+    if (this.frameId !== STATION.anchor || this.transit || this.landed) return null;
+    const f = this.system.stationFrame(t), rel = sub(this.offset.toMeters(), f.offset); if (length(rel) > 2e5) return null;
+    const local = (v) => [dot(v, f.x), dot(v, f.y), dot(v, f.z)], at = local(rel), nose = add(at, local(quatRotate(this.orientation, DOCK_NOSE)));
+    const gap = sub(nose, STATION.port), aim = Math.acos(clamp(-dot(this.forward(), f.z), -1, 1));
+    return { f, at, gap, distance: length(gap), lateral: Math.hypot(gap[0], gap[1]), velocity: local(sub(this.velocity, f.velocity)), aim };
+  }
+  /** Por que a acoplagem automática não pode começar, ou null. */
+  dockBlock(t) {
+    if (this.docked || this.docking || this.warp || this.climbing) return 'ocupada';
+    const s = this.stationView(t); if (!s || s.distance > 3000) return 'longe';
+    return length(s.velocity) > 80 ? 'rapida' : null;
+  }
+  dock(t) {
+    const why = this.dockBlock(t); if (why) return why;
+    this.docking = 'auto'; this.throttle = 0; this.alignDirection = null; this.setAssist(true, t); return null;
+  }
+  undock() {
+    if (!this.docked) return false;
+    this.docked = null; this.docking = 'saida'; this.throttle = 0; this.bus?.emit('flight:undocked', { id: STATION.id }); return true;
+  }
+  #dockAttitude(f) { return quatLookAlong(scale(f.z, -1), f.y); }
+  #followStation(t) {
+    const f = this.system.stationFrame(t), q = this.#dockAttitude(f), at = add(add(f.offset, add(add(scale(f.x, STATION.port[0]), scale(f.y, STATION.port[1])), scale(f.z, STATION.port[2]))), scale(quatRotate(q, DOCK_NOSE), -1));
+    this.frameId = STATION.anchor; this.offset = UniversalPosition.fromMeters(at); this.velocity = f.velocity; this.orientation = q; this.angular = [0, 0, 0];
+    this.throttle = 0; this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0; this.speedLimit = 0; this.limitCause = 'estacao';
+  }
+  #dockNow(t) {
+    this.docked = STATION.id; this.docking = null; this.#followStation(t);
+    this.bus?.emit('flight:docked', { id: STATION.id });
+  }
+  /** Aproximação automática: contorna a estação se preciso, alinha na frente da porta e encosta devagar. */
+  #dockStep(t, h, input) {
+    const s = this.stationView(t), leaving = this.docking === 'saida';
+    const manual = Math.abs(input.pitch) + Math.abs(input.yaw) + Math.abs(input.roll) + Math.abs(input.lift) + Math.abs(input.strafe) + Math.abs(input.throttleRate) > 0.3 || input.brake;
+    if (!s || (manual && !leaving)) { this.docking = null; this.bus?.emit('flight:dock-cancelled', {}); return false; }
+    const { f, gap, at } = s, q = this.#dockAttitude(f);
+    if (!leaving) this.orientation = quatRotateTowards(this.orientation, q, 0.35 * h).q;
+    this.angular = [0, 0, 0];
+    let goal;                                                      // aonde o bico deve ir, em relação à porta
+    const side = Math.hypot(at[0], at[1]), round = 1.8 * STATION.keepOut;
+    if (leaving) goal = [0, 0, STATION.hold];
+    else if (gap[2] > 0 && s.lateral < 2.5 + 0.45 * gap[2]) goal = [0, 0, s.lateral < 0.4 && s.aim < 0.05 ? -0.5 : Math.max(3, gap[2])];
+    else if (at[2] > STATION.keepOut + 5) goal = [0, 0, STATION.hold];
+    else if (side < round - 2) { const w = side > 1 ? [at[0] / side, at[1] / side] : [0, 1]; goal = [gap[0] + w[0] * (round - side), gap[1] + w[1] * (round - side), gap[2]]; }
+    else goal = [gap[0], gap[1], STATION.hold];
+    const d = sub(goal, gap), far = length(d), limit = leaving ? 3 : gap[2] > 0 && gap[2] < 8 && s.lateral < 3 ? 0.45 : gap[2] > 0 && gap[2] < 45 && s.lateral < 6 ? 2.5 : 40, speed = Math.min(limit, 0.05 + 0.3 * far);
+    const want = scale(d, speed / Math.max(1e-6, far)), v = s.velocity.map((c, i) => c + (want[i] - c) * (1 - Math.exp(-h / 0.6)));
+    const world = (p) => add(add(scale(f.x, p[0]), scale(f.y, p[1])), scale(f.z, p[2])), g = this.system.stationFrame(t + h);
+    // A estação gira com a órbita: anda-se nos eixos dela, para a mira não derivar.
+    const next = add(at, scale(v, h)), turn = (p) => add(add(scale(g.x, p[0]), scale(g.y, p[1])), scale(g.z, p[2]));
+    this.offset = UniversalPosition.fromMeters(add(g.offset, turn(next))); this.velocity = add(g.velocity, world(v));
+    this.throttle = 0; this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0; this.speedLimit = limit; this.limitCause = 'estacao';
+    if (leaving && far < 4) { this.docking = null; return true; }
+    if (!leaving && gap[2] < 0.12 && s.lateral < 0.3 && s.aim < 0.05) this.#dockNow(t + h);
+    return true;
+  }
+  /** À mão: encostar o bico na porta, alinhado e devagar, prende a nave. Fora do corredor da porta, a estação tem uma zona de proteção. */
+  #stationContact(t) {
+    if (this.warp) return;
+    const s = this.stationView(t); if (!s || length(s.at) > 400) return;
+    const { f, gap, at, velocity } = s;
+    if (gap[2] < 0.6 && gap[2] > -0.5 && s.lateral < 0.7 && s.aim < 0.2 && length(velocity) < 1.2) { this.#dockNow(t); return; }
+    const corridor = gap[2] > -0.3 && s.lateral < 2.5 + 0.45 * Math.max(0, gap[2]), r = length(at);
+    if (corridor ? gap[2] > 0.3 || s.lateral < 0.7 : r > STATION.keepOut) return;
+    const out = corridor ? [0, 0, 1] : scale(at, 1 / r), push = corridor ? 0.3 - gap[2] : STATION.keepOut - r, inward = Math.min(0, dot(velocity, out)), world = (p) => add(add(scale(f.x, p[0]), scale(f.y, p[1])), scale(f.z, p[2]));
+    this.offset = this.offset.plus(world(scale(out, Math.min(push, 0.5)))); this.velocity = sub(this.velocity, world(scale(out, inward)));
+    if (inward < -3) { this.throttle = 0; this.bus?.emit('flight:station-guard', {}); }
   }
 
   #rotate(h, input) {
@@ -341,6 +431,19 @@ export class FlightModel {
       const off = here.minus(this.system.wormholePosition(w.id, t)), r = length(off);
       if (r > 1e10 || dot(direction, off) > 0) continue;
       limit = Math.min(limit, 5e4 + 0.5 * Math.max(0, r - w.radius));
+    }
+    return this.#spotLimit(t, direction, limit);
+  }
+
+  /** Chegada suave à estação e ao depósito, para quem voa na direção deles. */
+  #spotLimit(t, direction, limit) {
+    for (const p of this.system.spots) {
+      if (p.anchor !== this.frameId) continue;
+      const { offset, up } = this.system.spot(p, t), own = this.offset.toMeters(), hold = p.station ? add(offset, scale(this.system.stationFrame(t).z, p.port[2])) : addScaled(offset, up, p.hover);
+      const to = sub(hold, own), d = length(to), along = dot(direction, to) / Math.max(1e-6, d);
+      if (d > 3e6) continue;
+      if (p.station && d < 400) limit = Math.min(limit, 0.8 + 0.25 * Math.max(0, d - 8));      // junto da estação, devagar em qualquer direção
+      else if (along > 0.9) limit = Math.min(limit, 4 + 0.3 * d);
     }
     return limit;
   }

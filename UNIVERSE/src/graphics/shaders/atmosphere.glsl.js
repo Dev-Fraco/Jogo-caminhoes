@@ -18,7 +18,7 @@ void main() {
   vec3 dir = normalize(normalize(uToFixed * vRay) * vec3(1.0, 1.0, uStretch));
   vec2 s = shell(dir);
   if (s.y <= s.x) discard;
-  float b = dot(uCamKm, dir), rc = length(uCamKm), g = b * b - (rc - uRadiusKm) * (rc + uRadiusKm);
+  float b = dot(uCamKm, dir), rc = length(uCamKm), g = b * b - (rc - uGroundKm) * (rc + uGroundKm);
   float t1 = s.y;
   bool ground = g > 0.0 && b < 0.0;
   if (ground) t1 = min(t1, max(0.0, -b - sqrt(g)));

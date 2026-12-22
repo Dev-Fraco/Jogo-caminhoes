@@ -67,3 +67,13 @@
 **ADR-33 · Buracos negros, nebulosas e galáxias como sistemas.** São destinos da boca estelar, no mesmo formato das estrelas (`src/data/deepSystems.js`). `shines` marca o corpo central, estrela ou buraco negro. A boca fica do lado da Terra, para a foto real servir de fundo. As fotos aparecem ampliadas, porque no tamanho verdadeiro seriam pontos.
 
 **ADR-34 · Lente gravitacional.** Cada ponto do quadro segue um raio de luz pela métrica de Schwarzschild, em 64 passos (36 no VR e no perfil Econômico). A sombra e o anel saem da conta. Só roda a menos de 4.000 raios do horizonte.
+
+**ADR-35 · Lugares.** Depósito e estação são “lugares” (`src/data/places.js`): destinos válidos como os astros, com posição e velocidade próprias, sem gravidade nem relevo. Só existem no Sistema Solar.
+
+**ADR-36 · Missão sem pouso.** A regra de não pousar continua. A nave paira a menos de 130 m, um drone busca os tubos e um cabo iça o robô. Buscar o robô só depois dos dez tubos.
+
+**ADR-37 · Uma ação por vez.** Um botão só (`J`, o botão dourado, o gatilho direito no VR ou a ORION) faz o que cabe no momento: buscar, acoplar, entregar, consertar. Evita decorar comandos, e é o que torna o jogo praticável no visor.
+
+**ADR-38 · Manutenção sem castigo.** Atrasar o serviço nunca põe a viagem em risco: o reator atrasado só deixa a dobra acelerar pela metade.
+
+**ADR-39 · Sombra na borda dos blocos.** Blocos finos comparam a altura com vizinhos grosseiros, já acertada pela própria borda. Sem isso surgem faixas de sombra falsas nas emendas.

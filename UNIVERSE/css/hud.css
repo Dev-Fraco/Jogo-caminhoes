@@ -46,3 +46,11 @@
 @media (max-width: 1300px) { :root:not(.is-touch) .tools { gap: 4px; } :root:not(.is-touch) .tools button { padding: 10px 8px; font-size: 13px; } }
 @media (max-width: 1040px) { :root:not(.is-touch) .tools { flex-wrap: wrap-reverse; width: calc(100vw - 280px); } }
 .tag.deep i { border-color: #d9b8ff; border-radius: 0; transform: rotate(45deg); } .tag.deep span { color: #e2ccff; opacity: .85; }
+
+/* Ação do momento: buscar amostras, acoplar, manutenção. */
+#action { position: absolute; left: 50%; bottom: calc(23% + 62px); transform: translateX(-50%); background: var(--signal); color: #14100a; font-weight: 700; padding: 12px 20px; min-height: 46px; border-radius: 4px; max-width: 80vw; }
+#action[hidden] { display: none; } #action .dim, #action kbd { color: inherit; opacity: .75; font-weight: 400; } #action-why:empty { display: none; }
+#action.waiting { background: var(--glass); color: var(--ink); font-weight: 400; }
+#mission-open { display: block; margin-top: 8px; padding: 4px 0; color: var(--signal); text-align: left; } #mission-open[hidden] { display: none; }
+.is-touch #action kbd { display: none; } .is-touch #action { top: 54%; bottom: auto; padding: 10px 14px; font-size: 14px; }
+@media (orientation: portrait) { .is-touch #action { top: 50.5%; padding: 8px 14px; min-height: 40px; } }

@@ -2,6 +2,7 @@
  * ORION, a assistente de bordo. Funciona sem internet e sem modelo de linguagem: reconhece pedidos por regras e responde
  * com os dados reais do voo e do catálogo. Quando não entende, diz isso. Lógica pura: não toca no DOM.
  */
+import { DEPOT, STATION } from '../data/places.js';
 import { C, LY } from '../core/constants.js';
 import { length } from '../core/vec3.js';
 import { BODIES } from '../data/bodies.js';
@@ -18,7 +19,7 @@ const ALIAS = { 'mimas': 'mimas', 'planeta vermelho': 'mars', 'calisto': 'callis
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 /** "o Sol", "a Terra", "Marte": artigo conforme o uso em português. */
 const ARTICLE = { sun: 'o', earth: 'a', moon: 'a' };
-const the = (b) => (b.gate ? `a b${b.name.slice(1)}` : b.starSystem ? (b.id === 'sol' ? 'o Sistema Solar' : b.name) : b.twin ? `o ${b.name.toLowerCase().replace(/ (terra|saturno|marte|netuno)$/, (m) => ` ${cap(m.trim())}`)}` : ARTICLE[b.id] ? `${ARTICLE[b.id]} ${b.name}` : b.name);
+const the = (b) => (b.station ? `a ${b.name}` : b.spot ? 'o depósito em Jezero' : b.gate ? `a b${b.name.slice(1)}` : b.starSystem ? (b.id === 'sol' ? 'o Sistema Solar' : b.name) : b.twin ? `o ${b.name.toLowerCase().replace(/ (terra|saturno|marte|netuno)$/, (m) => ` ${cap(m.trim())}`)}` : ARTICLE[b.id] ? `${ARTICLE[b.id]} ${b.name}` : b.name);
 const of = (b) => { const t = the(b); return t.startsWith('o ') ? `do ${t.slice(2)}` : t.startsWith('a ') ? `da ${t.slice(2)}` : `de ${t}`; };
 const to = (b) => { const t = the(b); return t.startsWith('o ') ? `ao ${t.slice(2)}` : t.startsWith('a ') ? `à ${t.slice(2)}` : `a ${t}`; };
 
@@ -60,6 +61,7 @@ export class Orion {
 
   /** Astro, boca ou sistema estelar citados no texto. */
   #find(q) {
+    if (this.ship.system.active === 'sol') { if (/\b(estacao|iss)\b/.test(q)) return STATION; if (/amostra|robo|perseverance|jezero|deposito|tubos?\b/.test(q)) return DEPOT; }
     if (/boca estelar/.test(q)) return this.ship.system.gates[this.ship.system.active];
     if (/buracos? negros?/.test(q)) return this.#system(this.#named(this.systems, q) ?? 'sgra');
     if (/buraco|minhoca|wormhole/.test(q)) {
@@ -80,7 +82,7 @@ export class Orion {
   #distance(p) {
     const { system, flight, clock } = this.ship, t = clock.t, here = flight.universal(t);
     if (p.starSystem) return here.distanceTo(system.origins[p.id]);
-    return Math.max(0, here.distanceTo(p.twin ? system.wormholePosition(p.id, t) : system.state(p.id, t).position) - p.radius);
+    return Math.max(0, here.distanceTo(system.positionOf(p.id, t)) - p.radius);
   }
   #nearestHole() { return [...this.ship.system.wormholes].sort((a, b) => this.#distance(a) - this.#distance(b))[0]; }
 
@@ -106,7 +108,7 @@ export class Orion {
     if (has(/ja (visit|fomos|fui|conhec|vi)|visitamos|diario|descobertas/)) return this.#journal();
     if (has(/\b(que|quais|qual|lista\w*|outras?|mostr\w*)\b.*\b(estrelas?|sistemas?)\b/) && !place) return this.#stars();
     if (has(/\bmapa\b/)) { bus.emit('command:map-toggle'); return 'Mapa na tela.'; }
-    if (has(/\b(pes[oa]|pesa|pesaria|pesar)\b/) && place && !place.twin && !place.starSystem) {
+    if (has(/\b(pes[oa]|pesa|pesaria|pesar)\b/) && place && !place.twin && !place.spot && !place.starSystem) {
       const kg = Number(/(\d+([.,]\d+)?)/.exec(q)?.[1]?.replace(',', '.') ?? 70), g = place.gm / place.radius ** 2;
       const solid = !['gas', 'nuvens'].includes(place.look) && !place.shines;
       return `A gravidade ${of(place)} é ${formatNumber(g, 2)} m/s². Uma balança que marca ${formatNumber(kg, 0)} kg na Terra marcaria ${formatNumber(kg * g / 9.81, g < 0.1 ? 3 : 1)} kg lá${solid ? '' : ', se houvesse onde pisar'}.`;
@@ -137,6 +139,12 @@ export class Orion {
     if (has(/buraco|minhoca/) && !place?.starSystem) { const w = place ?? this.#nearestHole(); return `${cap(the(w))} está a ${formatDistance(this.#distance(w))}. Sai perto ${of(system.body(system.place(w.twin).anchor))}. É ficção: nenhum foi observado até hoje. Quer ir? Diga “leve-me ao buraco de minhoca”.`; }
     if (has(/cinturao|asteroide/)) return 'O cinturão fica entre Marte e Júpiter. O catálogo da JPL tem quase 900 mil asteroides numerados; no mapa estão os mais brilhantes, em posição real. Apesar do desenho, é quase vazio: dá para cruzar sem ver nenhum.';
     if (has(/pous\w*|aterriss\w*/)) return 'Esta nave não pousa em outros astros. Podemos sobrevoar bem baixo.';
+    if (has(/\b(acoplar?|acople|desacoplar?|desacople|buscar?|busque|pegar?|pegue|icar?|ice|entregar?|entregue)\b/) && this.ship.act) {
+      const leave = has(/desacopl/); if (leave !== !!(flight.docked && !this.ship.mission.cargo) && has(/acopl/)) return leave ? (flight.docked ? 'Antes, entregue as amostras.' : 'Não estamos acoplados.') : flight.docked ? 'Já estamos acoplados.' : this.ship.act() ? 'Entendido.' : 'Longe demais. Chegue a menos de 3 km da estação.';
+      return this.ship.act() ? 'Entendido.' : 'Daqui não dá. Chegue mais perto e pare a nave.';
+    }
+    if (has(/manutencao|consertar|conserto|tarefa/)) { const due = this.ship.work?.pending ?? []; return due.length ? `Precisa de manutenção: ${due.map((j) => j.name.toLowerCase()).join(', ')}. Levante e vá até a luz âmbar.` : 'Tudo em dia. No laboratório há a tela do telescópio e a estante de amostras.'; }
+    if (has(/\bmiss(ao|oes)\b/) && this.ship.mission) return `${this.ship.mission.line}. Diga “leve-me ao depósito” ou “leve-me à estação”.`;
     if (has(/combustivel|oxigenio/)) return 'Não precisa se preocupar com isso: não há limite de combustível nem de oxigênio.';
     if (has(/\b(ufo|ovni|et|alienigena|extraterrestre)s?\b/)) return 'Não há nenhuma evidência confirmada de vida fora da Terra. Continuo de olho.';
     if (place) return this.#about(place);
@@ -145,7 +153,7 @@ export class Orion {
   }
 
   #go(p, warp) {
-    const { bus, flight, navigation, aligning, system } = this.ship, home = p.starSystem ? p.id : p.twin ? system.active : system.systemOf(p.id);
+    const { bus, flight, navigation, aligning, system } = this.ship, home = p.starSystem ? p.id : p.twin || p.spot ? system.active : system.systemOf(p.id);
     if (flight.transit) return 'Estamos dentro do buraco de minhoca. Peça de novo quando sairmos.';
     if (home !== system.active) return this.#goStar(home);
     if (p.starSystem) return `Já estamos no ${p.name}.`;
@@ -180,7 +188,7 @@ export class Orion {
     if (flight.warp && change) return `Dobra a até ${WARP_FACTORS[level]} vezes a luz.`;
     if (flight.warp) return `Já estamos em dobra, a ${formatSpeed(flight.warp.speed)}.`;
     const why = this.ship.launching() ? 'pouso' : flight.warpBlock(clock.t);
-    if (why) return { pouso: 'Só depois de decolar.', altitude: 'Ainda estamos baixos demais. Suba mais um pouco.', obstaculo: 'Há um astro bem à frente. Aponte para o espaço livre primeiro.', travessia: 'Aqui dentro, não. Espere sairmos do outro lado.' }[why];
+    if (why) return { acoplada: 'Primeiro precisamos desacoplar da estação.', pouso: 'Só depois de decolar.', altitude: 'Ainda estamos baixos demais. Suba mais um pouco.', obstaculo: 'Há um astro bem à frente. Aponte para o espaço livre primeiro.', travessia: 'Aqui dentro, não. Espere sairmos do outro lado.' }[why];
     bus.emit('command:warp-toggle');
     return `Dobra ligada: até ${WARP_FACTORS[flight.warpLevel]} vezes a velocidade da luz. Ela freia sozinha perto de um astro.`;
   }
@@ -195,7 +203,7 @@ export class Orion {
   }
   #eta(place) {
     const { navigation, flight, clock } = this.ship;
-    if (place && place.id !== navigation.targetId) { const d = this.#distance(place); return `Até ${the(place)} são ${formatDistance(d)}. ${this.ship.system.systemOf(place.starSystem || place.twin ? this.ship.system.star.id : place.id) !== this.ship.system.active || place.starSystem ? 'O caminho até lá é a boca estelar.' : `Em dobra, a 5× a luz, seriam uns ${formatDuration(d / (5 * C))}.`}`; }
+    if (place && place.id !== navigation.targetId) { const d = this.#distance(place); return `Até ${the(place)} são ${formatDistance(d)}. ${this.ship.system.systemOf(place.starSystem || place.twin || place.spot ? this.ship.system.star.id : place.id) !== this.ship.system.active || place.starSystem ? 'O caminho até lá é a boca estelar.' : `Em dobra, a 5× a luz, seriam uns ${formatDuration(d / (5 * C))}.`}`; }
     const s = navigation.solution(flight, clock.t);
     if (!s) return 'Não há destino definido.';
     const p = this.ship.system.place(s.id);
@@ -204,6 +212,7 @@ export class Orion {
   }
   #about(p) {
     if (p.starSystem) return p.id === 'sol' ? 'O Sistema Solar é a nossa casa: o Sol, oito planetas e as luas deles.' : `${p.name}, a ${lightYears(this.ship.system.systemDistance('sol', p.id))} do Sol. ${SYSTEM_BY_ID[p.id].intro} Quer ir? Diga “leve-me a ${p.name}”.`;
+    if (p.spot) return `${p.name}. ${p.info} ${p.note}.`;
     if (p.twin) return `${cap(the(p))}: ficção do jogo. Sai perto ${of(this.ship.system.body(this.ship.system.place(p.twin).anchor))}, e está a ${formatDistance(this.#distance(p))}.`;
     return `${p.name}, ${p.kind}. ${this.#facts(p)}${p.surface ? ` O que você vê: ${p.surface[0].toLowerCase()}${p.surface.slice(1)}.` : ''}`;
   }

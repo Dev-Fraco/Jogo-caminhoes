@@ -16,7 +16,7 @@ export async function loadTexture(renderer, name, kind) {
   const image = await loader.loadAsync(planetTextureUrl(name));
   const tex = new THREE.Texture(image);
   tex.flipY = false;                                   // já invertida na decodificação
-  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapS = THREE.RepeatWrapping; if (kind === 'rgb') tex.wrapT = THREE.RepeatWrapping;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
