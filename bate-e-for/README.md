@@ -81,7 +81,11 @@ Testes do núcleo: lixo, cartas seguidas do mesmo naipe, trinca/sequência/for, 
 ## Reconhecimento das cartas
 - `detector.worker.js`: roda o modelo de cartas (YOLO11n em ONNX, via onnxruntime-web da CDN jsDelivr) fora da tela principal. Usa WebGPU quando o navegador tem; senão, WebAssembly.
 - `recognizer.js`: manda imagens da câmera para o modelo e só confirma uma carta vista em 3 das últimas 5 leituras (modo "Minha mão" ou "Lixo"). O que foi confirmado vai para `core/visao.js`, que transforma em compra/descarte pela vez de cada um.
-- `model/cards-640.onnx`: o modelo. Origem: shrimantasatpati/yolov11_playing_cards_detection no Hugging Face (licença MIT), exportado para ONNX.
+- `model/cards-960.onnx` e `model/cards-640.onnx`: o modelo, treinado para o baralho do usuário. Com WebGPU o leitor usa o de 960 px (as cartas da mão ficam pequenas na câmera); sem WebGPU, o de 640 px. Uma leitura só conta com nota ≥ 0,6, e a carta só é confirmada se aparecer em 3 das últimas 5 leituras.
+  - Ponto de partida: shrimantasatpati/yolov11_playing_cards_detection (Hugging Face, licença MIT). Esse modelo acertava só 3% das cartas nos vídeos do usuário.
+  - Ajuste: os 13 números e os 4 naipes foram recortados da foto do baralho do usuário. Com eles foram geradas 6.000 cenas sintéticas (leques, fileiras, versos, dedos por cima, borrão, pouca luz, compressão), sobre fundos tirados dos vídeos do usuário. O modelo foi retreinado nelas por 5 rodadas, só no processador.
+  - Medição em 41 quadros reais (vídeos de celular e fotos do usuário, que não entraram no treino): acerto por carta visível de 3% (modelo antigo) para 31% (640 px) e 44% (960 px). Com a regra de 3 em 5 leituras, num trecho de 29 s do vídeo, 8 das 9 cartas da mão foram confirmadas. Os erros que sobraram: o 4♦ da mesa, de cabeça para baixo e de longe, lido como 2♦; e um K vermelho com o naipe tampado lido como K♦.
+  - Ainda não foi medido com a câmera do Quest.
 
 ## Arquivos
 - `index.html`: tela inicial.

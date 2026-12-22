@@ -363,7 +363,7 @@ function report() {
     `Câmera em uso: ${tr ? `${tr.label} ${st.width || '?'}x${st.height || '?'}` : 'nenhuma'}${cam.error ? ` (erro: ${cam.error})` : ''}`,
     `Quadros/s: ${cam.fps ? cam.fps.toFixed(1) : '–'}`,
     cam.m ? `Luz: brilho ${cam.m.mean.toFixed(0)}, contraste ${cam.m.contrast.toFixed(0)}, reflexo ${(cam.m.hot * 100).toFixed(1)}%, nitidez ${cam.m.sharp.toFixed(1)} → ${cam.result?.verdict}` : 'Luz: –',
-    `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
+    `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep}${rec.size ? `, ${rec.size} px` : ''})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
     `Partida: ${partida.ativa ? `${partida.estado.jogadores.length} jogadores, turno ${partida.estado.turno}, ${partida.log.length} eventos, problemas: ${partida.analise().problemas.join('; ') || 'nenhum'}` : 'nenhuma'}`,
     `Mão: ${rec.hand.length} cartas · lixo: ${rec.lixo.length}`,
     `Erros: ${errors.join(' || ') || 'nenhum'}`,

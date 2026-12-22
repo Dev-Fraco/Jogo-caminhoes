@@ -7,7 +7,8 @@ import { isSequence, isTrinca } from './rules.js';
 
 const ORT_CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 const MODEL = new URL('./model/cards-640.onnx', import.meta.url).href;
-const STABLE_HITS = 3, WINDOW = 5, MIN_SCORE = 0.5; // carta confirmada = vista em 3 das últimas 5 leituras
+const MODEL_GRANDE = new URL('./model/cards-960.onnx', import.meta.url).href;
+const STABLE_HITS = 3, WINDOW = 5, MIN_SCORE = 0.6; // carta confirmada = vista em 3 das últimas 5 leituras
 const HAND_SETTLE_MS = 800;                         // a mão precisa ficar igual por 0,8 s para ser salva
 const STORE = 'bef-partida-v1';
 
@@ -105,19 +106,19 @@ function update(dets) {
 
 // ---------- laço de leitura ----------
 let worker = null, busy = false, frameId = 0;
-export function startRecognition({ ortBase = ORT_CDN, modelUrl = MODEL } = {}) {
+export function startRecognition({ ortBase = ORT_CDN, modelUrl = MODEL, modelUrlGrande = MODEL_GRANDE } = {}) {
   if (worker) return;
   rec.status = 'carregando';
   emit({ type: 'status' });
   worker = new Worker(new URL('./detector.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => {
     const m = e.data;
-    if (m.type === 'ready') { rec.status = 'pronto'; rec.ep = m.ep; emit({ type: 'status' }); }
+    if (m.type === 'ready') { rec.status = 'pronto'; rec.ep = m.ep; rec.size = m.size; emit({ type: 'status' }); }
     else if (m.type === 'dets') { busy = false; rec.ms = m.ms; update(m.dets); }
     else if (m.type === 'error') { busy = false; rec.error = m.message; if (m.where === 'init') rec.status = 'erro'; emit({ type: 'status' }); }
   };
   worker.onerror = (e) => { rec.status = 'erro'; rec.error = e.message || 'falha no leitor'; emit({ type: 'status' }); };
-  worker.postMessage({ type: 'init', modelUrl, ortBase, inputSize: 640 });
+  worker.postMessage({ type: 'init', modelUrl, modelUrlGrande, ortBase, inputSize: 640 });
   setInterval(tick, 50);
 }
 

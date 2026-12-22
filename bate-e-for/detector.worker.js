@@ -20,28 +20,35 @@ self.onmessage = async (e) => {
   }
 };
 
-async function init({ modelUrl, ortBase, inputSize }) {
+async function init({ modelUrl, modelUrlGrande, ortBase, inputSize }) {
   size = inputSize || 640;
   ort = await import(`${ortBase}ort.webgpu.min.mjs`);
   ort.env.wasm.wasmPaths = ortBase;
   ort.env.wasm.numThreads = 1; // sem isolamento entre origens o navegador não deixa usar várias threads
   const t0 = performance.now();
-  const res = await fetch(modelUrl);
-  if (!res.ok) throw new Error(`modelo de cartas não encontrado (${res.status})`);
-  const buf = await res.arrayBuffer();
-  let ep = 'webgpu';
+  const baixar = async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`modelo de cartas não encontrado (${res.status})`);
+    return res.arrayBuffer();
+  };
+  // Com placa de vídeo (WebGPU) lê a imagem em 960 px: as cartas da mão ficam pequenas na câmera.
+  // Sem ela, usa o modelo de 640 px para não ficar lento demais.
+  let ep = 'webgpu', buf = null;
   try {
     if (!('gpu' in navigator)) throw new Error('sem WebGPU');
+    buf = await baixar(modelUrlGrande || modelUrl);
     session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'] });
+    if (modelUrlGrande) size = 960;
   } catch {
-    ep = 'wasm';
+    ep = 'wasm'; size = inputSize || 640;
+    buf = await baixar(modelUrl);
     session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
   }
   inputName = session.inputNames[0];
   names = DEFAULT_NAMES;
   // aquecimento: a 1ª execução é sempre lenta
   await session.run({ [inputName]: new ort.Tensor('float32', new Float32Array(3 * size * size), [1, 3, size, size]) });
-  self.postMessage({ type: 'ready', ep, loadMs: Math.round(performance.now() - t0), bytes: buf.byteLength });
+  self.postMessage({ type: 'ready', ep, size, loadMs: Math.round(performance.now() - t0), bytes: buf.byteLength });
 }
 
 let canvas = null, ctx = null;
