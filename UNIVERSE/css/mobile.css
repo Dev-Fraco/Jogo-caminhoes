@@ -21,7 +21,10 @@
 .is-touch .power .bar { display: none; } .is-touch .power p { gap: 10px; } .is-touch .power .action { padding: 0; margin-left: auto; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
 .is-touch .regimes { display: flex; position: absolute; left: 50%; bottom: calc(12px + var(--sab)); transform: translateX(-50%); gap: 5px; }
 .is-touch .tools { left: 50%; bottom: auto; top: calc(8px + var(--sat)); transform: translateX(-50%); }
+.is-touch #launch { top: calc(62px + var(--sat)); gap: 4px; } .is-touch #launch-button { padding: 10px 16px; min-height: 44px; }
+.is-touch .cinema #launch, .is-touch #hud.cinema #launch { top: auto; bottom: calc(14px + var(--sab)); }
 @media (orientation: portrait) {
+  .is-touch #launch { top: calc(190px + var(--sat)); }
   .is-touch .tools { top: auto; bottom: calc(222px + var(--sab)); left: auto; right: calc(10px + var(--sar)); transform: none; }
   .is-touch .regimes { bottom: calc(272px + var(--sab)); width: calc(100vw - 20px); } .is-touch .regimes button { flex: 1; min-width: 0; padding: 0 2px; font-size: 11px; }
   .is-touch .flight > .power { bottom: calc(324px + var(--sab)); }

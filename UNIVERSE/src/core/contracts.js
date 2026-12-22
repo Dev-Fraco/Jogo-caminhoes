@@ -13,6 +13,10 @@ export const EVENTS = Object.freeze({
   'command:view-toggle': 'sem carga — cockpit/externa',
   'command:quality': "{ profile: 'economico'|'alto'|'ultra'|'auto' }",
   'command:help-toggle': 'sem carga',
+  'command:launch': 'sem carga — inicia a contagem, ou a interrompe',
+  'command:return-to-pad': 'sem carga — volta à plataforma inicial',
+  'command:mute-toggle': 'sem carga',
+  'command:volume': '{ value: 0–1 }',
   // Fatos ocorridos (sistemas → interface e, no futuro, ORION/descobertas/áudio)
   'flight:liftoff': '{ bodyId }',
   'flight:frame-changed': '{ from, to }',
@@ -23,6 +27,9 @@ export const EVENTS = Object.freeze({
   'scale:level-changed': '{ from, to }',
   'stream:ready': '{ id, group, ms }',
   'stream:error': '{ id, group, message }',
+  'launch:phase': "{ phase: 'contagem'|'interrompida'|'subida'|'concluida' }",
+  'audio:voice': '{ clip } — arquivo em public/audio',
+  'audio:changed': '{ muted, volume }',
   'quality:changed': '{ profile, reason }',
 });
 

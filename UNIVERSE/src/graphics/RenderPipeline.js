@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { finalFragment, finalVertex } from './shaders/sky.glsl.js';
+import { finalFragment, finalVertex, heatFragment } from './shaders/sky.glsl.js';
 
 export class RenderPipeline {
   constructor(canvas) {
@@ -22,7 +22,16 @@ export class RenderPipeline {
     this.camera.matrixAutoUpdate = true;
     this.final = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: finalVertex, fragmentShader: finalFragment,
       uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: 1 } }, depthTest: false, depthWrite: false }));
+    this.heat = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: finalVertex, fragmentShader: heatFragment, transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.AdditiveBlending, uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFlow: { value: new THREE.Vector2(0.5, 0.5) } } }));
     this.scale = 1;
+  }
+  /** Ar incandescente à frente da nave; flow = ponto da tela para onde ela se move. */
+  drawHeat(heat, time, flow) {
+    if (heat <= 0.002) return;
+    const u = this.heat.material.uniforms;
+    u.uHeat.value = heat; u.uTime.value = time % 1000; u.uFlow.value.set(flow.x, 1 - flow.y);
+    this.heat.render(this.renderer);
   }
   get exposure() { return this.final.material.uniforms.toneMappingExposure.value; }
   set exposure(v) { this.final.material.uniforms.toneMappingExposure.value = v; }
@@ -47,7 +56,8 @@ export class RenderPipeline {
     this.bloom?.setSize(this.renderWidth, this.renderHeight);
     this.camera.aspect = w / h;
     // Em retrato, abre o campo vertical para manter o horizonte e o painel visíveis.
-    this.camera.fov = w >= h ? 68 : 88;
+    this.baseFov = w >= h ? 68 : 88;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   }
   get pixelsPerRadian() { return this.renderHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
@@ -58,11 +68,11 @@ export class RenderPipeline {
     this.renderer.setClearColor(0x000000, 1);
     this.renderer.clear(true, true, false);
   }
-  /** Desenha uma camada com seus planos de corte. */
-  layer(scene, near, far, camera = this.camera) {
+  /** Desenha uma camada com seus planos de corte. clear = false continua na profundidade da anterior. */
+  layer(scene, near, far, camera = this.camera, clear = true) {
     camera.near = near; camera.far = far;
     camera.updateProjectionMatrix();
-    this.renderer.clearDepth();
+    if (clear) this.renderer.clearDepth();
     this.renderer.render(scene, camera);
   }
   end() {

@@ -7,7 +7,8 @@
  *
  * detail: 'superficie' = tem representação próxima; 'ponto' = só ponto de luz com posição e
  * brilho calculados (a superfície entra na etapa própria do plano). A interface informa isso.
- * floor: altitude mínima de voo (m). Regra de jogo: não há pouso fora da plataforma inicial.
+ * equatorialRadius, flattening: WGS 84. maxHeight: ponto mais alto (Everest; borda de Engel'gardt, LRO).
+ * floor: altitude mínima de voo sobre o solo (m). Regra de jogo: não há pouso fora da plataforma inicial.
  */
 import { Category } from './categories.js';
 
@@ -20,9 +21,10 @@ export const BODIES = Object.freeze([
   B({ id: 'mercury', name: 'Mercúrio', kind: 'planeta', parent: 'sun', gm: 22031.868551 * km3, radius: 2439.7 * km, albedo: 0.142 }),
   B({ id: 'venus', name: 'Vênus', kind: 'planeta', parent: 'sun', gm: 324858.592 * km3, radius: 6051.8 * km, albedo: 0.689 }),
   B({ id: 'earth', name: 'Terra', kind: 'planeta', parent: 'sun', gm: 398600.435507 * km3, radius: 6371.0 * km, albedo: 0.434,
+    equatorialRadius: 6378.137 * km, flattening: 1 / 298.257223563, maxHeight: 8849,
     detail: 'superficie', floor: 25, atmosphere: 'earth' }),
   B({ id: 'moon', name: 'Lua', kind: 'satélite natural', parent: 'earth', gm: 4902.800118 * km3, radius: 1737.4 * km, albedo: 0.12,
-    detail: 'superficie', floor: 2000 }),
+    detail: 'superficie', floor: 40, maxHeight: 10_800 }),
   B({ id: 'mars', name: 'Marte', kind: 'planeta', parent: 'sun', gm: 42828.375816 * km3, radius: 3389.5 * km, albedo: 0.17 }),
   B({ id: 'jupiter', name: 'Júpiter', kind: 'planeta', parent: 'sun', gm: 126712764.1 * km3, radius: 69_911 * km, albedo: 0.538 }),
   B({ id: 'saturn', name: 'Saturno', kind: 'planeta', parent: 'sun', gm: 37940584.8418 * km3, radius: 58_232 * km, albedo: 0.499 }),

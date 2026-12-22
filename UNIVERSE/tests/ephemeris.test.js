@@ -45,7 +45,9 @@ test('rotação da Terra: ponto subsolar bate com ascensão reta/declinação e 
     let want = ra - Astronomy.SiderealTime(time) * 15;
     want = ((want + 540) % 360 + 360) % 360 - 180;
     assert.ok(Math.abs(lon - want) < 0.01, `lon ${lon} × ${want}`);
-    assert.ok(Math.abs(lat - dec) < 0.01, `lat ${lat} × ${dec}`);
+    // A direção do Sol é geocêntrica; latLon devolve latitude geodésica.
+    const geodetic = Math.atan(Math.tan(dec * DEG) / (1 - 1 / 298.257223563) ** 2) / DEG;
+    assert.ok(Math.abs(lat - geodetic) < 0.01, `lat ${lat} × ${geodetic}`);
   }
 });
 
@@ -76,7 +78,7 @@ test('magnitude aparente concorda com astronomy-engine', () => {
 });
 
 test('ponto da superfície ↔ latitude/longitude', () => {
-  const off = system.fixedToInertial('earth', CelestialSystem.surfaceVector(-2.373, -44.396, 6.371e6), 500);
+  const off = system.fixedToInertial('earth', system.shapes.earth.surfaceVector(-2.373, -44.396), 500);
   const { lat, lon } = system.latLon('earth', off, 500);
   assert.ok(Math.abs(lat + 2.373) < 1e-9 && Math.abs(lon + 44.396) < 1e-9);
   // Velocidade de rotação no equador ≈ 465 m/s.

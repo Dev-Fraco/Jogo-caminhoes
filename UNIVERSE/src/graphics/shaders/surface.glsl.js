@@ -1,95 +1,107 @@
-import { NOISE_GLSL, TRANSMITTANCE_GLSL } from './common.glsl.js';
+import { NOISE_GLSL } from './common.glsl.js';
+import { SCATTER_GLSL } from './scatter.glsl.js';
 
 export const surfaceVertex = /* glsl */`
-attribute vec3 aDetail;
-varying vec3 vDir, vDetail, vToCam;
+attribute vec3 aDetail, aGradient;
+varying vec3 vDir, vDetail, vToCam, vGrad;
+varying vec2 vUv;
 void main() {
-  vDir = normal;
+  vDir = normal;                                       // direção geocêntrica
   vDetail = aDetail;
+  vGrad = aGradient;
+  vUv = uv;
   vToCam = -(modelMatrix * vec4(position, 1.0)).xyz;   // a câmera é sempre a origem
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 /**
- * Superfície sólida. O mapa é dado real; abaixo da resolução dele (≈10 km/pixel) o detalhe é
- * RUÍDO PROCEDURAL que só varia tom e relevo aparente — não é geografia (docs/DADOS.md).
- * Tudo nos eixos ICRF, exceto vDir (fixo ao corpo), usado para longitude/latitude.
+ * Superfície sólida. Cor, inclinação e sombra vêm dos blocos de dados reais; abaixo da resolução deles o
+ * detalhe é PROCEDURAL e só continua a textura (docs/DADOS.md).
  */
 export const surfaceFragment = /* glsl */`
 precision highp float;
-varying vec3 vDir, vDetail, vToCam;
-uniform sampler2D uDay, uNight, uMasks, uClouds;
-uniform vec3 uSun;            // direção do Sol, eixos do corpo
-uniform mat3 uToFixed;        // ICRF → corpo
-uniform float uSunE;
-uniform float uRadiusM;
+varying vec3 vDir, vDetail, vToCam, vGrad;
+varying vec2 vUv;
+uniform sampler2D uNight, uClouds, uColor, uRelief;
+uniform vec4 uColorUV, uReliefUV;     // xy = canto do bloco de malha no bloco de dados; z = escala
+uniform mat3 uFace;                   // colunas: normal, u e v da face do cubo
+uniform vec3 uSun;                    // direção do Sol, eixos do corpo
+uniform mat3 uToFixed;                // ICRF → corpo
+uniform float uSunE, uRadiusM, uFlat, uCloudShift; // uFlat = 1/(1−f)²
 ${NOISE_GLSL}
 #ifdef HAS_ATMOSPHERE
-${TRANSMITTANCE_GLSL}
+${SCATTER_GLSL}
 #endif
 
-/** Coordenadas equirretangulares com derivadas corretas na emenda de ±180°. */
-vec4 sampleMap(sampler2D map, vec3 d) {
-  float lon = atan(d.y, d.x), lat = asin(clamp(d.z, -1.0, 1.0));
-  vec2 uv = vec2(lon * 0.15915494 + 0.5, lat * 0.31830989 + 0.5);
+/** Coordenadas equirretangulares (latitude geodésica) com derivadas corretas na emenda de ±180°. */
+vec4 sampleMap(sampler2D map, vec3 d, float shift) {
+  float lon = atan(d.y, d.x), lat = atan(d.z * uFlat, length(d.xy));
+  vec2 uv = vec2(lon * 0.15915494 + 0.5 + shift, lat * 0.31830989 + 0.5);
   vec2 a = vec2(uv.x, fract(uv.x + 0.5));
   vec2 dx = vec2(abs(dFdx(a.x)) < abs(dFdx(a.y)) ? dFdx(a.x) : dFdx(a.y), dFdx(uv.y));
   vec2 dy = vec2(abs(dFdy(a.x)) < abs(dFdy(a.y)) ? dFdy(a.x) : dFdy(a.y), dFdy(uv.y));
   return textureGrad(map, uv, dx, dy);
 }
+vec2 tileUV(vec4 t) { return ((t.xy + vUv * t.z) * 504.0 + 4.0) / 512.0; }
 
 /** Soma de oitavas; cada uma some quando fica menor que o pixel. */
-float detailNoise(float footprint, out float amount) {
-  float sum = 0.0; amount = 0.0;
-  float cell = 1024.0, period = 4.0, amp = 1.0;
+float detailNoise(float footprint) {
+  float sum = 0.0, cell = 256.0, period = 16.0, amp = 1.0;
   for (int i = 0; i < NOISE_OCTAVES; i++) {
     float w = amp * (1.0 - smoothstep(0.25, 0.8, footprint / cell));
-    if (w > 0.001) { sum += w * (vnoise(vDetail / cell, period) - 0.5); amount += w; }
-    cell *= 0.25; period *= 4.0; amp *= 0.72;
+    if (w > 0.001) sum += w * (vnoise(vDetail / cell, period) - 0.5);
+    cell *= 0.25; period *= 4.0; amp *= 0.62;
   }
   return sum;
-}
-float wideNoise(vec3 d, float footprint) {
-  float a = (vnoise(d * uRadiusM / 24000.0, 100000.0) - 0.5) * (1.0 - smoothstep(6000.0, 20000.0, footprint));
-  float b = (vnoise(d * uRadiusM / 5200.0, 100000.0) - 0.5) * (1.0 - smoothstep(1300.0, 4200.0, footprint));
-  return a + b * 0.8;
 }
 /** Relevo aparente a partir de uma altura escalar, pelas derivadas na tela. */
 vec3 bump(vec3 n, vec3 pos, float h) {
   vec3 dx = dFdx(pos), dy = dFdy(pos);
   vec3 r1 = cross(dy, n), r2 = cross(n, dx);
   float det = dot(dx, r1);
+  if (abs(det) < 1e-20) return n;
   vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
   return normalize(abs(det) * n - g);
 }
+/** Inclinação medida: (dh/du, dh/dv)/R na face → gradiente no espaço. */
+vec3 reliefGradient(vec2 e, vec3 d) {
+  vec2 s = e * 2.0 - 1.0; s = sign(s) * s * s * 1.5;
+  float q = 1.0 / dot(d, uFace[0]), u = dot(d, uFace[1]) * q, v = dot(d, uFace[2]) * q;
+  return q * (uFace[1] * s.x + uFace[2] * s.y - uFace[0] * (u * s.x + v * s.y));
+}
 
 void main() {
-  vec3 up = normalize(vDir);
-  vec3 V = normalize(uToFixed * vToCam);
+  vec3 dir = normalize(vDir), up = normalize(dir * vec3(1.0, 1.0, uFlat));
   vec3 posF = uToFixed * -vToCam;
+  float distM = length(posF);
+  vec3 V = -posF / distM;
   float footprint = max(length(dFdx(posF)), length(dFdy(posF)));
-  float amount, fine = detailNoise(footprint, amount), wide = wideNoise(up, footprint);
-  vec3 albedo = sampleMap(uDay, up).rgb;
-  vec3 N = up;
+  float fine = detailNoise(footprint);
+  vec4 relief = texture2D(uRelief, tileUV(uReliefUV));
+  vec4 tex = texture2D(uColor, tileUV(uColorUV));
+  vec3 albedo = tex.rgb;
+  vec3 grad = reliefGradient(relief.rg, dir) + vGrad;
+  float slope = length(grad), shadow = relief.b;
+  vec3 N = normalize(up - grad);
   float muSun = dot(up, uSun);
 
 #ifdef HAS_ATMOSPHERE
-  vec4 masks = sampleMap(uMasks, up);
-  // Costa: o ruído quebra a borda borrada da máscara em vez de deixar um degradê de 20 km.
-  float water = smoothstep(0.42, 0.58, masks.r + wide * 0.35 * (1.0 - abs(masks.r * 2.0 - 1.0)));
+  // Quanto do bloco de cor cabe num pixel: longe da resolução do dado, o ruído quebra a borda da costa.
+  float water = smoothstep(0.30, 0.70, (1.0 - tex.a) * 1.457 + fine * 0.25);
   float land = 1.0 - water;
-  N = bump(up, posF, land * (fine * 9.0 + wide * 130.0) + water * fine * 0.35);
-  float relief = masks.g;
-  N = normalize(mix(N, bump(up, posF, relief * 9000.0), land * smoothstep(800.0, 6000.0, footprint) * 0.8));
-  albedo *= 1.0 + land * (fine * 0.55 + wide * 0.45) + water * wide * 0.10;
-  vec3 T = sunTransmittance(0.0, muSun);
+  N = normalize(mix(N, up, water));
+  N = bump(N, posF, land * fine * (1.2 + 10.0 * min(slope, 0.6)) + water * fine * 0.22);
+  albedo *= 1.0 + land * fine * 0.34 + water * fine * 0.06;
+  vec3 P = uCamKm + posF * 0.001 * vec3(1.0, 1.0, uStretch);
+  float hKm = max(0.0, length(P) - uRadiusKm);
+  vec3 T = sunTransmittance(hKm, muSun);
   float cloud = 0.0;
   #ifdef CLOUD_SHADOWS
-  cloud = sampleMap(uClouds, normalize(up + uSun * (7000.0 / uRadiusM) / max(0.15, muSun))).r;
+  cloud = sampleMap(uClouds, normalize(dir + uSun * (3500.0 / uRadiusM) / max(0.15, muSun)), uCloudShift).r;
   #endif
-  vec3 sun = uSunE * T * (1.0 - 0.72 * cloud);
+  vec3 sun = uSunE * T * (1.0 - 0.72 * cloud) * mix(shadow, 1.0, water);
   float day = smoothstep(-0.10, 0.25, muSun);
-  vec3 sky = uSunE * vec3(0.040, 0.062, 0.100) * day;
+  vec3 sky = uSunE * vec3(0.040, 0.062, 0.100) * day * (0.55 + 0.45 * dot(N, up));
   float ndl = max(0.0, dot(N, uSun));
   vec3 color = albedo * (sun * ndl * 0.3183 + sky * 0.5);
   // Oceano: Fresnel de Schlick com reflexo do céu e brilho solar GGX.
@@ -99,15 +111,17 @@ void main() {
   float spec = a2 / (3.14159 * dd * dd) * (0.02 + 0.98 * pow(1.0 - max(0.0, dot(H, V)), 5.0)) * 0.25;
   color += water * (sun * spec * step(0.0, muSun) + sky * fres * 1.2);
   // Luzes noturnas: só onde o Sol já se pôs.
-  float night = sampleMap(uNight, up).r;
+  float night = sampleMap(uNight, dir, 0.0).r;
   color += vec3(1.0, 0.72, 0.42) * night * night * 2.6 * (1.0 - smoothstep(-0.12, 0.02, muSun)) * (1.0 + fine);
+  vec3 L, Tr;
+  aerial(-V, uSun, distM * 0.001, hKm, ign(gl_FragCoord.xy), L, Tr);
+  color = color * Tr + L * uSunE;
 #else
-  float craters = fine * 14.0 + wide * 420.0;
-  N = bump(up, posF, craters);
-  albedo *= 1.0 + fine * 0.35 + wide * 0.22;
+  N = bump(N, posF, fine * (2.2 + 6.0 * min(slope, 0.6)));
+  albedo *= 1.0 + fine * 0.22;
   // Lommel–Seeliger: poeira escura sem escurecimento de borda, como a Lua cheia real.
   float mu0 = max(0.0, dot(N, uSun)), mu = max(0.0, dot(N, V));
-  float sunlit = smoothstep(-0.004, 0.012, muSun);
+  float sunlit = shadow * smoothstep(-0.03, 0.004, muSun);
   vec3 color = albedo * uSunE * 0.3183 * sunlit * 1.6 * mu0 / max(0.05, mu0 + mu);
 #endif
   gl_FragColor = vec4(color, 1.0);
@@ -126,13 +140,14 @@ precision highp float;
 varying vec3 vDir, vToCam;
 uniform sampler2D uClouds;
 uniform vec3 uSun;
-uniform float uSunE, uRadiusM, uBelow;
+uniform mat3 uToFixed;
+uniform float uSunE, uRadiusM, uBelow, uNear, uNearRange, uCloudShift;  // uNear: presença das nuvens volumétricas
 ${NOISE_GLSL}
-${TRANSMITTANCE_GLSL}
+${SCATTER_GLSL}
 void main() {
   vec3 up = normalize(vDir);
   float lon = atan(up.y, up.x), lat = asin(clamp(up.z, -1.0, 1.0));
-  vec2 uv = vec2(lon * 0.15915494 + 0.5, lat * 0.31830989 + 0.5);
+  vec2 uv = vec2(lon * 0.15915494 + 0.5 + uCloudShift, lat * 0.31830989 + 0.5);
   vec2 a = vec2(uv.x, fract(uv.x + 0.5));
   vec2 dx = vec2(abs(dFdx(a.x)) < abs(dFdx(a.y)) ? dFdx(a.x) : dFdx(a.y), dFdx(uv.y));
   vec2 dy = vec2(abs(dFdy(a.x)) < abs(dFdy(a.y)) ? dFdy(a.x) : dFdy(a.y), dFdy(uv.y));
@@ -144,11 +159,13 @@ void main() {
   n += (vnoise(up * uRadiusM / 1200.0, 100000.0) - 0.5) * 0.35 * (1.0 - smoothstep(300.0, 1000.0, foot));
   float density = smoothstep(0.06, 0.85, c + n * 0.75 * smoothstep(0.02, 0.3, c));
   float mu = dot(up, uSun);
-  vec3 sun = uSunE * sunTransmittance(7.0, mu);
+  vec3 sun = uSunE * sunTransmittance(5.0, mu);
   float day = smoothstep(-0.12, 0.25, mu);
   float lit = mix(0.85, 0.42, uBelow * density);
   vec3 col = sun * lit * 0.165 * smoothstep(-0.05, 0.35, mu + 0.12) + uSunE * vec3(0.030, 0.042, 0.062) * day;
   // Some ao atravessar a camada, para a passagem ser gradual.
-  float fade = smoothstep(150.0, 2500.0, dist);
-  gl_FragColor = vec4(col, density * 0.93 * fade);
+  float fade = smoothstep(150.0, 2500.0, dist) * mix(1.0, smoothstep(uNearRange * 550.0, uNearRange * 950.0, dist), uNear);
+  vec3 L, Tr;
+  aerial(normalize(uToFixed * -vToCam), uSun, dist * 0.001, 3.5, ign(gl_FragCoord.xy), L, Tr);
+  gl_FragColor = vec4(col * Tr + L * uSunE, density * 0.93 * fade);
 }`;

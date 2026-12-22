@@ -38,3 +38,5 @@ dialog h2 { font-size: 17px; margin: 18px 0 8px; } dialog h2:first-child { margi
 .keys p:nth-child(even), dialog > p { color: var(--dim); }
 .touch-help { margin-top: 12px; }
 #help-close { margin-top: 18px; background: var(--ink); color: #0a1013; padding: 12px 20px; border-radius: 4px; font-weight: 700; }
+#help-pad { margin: 18px 0 0 8px; border: 1px solid var(--line); padding: 11px 18px; border-radius: 4px; }
+.volume { display: flex; align-items: center; gap: 14px; color: var(--dim); } .volume input { flex: 1; min-height: 32px; accent-color: var(--signal); }

@@ -37,6 +37,9 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('O sistema retirou a placa de vídeo do jogo. Recarregue a página para continuar.'); });
   const help = $('help');
   app.bus.on('command:help-toggle', () => { if (help.open) help.close(); else { document.exitPointerLock?.(); help.showModal(); } });
+  $('help-pad').addEventListener('click', () => { help.close(); app.bus.emit('command:return-to-pad'); });
+  $('volume').value = String(app.audio.volume);
+  $('volume').addEventListener('input', (e) => app.bus.emit('command:volume', { value: Number(e.target.value) }));
   $('help-close').addEventListener('click', () => help.close());
 
   await app.prepare((s) => { $('intro-status').textContent = s; });
@@ -46,7 +49,7 @@ async function boot() {
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 900);
     app.start();
-    app.hud.notice(caps.touch ? 'Segure Subir para decolar' : 'Segure R para decolar · H mostra os controles');
+    app.hud.notice(caps.touch ? 'Inicie a contagem, ou segure Subir para decolar' : 'G inicia a contagem · R decola direto · H mostra os controles');
   }, { once: true });
   app.run();
 }

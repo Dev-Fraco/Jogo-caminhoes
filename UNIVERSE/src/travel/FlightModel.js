@@ -9,8 +9,9 @@
  *  - Assistido: a alavanca define uma VELOCIDADE-alvo; os motores compensam a gravidade.
  *  - Inercial: a alavanca define EMPUXO; gravidade newtoniana do astro dominante (cônicas emendadas).
  *
+ * Arrasto: densidade da atmosfera-padrão de 1976 e coeficiente balístico fixo (parâmetro da nave).
  * Aproximações declaradas: gravidade só do astro dominante; simultaneidade ignorada na troca de
- * referencial; sem arrasto atmosférico (previsto na etapa de atmosfera).
+ * referencial; sem sustentação nem vento.
  */
 import { C } from '../core/constants.js';
 import { UniversalPosition } from '../core/UniversalPosition.js';
@@ -29,6 +30,8 @@ const SPEED_RESPONSE = 0.8;      // s, constante de tempo do controle de velocid
 const LIFTOFF_CLIMB = 60;        // m, subida vertical automática antes de liberar avanço
 const APPROACH_RATE = 0.2;       // 1/s, velocidade máxima por metro de altitude
 const APPROACH_MIN = 60;         // m/s, velocidade permitida junto ao solo
+const BALLISTIC = 6000;          // kg/m², massa ÷ (coeficiente de arrasto × área)
+const DRAG_SHARE = 0.6;          // fração do empuxo que o modo assistido gasta contra o ar
 
 export const NEUTRAL_INPUT = Object.freeze({
   pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, throttleRate: 0, throttleSet: null, brake: false,
@@ -52,11 +55,16 @@ export class FlightModel {
     this.alignDirection = null;          // ICRF; alinhamento automático
     this.properAcceleration = 0;
     this.speedLimit = REGIMES[0].vmax;
+    this.limitCause = 'regime';          // 'regime' | 'proximidade' | 'ar'
+    this.dynamicPressure = 0;            // Pa
+    this.airSpeed = 0;                   // m/s em relação ao ar
+    this.turnRate = TURN_RATE;           // rad/s do alinhamento automático
   }
 
-  placeOnPad(site, eyeHeight, t) {
-    const b = this.system.body(site.bodyId);
-    const fixed = CelestialSystem.surfaceVector(site.lat, site.lon, b.radius + eyeHeight);
+  /** @param {number} height altura do centro da nave sobre o terreno do local (m) */
+  placeOnPad(site, height, t) {
+    const fixed = this.system.shapes[site.bodyId].surfaceVector(site.lat, site.lon, (site.elevation ?? 0) + height);
+    this.climbing = false; this.throttle = 0; this.alignDirection = null;
     this.frameId = site.bodyId;
     const off = this.system.fixedToInertial(site.bodyId, fixed, t);
     const { up, east, north } = this.system.localTriad(site.bodyId, off, t);
@@ -83,7 +91,10 @@ export class FlightModel {
   offsetFrom(id, t) {
     return id === this.frameId ? this.offset.toMeters() : this.universal(t).minus(this.system.state(id, t).position);
   }
-  altitude(t, id = this.frameId) { return length(this.offsetFrom(id, t)) - this.system.body(id).radius; }
+  /** Altitude sobre o nível de referência (nível do mar). */
+  altitude(t, id = this.frameId) { const o = this.offsetFrom(id, t); return length(o) - this.system.surfaceRadius(id, o, t); }
+  /** Altura sobre o solo, com relevo. */
+  groundAltitude(t, id = this.frameId) { const o = this.offsetFrom(id, t); return length(o) - this.system.groundRadius(id, o, t); }
   forward() { return quatRotate(this.orientation, [0, 0, -1]); }
   gamma() { return gammaOf(this.velocity); }
   velocityRelativeTo(id, t) {
@@ -136,7 +147,7 @@ export class FlightModel {
     if (input.brake) this.throttle = 0;
 
     if (this.landed) {
-      this.properAcceleration = 0;
+      this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0;
       if (this.throttle > 0.01 || input.lift > 0.1) {
         const { bodyId } = this.landed;
         this.#followSurface(t);
@@ -145,7 +156,7 @@ export class FlightModel {
         this.bus?.emit('flight:liftoff', { bodyId });
       } else { this.#followSurface(t + h); return; }
     }
-    if (this.climbing && this.altitude(t) > LIFTOFF_CLIMB) this.climbing = false;
+    if (this.climbing && this.groundAltitude(t) > LIFTOFF_CLIMB) this.climbing = false;
 
     this.#rotate(h, input);
     const before = this.offset;
@@ -171,7 +182,7 @@ export class FlightModel {
     if (this.alignDirection) {
       const up = quatRotate(this.orientation, [0, 1, 0]);
       const goal = quatLookAlong(this.alignDirection, up);
-      this.orientation = quatRotateTowards(this.orientation, goal, TURN_RATE * h).q;
+      this.orientation = quatRotateTowards(this.orientation, goal, this.turnRate * h).q;
       target = [0, 0, 0];
     }
     const k = 1 - Math.exp(-h / TURN_RESPONSE);
@@ -190,7 +201,9 @@ export class FlightModel {
     const here = this.universal(t);
     for (const b of this.system.bodies) {
       const off = b.id === this.frameId ? this.offset.toMeters() : here.minus(this.system.state(b.id, t).position);
-      const r = length(off), alt = Math.max(0, r - b.radius - b.floor);
+      const r = length(off), clear = r - b.radius;
+      // Relevo só perto: longe, o raio médio basta e poupa a consulta ao terreno.
+      const alt = Math.max(0, (clear < 2e5 ? r - this.system.groundRadius(b.id, off, t) : clear) - b.floor);
       // Distância de frenagem relativística a aceleração própria constante: γ−1 = a·d/c² (60% de margem).
       const g = 0.6 * accel * (alt + 50) / (C * C);
       const near = Math.min(APPROACH_MIN + APPROACH_RATE * alt, C * Math.sqrt(g * (2 + g)) / (1 + g));
@@ -208,19 +221,46 @@ export class FlightModel {
     const heading = length(rel) > 1 ? normalize(rel) : this.forward();
     const limitFwd = this.#proximityLimit(t, this.forward());
     this.speedLimit = Math.min(limitFwd, this.#proximityLimit(t, heading));
+    this.limitCause = this.speedLimit < REGIMES[this.regime].vmax ? 'proximidade' : 'regime';
+    // Velocidade em que o arrasto consome a fração combinada do empuxo.
+    const density = this.#air(t);
+    const airLimit = density > 0 ? Math.sqrt((2 * DRAG_SHARE * accel * BALLISTIC) / density) : Infinity;
+    if (airLimit < this.speedLimit) { this.speedLimit = airLimit; this.limitCause = 'ar'; }
     // A alavanca escala o regime; o limite de proximidade corta por cima.
     const fwd = Math.min(this.throttle * REGIMES[this.regime].vmax, this.speedLimit);
     const side = Math.min(0.1 * REGIMES[this.regime].vmax, 0.5 * this.speedLimit);
     const local = [input.strafe * side, input.lift * side, -(this.climbing ? 0 : fwd)];
     let want = add(ref, quatRotate(this.orientation, local));
     if (this.climbing) want = add(want, scale(normalize(this.offset.toMeters()), 12));
+    else want = add(want, this.#terrainAvoidance(t, sub(want, ref)));
     const speed = length(want), cap = REGIMES.at(-1).vmax;
     if (speed > cap) want = scale(want, cap / speed);
 
     const du = sub(celerity(want), u0);
     const k = (1 - Math.exp(-h / (input.brake ? SPEED_RESPONSE / 2 : SPEED_RESPONSE)));
-    const need = length(du) * k, max = accel * h;
+    // Ao desacelerar, o ar ajuda os motores.
+    const need = length(du) * k, max = (accel + this.dynamicPressure / BALLISTIC) * h;
     return addScaled(u0, du, need > max ? (max / need) * k : k);
+  }
+
+  /** Densidade do ar aqui; atualiza velocidade em relação ao ar e pressão dinâmica. */
+  #air(t) {
+    const altitude = this.altitude(t), { density } = this.system.air(this.frameId, altitude);
+    this.airSpeed = density > 0 ? length(sub(this.velocity, this.system.surfaceVelocity(this.frameId, this.offset.toMeters(), t))) : 0;
+    this.dynamicPressure = 0.5 * density * this.airSpeed ** 2;
+    return density;
+  }
+
+  /** Modo assistido: ganha altura antes de um morro à frente, olhando 7 s adiante. */
+  #terrainAvoidance(t, rel) {
+    const b = this.system.body(this.frameId), off = this.offset.toMeters(), r = length(off);
+    if (!this.system.terrain.has(b.id) || r - b.radius > 4e4 || length(rel) < 5) return [0, 0, 0];
+    let climb = 0;
+    for (const s of [0.5, 1, 2, 4, 7]) {
+      const p = addScaled(off, rel, s), need = this.system.groundRadius(b.id, p, t) + b.floor * 1.5 - length(p);
+      if (need > 0) climb = Math.max(climb, need / s);
+    }
+    return scale(off, Math.min(climb, 0.8 * this.speedLimit) / r);
   }
 
   /** Velocity-Verlet (simplético): órbitas não ganham nem perdem energia de forma sistemática. */
@@ -235,7 +275,13 @@ export class FlightModel {
     const uHalf = addScaled(u0, add(gravity(this.offset.toMeters()), thrust), h / 2);
     this.offset = this.offset.plus(scale(velocityFromCelerity(uHalf), h));
     this.velocity = velocityFromCelerity(addScaled(uHalf, add(gravity(this.offset.toMeters()), thrust), h / 2));
-    this.speedLimit = 0.9999 * C;
+    this.speedLimit = 0.9999 * C; this.limitCause = 'regime';
+    // Arrasto implícito: estável para qualquer velocidade de entrada.
+    const density = this.#air(t);
+    if (density > 0) {
+      const air = this.system.surfaceVelocity(this.frameId, this.offset.toMeters(), t);
+      this.velocity = add(air, scale(sub(this.velocity, air), 1 / (1 + (density * this.airSpeed * h) / (2 * BALLISTIC))));
+    }
   }
 
   /**
@@ -249,7 +295,8 @@ export class FlightModel {
       const own = b.id === this.frameId;
       const p0 = own ? before.toMeters() : p0u.minus(this.system.state(b.id, t).position);
       const p1 = own ? this.offset.toMeters() : p1u.minus(this.system.state(b.id, t + h).position);
-      const floor = b.radius + (this.climbing ? 0 : b.floor);
+      // Com relevo, a esfera interna só impede atravessar o astro; o solo real é tratado em #ground.
+      const floor = this.system.hasGround(b.id) ? this.system.shapes[b.id].b - 500 : b.radius + (this.climbing ? 0 : b.floor);
       const d = sub(p1, p0), dd = dot(d, d);
       const s = dd > 0 ? clamp(-dot(p0, d) / dd, 0, 1) : 1;
       const closest = addScaled(p0, d, s);
@@ -268,7 +315,27 @@ export class FlightModel {
         this.throttle = 0;
         this.bus?.emit('flight:floor-contact', { bodyId: b.id, impactSpeed: -inward });
       }
-      return;
+      break;
+    }
+    this.#ground(t + h, h);
+  }
+
+  /** Mantém a nave acima do solo real, acompanhando a encosta sem tranco. */
+  #ground(t, h) {
+    const b = this.system.body(this.frameId);
+    if (!this.system.hasGround(b.id)) return;
+    const off = this.offset.toMeters(), r = length(off);
+    if (r - b.radius > 4e4) return;
+    const ground = this.system.groundRadius(b.id, off, t), limit = ground + (this.climbing ? 0 : b.floor);
+    if (r >= limit) return;
+    const up = scale(off, 1 / r);
+    const soft = r > ground + 4 ? r + (limit - r) * (1 - Math.exp(-h / 0.25)) : Math.max(ground + 4, Math.min(limit, r + 40 * h));
+    this.offset = UniversalPosition.fromMeters(scale(up, soft));
+    const inward = Math.min(0, dot(this.velocity, up));
+    this.velocity = addScaled(this.velocity, up, -inward);
+    if (inward < -20) {
+      this.throttle = 0;
+      this.bus?.emit('flight:floor-contact', { bodyId: b.id, impactSpeed: -inward });
     }
   }
 

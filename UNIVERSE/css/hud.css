@@ -24,6 +24,15 @@
 .tools { position: absolute; left: calc(16px + var(--sal)); bottom: calc(14px + var(--sab)); display: flex; gap: 6px; }
 .tools button { background: var(--glass); padding: 10px 14px; border-radius: 4px; }
 .tools button:hover { color: var(--signal); }
-#notice { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); padding: 8px 16px; background: var(--glass); border-radius: 4px; opacity: 0; transition: opacity .35s; text-align: center; max-width: 88vw; }
+#notice { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 8px 16px; background: var(--glass); border-radius: 4px; opacity: 0; transition: opacity .35s; text-align: center; max-width: 88vw; }
 #notice.on { opacity: 1; }
 @media (max-height: 640px), (max-width: 1100px) { .target p { display: none; } .place, .target { padding: 9px 11px; } .target { width: 230px; } }
+
+#launch { position: absolute; left: 50%; top: calc(16px + var(--sat)); transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; }
+#launch-time { font-size: clamp(30px, 4vw, 48px); line-height: 1; font-weight: 700; text-shadow: 0 0 10px rgba(0, 0, 0, .8), 0 0 2px #000; }
+#launch-time:empty { display: none; }
+#launch-button { background: var(--ink); color: #0a1013; font-weight: 700; padding: 13px 22px; min-height: 46px; border-radius: 4px; white-space: nowrap; }
+#launch-button:hover { background: #fff; }
+/* Planos externos do lançamento: só a contagem fica na tela. */
+#hud.cinema > :not(#launch, .tools, #notice) { visibility: hidden; }
+#hud.cinema #launch { top: auto; bottom: calc(24px + var(--sab)); } #hud.cinema #launch-time { font-size: clamp(38px, 6vw, 68px); } #hud.cinema #launch-button { background: var(--glass); color: var(--ink); font-weight: 400; }

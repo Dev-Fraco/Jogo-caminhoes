@@ -53,7 +53,7 @@
 
   <section class="panel flight" aria-label="Voo">
     <div><p class="dim">Velocidade</p><p id="speed" class="big num"></p><p id="speed-note" class="dim"></p></div>
-    <div><p id="altitude-label" class="dim"></p><p id="altitude" class="big num"></p><p id="state" class="dim"></p></div>
+    <div><p id="altitude-label" class="dim"></p><p id="altitude" class="big num"></p><p id="ground" class="dim"></p><p id="state" class="dim"></p></div>
     <div class="power"><p><span id="regime" class="strong"></span> <span id="power" class="num"></span></p>
       <div class="bar"><i id="power-bar"></i></div>
       <button type="button" data-command="command:assist-toggle" class="action"><span id="assist"></span> <kbd>Z</kbd></button></div>
@@ -67,8 +67,14 @@
   </div>
   <div class="tools">
     <button type="button" data-command="command:view-toggle">Vista</button>
+    <button type="button" data-command="command:mute-toggle" id="mute" aria-pressed="false">Som</button>
     <button type="button" data-command="command:help-toggle">Ajuda</button>
   </div>
+
+  <section id="launch" aria-label="Lançamento" hidden>
+    <p id="launch-time" class="num"></p>
+    <button type="button" id="launch-button" data-command="command:launch"></button>
+  </section>
 
   <div id="reticle"><i id="stick-dot"></i></div>
   <div id="marker-prograde" class="marker" hidden><i></i></div>
@@ -86,7 +92,8 @@
 <dialog id="help">
   <h2>Controles</h2>
   <div class="keys">
-    <p><kbd>R</kbd> <kbd>C</kbd></p><p>Subir e descer (decole com <kbd>R</kbd>)</p>
+    <p><kbd>G</kbd></p><p>Contagem regressiva; qualquer comando de voo assume os controles</p>
+    <p><kbd>R</kbd> <kbd>C</kbd></p><p>Subir e descer (<kbd>R</kbd> também decola sem contagem)</p>
     <p><kbd>W</kbd> <kbd>S</kbd></p><p>Aumentar e reduzir a potência</p>
     <p>Mouse ou setas</p><p>Apontar o nariz (clique na tela para prender o mouse)</p>
     <p><kbd>Q</kbd> <kbd>E</kbd></p><p>Rolar</p>
@@ -97,15 +104,20 @@
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
     <p>Botão direito</p><p>Olhar em volta</p>
     <p><kbd>V</kbd></p><p>Vista da cabine ou externa</p>
+    <p><kbd>M</kbd></p><p>Ligar e desligar o som</p>
   </div>
   <p class="touch-help">No celular: círculo à esquerda aponta o nariz, a barra à direita é a potência e arrastar a tela olha em volta.</p>
+  <h2>Som</h2>
+  <label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
   <h2>Gráficos</h2>
   <div class="intro-quality" role="group" aria-label="Perfil gráfico">
     <button type="button" data-quality="economico">Econômico</button><button type="button" data-quality="alto">Alto</button><button type="button" data-quality="ultra">Ultra</button>
   </div>
   <h2>Dados e créditos</h2>
-  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble. Lua: NASA SVS CGI Moon Kit, LROC. A propulsão da nave é ficcional; o detalhe do solo abaixo de 10 km é procedural.</p>
+  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo mais fino que os dados é procedural.</p>
   <button type="button" id="help-close">Voltar ao voo</button>
+  <button type="button" id="help-pad">Voltar à plataforma</button>
 </dialog>
 <script type="module" src="./src/main.js"></script>
 </body>

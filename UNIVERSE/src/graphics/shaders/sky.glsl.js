@@ -53,3 +53,19 @@ void main() {
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   gl_FragColor = vec4(c + (n - 0.5) / 255.0, 1.0);
 }`;
+
+/** Brilho do ar comprimido na reentrada: intensidade segue o fluxo de calor (App). */
+export const heatFragment = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform float uHeat, uTime;
+uniform vec2 uFlow;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 p = vUv - uFlow; float r = length(p), a = atan(p.y, p.x);
+  // Dois ângulos deslocados evitam a emenda de ±π no ruído.
+  float s = mix(n(vec2(a * 7.0, r * 5.0 - uTime * 9.0)), n(vec2((a < 0.0 ? a + 6.2832 : a) * 7.0, r * 5.0 - uTime * 9.0)), smoothstep(1.2, 1.9, abs(a)));
+  float g = (0.35 + 0.65 * smoothstep(0.05, 0.75, r)) * (0.55 + 0.75 * s);
+  gl_FragColor = vec4(mix(vec3(1.0, 0.32, 0.10), vec3(1.0, 0.62, 0.42), uHeat) * g * uHeat * 2.6, 1.0);
+}`;

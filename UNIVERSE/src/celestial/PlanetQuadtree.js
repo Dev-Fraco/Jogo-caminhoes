@@ -3,23 +3,13 @@
  *
  * Cada bloco guarda seu centro em double e os vértices em Float32 RELATIVOS a ele, então um vértice
  * a 6.371 km do centro da Terra mantém precisão submilimétrica na GPU.
- * O bloco é a unidade de streaming; o relevo real (etapa 2) entra em `buildChunk`.
  */
-import { dot, length, normalize, scale } from '../core/vec3.js';
+import { clamp, dot, length, scale } from '../core/vec3.js';
+import { FACES, facePoint } from './terrain/cube.js';
 
-/** normal, u, v por face, com u × v = normal (triângulos voltados para fora). */
-const FACES = [
-  [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
-  [[0, 1, 0], [-1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
-  [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
-];
+export { facePoint };
 /** Período do ruído de detalhe (m). Potência de 2: o resto da divisão é exato. */
 export const DETAIL_PERIOD = 4096;
-
-export const facePoint = (face, u, v) => {
-  const [n, a, b] = FACES[face];
-  return normalize([n[0] + a[0] * u + b[0] * v, n[1] + a[1] * u + b[1] * v, n[2] + a[2] * u + b[2] * v]);
-};
 
 const cache = new Map();
 function node(face, level, ix, iy) {
@@ -41,18 +31,17 @@ const childrenOf = (n) => [0, 1, 2, 3].map((k) => node(n.face, n.level + 1, n.ix
 /**
  * Escolhe os blocos a desenhar e a pedir.
  * Um bloco só é trocado pelos filhos quando TODOS os filhos visíveis estão prontos: nunca há buraco.
- * @param {{camera:number[], radius:number, detail:number, maxLevel:number, isReady:(id:string)=>boolean}} o
- *   camera: posição nos eixos fixos ao corpo (m)
+ * @param {{camera:number[], radius:number, detail:number, maxLevel:number, isReady:(id:string)=>boolean, ground?:number, maxHeight?:number}} o
+ *   camera: posição nos eixos fixos ao corpo (m); ground: raio do solo sob a câmera; maxHeight: pico mais alto (m)
  */
-export function selectChunks({ camera, radius, detail, maxLevel, isReady }) {
-  const r = Math.max(length(camera), radius * (1 + 1e-9)), dir = scale(camera, 1 / length(camera));
-  const horizon = Math.acos(Math.min(1, radius / r));
+export function selectChunks({ camera, radius, detail, maxLevel, isReady, ground = radius, maxHeight = 0 }) {
+  const l = length(camera), r = Math.max(l, radius * (1 + 1e-9)), dir = scale(camera, 1 / l), above = Math.max(1, l - ground);
+  // Um pico além do horizonte ainda aparece: soma o horizonte visto do alto dele.
+  const horizon = Math.acos(Math.min(1, radius / r)) + Math.acos(radius / (radius + maxHeight));
   const draw = [], want = [];
-  const visible = (n) => Math.acos(Math.max(-1, Math.min(1, dot(dir, n.center)))) <= horizon + n.angularRadius + 0.002;
-  const nearest = (n) => {
-    const gap = Math.max(0, Math.acos(Math.max(-1, Math.min(1, dot(dir, n.center)))) - n.angularRadius);
-    return Math.hypot(r - radius, gap * radius);
-  };
+  const angle = (n) => Math.acos(clamp(dot(dir, n.center), -1, 1));
+  const visible = (n) => angle(n) <= horizon + n.angularRadius + 0.002;
+  const nearest = (n) => Math.hypot(above, Math.max(0, angle(n) - n.angularRadius) * radius);
   const visit = (n) => {
     const extent = Math.SQRT2 * n.angularRadius * radius;      // lado do bloco
     if (n.level < maxLevel && nearest(n) < extent * detail) {
@@ -98,26 +87,44 @@ function borderVertices(n) {
   return e;
 }
 
-/** @returns {{center:number[], position:Float32Array, normal:Float32Array, detail:Float32Array, bytes:number}} */
-export function buildChunk(nodeInfo, radius, n) {
-  const { face, u0, v0, size } = nodeInfo;
-  const center = scale(nodeInfo.center, radius), row = n + 1, edge = borderVertices(n);
-  const total = row * row + edge.length;
-  const position = new Float32Array(total * 3), normal = new Float32Array(total * 3), detail = new Float32Array(total * 3);
+/**
+ * Malha de um bloco com relevo.
+ * direction: direção geocêntrica; gradient: inclinação que o mapa do bloco de dados NÃO contém
+ * (detalhe procedural, mar, terraplenagem); uv: 0–1 dentro do bloco.
+ * @param {import('./terrain/TerrainField.js').TerrainField} field
+ * @param {object} tile bloco de relevo já carregado
+ */
+export function buildChunk(nodeInfo, field, tile, n) {
+  const { face, u0, v0, size } = nodeInfo, { shape } = field, R = shape.a, [N, A, B] = FACES[face];
+  const row = n + 1, wide = n + 3, edge = borderVertices(n), total = row * row + edge.length;
+  const step = size / n, cell = step * R * 0.75, minWave = cell * 2.5;
+  const mid = nodeInfo.center, center = scale(mid, shape.radiusAt(mid[2]) + field.heightFrom(tile, face, u0 + size / 2, v0 + size / 2, mid, minWave));
+  const position = new Float32Array(total * 3), direction = new Float32Array(total * 3), detail = new Float32Array(total * 3);
+  const gradient = new Float32Array(total * 3), uv = new Float32Array(total * 2);
   const base = center.map((c) => ((c % DETAIL_PERIOD) + DETAIL_PERIOD) % DETAIL_PERIOD);
-  const cell = (size * radius) / n, skirt = (cell * cell) / radius + cell * 0.01;
-  const put = (k, d, drop) => {
-    const p = scale(d, radius - drop);
-    for (let i = 0; i < 3; i++) {
-      const local = p[i] - center[i];
-      position[k * 3 + i] = local; normal[k * 3 + i] = d[i]; detail[k * 3 + i] = base[i] + local;
-    }
-  };
-  const dirs = [];
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    const d = facePoint(face, u0 + (i / n) * size, v0 + (j / n) * size);
-    dirs.push(d); put(j * row + i, d, 0);
+  // Grade com um anel extra, para a derivada nas bordas coincidir com a do vizinho.
+  const extra = new Float64Array(wide * wide), height = new Float64Array(wide * wide);
+  for (let j = 0, k = 0; j < wide; j++) for (let i = 0; i < wide; i++, k++) {
+    const u = u0 + (i - 1) * step, v = v0 + (j - 1) * step, d = facePoint(face, u, v);
+    height[k] = field.heightFrom(tile, face, u, v, d, minWave);
+    extra[k] = height[k] - field.base(tile, u, v);
   }
-  edge.forEach((v, k) => put(row * row + k, dirs[v], skirt));
-  return { center, position, normal, detail, bytes: total * 36 };
+  const skirt = (cell * cell) / R + cell * 0.35;
+  let lo = Infinity, hi = -Infinity;
+  const put = (k, i, j, drop) => {
+    const u = u0 + i * step, v = v0 + j * step, d = facePoint(face, u, v), w = (j + 1) * wide + i + 1, h = height[w];
+    lo = Math.min(lo, h); hi = Math.max(hi, h);
+    const r = shape.radiusAt(d[2]) + h - drop;
+    const hu = (extra[w + 1] - extra[w - 1]) / (2 * step), hv = (extra[w + wide] - extra[w - wide]) / (2 * step);
+    const s = Math.sqrt(1 + u * u + v * v) / R, hn = -(u * hu + v * hv);
+    for (let c = 0; c < 3; c++) {
+      const local = d[c] * r - center[c];
+      position[k * 3 + c] = local; direction[k * 3 + c] = d[c]; detail[k * 3 + c] = base[c] + local;
+      gradient[k * 3 + c] = s * (A[c] * hu + B[c] * hv + N[c] * hn);
+    }
+    uv[k * 2] = i / n; uv[k * 2 + 1] = j / n;
+  };
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) put(j * row + i, i, j, 0);
+  edge.forEach((v, k) => put(row * row + k, v % row, Math.floor(v / row), skirt));
+  return { center, position, direction, detail, gradient, uv, lo, hi, bytes: total * 56 };
 }

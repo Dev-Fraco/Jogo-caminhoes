@@ -24,6 +24,8 @@ export class Hud {
     $('target-open').addEventListener('click', () => { list.hidden = !list.hidden; });
     const say = (text) => this.notice(text), name = (id) => system.body(id).name;
     bus.on('flight:liftoff', () => say('Decolagem'));
+    bus.on('launch:phase', ({ phase }) => { if (phase === 'concluida') say('Os comandos são seus'); if (phase === 'interrompida') say('Contagem interrompida'); });
+    bus.on('audio:changed', ({ muted }) => { $('mute').setAttribute('aria-pressed', String(muted)); $('mute').textContent = muted ? 'Sem som' : 'Som'; });
     bus.on('flight:frame-changed', ({ to }) => say(`Referencial: ${name(to)}`));
     bus.on('flight:floor-contact', ({ bodyId }) => say(`Altitude mínima de voo: ${name(bodyId)}`));
     bus.on('flight:regime-changed', ({ regime }) => say(`Regime ${regime.name}`));
@@ -55,13 +57,25 @@ export class Hud {
     el.style.transform = `translate(${x * innerWidth}px, ${y * innerHeight}px)`;
   }
 
+  #launch({ launch, landed, cinema }) {
+    const counting = launch.phase === 'contagem', climbing = launch.phase === 'subida';
+    $('launch').hidden = !(counting || climbing || landed);
+    this.root.classList.toggle('cinema', cinema);
+    const before = launch.T < 0, T = Math.floor(Math.abs(launch.T) + (before ? 0.999 : 0));
+    this.#set('launch-time', counting || climbing ? `T${before ? '−' : '+'}${String(T).padStart(2, '0')}` : '');
+    $('launch-button').hidden = climbing;
+    this.#set('launch-button', counting ? 'Interromper contagem' : 'Iniciar contagem regressiva');
+  }
+
   update(now, s) {
     if (now - this.last < 0.1) return;
     this.last = now;
     this.#set('speed', formatSpeed(s.speed));
-    this.#set('speed-note', s.gamma > 1.0005 ? `dilatação do tempo ×${formatNumber(s.gamma, 3)}` : s.nearGround ? 'em relação ao solo' : `em relação a: ${s.bodyName}`);
+    this.#set('speed-note', s.gamma > 1.0005 ? `dilatação do tempo ×${formatNumber(s.gamma, 3)}` : s.mach > 0.3 ? `Mach ${formatNumber(s.mach, 1)}` : s.nearGround ? 'em relação ao solo' : `em relação a: ${s.bodyName}`);
     this.#set('altitude', formatDistance(s.altitude));
     this.#set('altitude-label', `Altitude · ${s.bodyName}`);
+    this.#set('ground', s.ground !== null && s.ground < 60_000 && !s.landed ? `solo a ${formatDistance(Math.max(0, s.ground))}` : '');
+    this.#launch(s);
     this.#set('regime', s.regime);
     this.#set('power', `${Math.round(s.throttle * 100)}%`);
     $('power-bar').style.transform = `scaleX(${s.throttle})`;

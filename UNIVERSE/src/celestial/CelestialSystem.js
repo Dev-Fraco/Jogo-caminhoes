@@ -9,13 +9,17 @@ import {
 } from '../core/astroFrames.js';
 import { ReferenceFrames, ScaleLevel } from '../core/ReferenceFrames.js';
 import { UniversalPosition } from '../core/UniversalPosition.js';
-import { cross, dot, length, mulMV, mulMtV, normalize, scale, sub } from '../core/vec3.js';
+import { clamp, cross, dot, length, mulMV, mulMtV, normalize, scale, sub } from '../core/vec3.js';
 import { Ephemeris } from './Ephemeris.js';
+import { airDensity, soundSpeed } from './airDensity.js';
+import { makeShape } from './shape.js';
 
 export class CelestialSystem {
   constructor(epochMs) {
     this.ephemeris = new Ephemeris(epochMs);
     this.bodies = BODIES;
+    this.shapes = Object.fromEntries(BODIES.map((b) => [b.id, makeShape(b)]));
+    this.terrain = new Map();             // id → TerrainField, quando há relevo
     this.frames = new ReferenceFrames();
     this.soi = Object.fromEntries(BODIES.map((b) => [b.id, this.#influenceRadius(b)]));
     this.#registerFrames();
@@ -54,23 +58,42 @@ export class CelestialSystem {
     return best;
   }
 
-  /** Vetor fixo ao corpo (m) para latitude/longitude planetocêntricas em graus. */
-  static surfaceVector(lat, lon, r) {
-    return [r * Math.cos(lat * DEG) * Math.cos(lon * DEG), r * Math.cos(lat * DEG) * Math.sin(lon * DEG), r * Math.sin(lat * DEG)];
+  /** O solo é tratado ponto a ponto (elipsoide ou relevo), e não como esfera de raio médio? */
+  hasGround(id) { return this.terrain.has(id) || this.shapes[id].f !== 0; }
+  setTerrain(id, field) { this.terrain.set(id, field); }
+
+  /** Raio do nível de referência (elipsoide: o "nível do mar") sob o deslocamento ICRF. */
+  surfaceRadius(id, offset, t) {
+    const s = this.shapes[id];
+    return s.f === 0 ? s.a : s.radiusAt(dot(offset, this.ephemeris.rotation(id, t).pole) / length(offset));
   }
-  /** Latitude/longitude de um deslocamento ICRF a partir do centro do astro. */
+  /** Raio do solo, com relevo, sob o deslocamento ICRF. Sem dados de relevo, é o elipsoide. */
+  groundRadius(id, offset, t) {
+    const field = this.terrain.get(id);
+    if (!field) return this.surfaceRadius(id, offset, t);
+    const d = normalize(mulMV(this.ephemeris.rotation(id, t).axes, offset));
+    return field.shape.radiusAt(d[2]) + field.height(d);
+  }
+  /** Densidade do ar (kg/m³) e velocidade do som (m/s) na altitude dada. */
+  air(id, altitude) {
+    return this.body(id).atmosphere ? { density: airDensity(altitude), sound: soundSpeed(altitude) } : { density: 0, sound: NaN };
+  }
+
+  /** Latitude geodésica e longitude de um deslocamento ICRF a partir do centro do astro. */
   latLon(id, offset, t) {
-    const [x, y, z] = mulMV(this.ephemeris.rotation(id, t).axes, offset);
-    return { lat: Math.asin(z / Math.hypot(x, y, z)) / DEG, lon: Math.atan2(y, x) / DEG };
+    const [x, y, z] = this.shapes[id].normal(normalize(mulMV(this.ephemeris.rotation(id, t).axes, offset)));
+    return { lat: Math.asin(clamp(z, -1, 1)) / DEG, lon: Math.atan2(y, x) / DEG };
   }
   /** Velocidade da superfície em rotação no ponto `offset` (m/s, ICRF). */
   surfaceVelocity(id, offset, t) {
     const r = this.ephemeris.rotation(id, t);
     return cross(scale(r.pole, r.rate), offset);
   }
-  /** Leste, norte e zênite locais no ICRF. */
+  /** Leste, norte e zênite (vertical do elipsoide) locais no ICRF. */
   localTriad(id, offset, t) {
-    const up = normalize(offset);
+    const s = this.shapes[id];
+    let up = normalize(offset);
+    if (s.f !== 0) { const { axes } = this.ephemeris.rotation(id, t); up = mulMtV(axes, s.normal(mulMV(axes, up))); }
     const east = normalize(cross(this.ephemeris.rotation(id, t).pole, up));
     return { up, east, north: cross(up, east) };
   }

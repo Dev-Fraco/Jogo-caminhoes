@@ -53,6 +53,7 @@ export class StreamingManager {
     const it = this.#items.get(id);
     return it?.state === 'ready' ? it.data : null;
   }
+  state(id) { return this.#items.get(id)?.state ?? null; }
   isReady(id) { return this.#items.get(id)?.state === 'ready'; }
 
   /**

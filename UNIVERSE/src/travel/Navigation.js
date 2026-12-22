@@ -21,7 +21,7 @@ export class Navigation {
     const b = this.system.body(this.targetId);
     const to = scale(flight.offsetFrom(b.id, t), -1);
     const direction = normalize(to);
-    const surfaceDistance = Math.max(0, length(to) - b.radius);
+    const surfaceDistance = Math.max(0, length(to) - (length(to) < b.radius * 3 ? this.system.groundRadius(b.id, scale(to, -1), t) : b.radius));
     const closing = dot(flight.velocityRelativeTo(b.id, t), direction);
     // Estimativa em velocidade constante: não prevê aceleração nem frenagem.
     const moving = !flight.landed && flight.localSpeed(t) > 5;

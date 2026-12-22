@@ -1,14 +1,14 @@
 /** Perfis gráficos e resolução dinâmica. */
 export const PROFILES = Object.freeze({
   economico: Object.freeze({ id: 'economico', name: 'Econômico', pixelRatio: 1, msaa: 0, bloom: false, shadows: false,
-    textureSize: 2048, maskSize: 2048, chunkGrid: 16, chunkDetail: 1.0, maxLevel: 12, atmosphereSteps: 8, noiseOctaves: 2, cloudShadows: false,
-    starLimit: 5.2, memoryBudget: 90e6, minScale: 0.55 }),
+    textureSize: 2048, maskSize: 2048, chunkGrid: 16, chunkDetail: 1.0, maxLevel: 13, reliefBias: -2, colorBias: -1, aerialSteps: 4, atmosphereSteps: 8, noiseOctaves: 2, cloudShadows: false, cloudSteps: 0, cloudLightSteps: 0,
+    starLimit: 5.2, memoryBudget: 140e6, minScale: 0.55 }),
   alto: Object.freeze({ id: 'alto', name: 'Alto', pixelRatio: 1.5, msaa: 2, bloom: true, shadows: true,
-    textureSize: 4096, maskSize: 2048, chunkGrid: 24, chunkDetail: 1.3, maxLevel: 13, atmosphereSteps: 14, noiseOctaves: 4, cloudShadows: true,
-    starLimit: 6.1, memoryBudget: 220e6, minScale: 0.6 }),
+    textureSize: 4096, maskSize: 2048, chunkGrid: 24, chunkDetail: 1.3, maxLevel: 14, reliefBias: -1, colorBias: 0, aerialSteps: 6, atmosphereSteps: 14, noiseOctaves: 4, cloudShadows: true, cloudSteps: 32, cloudLightSteps: 2, cloudRange: 45, cloudGrowth: 0.105,
+    starLimit: 6.1, memoryBudget: 320e6, minScale: 0.6 }),
   ultra: Object.freeze({ id: 'ultra', name: 'Ultra', pixelRatio: 2, msaa: 4, bloom: true, shadows: true,
-    textureSize: 4096, maskSize: 2048, chunkGrid: 32, chunkDetail: 1.8, maxLevel: 14, atmosphereSteps: 24, noiseOctaves: 5, cloudShadows: true,
-    starLimit: 6.1, memoryBudget: 480e6, minScale: 0.75 }),
+    textureSize: 4096, maskSize: 2048, chunkGrid: 32, chunkDetail: 1.8, maxLevel: 15, reliefBias: -1, colorBias: 0, aerialSteps: 8, atmosphereSteps: 24, noiseOctaves: 5, cloudShadows: true, cloudSteps: 60, cloudLightSteps: 4, cloudRange: 110, cloudGrowth: 0.066,
+    starLimit: 6.1, memoryBudget: 640e6, minScale: 0.75 }),
 });
 
 /** Escolha inicial conservadora; a resolução dinâmica e o jogador ajustam depois. */

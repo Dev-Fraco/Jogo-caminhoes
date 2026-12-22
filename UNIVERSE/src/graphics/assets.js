@@ -26,6 +26,37 @@ export async function loadTexture(renderer, name, kind) {
   image.close?.();
   return tex;
 }
+/** Blocos de terreno: arquivos em public/, endereçados por nome (public/terrain/index.json lista os que existem). */
+const publicUrl = (path) => new URL(path, document.baseURI).href;
+export const terrainUrl = (body, kind, key) => publicUrl(`terrain/${body}/${kind}/${key}.${kind === 'h' ? 'bin' : 'webp'}`);
+export const TILE_BYTES = 512 * 512 * 4 * 1.34;
+export async function loadTerrainIndex() {
+  const r = await fetch(publicUrl('terrain/index.json'));
+  if (!r.ok) throw new Error(`Índice do terreno indisponível (${r.status})`);
+  return r.json();
+}
+const tileLoader = new THREE.ImageBitmapLoader();
+tileLoader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+export async function loadTileTexture(renderer, url) {
+  const image = await tileLoader.loadAsync(url), tex = new THREE.Texture(image);
+  tex.flipY = false;                                   // linha 0 = v mínimo do bloco
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  renderer.initTexture(tex);
+  image.close?.();
+  return tex;
+}
+export function reliefTexture(renderer, data) {
+  const tex = new THREE.DataTexture(data, 512, 512);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  renderer.initTexture(tex);
+  return tex;
+}
+
 /** Bytes de vídeo com mipmaps, para o orçamento do streaming. */
 export const textureBytes = (width, kind) => width * (width / 2) * (kind === 'mask' ? 1 : 4) * 1.34;
 

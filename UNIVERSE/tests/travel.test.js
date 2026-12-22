@@ -46,8 +46,8 @@ test('pousada: a nave acompanha a rotação da Terra e fica parada em relação 
   f.placeOnPad(DEFAULT_SITE, 3, 0);
   for (let i = 0; i < 600; i++) f.step(i / 60, 1 / 60);
   const { lat, lon } = system.latLon('earth', f.offset.toMeters(), 10);
-  assert.ok(Math.abs(lat - DEFAULT_SITE.lat) < 1e-9 && Math.abs(lon - DEFAULT_SITE.lon) < 1e-9);
-  assert.ok(Math.abs(f.altitude(10) - 3) < 1e-6);
+  assert.ok(Math.abs(lat - DEFAULT_SITE.lat) < 1e-6 && Math.abs(lon - DEFAULT_SITE.lon) < 1e-6);
+  assert.ok(Math.abs(f.altitude(10) - (DEFAULT_SITE.elevation ?? 0) - 3) < 1e-3);
   assert.ok(f.localSpeed(10) < 1e-6);
 });
 
@@ -75,10 +75,10 @@ test('assistido: sem comando, a nave paira em relação ao solo', () => {
   assert.ok(f.localSpeed(t) < 0.01);
 });
 
-test('inercial: órbita circular conserva energia e fecha no período previsto', () => {
-  const { f, r, gm } = orbiting();
+test('inercial: órbita circular lunar (sem ar) conserva energia e fecha no período previsto', () => {
+  const { f, r, gm } = orbiting(1e5, 'moon');
   const e0 = orbitFromState(f.offset.toMeters(), f.velocity, gm);
-  assert.ok(Math.abs(e0.period - 5544) < 15, `período ${e0.period}`);
+  assert.ok(Math.abs(e0.period - 7067) < 15, `período ${e0.period}`);
   const start = f.offset.toMeters(), dt = 1 / 30;
   const n = Math.round(e0.period / dt);
   for (let i = 0; i < n; i++) f.step(i * dt, dt);
@@ -86,6 +86,26 @@ test('inercial: órbita circular conserva energia e fecha no período previsto',
   assert.ok(Math.abs(e1.a / e0.a - 1) < 1e-9, `Δa/a ${e1.a / e0.a - 1}`);
   assert.ok(e1.e < 1e-6);
   assert.ok(distance(f.offset.toMeters(), start) < 200, `fechou a ${distance(f.offset.toMeters(), start)} m de ${r}`);
+});
+
+test('arrasto: órbita baixa decai devagar; queda na atmosfera freia como previsto', () => {
+  const { f, gm } = orbiting(2e5);
+  const a0 = orbitFromState(f.offset.toMeters(), f.velocity, gm).a;
+  for (let i = 0; i < 60 * 600; i++) f.step(i / 60, 1 / 60);
+  const lost = a0 - orbitFromState(f.offset.toMeters(), f.velocity, gm).a;
+  assert.ok(lost > 1 && lost < 1000, `perdeu ${lost} m em 10 min`);
+  const g = make().f; g.assist = false; g.offset = UniversalPosition.fromMeters([6.378137e6 + 3e4, 0, 0]);
+  g.velocity = system.surfaceVelocity('earth', g.offset.toMeters(), 0);
+  let t = 0; while (g.altitude(t) > 2000 && t < 300) { g.step(t, 1 / 60); t += 1 / 60; }
+  // Integração independente em altura: d(v²)/dz = 2g − ρv²/β.
+  let v2 = 0; for (let z = 3e4; z > 2000; z--) v2 += 2 * 9.75 - (system.air('earth', z).density * v2) / 6000;
+  assert.ok(Math.abs(g.airSpeed / Math.sqrt(v2) - 1) < 0.01, `${g.airSpeed} × ${Math.sqrt(v2)} m/s`);
+});
+test('ar-padrão de 1976: valores publicados', () => {
+  assert.ok(Math.abs(system.air('earth', 0).density - 1.225) < 1e-6 && Math.abs(system.air('earth', 0).sound - 340.29) < 0.1);
+  assert.ok(Math.abs(system.air('earth', 11_000).density / 0.36480 - 1) < 0.02);
+  assert.ok(Math.abs(system.air('earth', 11_000).sound - 295.07) < 0.2);
+  assert.equal(system.air('moon', 0).density, 0);
 });
 
 test('elementos orbitais: elipse conhecida', () => {

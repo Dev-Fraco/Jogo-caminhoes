@@ -171,6 +171,15 @@ export class ShipModel {
       fragmentShader: 'varying vec2 vUv; varying float vF; uniform float uPower,uTime; void main(){ float a=pow(vUv.y,2.2)*pow(vF,1.6)*uPower; a*=0.9+0.1*sin(uTime*60.0+vUv.y*30.0); gl_FragColor=vec4(vec3(0.45,0.68,1.0)*a*5.0,1.0); }',
     });
     this.plume = plumeMat.uniforms;
+    // Jatos de sustentação sob o casco.
+    const liftMat = plumeMat.clone(); this.liftPlume = liftMat.uniforms;
+    this.liftGlow = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    for (const x of [-1, 1]) for (const z of [-6.2, 3.4]) {
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.58, 0.45, 28, 1, true), M.dark); rim.position.set(x * 0.95, -1.95, z);
+      const core = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), this.liftGlow); core.rotation.x = Math.PI / 2; core.position.set(x * 0.95, -1.98, z);
+      const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.2, 5, 24, 1, true), liftMat); jet.position.set(x * 0.95, -4.6, z);
+      g.add(rim, core, jet);
+    }
     for (const s of [-1, 1]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.12, 9, 32, 1, true), plumeMat);
       c.rotation.x = -Math.PI / 2; c.position.set(s * 6.5, -0.42, 12.4);
@@ -206,6 +215,7 @@ export class ShipModel {
   }
 
   setView(view) {
+    if (view === this.view) return;
     this.view = view;
     const inside = view === 'cockpit';
     this.interior.visible = inside; this.exterior.visible = !inside;
@@ -218,7 +228,7 @@ export class ShipModel {
   /**
    * @param {object} s direções nos eixos da nave
    */
-  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, time }) {
+  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, lift, time }) {
     const focus = this.view === 'cockpit' ? [0, 0.6, EZ] : [0, 0, 0], d = this.view === 'cockpit' ? 6 : 30;
     this.sun.target.position.set(...focus);
     this.sun.position.set(...focus.map((f, i) => f + sunDirection[i] * d));
@@ -226,13 +236,17 @@ export class ShipModel {
     this.sun.color.setRGB(...sunColor.map((c) => c / peak));
     this.sun.intensity = 6 * peak;
     this.sky.position.set(...upDirection);
-    this.sky.intensity = skyLight;
+    // Por fora, o casco recebe a luz devolvida pelo solo ou pelo planeta logo abaixo.
+    this.sky.intensity = skyLight * (this.view === 'cockpit' ? 1 : 2.4);
+    this.sky.groundColor.setHex(this.view === 'cockpit' ? 0x40382c : 0x8a8272);
     this.scene.environmentIntensity = (this.view === 'cockpit' ? 0.16 : 0.03) + 0.22 * Math.min(1, skyLight) + 0.05 * peak;
     this.throttleLever.rotation.x = 0.5 - throttle * 1.0;
     this.stick.rotation.set(input.pitch * 0.25, -input.yaw * 0.18, -input.roll * 0.3);
     const p = thrusting * (0.25 + 0.75 * throttle);
     this.glow.color.setRGB(p * 3, p * 5, p * 8);
     this.plume.uPower.value = p; this.plume.uTime.value = time % 100;
+    this.liftGlow.color.setRGB(lift * 3, lift * 5, lift * 8);
+    this.liftPlume.uPower.value = lift; this.liftPlume.uTime.value = time % 100;
     for (const o of this.exterior.children) if (o.userData.gear) o.visible = landed;
   }
 }

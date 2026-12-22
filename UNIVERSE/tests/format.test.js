@@ -5,6 +5,7 @@ import { formatDistance, formatDuration, formatSpeed } from '../src/ui/format.js
 import { DynamicResolution, pickProfile } from '../src/graphics/quality.js';
 import { buildTransmittance } from '../src/graphics/transmittance.js';
 import { ATMOSPHERES } from '../src/data/atmospheres.js';
+import { makeShape } from '../src/celestial/shape.js';
 import { buildChunk, chunkIndices, selectChunks } from '../src/celestial/PlanetQuadtree.js';
 import { CelestialSystem } from '../src/celestial/CelestialSystem.js';
 import { WorldStreamer } from '../src/celestial/WorldStreamer.js';
@@ -45,6 +46,8 @@ test('transmitância: Sol a pino quase branco, no horizonte vermelho, noite escu
 });
 
 const R = 6.371e6;
+/** Campo sem relevo: isola a geometria da malha. */
+const flat = { field: { shape: makeShape({ radius: R }), heightFrom: () => 0, base: () => 0 }, tile: {} };
 /** Carrega o que for pedido até estabilizar; confere a cada passo que não há buraco. */
 function settle(camera, o = {}) {
   const ready = new Set(['0', '1', '2', '3', '4', '5'].map((f) => `${f}/0/0/0`));
@@ -84,7 +87,7 @@ test('quadtree: nunca abre buraco durante o carregamento e refina ao aproximar',
 });
 test('bloco: vértices relativos ao centro com erro < 1 mm e faces voltadas para fora', () => {
   const { draw } = settle(scale(normalize([0.7, -0.69, -0.04]), R + 50));
-  const n = draw.find((d) => d.level === 13), c = buildChunk(n, R, 16), idx = chunkIndices(16);
+  const n = draw.find((d) => d.level === 13), c = buildChunk(n, flat.field, flat.tile, 16), idx = chunkIndices(16);
   for (let i = 0; i < 17 * 17; i++) {
     const p = [0, 1, 2].map((k) => c.center[k] + c.position[i * 3 + k]);
     assert.ok(Math.abs(length(p) - R) < 1e-3);
