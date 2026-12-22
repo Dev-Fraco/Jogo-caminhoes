@@ -66,6 +66,33 @@ async function desktop() {
     return log;
   });
   await page.screenshot({ path: `${out}lua.png`, timeout: 30_000 });
+  await page.setViewportSize({ width: 960, height: 540 });
+  // Nomes, dobra pela tecla e travessia de um buraco de minhoca com o laço normal desenhando.
+  const beyond = await page.evaluate(async () => {
+    const a = __universe, f = a.flight, up = f.offset.toMeters().map((c) => c / Math.hypot(...f.offset.toMeters())), log = { peak: 0 };
+    a.bus.on('flight:wormhole', (e) => { log.hole = e; });
+    const run = async (n, each) => { for (let i = 0; i < n; i++) { if (each() === false) break; f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, f.gamma()); if (i % 120 === 0) { a.frame(0); await new Promise((r) => setTimeout(r)); } } };
+    f.setRegime(1); f.throttle = 1; await run(60 * 60, () => { f.alignDirection = up; f.throttle = 1; });
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit5' })); log.on = !!f.warp;
+    await run(60 * 16, () => { f.alignDirection = up; if (f.warp) log.peak = Math.max(log.peak, f.warp.speed / 299792458); });
+    a.navigation.setTarget('wh-terra');
+    await run(60 * 60, () => { f.alignDirection = a.navigation.solution(f, a.clock.t).direction; return !!f.warp; });
+    log.arrived = !f.warp; f.setRegime(2); f.throttle = 1;
+    await run(60 * 60, () => { if (log.hole) return false; f.alignDirection = a.navigation.solution(f, a.clock.t).direction; });
+    log.frame = f.frameId; a.frame(0);
+    log.names = [];
+    for (const b of [...a.system.bodies, ...a.system.wormholes]) {           // olha para cada um e confere a etiqueta
+      a.navigation.setTarget(b.id); f.alignDirection = a.navigation.solution(f, a.clock.t).direction; f.turnRate = 60;
+      f.step(a.clock.t, 1 / 10); a.navigation.setTarget(null); a.frame(0);
+      const shown = (id, text) => { const l = a.hud.labels.get(id); return l && !l.tag.hidden && l.text.includes(text); };
+      // De longe, a lua e a boca aparecem dentro da etiqueta do planeta que acompanham.
+      if (shown(b.id, b.name) || (b.twin ? shown(b.anchor, 'buraco de minhoca') : b.id === 'moon' && shown('earth', 'Terra'))) log.names.push(b.id);
+    }
+    a.navigation.setTarget('earth'); return log;
+  });
+  console.log('além', JSON.stringify(beyond));
+  assert.ok(beyond.on && beyond.arrived); assert.ok(beyond.peak > 1 && beyond.peak <= 5.0001);
+  assert.deepEqual(beyond.hole, { from: 'wh-terra', to: 'wh-saturno' }); assert.equal(beyond.frame, 'saturn'); assert.equal(beyond.names.length, 14);
   console.log('viagem', JSON.stringify(trip));
   assert.ok(trip.frames.includes('earth>moon')); assert.ok(trip.distance < 60_000);
   assert.ok(trip.maxJump < 1.2, 'salto de posição'); assert.ok(trip.maxBeta < 1);
@@ -94,6 +121,7 @@ async function mobile() {
   assert.equal(await page.evaluate(() => __universe.navigation.targetId), 'sun');
   // Nenhum controle de toque pode ficar encoberto por outro.
   const covered = await page.evaluate(() => [...document.querySelectorAll('#touch button, #throttle, #stick, .regimes button, .tools button, .action')].filter((e) => {
+    if (!e.offsetParent && !e.closest('#touch')) return false;     // oculto neste layout
     const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return !(e === top || e.contains(top));
   }).map((e) => e.textContent || e.id));
@@ -134,7 +162,8 @@ async function launch() {
   assert.deepEqual(errors, []);
 }
 
-const results = await Promise.allSettled([desktop(), mobile(), launch()]);
+const all = { computador: desktop, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
-results.forEach((r, i) => console.log(['computador', 'celular', 'lançamento'][i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));
+results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));
 process.exit(results.every((r) => r.status === 'fulfilled') ? 0 : 1);

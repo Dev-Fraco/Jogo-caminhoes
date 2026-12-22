@@ -20,6 +20,7 @@ export function formatSpeed(v) {
   if (a < 1000) return `${nf(v, a < 10 ? 1 : 0)} m/s`;
   if (a < 0.01 * C) return `${nf(v / 1e3, digits(v / 1e3))} km/s`;
   const b = v / C;
+  if (b >= 1) return `${nf(b, 2)} c`;              // só a dobra (ficção) chega aqui
   // Perto de c, mostra casas suficientes para nunca exibir "1,000 c".
   const d = b < 0.99 ? 3 : Math.min(9, Math.ceil(-Math.log10(1 - b)) + 1);
   return `${nf(Math.floor(b * 10 ** d) / 10 ** d, d)} c`;

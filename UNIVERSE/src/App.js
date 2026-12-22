@@ -18,13 +18,14 @@ import { FlightModel } from './travel/FlightModel.js';
 import { LaunchSequence, shake } from './travel/LaunchSequence.js';
 import { Navigation } from './travel/Navigation.js';
 import { orbitFromState } from './travel/orbits.js';
-import { REGIMES } from './travel/regimes.js';
+import { REGIMES, WARP_SPEED } from './travel/regimes.js';
 import { RenderPipeline } from './graphics/RenderPipeline.js';
 import { ReliefLoader } from './graphics/ReliefLoader.js';
 import { loadTerrainIndex } from './graphics/assets.js';
 import { PlanetView, hasDetailedView } from './graphics/PlanetView.js';
 import { SkyView } from './graphics/SkyView.js';
 import { SunView } from './graphics/SunView.js';
+import { WormholeView } from './graphics/WormholeView.js';
 import { DynamicResolution, PROFILES, pickProfile } from './graphics/quality.js';
 import { CockpitDisplay } from './spacecraft/CockpitDisplay.js';
 import { LaunchPad, PAD_TOP } from './spacecraft/LaunchPad.js';
@@ -35,6 +36,7 @@ import { InputManager } from './ui/InputManager.js';
 import { TouchControls } from './ui/TouchControls.js';
 import { formatDistance } from './ui/format.js';
 
+const DASHBOARD_SLOPE = 0.24;   // tangente do ângulo, abaixo da linha de visada, em que começa o painel
 const SUN_IRRADIANCE = 20;      // unidade de cena a 1 UA; a exposição é ajustada em torno dela
 const BODY_TINT = { mercury: [1, .93, .85], venus: [1, .97, .88], earth: [.72, .84, 1], moon: [1, .97, .92], mars: [1, .66, .42],
   jupiter: [1, .93, .82], saturn: [1, .92, .74], uranus: [.75, .95, 1], neptune: [.62, .78, 1], sun: [1, .96, .9] };
@@ -65,6 +67,7 @@ export class App {
     this.ship.setEnvironment(this.pipeline.renderer);
     this.display = new CockpitDisplay(this.ship);
     this.sunView = new SunView();
+    this.holeView = new WormholeView(); this.flash = 0;
     this.planetScene = new THREE.Scene();
     this.planets = new Map();
     this.shipCamera = new THREE.PerspectiveCamera();
@@ -112,6 +115,11 @@ export class App {
       this.aligning = !this.aligning; flight.alignDirection = null;
       this.hud.notice(this.aligning ? 'Alinhando ao destino' : 'Alinhamento desligado');
     });
+    on('command:warp-toggle', () => {
+      const why = this.launch.active ? 'pouso' : flight.setWarp(!flight.warp, this.clock.t);
+      if (why) this.hud.notice({ pouso: 'Decole antes de ligar a dobra', altitude: 'Suba mais: a dobra só liga acima de 120 km (20 km na Lua)', obstaculo: 'Há um astro à frente: aponte para o espaço livre' }[why]);
+    });
+    this.bus.on('flight:wormhole', () => { this.flash = this.shakeScale ? 1 : 0.25; });
     on('command:view-toggle', () => {
       // Durante o lançamento, a tecla escolhe entre os planos externos e a cabine.
       if (this.launch.active) { this.launch.cinematic = !this.launch.cinematic; this.view = 'cockpit'; return; }
@@ -265,11 +273,18 @@ export class App {
     pipeline.begin();
     pipeline.layer(this.sky.scene, 1, 2000);
     layers.push({ d: sunDist, sun: true });
+    for (const w of system.wormholes) {
+      const off = add(flight.universal(t).minus(system.wormholePosition(w.id, t)), eye), d = length(off);
+      if (d < 3e9) layers.push({ d, hole: w, direction: scale(off, -1 / d) });
+    }
     layers.sort((a, b) => b.d - a.d);
     for (const l of layers) {
       if (l.sun) {
         this.sunView.update(sunDir, sunDist, system.body('sun').radius, light.transmittance, camera);
         pipeline.layer(this.sunView.scene, 1, 5000);
+      } else if (l.hole) {
+        this.holeView.update(l.direction, l.d, l.hole.radius, system.place(l.hole.twin).anchor, camera, performance.now() / 1000);
+        pipeline.layer(this.holeView.scene, 1, 60_000);
       } else {
         for (const p of this.planets.values()) p.group.visible = p === l.view;
         pipeline.layer(this.planetScene, ...l.view.depthRange());
@@ -280,6 +295,8 @@ export class App {
       ship: { offset: flight.offsetFrom(this.site.bodyId, t), orientation: Q }, dt: this.playing ? dt : 0, lift });
     if (padSeen) pipeline.layer(this.pad.scene, 0.5, 70_000);
     this.#reentryGlow(t);
+    if (this.playing) this.flash *= Math.exp(-dt * 2.5);
+    pipeline.drawWarp(flight.warp && this.shakeScale ? smoothstep(1e6, 1e9, flight.warp.speed) : 0, this.flash, performance.now() / 1000, this.#project(flight.forward()));
     // Por fora, nave, torre e fumaça dividem a mesma profundidade; por dentro, a cabine vem na frente de tudo.
     const together = padSeen && pose.external, smoke = padSeen && this.pad.smoke.active;
     if (smoke && !together) pipeline.layer(this.pad.smoke.scene, 0.5, 70_000, camera, false);
@@ -328,7 +345,7 @@ export class App {
     const cam = this.shipCamera, c = pipeline.camera;
     cam.fov = c.fov; cam.aspect = c.aspect;
     cam.position.set(...pose.local); cam.quaternion.set(...pose.localQ);
-    const thrusting = flight.landed ? 0 : flight.assist ? clamp((this.launch.active ? 0 : 0.18) + flight.throttle * (this.launch.active ? 2 : 1), 0, 1) : flight.throttle > 0 ? 1 : 0;
+    const thrusting = flight.warp ? 1 : flight.landed ? 0 : flight.assist ? clamp((this.launch.active ? 0 : 0.18) + flight.throttle * (this.launch.active ? 2 : 1), 0, 1) : flight.throttle > 0 ? 1 : 0;
     ship.update({ sunDirection: quatRotate(inv, sunDir), sunColor: light.sun, upDirection: quatRotate(inv, light.up), skyLight: light.sky,
       throttle: flight.throttle, input, landed: !!flight.landed || flight.climbing, thrusting, lift: this.lift, time: this.clock.t });
     if (together) pipeline.layer(ship.scene, 0.5, 70_000, cam, false);
@@ -344,10 +361,29 @@ export class App {
     return { x: 0.5 + x / 2, y: 0.5 - y / 2, visible: v.z < 0 && Math.abs(x) < 0.95 && Math.abs(y) < 0.9, angle: Math.atan2(v.y, v.x) };
   }
 
+  /** Astros e buracos de minhoca no campo de visão, para as etiquetas de nome. */
+  #names(t) {
+    const { flight, system } = this, here = flight.universal(t), own = flight.offset.toMeters(), R = system.body(flight.frameId).radius, r = length(own);
+    const out = [], inv = quatConj(flight.orientation);
+    for (const p of [...system.bodies, ...system.wormholes]) {
+      if (p.id === this.navigation.targetId) continue;                  // já tem o marcador de destino
+      const to = p.twin ? system.wormholePosition(p.id, t).minus(here) : scale(flight.offsetFrom(p.id, t), -1), d = length(to);
+      if (p.id === flight.frameId && d < p.radius * 3) continue;        // é o chão ou enche a janela
+      const dir = scale(to, 1 / d), s = this.#project(dir);
+      if (!s.visible) continue;
+      if (!this.pose.external) { const [, y, z] = quatRotate(inv, dir); if (y < -DASHBOARD_SLOPE * Math.abs(z)) continue; }   // atrás do painel
+      // Escondido pelo astro de referência (abaixo do horizonte ou atrás dele)?
+      const along = -dot(own, to) / d, behind = p.id !== flight.frameId && along > 0 && d > along && r * r - along * along < R * R;
+      out.push({ id: p.id, name: p.name, distance: Math.max(0, d - p.radius), near: p.twin ? p.anchor : p.parent, hole: !!p.twin, x: s.x, y: s.y, behind });
+    }
+    return out;
+  }
+
   #updateHud(t, input) {
     const { flight, system, clock, streaming, pipeline } = this, b = system.body(flight.frameId);
     const target = this.navigation.solution(flight, t);
-    const rel = sub(flight.velocity, flight.referenceVelocity(t)), speed = length(rel);
+    const rel = add(sub(flight.velocity, flight.referenceVelocity(t)), flight.warpVelocity()), speed = length(rel);
+    this.hud.names(this.#names(t));
     this.hud.markers({
       target: target ? this.#project(target.direction) : null,
       prograde: speed > 2 ? this.#project(scale(rel, 1 / speed)) : null, stick: this.input.stick,
@@ -364,15 +400,15 @@ export class App {
     const now = performance.now() / 1000, air = system.air(b.id, altitude);
     const snapshot = {
       ground: isPlanet ? this.agl : null, density: air.density, mach: flight.airSpeed / air.sound, launch: { phase: this.launch.phase, T: this.launch.T }, landed: !!flight.landed, cinema: this.launch.active && this.launch.shot() !== null,
-      speed, altitude, assist: flight.assist, speedLimit: flight.speedLimit, gamma: flight.gamma(), throttle: flight.throttle,
-      regime: REGIMES[flight.regime].name, bodyName: b.name, nearGround: isPlanet && altitude < 1e5, target, level,
+      speed, altitude, assist: flight.assist, speedLimit: flight.speedLimit, gamma: flight.gamma(), throttle: flight.warp ? flight.warp.speed / WARP_SPEED : flight.throttle,
+      warp: !!flight.warp, regime: REGIMES[flight.regime].name, bodyName: b.name, nearGround: isPlanet && altitude < 1e5, target, level,
       pitch: Math.asin(clamp(dot(fwd, up), -1, 1)), roll: Math.atan2(-dot(right, up), dot(shipUp, up)),
       heading: (Math.atan2(dot(fwd, east), dot(fwd, north)) * 180 / Math.PI + 360) % 360,
       latLon: isPlanet ? system.latLon(b.id, off, t) : null, ecliptic: mulMV(ICRF_TO_ECLIPTIC, universal.toMeters()),
       date: clock.date(), state: this.#stateText(flight, input), orbit: this.#orbitText(flight, b, altitude),
       perf: this.showPerf ? this.#perfText(streaming, pipeline) : undefined,
     };
-    this.audio.update({ interior: !this.pose.external, power: flight.landed ? 0 : flight.assist ? Math.max(0.12, flight.throttle) : flight.throttle, lift: this.lift,
+    this.audio.update({ interior: !this.pose.external, power: flight.warp ? 1 : flight.landed ? 0 : flight.assist ? Math.max(0.12, flight.throttle) : flight.throttle, lift: this.lift,
       density: snapshot.density, pressure: flight.dynamicPressure, airSpeed: flight.airSpeed, distance: this.pose.distance });
     this.display.update(now, snapshot);
     this.touch.update(flight.throttle);
@@ -384,6 +420,7 @@ export class App {
     if (this.launch.active) return 'Subida automática';
     if (f.landed) return 'Na plataforma';
     if (f.climbing) return 'Decolando';
+    if (f.warp) return f.limitCause === 'proximidade' ? 'Dobra: freando perto de um astro' : 'Em dobra';
     if (this.aligning) return 'Alinhando ao destino';
     if (input.brake) return 'Freando';
     return f.assist ? `Limite ${{ regime: 'do regime', proximidade: 'por proximidade', ar: 'pela resistência do ar' }[f.limitCause]}` : f.throttle > 0 ? 'Empuxo' : 'Queda livre';

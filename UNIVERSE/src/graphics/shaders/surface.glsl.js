@@ -118,7 +118,7 @@ void main() {
   float night = max(0.0, sampleMap(uNight, dir, 0.0).r - 0.26) * 1.9;
   color += vec3(1.0, 0.72, 0.42) * night * night * 2.6 * (1.0 - smoothstep(-0.12, 0.02, muSun)) * (1.0 + fine);
   vec3 L, Tr;
-  aerial(-V, uSun, distM * 0.001, hKm, ign(gl_FragCoord.xy), L, Tr);
+  aerial(-V, uSun, distM * 0.001, hKm, mix(0.5, ign(gl_FragCoord.xy), 0.15), L, Tr);
   color = color * Tr + L * uSunE;
 #else
   N = bump(N, posF, fine * (2.2 + 6.0 * min(slope, 0.6)));
@@ -171,6 +171,6 @@ void main() {
   // Some ao atravessar a camada, para a passagem ser gradual.
   float fade = smoothstep(150.0, 2500.0, dist) * mix(1.0, smoothstep(uNearRange * 550.0, uNearRange * 950.0, dist), uNear);
   vec3 L, Tr;
-  aerial(normalize(uToFixed * -vToCam), uSun, dist * 0.001, 3.5, ign(gl_FragCoord.xy), L, Tr);
+  aerial(normalize(uToFixed * -vToCam), uSun, dist * 0.001, 3.5, mix(0.5, ign(gl_FragCoord.xy), 0.15), L, Tr);
   gl_FragColor = vec4(col * Tr + L * uSunE, density * 0.93 * fade);
 }`;

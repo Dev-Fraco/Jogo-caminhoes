@@ -15,7 +15,8 @@ Uma etapa só começa com a anterior verde em `npm test` e `npm run test:e2e`.
 \* Funcional e testada em navegador. **A meta de 30 qps num Android intermediário ainda não foi medida em aparelho real.**
 
 ## Limitações conhecidas da etapa 2
-- Cor da Terra: ~10 km por ponto fora dos recortes. Nos recortes, de ~600 m a 10 m (só em Alcântara).
+- Dobra e buracos de minhoca são ficção; a imagem dentro da boca é ilustrativa.
+- Cor da Terra: ~1,2 km por ponto fora dos recortes. Nos recortes, de ~600 m a 10 m (só em Alcântara).
 - Relevo global: ~2,5 km por ponto; 620 m nos Andes e Himalaia; 155 m nos picos; 39 m em Alcântara. Abaixo disso o detalhe é procedural.
 - Terras abaixo do nível do mar (Mar Morto, Países Baixos) aparecem na altitude zero.
 - As nuvens seguem um mapa fixo, não a meteorologia do dia. No Econômico são uma camada fina.

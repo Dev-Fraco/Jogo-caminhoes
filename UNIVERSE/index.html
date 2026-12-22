@@ -29,6 +29,7 @@
 </main>
 
 <div id="hud" hidden>
+  <div id="labels"></div>
   <section class="panel place" aria-label="Posição">
     <p id="level" class="strong"></p>
     <p id="position" class="num"></p>
@@ -64,8 +65,11 @@
     <button type="button" data-command="command:regime" data-arg='{"index":1}'>Orbital</button>
     <button type="button" data-command="command:regime" data-arg='{"index":2}'>Interplanetário</button>
     <button type="button" data-command="command:regime" data-arg='{"index":3}'>Relativístico</button>
+    <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
   </div>
   <div class="tools">
+    <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
+    <button type="button" data-command="command:labels-toggle" id="names" aria-pressed="true">Nomes</button>
     <button type="button" data-command="command:view-toggle">Vista</button>
     <button type="button" data-command="command:mute-toggle" id="mute" aria-pressed="false">Som</button>
     <button type="button" data-command="command:help-toggle">Ajuda</button>
@@ -100,6 +104,8 @@
     <p><kbd>A</kbd> <kbd>D</kbd></p><p>Deslocar para os lados</p>
     <p><kbd>Espaço</kbd> <kbd>X</kbd></p><p>Frear e cortar a potência</p>
     <p><kbd>1</kbd> a <kbd>4</kbd></p><p>Regime de propulsão</p>
+    <p><kbd>5</kbd></p><p>Dobra: 5× a velocidade da luz, para onde o nariz aponta. Freia sozinha ao chegar</p>
+    <p><kbd>N</kbd></p><p>Mostrar ou esconder o nome dos astros e dos buracos de minhoca</p>
     <p><kbd>Z</kbd></p><p>Alternar entre voo assistido e inercial</p>
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
     <p>Botão direito</p><p>Olhar em volta</p>
@@ -114,7 +120,8 @@
     <button type="button" data-quality="economico">Econômico</button><button type="button" data-quality="alto">Alto</button><button type="button" data-quality="ultra">Ultra</button>
   </div>
   <h2>Dados e créditos</h2>
-  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>Os buracos de minhoca e a dobra a 5× a luz são ficção: nenhum buraco de minhoca foi observado até hoje e nada conhecido viaja mais rápido que a luz.</p>
   <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo mais fino que os dados é procedural.</p>
   <button type="button" id="help-close">Voltar ao voo</button>
   <button type="button" id="help-pad">Voltar à plataforma</button>

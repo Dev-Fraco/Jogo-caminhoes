@@ -6,7 +6,7 @@
  *
  *   tier 0: ponto de luz · tier 1: globo com texturas básicas · tier 2: texturas do perfil gráfico
  */
-import { addScaled, clamp, dot, length } from '../core/vec3.js';
+import { add, addScaled, clamp, dot, length } from '../core/vec3.js';
 
 /** Raio aparente em pixels de uma esfera a distância `d` do centro. */
 export function apparentPixels(radius, d, pixelsPerRadian) {
@@ -21,7 +21,7 @@ export class WorldStreamer {
   /** @returns {{id:string, tier:0|1|2, pixels:number, priority:number}[]} */
   update(flight, t, pixelsPerRadian) {
     return this.system.bodies.map((b) => {
-      const off = flight.offsetFrom(b.id, t), v = flight.velocityRelativeTo(b.id, t);
+      const off = flight.offsetFrom(b.id, t), v = add(flight.velocityRelativeTo(b.id, t), flight.warpVelocity());
       const now = apparentPixels(b.radius, length(off), pixelsPerRadian);
       // Menor distância ao astro no trajeto previsto (não só no fim, para não "pular" o encontro).
       const vv = dot(v, v), s = vv > 0 ? clamp(-dot(off, v) / vv, 0, this.lookahead) : 0;

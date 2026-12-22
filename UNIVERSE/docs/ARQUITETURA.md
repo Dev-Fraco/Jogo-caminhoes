@@ -41,7 +41,7 @@ UNIVERSE/
 │   │               shape (elipsoide), airDensity, terrain/ (cube, tiles, detail, TerrainField)
 │   ├── audio/      mix (regras), AudioEngine (WebAudio)
 │   ├── travel/     LaunchSequence, FlightModel, Navigation, orbits, relativity, regimes
-│   ├── graphics/   RenderPipeline, PlanetView, CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, transmittance, quality, shaders/
+│   ├── graphics/   RenderPipeline, PlanetView, CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, transmittance, quality, shaders/
 │   ├── spacecraft/ ShipModel, CockpitDisplay, LaunchPad, ExhaustSmoke, materials
 │   └── ui/         Hud, InputManager, TouchControls, format
 ├── assets/         planets/ (WebP) · stars/ (catálogo)

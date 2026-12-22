@@ -34,9 +34,13 @@
 
 **ADR-17 · Som físico.** Fora da nave, o volume segue a densidade do ar e chega a zero no vácuo. Dentro, os motores são ouvidos pela estrutura.
 
+**ADR-18 · Dobra a 5× a luz (pedido do autor do projeto).** É ficção assumida e rotulada. A nave fica em repouso local e o espaço em volta a leva: a velocidade própria segue < c, a dilatação do tempo é 1 e os regimes comuns continuam limitados a 0,9999c. A dobra freia sozinha, para a 2,5 raios do astro à frente, usa a mesma varredura de colisão e não liga no chão nem no ar.
+
+**ADR-19 · Buracos de minhoca.** Nenhum foi observado; os do jogo levam o rótulo "Fenômeno fictício". São dois pares: Terra–Saturno e Marte–Netuno. Cada boca acompanha seu astro; entrar por uma é sair pela gêmea, no mesmo quadro, com o mesmo rumo e a mesma velocidade local. O interior da esfera é ilustração, não simulação de lente; a lente fica para a etapa 6. Os que levam a outras estrelas chegam com as estrelas, na etapa 4.
+
 ## Ponto em aberto: precisa da sua decisão antes da etapa 4
 
-O documento pede três coisas que, juntas, entram em conflito: visitar estrelas reais, nunca passar da luz e não ter aceleração temporal. Em tempo real, a nave chega a Marte em minutos e a Netuno em cerca de 4 horas, mas **a Proxima Centauri em 4,2 anos**.
+O documento pede três coisas que, juntas, entram em conflito: visitar estrelas reais, nunca passar da luz e não ter aceleração temporal. Em tempo real, a nave chega a Marte em minutos e a Netuno em cerca de 4 horas, mas **a Proxima Centauri em 4,2 anos**. Com a dobra a 5c, Netuno cai para uns 50 minutos, mas Proxima ainda levaria uns 10 meses.
 
 - **A. Só buracos de minhoca** levam a outras estrelas. É o que as regras atuais dizem ao pé da letra, e é como está o código.
 - **B. Tempo de bordo.** Perto da luz, a relatividade faz o tempo da tripulação passar mais devagar: a γ = 1.000.000, a viagem a Proxima dura uns 2 minutos *para quem está na nave*, enquanto 4,2 anos passam no universo. É física real, não um pulo, mas o calendário do universo avança e isso pode soar como aceleração temporal.

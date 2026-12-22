@@ -21,7 +21,7 @@ import {
 } from '../core/vec3.js';
 import { CelestialSystem } from '../celestial/CelestialSystem.js';
 import { celerity, gammaOf, velocityFromCelerity, velocityInFrame } from './relativity.js';
-import { REGIMES } from './regimes.js';
+import { REGIMES, WARP_SPEED } from './regimes.js';
 
 const MAX_SUBSTEP = 1 / 60;
 const TURN_RATE = 0.7;           // rad/s com o comando no máximo
@@ -30,6 +30,9 @@ const SPEED_RESPONSE = 0.8;      // s, constante de tempo do controle de velocid
 const LIFTOFF_CLIMB = 60;        // m, subida vertical automática antes de liberar avanço
 const APPROACH_RATE = 0.2;       // 1/s, velocidade máxima por metro de altitude
 const APPROACH_MIN = 60;         // m/s, velocidade permitida junto ao solo
+const WARP_BRAKE = 0.7;          // 1/s, velocidade de dobra por metro até o ponto de parada
+const WARP_MARGIN = 2.5;         // raios: a dobra para a esta distância do centro do astro à frente
+const WARP_HOLE_MARGIN = 10;     // idem, para buracos de minhoca
 const BALLISTIC = 6000;          // kg/m², massa ÷ (coeficiente de arrasto × área)
 const DRAG_SHARE = 0.6;          // fração do empuxo que o modo assistido gasta contra o ar
 
@@ -59,12 +62,13 @@ export class FlightModel {
     this.dynamicPressure = 0;            // Pa
     this.airSpeed = 0;                   // m/s em relação ao ar
     this.turnRate = TURN_RATE;           // rad/s do alinhamento automático
+    this.warp = null;                    // { speed } com a dobra ligada (ficção; ver regimes.js)
   }
 
   /** @param {number} height altura do centro da nave sobre o terreno do local (m) */
   placeOnPad(site, height, t) {
     const fixed = this.system.shapes[site.bodyId].surfaceVector(site.lat, site.lon, (site.elevation ?? 0) + height);
-    this.climbing = false; this.throttle = 0; this.alignDirection = null;
+    this.climbing = false; this.throttle = 0; this.alignDirection = null; this.warp = null;
     this.frameId = site.bodyId;
     const off = this.system.fixedToInertial(site.bodyId, fixed, t);
     const { up, east, north } = this.system.localTriad(site.bodyId, off, t);
@@ -135,6 +139,86 @@ export class FlightModel {
     this.bus?.emit('flight:assist-changed', { enabled: on });
   }
 
+  /** Deslocamento da dobra, em m/s no ICRF. Não é velocidade própria da nave. */
+  warpVelocity() { return this.warp ? scale(this.forward(), this.warp.speed) : [0, 0, 0]; }
+
+  /** Por que a dobra não pode ligar agora, ou null. */
+  warpBlock(t) {
+    if (this.landed || this.climbing) return 'pouso';
+    const b = this.system.body(this.frameId), altitude = this.groundAltitude(t);
+    if (altitude < (b.atmosphere ? 1.2e5 : 2e4)) return 'altitude';
+    return this.#warpLimit(t).arrived ? 'obstaculo' : null;
+  }
+  /** @returns {string|null} motivo da recusa */
+  setWarp(on, t) {
+    if (on === !!this.warp) return null;
+    if (!on) { this.#endWarp('desligada'); return null; }
+    const block = this.warpBlock(t);
+    if (block) return block;
+    this.setAssist(true, t); this.setRegime(2); this.throttle = 0;
+    this.warp = { speed: 0 };
+    this.bus?.emit('flight:warp-changed', { active: true, reason: 'ligada' });
+    return null;
+  }
+  #endWarp(reason) {
+    if (!this.warp) return;
+    this.warp = null; this.throttle = 0;
+    this.bus?.emit('flight:warp-changed', { active: false, reason });
+  }
+
+  /** Velocidade máxima de dobra aqui, freando para parar antes do que estiver à frente. */
+  #warpLimit(t) {
+    const dir = this.forward(), here = this.universal(t);
+    let limit = WARP_SPEED, arrived = false;
+    for (const b of this.system.bodies) {
+      const off = b.id === this.frameId ? this.offset.toMeters() : here.minus(this.system.state(b.id, t).position);
+      const r = length(off), along = -dot(dir, off), miss = Math.sqrt(Math.max(0, r * r - along * along)), stop = WARP_MARGIN * b.radius;
+      if (along > 0 && miss < stop) {
+        limit = Math.min(limit, WARP_BRAKE * Math.max(0, r - stop));
+        if (r < stop + 0.1 * b.radius) arrived = true;
+      } else limit = Math.min(limit, WARP_BRAKE * (r - b.radius) * (1 + 3 * smoothstep(0.1, 0.8, -along / r)));
+    }
+    for (const w of this.system.wormholes) {
+      const off = here.minus(this.system.wormholePosition(w.id, t)), r = length(off), along = -dot(dir, off), stop = WARP_HOLE_MARGIN * w.radius;
+      if (along <= 0 || r * r - along * along > (2 * w.radius) ** 2) continue;
+      limit = Math.min(limit, WARP_BRAKE * Math.max(0, r - stop));
+      if (r < stop + 0.2 * w.radius) arrived = true;
+    }
+    return { limit: Math.max(1e5, limit), arrived };
+  }
+
+  /** Um passo em dobra: a nave fica em repouso local enquanto o espaço a leva. */
+  #warpStep(t, h, input) {
+    if (input.brake || input.throttleRate < 0) { this.#endWarp('desligada'); return false; }
+    const { limit, arrived } = this.#warpLimit(t);
+    if (arrived) { this.#endWarp('chegada'); return false; }
+    this.throttle = 0; this.properAcceleration = 0; this.airSpeed = this.dynamicPressure = 0;
+    this.speedLimit = limit; this.limitCause = limit < WARP_SPEED ? 'proximidade' : 'regime';
+    this.warp.speed = Math.min(limit, this.warp.speed * Math.exp(2.2 * h) + 1e6 * h);
+    const rest = this.referenceVelocity(t), k = 1 - Math.exp(-h / 0.5);
+    this.velocity = add(this.velocity, scale(sub(rest, this.velocity), k));
+    this.offset = this.offset.plus(scale(add(this.velocity, this.warpVelocity()), h));
+    return true;
+  }
+
+  /** Entrou numa boca de buraco de minhoca neste passo? Sai pela gêmea, no mesmo rumo e com a mesma velocidade local. */
+  #wormholes(t, h, before) {
+    const start = this.system.state(this.frameId, t).position.plusPosition(before), end = this.universal(t + h);
+    for (const w of this.system.wormholes) {
+      const p0 = start.minus(this.system.wormholePosition(w.id, t)), p1 = end.minus(this.system.wormholePosition(w.id, t + h));
+      const d = sub(p1, p0), dd = dot(d, d);
+      if (dd === 0 || length(p0) <= w.radius || dot(p0, d) >= 0) continue;
+      const closest = addScaled(p0, d, clamp(-dot(p0, d) / dd, 0, 1));
+      if (length(closest) > w.radius) continue;
+      const out = this.system.place(w.twin), rel = this.velocityRelativeTo(w.anchor, t + h), way = scale(d, 1 / Math.sqrt(dd));
+      this.#adoptFrame(out.anchor, t + h, UniversalPosition.fromMeters(addScaled(out.offset, way, w.radius * 1.02)), rel);
+      this.#endWarp('travessia');
+      this.bus?.emit('flight:wormhole', { from: w.id, to: out.id });
+      return true;
+    }
+    return false;
+  }
+
   /** Avança de t até t+dt. */
   step(t, dt, input = NEUTRAL_INPUT) {
     const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP - 1e-9)), h = dt / n;
@@ -160,6 +244,12 @@ export class FlightModel {
 
     this.#rotate(h, input);
     const before = this.offset;
+    if (this.warp && this.#warpStep(t, h, input)) {
+      if (this.#wormholes(t, h, before)) return;
+      this.#collide(t, h, before);
+      this.#updateFrame(t + h);
+      return;
+    }
     const u0 = celerity(this.velocity);
     const u1 = this.assist ? this.#assisted(t, h, input, u0) : null;
     if (u1) {
@@ -171,6 +261,7 @@ export class FlightModel {
       if (length(ref0) > 0) this.velocity = add(this.velocity, sub(this.referenceVelocity(t + h), ref0));
     } else this.#inertial(t, h, input, u0);
 
+    if (this.#wormholes(t, h, before)) return;
     this.#collide(t, h, before);
     this.#updateFrame(t + h);
   }
@@ -210,6 +301,12 @@ export class FlightModel {
       if (near >= limit) continue;
       const receding = dot(direction, off) / r;            // +1 afastando, −1 aproximando
       limit = Math.min(limit, near * (1 + 3 * smoothstep(0.1, 0.8, receding)));
+    }
+    // Aproximação controlável das bocas de buraco de minhoca.
+    for (const w of this.system.wormholes) {
+      const off = here.minus(this.system.wormholePosition(w.id, t)), r = length(off);
+      if (r > 1e10 || dot(direction, off) > 0) continue;
+      limit = Math.min(limit, 5e4 + 0.5 * Math.max(0, r - w.radius));
     }
     return limit;
   }

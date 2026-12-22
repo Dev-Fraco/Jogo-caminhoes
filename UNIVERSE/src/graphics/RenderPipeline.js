@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { finalFragment, finalVertex, heatFragment } from './shaders/sky.glsl.js';
+import { finalFragment, finalVertex, heatFragment, warpFragment } from './shaders/sky.glsl.js';
 
 export class RenderPipeline {
   constructor(canvas) {
@@ -24,6 +24,8 @@ export class RenderPipeline {
       uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: 1 } }, depthTest: false, depthWrite: false }));
     this.heat = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: finalVertex, fragmentShader: heatFragment, transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.AdditiveBlending, uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFlow: { value: new THREE.Vector2(0.5, 0.5) } } }));
+    this.warp = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: finalVertex, fragmentShader: warpFragment, transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.AdditiveBlending, uniforms: { uStreak: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlow: { value: new THREE.Vector2(0.5, 0.5) } } }));
     this.scale = 1;
   }
   /** Ar incandescente à frente da nave; flow = ponto da tela para onde ela se move. */
@@ -32,6 +34,13 @@ export class RenderPipeline {
     const u = this.heat.material.uniforms;
     u.uHeat.value = heat; u.uTime.value = time % 1000; u.uFlow.value.set(flow.x, 1 - flow.y);
     this.heat.render(this.renderer);
+  }
+  /** Rastros de luz da dobra e clarão da travessia; flow = ponto da tela para onde a nave vai. */
+  drawWarp(streak, flash, time, flow) {
+    if (streak <= 0.002 && flash <= 0.002) return;
+    const u = this.warp.material.uniforms;
+    u.uStreak.value = streak; u.uFlash.value = flash; u.uTime.value = time % 1000; u.uAspect.value = this.camera.aspect; u.uFlow.value.set(flow.x, 1 - flow.y);
+    this.warp.render(this.renderer);
   }
   get exposure() { return this.final.material.uniforms.toneMappingExposure.value; }
   set exposure(v) { this.final.material.uniforms.toneMappingExposure.value = v; }

@@ -1,0 +1,19 @@
+/**
+ * Buracos de minhoca. FICÇÃO: nenhum foi observado até hoje; a relatividade geral apenas os admite em teoria.
+ * Cada boca acompanha um astro, a uma distância fixa. Entrar por uma boca é sair pela gêmea.
+ */
+import { Category } from './categories.js';
+import { normalize, scale } from '../core/vec3.js';
+
+const km = 1e3;
+const W = (id, name, anchor, twin, distance, direction) => Object.freeze({
+  id, name, anchor, twin, kind: 'buraco de minhoca', category: Category.FICTIONAL, radius: 400 * km,
+  offset: Object.freeze(scale(normalize(direction), distance)),      // ICRF, a partir do centro do astro
+});
+export const WORMHOLES = Object.freeze([
+  W('wh-terra', 'Buraco de minhoca para Saturno', 'earth', 'wh-saturno', 620_000 * km, [0.35, -0.55, 0.76]),
+  W('wh-saturno', 'Buraco de minhoca para a Terra', 'saturn', 'wh-terra', 6_000_000 * km, [-0.4, 0.5, 0.77]),
+  W('wh-marte', 'Buraco de minhoca para Netuno', 'mars', 'wh-netuno', 400_000 * km, [0.6, 0.2, 0.77]),
+  W('wh-netuno', 'Buraco de minhoca para Marte', 'neptune', 'wh-marte', 5_000_000 * km, [-0.5, -0.3, 0.81]),
+]);
+export const WORMHOLE_BY_ID = Object.freeze(Object.fromEntries(WORMHOLES.map((w) => [w.id, w])));

@@ -1,7 +1,7 @@
 """Cor da Terra em blocos: Sentinel-2 (ESA WorldCover S2 2021, CC BY 4.0) nos recortes de regions.json
 e Blue Marble (NASA) no global. O canal alfa marca água (80) e terra (255).
 
-Uso: python3 -I tools/build-earth-color.py <blue marble equirretangular> [nivel ...]
+Uso: python3 -I tools/build-earth-color.py <pasta de fetch-blue-marble.py> [nivel ...]
 """
 import json
 import math
@@ -26,8 +26,12 @@ F = 1 / 298.257223563
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/terrain/earth/c'
 REGIONS = json.loads((ROOT / 'tools/regions.json').read_text())['earth']
-BASE = np.asarray(Image.open(sys.argv[1]).convert('RGB'))
-WATER = np.asarray(Image.open(ROOT / 'tools/sources/earth-masks-2048.webp').convert('RGB'))[..., 0]
+# Mosaicos de tools/fetch-blue-marble.py; k = redução. Cada nível usa ~2 amostras por texel.
+SOURCE = Path(sys.argv[1])
+BASES = {k: np.load(SOURCE / f'bm-{k}.npy', mmap_mode='r') for k in (1, 2, 4, 8, 16)}
+WATERS = {k: np.load(SOURCE / f'agua-{k}.npy', mmap_mode='r') for k in (1, 2, 4, 8, 16)}
+BASE, WATER = BASES[1], WATERS[1]
+GLOBAL = 4                       # último nível de cobertura global
 
 
 def lin(c):
@@ -42,7 +46,7 @@ def srgb(x):
 
 def equirect(img, lon, lat):
     h, w = img.shape[:2]
-    return bilinear(img.astype(np.float32), (lon + 180) / 360 * w - 0.5, (90 - lat) / 180 * h - 0.5, True)
+    return bilinear(img, (lon + 180) / 360 * w - 0.5, (90 - lat) / 180 * h - 0.5, True)
 
 
 def scene(lon, lat):
@@ -121,10 +125,11 @@ def gain_at(lon, lat):
 
 def bake(job):
     f, l, x, y = job
-    if l <= 3:
+    if l <= GLOBAL:
+        k = 2 ** (GLOBAL - l)
         lon, lat = lonlat(tile_dirs(f, l, x, y, 2), F)
-        water = box(equirect(WATER, lon, lat), 2) / 255
-        rgb, w = box(lin(equirect(BASE, lon, lat)), 2), np.clip((water - 0.3) / 0.4, 0, 1)
+        water = box(equirect(WATERS[k], lon, lat), 2) / 255
+        rgb, w = box(lin(equirect(BASES[k], lon, lat)), 2), water
         if l >= 2 and w.min() > 0.99:
             return job, 0                        # só oceano
     else:
@@ -150,7 +155,7 @@ def bake(job):
 
 
 def tiles_at(level):
-    if level <= 3:
+    if level <= GLOBAL:
         return [(f, level, x, y) for f in range(6) for x in range(2 ** level) for y in range(2 ** level)]
     jobs, n = set(), 2 ** level
     for spec in REGIONS.values():

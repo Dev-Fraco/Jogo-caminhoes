@@ -1,7 +1,7 @@
 {
   "name": "universe",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "UNIVERSE — simulador de exploração espacial em escala cósmica",
   "type": "module",
   "engines": { "node": ">=20" },

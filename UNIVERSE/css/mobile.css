@@ -23,10 +23,11 @@
 .is-touch .tools { left: 50%; bottom: auto; top: calc(8px + var(--sat)); transform: translateX(-50%); }
 .is-touch #launch { top: calc(62px + var(--sat)); gap: 4px; } .is-touch #launch-button { padding: 10px 16px; min-height: 44px; }
 .is-touch .cinema #launch, .is-touch #hud.cinema #launch { top: auto; bottom: calc(14px + var(--sab)); }
+.is-touch .tools .warp { display: none; } .is-touch .regimes button { padding: 0 7px; min-width: 0; font-size: 12px; } .is-touch .tools button { min-width: 0; padding: 0 9px; }
 @media (orientation: portrait) {
   .is-touch #launch { top: calc(190px + var(--sat)); }
   .is-touch .tools { top: auto; bottom: calc(222px + var(--sab)); left: auto; right: calc(10px + var(--sar)); transform: none; }
-  .is-touch .regimes { bottom: calc(272px + var(--sab)); width: calc(100vw - 20px); } .is-touch .regimes button { flex: 1; min-width: 0; padding: 0 2px; font-size: 11px; }
+  .is-touch .regimes { bottom: calc(272px + var(--sab)); width: calc(100vw - 20px); } .is-touch .regimes button { flex: 1 1 auto; min-width: 0; padding: 0 2px; font-size: 11px; }
   .is-touch .flight > .power { bottom: calc(324px + var(--sab)); }
   .is-touch .flight > :nth-child(1), .is-touch .flight > :nth-child(2) { top: calc(50% - 90px); }
   .intro-body { padding-left: 22px; padding-right: 22px; }

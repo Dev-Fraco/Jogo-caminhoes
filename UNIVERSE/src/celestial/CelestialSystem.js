@@ -3,6 +3,7 @@
  * É a única porta de acesso à posição de um astro.
  */
 import { BODIES, BODY_BY_ID } from '../data/bodies.js';
+import { WORMHOLES, WORMHOLE_BY_ID } from '../data/wormholes.js';
 import { AU, DEG } from '../core/constants.js';
 import {
   ICRF_TO_ECLIPTIC, ICRF_TO_GALACTIC, ICRF_TO_SUPERGALACTIC, GALACTIC_CENTER_FROM_SUN,
@@ -18,6 +19,7 @@ export class CelestialSystem {
   constructor(epochMs) {
     this.ephemeris = new Ephemeris(epochMs);
     this.bodies = BODIES;
+    this.wormholes = WORMHOLES;           // ficção; ver data/wormholes.js
     this.shapes = Object.fromEntries(BODIES.map((b) => [b.id, makeShape(b)]));
     this.terrain = new Map();             // id → TerrainField, quando há relevo
     this.frames = new ReferenceFrames();
@@ -30,6 +32,10 @@ export class CelestialSystem {
     if (!b) throw new Error(`Astro desconhecido: ${id}`);
     return b;
   }
+
+  /** Qualquer destino: astro ou buraco de minhoca. */
+  place(id) { return WORMHOLE_BY_ID[id] ?? this.body(id); }
+  wormholePosition(id, t) { const w = WORMHOLE_BY_ID[id]; return this.state(w.anchor, t).position.plus(w.offset); }
 
   /** @returns {import('../core/contracts.js').BodyState} */
   state(id, t) {
