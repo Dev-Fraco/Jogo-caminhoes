@@ -20,7 +20,7 @@ self.onmessage = async (e) => {
   }
 };
 
-async function init({ modelUrl, modelUrlGrande, ortBase, inputSize }) {
+async function init({ modelUrl, modelUrlGrande, ortBase, inputSize, simples }) {
   size = inputSize || 640;
   ort = await import(`${ortBase}ort.webgpu.min.mjs`);
   ort.env.wasm.wasmPaths = ortBase;
@@ -35,7 +35,7 @@ async function init({ modelUrl, modelUrlGrande, ortBase, inputSize }) {
   // Sem ela, usa o modelo de 640 px para não ficar lento demais.
   let ep = 'webgpu', buf = null;
   try {
-    if (!('gpu' in navigator)) throw new Error('sem WebGPU');
+    if (simples || !('gpu' in navigator)) throw new Error('sem WebGPU');
     buf = await baixar(modelUrlGrande || modelUrl);
     session = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu'] });
     if (modelUrlGrande) size = 960;

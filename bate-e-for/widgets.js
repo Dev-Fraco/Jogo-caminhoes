@@ -5,6 +5,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { analyzeFor, EXEMPLO, label as cardLabel } from './rules.js';
 import { rec, onRec, setMode, undo, newGame, fromModel } from './recognizer.js';
+import { cam } from './light.js';
 
 export const C = {
   a1: '#8b5cf6', a2: '#22d3ee', ink: '#ffffff', sub: 'rgba(235,238,248,0.66)', faint: 'rgba(235,238,248,0.38)',
@@ -505,6 +506,7 @@ function forWidget(estado = EXEMPLO) {
 
 // ---------- 9. Leitura da câmera (painel clicável) ----------
 // Escolha o que o óculos está lendo: a sua mão ou o lixo. Mostra o que ele vê agora e o que já salvou.
+const fromModelKey = (k) => ({ r: k.slice(0, -1), s: k.slice(-1) });
 function readerWidget(actions = {}) {
   const W = 0.38, H = 0.25, CW = Math.round(W * PX), CH = Math.round(H * PX);
   let regions = [], toast = '', toastAt = 0, dirty = true;
@@ -513,6 +515,7 @@ function readerWidget(actions = {}) {
   const ud = root.userData;
   const MODES = [['mao', 'Minha mão'], ['lixo', 'Lixo'], ['pausa', 'Pausar']];
   const statusChip = () => {
+    if (!cam.video) return ['sem câmera', C.bad];
     if (rec.status === 'pronto') return [`lendo · ${rec.ms || '…'} ms`, C.ok];
     if (rec.status === 'carregando') return ['carregando o leitor…', C.mid];
     if (rec.status === 'erro') return ['erro no leitor', C.bad];
@@ -523,7 +526,7 @@ function readerWidget(actions = {}) {
     title(g, w, 'Leitura da câmera', null, false);
     const [st, col] = statusChip();
     chip(g, w - 46, 74, st, 26, { align: 'right', fill: 'rgba(255,255,255,0.08)', color: col, weight: 600 });
-    txt(g, toast && performance.now() - toastAt < 4000 ? toast : (rec.status === 'erro' ? rec.error.slice(0, 60) : 'Olhe para as cartas por um instante para salvar'), 46, 126, 26, toast ? '#a5f3fc' : C.sub, 500);
+    txt(g, toast && performance.now() - toastAt < 4000 ? toast : (!cam.video ? (cam.error ? `Câmera: ${cam.error}`.slice(0, 60) : 'Saia e toque em "Ligar câmera e leitor"') : rec.status === 'erro' ? rec.error.slice(0, 60) : rec.status === 'carregando' ? 'Baixando o leitor, espere um pouco…' : 'Olhe para as cartas por um instante para salvar'), 46, 126, 26, toast ? '#a5f3fc' : C.sub, 500);
     // modo (botões)
     let x = 46;
     for (const [m, lab] of MODES) {
@@ -543,9 +546,11 @@ function readerWidget(actions = {}) {
       x += chip(g, x, 278, `${cardLabel(c)} ${Math.round(sc * 100)}%`, 26, { fill: stable ? 'rgba(52,211,153,0.18)' : 'rgba(255,255,255,0.08)', color: stable ? C.ok : C.ink, weight: 600 }) + 8;
     }
     // mão salva
-    txt(g, `Sua mão (${rec.hand.length})`, 46, 352, 26, C.faint, 600);
+    const juntando = !rec.hand.length && rec.mode === 'mao' && rec.vistasMao?.length;
+    const lista = juntando ? rec.vistasMao.map(fromModelKey) : rec.hand;
+    txt(g, juntando ? `Juntando (${lista.length})` : `Sua mão (${rec.hand.length})`, 46, 352, 26, juntando ? '#a5f3fc' : C.faint, 600);
     x = 260;
-    for (const c of rec.hand.slice(0, 10)) x += chip(g, x, 352, cardLabel(c), 26, { color: c.s === 'h' || c.s === 'd' ? '#ff8aa0' : C.ink, weight: 700 }) + 6;
+    for (const c of lista.slice(0, 11)) x += chip(g, x, 352, cardLabel(c), 26, { color: c.s === 'h' || c.s === 'd' ? '#ff8aa0' : C.ink, weight: 700 }) + 6;
     txt(g, `Lixo: ${rec.lixo.length} cartas`, 46, 420, 26, C.faint, 600);
     // ações
     const fy = h - 62;
@@ -574,6 +579,7 @@ function readerWidget(actions = {}) {
   ud.tick = (t, dt) => {
     ud.baseTick(t, dt);
     pulse = Math.max(0, pulse - dt * 5); ud.body.scale.multiplyScalar(1 - 0.025 * pulse);
+    const temCam = !!cam.video; if (temCam !== ud.temCam) { ud.temCam = temCam; dirty = true; }
     acc += dt; if (dirty && acc > 0.2) { acc = 0; render(); } // redesenha no máximo 5 vezes por segundo
   };
   return root;

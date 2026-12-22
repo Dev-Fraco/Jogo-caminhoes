@@ -4,7 +4,7 @@ import * as THREE from './lib/three.module.min.js';
 import { cam, startCamera, analyze } from './light.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { buildWidgets, glowTexture } from './widgets.js';
-import { rec, onRec, startRecognition, keyOf } from './recognizer.js';
+import { rec, onRec, startRecognition, keyOf, pump } from './recognizer.js';
 import { construirPaineis, SLOTS, VISIVEIS_PADRAO } from './paineis.js';
 import { Partida } from './core/partida.js';
 import { Acervo } from './core/acervo/acervo.js';
@@ -265,6 +265,7 @@ renderer.setAnimationLoop(() => {
   hovered = now;
   for (const w of widgets) if (w.visible) w.userData.tick?.(t, dt);
   if (preview && cam.video && !scene.background) { const vt = new THREE.VideoTexture(cam.video); vt.colorSpace = THREE.SRGBColorSpace; scene.background = vt; }
+  pump(); // leitura das cartas no ritmo do desenho (funciona dentro da realidade mista)
   renderer.render(scene, camera);
 });
 
@@ -312,19 +313,41 @@ partida.on(sincronizar);
 const lerCadastro = async () => { ctx.cadastrados = (await acervo.listarJogadores()).map((j) => j.nome); byId('partida')?.userData.sujo?.(); };
 partida.on((ev) => { if (ev?.tipo === 'contexto' || ev?.tipo === 'aprendeu') lerCadastro(); });
 lerCadastro();
-globalThis.befPartida = partida; // para diagnóstico e testes
+globalThis.befPartida = partida; globalThis.befRec = rec; // para diagnóstico e testes
 globalThis.befUI = { mostrar: (id, on = true) => setVisivel(id, on, false), arrumar: () => layout(true), imagem: (id) => byId(id)?.userData.face?.tex.image.toDataURL() };
 sincronizar();
 // ?ort=local usa uma cópia local do leitor (para testes); o normal é baixar da CDN.
 const ortBase = new URLSearchParams(location.search).get('ort') === 'local' ? new URL('./lib/ort/', location.href).href : undefined;
-const startReader = () => { if (cam.video) startRecognition(ortBase ? { ortBase } : {}); };
+const startReader = () => startRecognition(ortBase ? { ortBase } : {});
+
+// ---------- preparar antes de entrar ----------
+// No Quest o pedido de permissão da câmera pode não aparecer dentro da realidade mista,
+// então a câmera e o leitor são ligados aqui na tela inicial.
+function mostrarPreparo() {
+  const camTxt = cam.video ? 'Câmera: ligada ✓' : cam.error ? `Câmera: ${cam.error}` : 'Câmera: desligada';
+  const lt = rec.status === 'pronto' ? `Leitor: pronto ✓ (${rec.ep === 'webgpu' ? 'placa de vídeo' : 'modo simples'}, ${rec.size || 640} px${rec.ms ? `, ${rec.ms} ms` : ''})`
+    : rec.status === 'carregando' ? 'Leitor: carregando… (na 1ª vez baixa uns 20 MB)' : rec.status === 'erro' ? `Leitor: erro (${rec.error})` : 'Leitor: desligado';
+  $('prep').textContent = `${camTxt} · ${lt}`;
+  $('ligar').textContent = cam.video ? 'Câmera ligada ✓' : '1. Ligar câmera e leitor';
+}
+async function preparar() {
+  startReader();
+  mostrarPreparo();
+  await startCamera();
+  mostrarPreparo(); report();
+}
+onRec((ev) => { if (ev.type === 'status' || ev.type === 'dets') mostrarPreparo(); });
+setInterval(mostrarPreparo, 1000);
+$('ligar').addEventListener('click', preparar);
+// Se a permissão já foi dada antes, liga sozinho.
+navigator.permissions?.query({ name: 'camera' }).then((p) => { if (p.state === 'granted') preparar(); }).catch(() => {});
 
 // ---------- entrar / sair ----------
 async function enterXR() {
   try {
     // A sessão precisa ser pedida já no toque do botão; a câmera liga em paralelo.
     const s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] });
-    startCamera().then(startReader);
+    startReader(); startCamera();
     await renderer.xr.setSession(s);
     session = s;
     document.body.classList.add('in-xr');
@@ -342,8 +365,8 @@ async function enterPreview() {
   document.body.classList.add('preview');
   camera.rotation.set(-0.12, 0, 0);
   layout();
-  await startCamera();
   startReader();
+  await startCamera();
   report();
 }
 
@@ -363,7 +386,7 @@ function report() {
     `Câmera em uso: ${tr ? `${tr.label} ${st.width || '?'}x${st.height || '?'}` : 'nenhuma'}${cam.error ? ` (erro: ${cam.error})` : ''}`,
     `Quadros/s: ${cam.fps ? cam.fps.toFixed(1) : '–'}`,
     cam.m ? `Luz: brilho ${cam.m.mean.toFixed(0)}, contraste ${cam.m.contrast.toFixed(0)}, reflexo ${(cam.m.hot * 100).toFixed(1)}%, nitidez ${cam.m.sharp.toFixed(1)} → ${cam.result?.verdict}` : 'Luz: –',
-    `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep}${rec.size ? `, ${rec.size} px` : ''})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
+    `Leitor de cartas: ${rec.status}${rec.ep ? ` (${rec.ep}${rec.size ? `, ${rec.size} px` : ''}${rec.motivoSimples ? `, trocou para o modo simples: ${rec.motivoSimples}` : ''})` : ''}${rec.ms ? `, ${rec.ms} ms por leitura` : ''}${rec.error ? `, erro: ${rec.error}` : ''}`,
     `Partida: ${partida.ativa ? `${partida.estado.jogadores.length} jogadores, turno ${partida.estado.turno}, ${partida.log.length} eventos, problemas: ${partida.analise().problemas.join('; ') || 'nenhum'}` : 'nenhuma'}`,
     `Mão: ${rec.hand.length} cartas · lixo: ${rec.lixo.length}`,
     `Erros: ${errors.join(' || ') || 'nenhum'}`,

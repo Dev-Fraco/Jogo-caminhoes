@@ -3,7 +3,10 @@
 
 export const cam = { stream: null, video: null, devices: [], fps: 0, error: null, m: null, result: null };
 
-export async function startCamera() {
+let ligando = null;
+export function startCamera() { return (ligando ??= ligar().finally(() => { ligando = null; })); }
+async function ligar() {
+  if (cam.video) return;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Navegador sem acesso à câmera');
     const probe = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
@@ -15,6 +18,8 @@ export async function startCamera() {
     cam.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     const v = document.createElement('video');
     v.playsInline = true; v.muted = true; v.srcObject = cam.stream;
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+    document.body.appendChild(v);
     await v.play();
     cam.video = v; cam.error = null;
     countFps(v);
