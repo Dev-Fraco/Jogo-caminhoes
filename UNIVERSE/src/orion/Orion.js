@@ -94,9 +94,13 @@ export class Orion {
   #route(q, place) {
     const { bus, flight, system, navigation, clock } = this.ship, has = (r) => r.test(q);
     if (has(/\b(quem|oque|o que) (e|es) (voce|vc|tu|orion)\b|seu nome|inteligencia artificial/)) return 'Sou a ORION, a assistente desta nave. Funciono com regras e com os dados do voo, sem internet e sem modelo de linguagem, então entendo pedidos diretos melhor do que conversa.';
-    if (has(/ajuda|sabe fazer|pode fazer|comandos|como funciona/)) return 'Posso definir destino e alinhar (“leve-me a Titã”), ligar a dobra, dizer onde estamos, distância, chegada, velocidade, data, falar de cada astro, comparar seu peso (“quanto pesa 70 kg em Marte”), listar luas, achar buracos de minhoca, levar a outras estrelas (“leve-me a Alfa Centauri”), contar o que já visitamos, abrir o mapa e parar a nave.';
+    if (has(/ajuda|sabe fazer|pode fazer|comandos|como funciona/)) return 'Posso definir destino e alinhar (“leve-me a Titã”), ligar a dobra, dizer onde estamos, distância, chegada, velocidade, data, falar de cada astro, comparar seu peso (“quanto pesa 70 kg em Marte”), listar luas, achar buracos de minhoca, levar a outras estrelas (“leve-me a Alfa Centauri”), contar o que já visitamos, abrir resumos (“resumo de Andrômeda”), abrir o mapa e parar a nave.';
     if (has(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|alo)\b/) && q.length < 24) return 'Olá. Para onde vamos?';
     if (has(/obrigad|valeu/)) return 'Às ordens.';
+    if (has(/\bresumos?\b|\bresum[ae]\b/) && this.ship.summaries) {
+      const { summaries } = this.ship, id = (place && (place.starSystem ? (place.id === 'sol' ? 'astro:sun' : `sistema:${place.id}`) : summaries.idOf(place.id))) || summaries.find(q, plain) || summaries.situation()[0];
+      bus.emit('command:summary', { id }); return `${summaries.topic(id).title}: ${summaries.topic(id).text[0]}`;
+    }
     if (has(/ja (visit|fomos|fui|conhec|vi)|visitamos|diario|descobertas/)) return this.#journal();
     if (has(/\b(que|quais|qual|lista\w*|outras?|mostr\w*)\b.*\b(estrelas?|sistemas?)\b/) && !place) return this.#stars();
     if (has(/\bmapa\b/)) { bus.emit('command:map-toggle'); return 'Mapa na tela.'; }

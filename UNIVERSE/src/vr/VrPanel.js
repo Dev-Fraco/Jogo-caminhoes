@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { SUGGESTIONS } from '../orion/Orion.js';
 import { formatDistance } from '../ui/format.js';
 import { lightYears, starRows } from '../ui/StarsPanel.js';
+import { GROUPS } from '../data/summaries.js';
 import { REGIMES } from '../travel/regimes.js';
 
 const W = 1024, H = 896, INK = '#e6ecee', DIM = '#a3afb4', SIGNAL = '#e8b765', PER_PAGE = 10;
@@ -45,6 +46,15 @@ export class VrPanel {
       return { title: 'Para qual estrela?', text: 'A boca estelar leva à estrela escolhida aqui.', items: starRows(system, app.journal).map((r) => ({ label: r.name, note: `${lightYears(r.distance)}, ${Math.round(r.seconds)} s`, on: r.chosen,
         act: () => { bus.emit('command:gate-set', { system: r.id }); bus.emit('command:target-set', { id: system.gates[system.active].id }); this.#go('menu'); } })) };
     }
+    if (this.page.startsWith('resumo')) {
+      const S = app.summaries, [, group, id] = this.page.split('/'), link = (k) => ({ label: S.topic(k).title, act: () => this.#go(`resumo//${k}`) });
+      if (id) {
+        const t = S.topic(id), go = t.target ? { label: 'Definir como destino', act: send('command:target-set', { id: t.target }), close: true } : t.gate ? { label: 'Apontar a boca estelar para lá', act: () => { bus.emit('command:gate-set', { system: t.gate }); bus.emit('command:target-set', { id: system.gates[system.active].id }); }, close: true } : null;
+        return { title: t.title, long: true, text: [...t.text, t.facts.slice(0, 4).map(([k, x]) => `${k}: ${x}`).join('; '), t.note ?? ''].join(' '), items: [...(go ? [go] : []), { label: 'Mais resumos', act: () => this.#go('resumos') }] };
+      }
+      if (group) return { title: GROUPS.find(([k]) => k === group)[1], text: 'Escolha um resumo.', items: S.group(group).flatMap(([, ids]) => ids).map(link) };
+      return { title: 'Resumos', text: 'Primeiro, os da situação de agora.', items: [...S.situation().slice(0, 5).map(link), ...GROUPS.map(([k, name]) => ({ label: name, act: () => this.#go(`resumo/${k}`) }))] };
+    }
     if (this.page === 'orion') {
       return { title: 'ORION', text: this.answer, items: [...SUGGESTIONS, 'O que já visitamos?', 'O que há por perto?', 'Voltar ao Sistema Solar'].map((q) => ({ label: q, act: () => { this.answer = app.orion.ask(q); } })) };
     }
@@ -54,7 +64,7 @@ export class VrPanel {
     const walking = app.walker.active, state = app.snapshot?.state ?? '';
     return { title: target ? `Destino: ${target.name}` : 'Sem destino', text: `${state}. Regime ${REGIMES[flight.regime].name}.`, items: [
       flight.landed || app.launch.phase === 'contagem' ? { label: app.launch.phase === 'contagem' ? 'Cancelar contagem' : 'Decolar', act: send('command:launch'), close: true } : { label: 'Alinhar ao destino', on: app.aligning, act: send('command:align-target'), close: true },
-      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Estrelas', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') },
+      { label: 'Destinos', act: () => this.#go('destinos') }, { label: 'Estrelas', act: () => this.#go('estrelas') }, { label: 'ORION', act: () => this.#go('orion') }, { label: 'Resumos', act: () => this.#go('resumos') },
       { label: 'Dobra 5× luz', on: !!flight.warp, act: send('command:warp-toggle') }, { label: walking ? 'Sentar' : 'Levantar', act: send('command:stand-toggle'), close: true },
       { label: 'Regime mais lento', act: send('command:regime', { delta: -1 }) }, { label: 'Regime mais rápido', act: send('command:regime', { delta: 1 }) },
       { label: 'Assistência', on: flight.assist, act: send('command:assist-toggle') }, { label: 'Potência zero', act: send('command:throttle-zero') },
@@ -71,10 +81,10 @@ export class VrPanel {
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = INK; g.font = font(44, true); g.fillText(c.title, 44, 74, W - 88);
     g.fillStyle = DIM; let size = 30, lines;
-    const room = c.items.length ? 4 : 14;
+    const room = c.long ? 11 : c.items.length ? 4 : 14;
     do { g.font = font(size); lines = wrap(g, c.text, W - 88); size -= 2; } while (lines.length > room && size > 20);
     lines.slice(0, room + 1).forEach((l, i) => g.fillText(l, 44, 122 + i * (size + 10)));
-    const top = lines.length > 2 ? 278 : 190, cw = (W - 88 - 16) / 2, rh = lines.length > 2 ? 82 : 99;
+    const top = c.long ? H - 228 : lines.length > 2 ? 278 : 190, cw = (W - 88 - 16) / 2, rh = lines.length > 2 ? 82 : 99;
     const button = (x, y, w, h, { label, note, on, act, close }) => {
       const i = this.hits.length, hot = i === this.hover; this.hits.push({ label, x, y, w, h, act, close });
       g.fillStyle = hot ? 'rgba(232, 183, 101, .34)' : 'rgba(214, 228, 233, .10)'; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill();

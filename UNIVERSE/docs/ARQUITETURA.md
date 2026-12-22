@@ -37,7 +37,7 @@ UNIVERSE/
 │   ├── core/       UniversalPosition, ReferenceFrames, astroFrames, SimulationClock,
 │   │               StreamingManager, EventBus, contracts, vec3, constants
 │   ├── data/       bodies, orbits, rings, maps, asteroids, facts, atmospheres, launchSites, categories,
-│   │               starSystems, exoplanets, wormholes, describe (fichas)
+│   │               starSystems, exoplanets, wormholes, describe (fichas), summaries (aba Resumos)
 │   ├── celestial/  Ephemeris, moonOrbits, starOrbits, AsteroidField, CelestialSystem, PlanetQuadtree, WorldStreamer,
 │   │               shape (elipsoide), airDensity, terrain/ (cube, tiles, detail, TerrainField)
 │   ├── audio/      mix (regras), AudioEngine (WebAudio)
@@ -46,7 +46,7 @@ UNIVERSE/
 │   ├── graphics/   RenderPipeline, PlanetView (malha), BallView (esferas e anéis), CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, TunnelView, transmittance, quality, shaders/
 │   ├── vr/         VrSession (WebXR), controls (Touch → comandos), VrPanel, VrLabels
 │   ├── spacecraft/ ShipModel, interior (planta e colisão), Quarters (cômodos), CockpitDisplay, LaunchPad, ExhaustSmoke, materials
-│   └── ui/         Hud, InputManager, TouchControls, SolarMap, StarsPanel, OrionPanel, format
+│   └── ui/         Hud, InputManager, TouchControls, SolarMap, StarsPanel, SummaryPanel, OrionPanel, format
 ├── assets/         planets/ (WebP) · stars/ (catálogo)
 ├── public/         terrain/ (blocos de relevo e cor) · audio/ (falas)
 ├── tools/          geração reproduzível dos assets

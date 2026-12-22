@@ -17,6 +17,8 @@ npm run test:e2e   # navegador real; requer Playwright
 
 **Outras estrelas:** `B` abre a lista. A escolha define aonde leva a *boca estelar*, a 520 mil km da Terra. Voe para dentro dela: a travessia dura de 15 s a 1 min, conforme a distância. O diário anota os sistemas visitados.
 
+**Resumos:** a aba no canto superior esquerdo (ou `I`) explica o lugar e a situação do momento: astro, estrela, galáxia, buraco de minhoca ou velocidade. Por dentro dá para consultar todos os assuntos.
+
 **Meta Quest 3:** abra o endereço **https** do jogo no Navegador do visor e toque em *Jogar em VR*. Manche direito guia, esquerdo dá potência (e inclina); aperto esquerdo sobe, direito desce; gatilho esquerdo freia. `X` abre o painel (destinos, estrelas, ORION), o gatilho direito escolhe; `A` alinha, `B` troca o destino, `Y` liga a dobra. Apertar o manche esquerdo levanta ou senta; apertar o direito recentraliza a vista. Em desenvolvimento, com o visor no cabo USB: `npm run dev`, `adb reverse tcp:5173 tcp:5173` e `http://localhost:5173` no visor.
 
 **Onde o relevo é mais fino:** Alcântara, Cabo Canaveral, Andes (Aconcágua, Huascarán), Himalaia, Alpes, Rio, Kilimanjaro, Grand Canyon e Fuji; na Lua, Tycho, Copérnico, Apollo 11, 15 e 17, Orientale, Tsiolkovsky e Shackleton; em Marte e Mercúrio, os recortes de `tools/regions.json`.

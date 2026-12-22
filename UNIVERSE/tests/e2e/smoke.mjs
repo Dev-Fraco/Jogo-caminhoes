@@ -123,7 +123,7 @@ async function mobile() {
   await page.tap('#target-open'); await page.tap('#targets [data-id="sun"]');
   assert.equal(await page.evaluate(() => __universe.navigation.targetId), 'sun');
   // Nenhum controle de toque pode ficar encoberto por outro.
-  const covered = await page.evaluate(() => [...document.querySelectorAll('#touch button, #throttle, #stick, .regimes button, .tools button, .action')].filter((e) => {
+  const covered = await page.evaluate(() => [...document.querySelectorAll('#touch button, #throttle, #stick, .regimes button, .tools button, .action, #summary-open')].filter((e) => {
     if (!e.offsetParent && !e.closest('#touch')) return false;     // oculto neste layout
     const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return !(e === top || e.contains(top));
@@ -278,7 +278,30 @@ async function headset() {
   assert.deepEqual(errors, []);
 }
 
-const all = { vr: headset, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+/** Aba Resumos: assunto da situação, listas, ligações, destino, e acesso pelo mapa, pelas estrelas e pela ORION. */
+async function summaries() {
+  const { page, errors } = await open({ viewport: { width: 960, height: 540 } }), title = () => page.textContent('#summary-body h2'); page.setDefaultTimeout(10_000);
+  await page.waitForFunction(() => document.getElementById('summary-subject').textContent === 'Terra', null, { timeout: 25_000 });
+  await page.click('#summary-open'); assert.equal(await title(), 'Terra');
+  await page.screenshot({ path: `${out}resumos.png`, timeout: 30_000 });
+  for (const [tab, name, expected] of [['estrelas', 'Sirius', 'Sirius'], ['planetas', 'TRAPPIST-1 e', 'TRAPPIST-1 e'], ['galaxias', 'Andrômeda', 'Andrômeda'], ['buracos', 'A travessia', 'A travessia'], ['velocidades', 'Dobra 5× luz', 'Dobra 5× luz']]) {
+    await page.click(`#summary-tabs [data-tab="${tab}"]`); await page.click(`#summary-body button:text-is("${name}")`); assert.equal(await title(), expected);
+  }
+  await page.click('#summary-tabs [data-tab="planetas"]'); await page.click('#summary-body button:text-is("Saturno")'); await page.click('.summary-go');
+  assert.deepEqual(await page.evaluate(() => [__universe.navigation.targetId, document.getElementById('summary').hidden]), ['saturn', true]);
+  await page.keyboard.press('KeyB'); await page.click('.star-row:has([data-system="trappist1"]) .star-more'); assert.equal(await title(), 'TRAPPIST-1'); await page.click('.summary-go');
+  assert.equal(await page.evaluate(() => __universe.system.destinations.sol), 'trappist1'); await page.keyboard.press('Escape'); await page.evaluate(() => __universe.starsPanel.toggle(false));
+  await page.keyboard.press('Tab'); await page.evaluate(() => { __universe.map.show('jupiter'); }); await until(page, () => __universe.map.hits.some((h) => h.id === 'jupiter'));
+  const at = await page.evaluate(() => { const h = __universe.map.hits.find((x) => x.id === 'jupiter'); return [h.x, h.y]; }); await page.mouse.click(...at); await page.click('#map-summary'); assert.equal(await title(), 'Júpiter');
+  await page.keyboard.press('Escape'); await page.evaluate(() => __universe.map.toggle(false));
+  await page.evaluate(() => __universe.orionPanel.ask('resumo da Via Láctea')); assert.equal(await title(), 'Via Láctea'); await page.keyboard.press('Escape');
+  // A aba muda com a situação.
+  await page.evaluate(() => { const f = __universe.flight; f.landed = null; f.climbing = false; f.frameId = 'mars'; f.offset = f.offset.constructor.fromMeters([1.2e7, 0, 0]); f.velocity = [0, 0, 0]; });
+  await until(page, () => document.getElementById('summary-subject').textContent === 'Marte' && document.getElementById('summary-open').classList.contains('fresh'));
+  assert.deepEqual(errors, []);
+}
+
+const all = { resumos: summaries, vr: headset, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

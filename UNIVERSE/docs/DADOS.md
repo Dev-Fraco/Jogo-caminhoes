@@ -33,7 +33,7 @@
 | Pares de estrelas | Alfa Centauri: Akeson et al. 2021; Sirius: Bond et al. 2017; Kepler-16: Doyle et al. 2011; Betelgeuse: Joyce et al. 2020 | valores publicados |
 | Distância das estrelas do céu | paralaxe de Yale quando confiável; senão, estimativa própria pelo tipo espectral (`tools/spectral.mjs`) | ver ADR-29 |
 | Asteroides e transnetunianos (4.701) | NASA/JPL, elementos orbitais dos numerados (`ELEMENTS.NUMBR`) | dado público |
-| Fichas da ORION (`src/data/facts.js`) | NASA Science, JPL, NSSDC, IAU | redação própria |
+| Fichas da ORION e resumos (`src/data/facts.js`, `summaries.js`) | NASA Science, JPL, NSSDC, IAU; galáxias: NASA, ESA, GRAVITY 2019, Sawala et al. 2025 | redação própria |
 | Atmosfera da Terra | Hillaire 2020; Bruneton & Neyret 2008 | coeficientes publicados |
 | Centro galáctico | Reid & Brunthaler 2004; GRAVITY 2019; Bennett & Bovy 2019 | valores publicados |
 | Fonte B612 | Airbus / PolarSys | SIL OFL 1.1 |

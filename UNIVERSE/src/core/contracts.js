@@ -36,6 +36,7 @@ export const EVENTS = Object.freeze({
   'flight:wormhole': '{ from, to, duration, system } — entrou; system = novo sistema estelar, ou null se é o mesmo',
   'flight:wormhole-exit': '{ from, to }',
   'command:vr': 'sem carga — entrar no modo VR (só dentro de um clique)',
+  'command:summary': '{ id? } — abre um resumo; sem id, o da situação atual',
   'command:stars-toggle': 'sem carga — lista de estrelas',
   'command:gate-set': '{ system } — escolhe aonde leva a boca estelar',
   'gate:changed': '{ system }',

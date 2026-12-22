@@ -23,6 +23,7 @@ export class SolarMap {
     this.paths = new Map(); this.hits = []; this.asteroids = null;
     bus.on('command:map-toggle', () => this.toggle());
     bus.on('system:changed', () => { this.follow = system.star.id; this.selected = null; this.shown = false; this.paths.clear(); this.basis = null; for (const b of this.root.querySelectorAll('[data-map=internos], [data-map=cinturao]')) b.hidden = system.active !== 'sol'; if (this.open) this.toggle(true); });
+    $('map-summary').addEventListener('click', () => bus.emit('command:summary', { id: this.system.holes[this.selected] ? `buraco:${this.selected}` : this.system.body(this.selected).kind === 'estrela' && this.selected !== 'sun' ? `sistema:${this.system.active}` : `astro:${this.selected}` }));
     $('map-stars').addEventListener('click', () => { this.toggle(false); bus.emit('command:stars-toggle'); });
     $('map-close').addEventListener('click', () => this.toggle(false));
     $('map-target').addEventListener('click', () => { if (this.selected) { bus.emit('command:target-set', { id: this.selected }); this.#card(); } });

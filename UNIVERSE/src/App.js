@@ -46,6 +46,8 @@ import { Orion } from './orion/Orion.js';
 import { OrionPanel } from './ui/OrionPanel.js';
 import { SolarMap } from './ui/SolarMap.js';
 import { VrSession } from './vr/VrSession.js';
+import { Summaries } from './data/summaries.js';
+import { SummaryPanel } from './ui/SummaryPanel.js';
 import { StarsPanel } from './ui/StarsPanel.js';
 
 const DASHBOARD_SLOPE = 0.24;   // tangente do ângulo, abaixo da linha de visada, em que começa o painel
@@ -108,7 +110,9 @@ export class App {
     this.journal = new Journal(this.bus, this.system, savedStorage());
     this.starsPanel = new StarsPanel(this.bus, this.system, this.journal);
     this.map = new SolarMap(this.bus, this.system, () => ({ t: this.clock.t, epochMs: this.system.ephemeris.epochMs, ship: this.flight.universal(this.clock.t), forward: this.flight.forward(), target: this.navigation.targetId }));
-    this.orion = new Orion({ journal: this.journal, system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
+    this.summaries = new Summaries({ system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock });
+    this.summaryPanel = new SummaryPanel(this.bus, this.system, this.summaries);
+    this.orion = new Orion({ summaries: this.summaries, journal: this.journal, system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
     this.orionPanel = new OrionPanel(this.bus, this.orion);
     this.walker = new Walker(); this.vr = new VrSession(this);
     this.view = 'cockpit';
@@ -253,7 +257,7 @@ export class App {
   /** Chamado pelo modo VR ao entrar e ao sair. */
   vrChanged(on, profile) {
     this.view = 'cockpit'; this.input.keys.clear(); this.input.stick = [0, 0]; this.input.look = [0, 0];
-    this.map.toggle(false); this.starsPanel.toggle(false); this.orionPanel.toggle(false);
+    this.map.toggle(false); this.starsPanel.toggle(false); this.orionPanel.toggle(false); this.summaryPanel.toggle(false);
     if (on && !this.playing) this.start();
     this.setQuality(on ? 'vr' : profile);
   }
@@ -624,7 +628,7 @@ export class App {
       density: snapshot.density, pressure: flight.dynamicPressure, airSpeed: flight.airSpeed, distance: this.pose.distance });
     this.display.update(now, snapshot);
     this.touch.update(flight.throttle);
-    if (this.playing) this.hud.update(now, snapshot);
+    if (this.playing) { this.hud.update(now, snapshot); if (!this.vr.active) this.summaryPanel.update(now); }
     this.snapshot = snapshot;
   }
   #stateText(f, input) {

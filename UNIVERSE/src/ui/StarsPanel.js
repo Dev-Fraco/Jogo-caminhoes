@@ -20,7 +20,7 @@ export class StarsPanel {
     bus.on('command:stars-toggle', () => this.toggle());
     $('stars-close').addEventListener('click', () => this.toggle(false));
     $('stars-map').addEventListener('click', () => { this.toggle(false); bus.emit('command:map-toggle'); });
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.root.hidden) this.toggle(false); });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.root.hidden && document.getElementById('summary').hidden) this.toggle(false); });
     for (const e of ['gate:changed', 'system:changed', 'journal:changed']) bus.on(e, () => { if (!this.root.hidden) this.#list(); });
   }
   toggle(on = this.root.hidden) {
@@ -35,7 +35,9 @@ export class StarsPanel {
       const planets = r.planets ? `${r.planets} ${r.planets > 1 ? 'planetas' : 'planeta'}` : 'sem planeta confirmado';
       b.append(el('span', 'strong', r.name), el('span', 'num', lightYears(r.distance)), el('span', 'num', `${Math.round(r.seconds)} s de travessia`), el('span', 'dim', r.visited ? `${planets}, já visitado` : planets));
       b.addEventListener('click', () => { this.bus.emit('command:gate-set', { system: r.id }); this.bus.emit('command:target-set', { id: system.gates[system.active].id }); this.toggle(false); });
-      return b;
+      const row = el('div', 'star-row'), more = el('button', 'star-more', 'Resumos'); more.type = 'button'; more.setAttribute('aria-label', `Resumo: ${r.name}`);
+      more.addEventListener('click', () => this.bus.emit('command:summary', { id: r.id === 'sol' ? 'astro:sun' : `sistema:${r.id}` }));
+      row.append(b, more); return row;
     }));
   }
 }

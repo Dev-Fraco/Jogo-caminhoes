@@ -6,7 +6,7 @@ import { clamp } from '../core/vec3.js';
 
 const KEY_COMMANDS = {
   KeyX: ['command:throttle-zero'], KeyZ: ['command:assist-toggle'], KeyT: ['command:target-next'],
-  KeyF: ['command:align-target'], KeyV: ['command:view-toggle'], KeyH: ['command:help-toggle'], KeyG: ['command:launch'], KeyM: ['command:mute-toggle'], KeyN: ['command:labels-toggle'], KeyL: ['command:stand-toggle'], Tab: ['command:map-toggle'], KeyO: ['command:orion-toggle'], KeyB: ['command:stars-toggle'], Digit5: ['command:warp-toggle'],
+  KeyF: ['command:align-target'], KeyV: ['command:view-toggle'], KeyH: ['command:help-toggle'], KeyG: ['command:launch'], KeyM: ['command:mute-toggle'], KeyN: ['command:labels-toggle'], KeyL: ['command:stand-toggle'], Tab: ['command:map-toggle'], KeyO: ['command:orion-toggle'], KeyB: ['command:stars-toggle'], KeyI: ['command:summary', {}], Digit5: ['command:warp-toggle'],
   Digit1: ['command:regime', { index: 0 }], Digit2: ['command:regime', { index: 1 }],
   Digit3: ['command:regime', { index: 2 }], Digit4: ['command:regime', { index: 3 }],
 };

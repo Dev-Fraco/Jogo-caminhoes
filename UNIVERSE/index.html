@@ -41,6 +41,7 @@
     <p class="row"><span class="dim">Rumo</span> <span id="heading" class="num"></span></p>
     <p id="orbit" class="dim"></p>
     <p id="perf" class="num dim"></p>
+    <button type="button" id="summary-open"><span class="strong">Resumos</span> <span id="summary-subject"></span></button>
   </section>
 
   <section class="panel target" aria-label="Destino">
@@ -96,6 +97,11 @@
   <p id="notice" role="status"></p>
 </div>
 
+<section id="summary" aria-label="Resumos" hidden>
+  <header><p class="strong">Resumos</p><button type="button" id="summary-close">Fechar</button></header>
+  <div id="summary-tabs" role="group" aria-label="Assuntos"></div>
+  <div id="summary-body"></div>
+</section>
 <section id="stars" aria-label="Estrelas" hidden>
   <header><div><h2>Para qual estrela?</h2><p id="stars-here" class="dim"></p></div><button type="button" id="stars-map">Mapa</button><button type="button" id="stars-close">Fechar</button></header>
   <p class="dim">A boca estelar leva à estrela que você escolher aqui. Voe até ela e entre: a travessia dura de 15 segundos a 1 minuto, conforme a distância.</p>
@@ -107,7 +113,7 @@
     <button type="button" data-map="sistema">Sistema</button><button type="button" data-map="internos">Internos</button><button type="button" data-map="cinturao">Cinturão</button><button type="button" data-map="nave">Nave</button>
     <button type="button" id="map-stars">Estrelas</button><button type="button" id="map-close">Fechar</button>
   </div>
-  <div id="map-card" class="panel" hidden><p id="map-name" class="strong"></p><p id="map-kind" class="dim"></p><div id="map-info"></div><button type="button" id="map-target"></button></div>
+  <div id="map-card" class="panel" hidden><p id="map-name" class="strong"></p><p id="map-kind" class="dim"></p><div id="map-info"></div><button type="button" id="map-target"></button><button type="button" id="map-summary">Resumos</button></div>
 </section>
 <section id="orion" class="panel" aria-label="ORION, assistente de bordo" hidden>
   <header><p class="strong">ORION</p><button type="button" id="orion-voice" aria-pressed="false" hidden>Voz</button><button type="button" id="orion-close">Fechar</button></header>
@@ -142,6 +148,7 @@
     <p>Botão direito</p><p>Olhar em volta</p>
     <p><kbd>L</kbd></p><p>Levantar e andar pela nave: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> movem, <kbd>Shift</kbd> apressa, o mouse vira a cabeça</p>
     <p><kbd>Tab</kbd></p><p>Mapa do sistema em que você está</p>
+    <p><kbd>I</kbd></p><p>Resumos: sobre o lugar e a situação do momento</p>
     <p><kbd>B</kbd></p><p>Estrelas: escolher aonde a boca estelar leva</p>
     <p><kbd>O</kbd></p><p>Falar com ORION</p>
     <p><kbd>V</kbd></p><p>Vista da cabine ou externa</p>
