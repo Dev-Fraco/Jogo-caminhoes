@@ -1,0 +1,30 @@
+#touch { position: fixed; inset: 0; z-index: 3; pointer-events: none; touch-action: none; }
+#touch > * { position: absolute; pointer-events: auto; touch-action: none; }
+#touch button, .is-touch .regimes button, .is-touch .tools button { background: var(--glass); border: 1px solid var(--line); border-radius: 4px; min-width: 56px; min-height: 44px; padding: 0 10px; touch-action: none; font-size: 13px; }
+#touch button.on { background: rgba(232, 183, 101, .35); }
+#stick { left: calc(18px + var(--sal)); bottom: calc(18px + var(--sab)); width: 132px; height: 132px; border-radius: 50%; background: var(--glass); border: 1px solid var(--line); }
+#stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(230, 236, 238, .55); }
+#touch .roll { left: calc(18px + var(--sal)); bottom: calc(160px + var(--sab)); display: flex; gap: 12px; } #touch .roll button { font-size: 20px; width: 60px; }
+#throttle { right: calc(18px + var(--sar)); bottom: calc(18px + var(--sab)); width: 58px; height: min(190px, 46vh); border: 1px solid var(--line); border-radius: 4px; background: var(--glass); overflow: hidden; }
+#throttle i { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(232, 183, 101, .75), rgba(232, 183, 101, .45)); transform-origin: 0 100%; transform: scaleY(0); }
+#touch .holds { right: calc(88px + var(--sar)); bottom: calc(18px + var(--sab)); display: grid; gap: 8px; } #touch .holds button { width: 72px; min-height: 50px; }
+
+.is-touch kbd { display: none; } .is-touch .keys { display: none; } .is-touch #reticle { opacity: .8; }
+.is-touch .panel { padding: 7px 10px; font-size: 12px; background: rgba(6, 11, 14, .42); }
+.is-touch .place { top: calc(8px + var(--sat)); left: calc(10px + var(--sal)); max-width: 46vw; } .is-touch #perf, .is-touch .place .row { display: none; }
+.is-touch .target { top: calc(8px + var(--sat)); right: calc(10px + var(--sar)); width: min(210px, 46vw); }
+.is-touch .target p { display: none; } .is-touch #target-open { min-height: 36px; font-size: 14px; } .is-touch #targets button { min-height: 40px; }
+.is-touch .target .action { min-height: 40px; }
+.is-touch .flight { background: none; padding: 0; } .is-touch .big { font-size: 18px; } .is-touch .flight .dim { font-size: 11px; }
+.is-touch .flight > :nth-child(1) { right: calc(50% + 70px); } .is-touch .flight > :nth-child(2) { left: calc(50% + 70px); }
+.is-touch .flight > .power { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(64px + var(--sab)); width: 236px; display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+.is-touch .power .bar { display: none; } .is-touch .power p { gap: 10px; } .is-touch .power .action { padding: 0; margin-left: auto; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.is-touch .regimes { display: flex; position: absolute; left: 50%; bottom: calc(12px + var(--sab)); transform: translateX(-50%); gap: 5px; }
+.is-touch .tools { left: 50%; bottom: auto; top: calc(8px + var(--sat)); transform: translateX(-50%); }
+@media (orientation: portrait) {
+  .is-touch .tools { top: auto; bottom: calc(222px + var(--sab)); left: auto; right: calc(10px + var(--sar)); transform: none; }
+  .is-touch .regimes { bottom: calc(272px + var(--sab)); width: calc(100vw - 20px); } .is-touch .regimes button { flex: 1; min-width: 0; padding: 0 2px; font-size: 11px; }
+  .is-touch .flight > .power { bottom: calc(324px + var(--sab)); }
+  .is-touch .flight > :nth-child(1), .is-touch .flight > :nth-child(2) { top: calc(50% - 90px); }
+  .intro-body { padding-left: 22px; padding-right: 22px; }
+}

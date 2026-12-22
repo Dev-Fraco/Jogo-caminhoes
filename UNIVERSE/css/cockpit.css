@@ -1,0 +1,15 @@
+/* Mira e marcadores projetados sobre a janela da cabine. */
+#reticle { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#reticle::before, #reticle::after { content: ''; position: absolute; background: var(--ink); opacity: .75; }
+#reticle::before { width: 14px; height: 1px; left: -7px; top: 0; } #reticle::after { width: 1px; height: 14px; top: -7px; left: 0; }
+#stick-dot { position: absolute; width: 8px; height: 8px; margin: -4px; border: 1.5px solid var(--signal); border-radius: 50%; opacity: 0; }
+.marker { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.marker i { position: absolute; }
+#marker-prograde i { width: 18px; height: 18px; left: -9px; top: -9px; border: 1.5px solid var(--ink); border-radius: 50%; opacity: .8; }
+#marker-prograde i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; background: var(--ink); border-radius: 50%; }
+#marker-target i { width: 26px; height: 26px; left: -13px; top: -13px; border: 1.5px solid var(--signal); transform: rotate(45deg); }
+#marker-target span { position: absolute; left: 24px; top: -9px; white-space: pre; font-size: 13px; color: var(--signal); text-shadow: 0 0 4px #000, 0 0 2px #000; }
+#marker-target b { display: none; }
+#marker-target.edge i { width: 8px; height: 8px; left: -4px; top: -4px; }
+#marker-target.edge b { display: block; position: absolute; left: -1px; top: -1px; width: 22px; height: 2px; background: var(--signal); transform-origin: 1px 1px; transform: rotate(var(--turn)); }
+#marker-target.edge span { left: -60px; width: 120px; text-align: center; top: 18px; white-space: normal; }

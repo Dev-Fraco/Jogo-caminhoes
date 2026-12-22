@@ -1,0 +1,289 @@
+/**
+ * FlightModel — estado e dinâmica da nave. Sem dependência de renderização.
+ *
+ * Estado canônico: referencial do astro dominante + deslocamento em ponto fixo. A posição universal
+ * é derivada. Assim a nave acompanha a Terra a 30 km/s sem acumular erro, e a mudança de astro
+ * dominante troca só a descrição: a posição universal é a mesma antes e depois.
+ *
+ * Dois modos:
+ *  - Assistido: a alavanca define uma VELOCIDADE-alvo; os motores compensam a gravidade.
+ *  - Inercial: a alavanca define EMPUXO; gravidade newtoniana do astro dominante (cônicas emendadas).
+ *
+ * Aproximações declaradas: gravidade só do astro dominante; simultaneidade ignorada na troca de
+ * referencial; sem arrasto atmosférico (previsto na etapa de atmosfera).
+ */
+import { C } from '../core/constants.js';
+import { UniversalPosition } from '../core/UniversalPosition.js';
+import {
+  add, addScaled, clamp, dot, length, mulMV, mulMtV, normalize, quatFromAxisAngle, quatFromBasis, quatIdentity,
+  quatLookAlong, quatMul, quatNormalize, quatRotate, quatRotateTowards, scale, smoothstep, sub,
+} from '../core/vec3.js';
+import { CelestialSystem } from '../celestial/CelestialSystem.js';
+import { celerity, gammaOf, velocityFromCelerity, velocityInFrame } from './relativity.js';
+import { REGIMES } from './regimes.js';
+
+const MAX_SUBSTEP = 1 / 60;
+const TURN_RATE = 0.7;           // rad/s com o comando no máximo
+const TURN_RESPONSE = 0.22;      // s, constante de tempo da rotação
+const SPEED_RESPONSE = 0.8;      // s, constante de tempo do controle de velocidade
+const LIFTOFF_CLIMB = 60;        // m, subida vertical automática antes de liberar avanço
+const APPROACH_RATE = 0.2;       // 1/s, velocidade máxima por metro de altitude
+const APPROACH_MIN = 60;         // m/s, velocidade permitida junto ao solo
+
+export const NEUTRAL_INPUT = Object.freeze({
+  pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, throttleRate: 0, throttleSet: null, brake: false,
+});
+
+export class FlightModel {
+  /** @param {CelestialSystem} system @param {import('../core/EventBus.js').EventBus} bus */
+  constructor(system, bus) {
+    this.system = system;
+    this.bus = bus;
+    this.frameId = 'earth';
+    this.offset = new UniversalPosition();
+    this.velocity = [0, 0, 0];           // m/s relativa ao astro de referência, ICRF
+    this.orientation = quatIdentity();   // nave → ICRF
+    this.angular = [0, 0, 0];            // rad/s nos eixos da nave
+    this.throttle = 0;
+    this.regime = 0;
+    this.assist = true;
+    this.landed = null;                  // { bodyId, fixed, basis } preso à superfície
+    this.climbing = false;
+    this.alignDirection = null;          // ICRF; alinhamento automático
+    this.properAcceleration = 0;
+    this.speedLimit = REGIMES[0].vmax;
+  }
+
+  placeOnPad(site, eyeHeight, t) {
+    const b = this.system.body(site.bodyId);
+    const fixed = CelestialSystem.surfaceVector(site.lat, site.lon, b.radius + eyeHeight);
+    this.frameId = site.bodyId;
+    const off = this.system.fixedToInertial(site.bodyId, fixed, t);
+    const { up, east, north } = this.system.localTriad(site.bodyId, off, t);
+    const h = (site.heading * Math.PI) / 180;
+    const q = quatLookAlong(add(scale(north, Math.cos(h)), scale(east, Math.sin(h))), up);
+    const axes = this.system.ephemeris.rotation(site.bodyId, t).axes;
+    this.landed = { bodyId: site.bodyId, fixed,
+      basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => mulMV(axes, quatRotate(q, e))) };
+    this.#followSurface(t);
+  }
+
+  #followSurface(t) {
+    const { bodyId, fixed, basis } = this.landed;
+    const off = this.system.fixedToInertial(bodyId, fixed, t);
+    const axes = this.system.ephemeris.rotation(bodyId, t).axes;
+    this.offset = UniversalPosition.fromMeters(off);
+    this.velocity = this.system.surfaceVelocity(bodyId, off, t);
+    this.orientation = quatFromBasis(...basis.map((e) => mulMtV(axes, e)));
+    this.angular = [0, 0, 0];
+  }
+
+  universal(t) { return this.system.state(this.frameId, t).position.plusPosition(this.offset); }
+  /** Deslocamento do centro do astro até a nave (m, ICRF). Exato quando o astro é o de referência. */
+  offsetFrom(id, t) {
+    return id === this.frameId ? this.offset.toMeters() : this.universal(t).minus(this.system.state(id, t).position);
+  }
+  altitude(t, id = this.frameId) { return length(this.offsetFrom(id, t)) - this.system.body(id).radius; }
+  forward() { return quatRotate(this.orientation, [0, 0, -1]); }
+  gamma() { return gammaOf(this.velocity); }
+  velocityRelativeTo(id, t) {
+    if (id === this.frameId) return this.velocity;
+    return velocityInFrame(this.velocity, this.system.frames.relativeVelocity(id, this.frameId, t));
+  }
+
+  /**
+   * Velocidade "parada" local: perto do solo é a do chão em rotação; bem acima, a do espaço
+   * inercial do astro. A mistura entre 100 km e 2.000 km evita degrau.
+   */
+  referenceVelocity(t) {
+    const b = this.system.body(this.frameId);
+    if (b.kind === 'estrela') return [0, 0, 0];
+    const off = this.offset.toMeters();
+    const k = 1 - smoothstep(1e5, 2e6, length(off) - b.radius);
+    return k > 0 ? scale(this.system.surfaceVelocity(this.frameId, off, t), k) : [0, 0, 0];
+  }
+  localSpeed(t) { return length(sub(this.velocity, this.referenceVelocity(t))); }
+
+  setRegime(i) {
+    const n = clamp(i, 0, REGIMES.length - 1);
+    if (n === this.regime) return;
+    // Mantém a velocidade-alvo ao trocar de regime, para não dar tranco.
+    const target = this.throttle * REGIMES[this.regime].vmax;
+    this.regime = n;
+    if (this.assist) this.throttle = clamp(target / REGIMES[n].vmax, 0, 1);
+    this.bus?.emit('flight:regime-changed', { regime: REGIMES[n] });
+  }
+
+  setAssist(on, t) {
+    if (on === this.assist) return;
+    this.assist = on;
+    if (on) {
+      const fwd = dot(sub(this.velocity, this.referenceVelocity(t)), this.forward());
+      this.throttle = clamp(fwd / REGIMES[this.regime].vmax, 0, 1);
+    } else this.throttle = 0;            // desligar assistência = motores cortados, voo livre
+    this.bus?.emit('flight:assist-changed', { enabled: on });
+  }
+
+  /** Avança de t até t+dt. */
+  step(t, dt, input = NEUTRAL_INPUT) {
+    const n = Math.max(1, Math.ceil(dt / MAX_SUBSTEP - 1e-9)), h = dt / n;
+    for (let i = 0; i < n; i++) this.#substep(t + i * h, h, input);
+  }
+
+  #substep(t, h, input) {
+    if (input.throttleSet !== null && input.throttleSet !== undefined) this.throttle = clamp(input.throttleSet, 0, 1);
+    this.throttle = clamp(this.throttle + input.throttleRate * 0.45 * h, 0, 1);
+    if (input.brake) this.throttle = 0;
+
+    if (this.landed) {
+      this.properAcceleration = 0;
+      if (this.throttle > 0.01 || input.lift > 0.1) {
+        const { bodyId } = this.landed;
+        this.#followSurface(t);
+        this.landed = null;
+        this.climbing = true;
+        this.bus?.emit('flight:liftoff', { bodyId });
+      } else { this.#followSurface(t + h); return; }
+    }
+    if (this.climbing && this.altitude(t) > LIFTOFF_CLIMB) this.climbing = false;
+
+    this.#rotate(h, input);
+    const before = this.offset;
+    const u0 = celerity(this.velocity);
+    const u1 = this.assist ? this.#assisted(t, h, input, u0) : null;
+    if (u1) {
+      const v0 = this.velocity, ref0 = this.referenceVelocity(t);
+      this.velocity = velocityFromCelerity(u1);
+      this.properAcceleration = length(sub(u1, u0)) / h;
+      this.offset = this.offset.plus(scale(add(v0, this.velocity), h / 2));
+      // Acompanha a curva da superfície em rotação; sem isto a nave derivaria ao pairar.
+      if (length(ref0) > 0) this.velocity = add(this.velocity, sub(this.referenceVelocity(t + h), ref0));
+    } else this.#inertial(t, h, input, u0);
+
+    this.#collide(t, h, before);
+    this.#updateFrame(t + h);
+  }
+
+  #rotate(h, input) {
+    let target = [input.pitch * TURN_RATE, -input.yaw * TURN_RATE, -input.roll * TURN_RATE * 1.3];
+    const manual = Math.abs(input.pitch) + Math.abs(input.yaw) + Math.abs(input.roll) > 0.15;
+    if (manual) this.alignDirection = null;
+    if (this.alignDirection) {
+      const up = quatRotate(this.orientation, [0, 1, 0]);
+      const goal = quatLookAlong(this.alignDirection, up);
+      this.orientation = quatRotateTowards(this.orientation, goal, TURN_RATE * h).q;
+      target = [0, 0, 0];
+    }
+    const k = 1 - Math.exp(-h / TURN_RESPONSE);
+    this.angular = this.angular.map((w, i) => w + (target[i] - w) * k);
+    const w = length(this.angular);
+    if (w > 1e-9) this.orientation = quatNormalize(quatMul(this.orientation, quatFromAxisAngle(scale(this.angular, 1 / w), w * h)));
+  }
+
+  /**
+   * Limite de velocidade por proximidade, para que toda aproximação seja contínua e controlável:
+   * proporcional à altitude e compatível com a distância de frenagem do regime.
+   */
+  #proximityLimit(t, direction) {
+    const { vmax, accel } = REGIMES[this.regime];
+    let limit = vmax;
+    const here = this.universal(t);
+    for (const b of this.system.bodies) {
+      const off = b.id === this.frameId ? this.offset.toMeters() : here.minus(this.system.state(b.id, t).position);
+      const r = length(off), alt = Math.max(0, r - b.radius - b.floor);
+      // Distância de frenagem relativística a aceleração própria constante: γ−1 = a·d/c² (60% de margem).
+      const g = 0.6 * accel * (alt + 50) / (C * C);
+      const near = Math.min(APPROACH_MIN + APPROACH_RATE * alt, C * Math.sqrt(g * (2 + g)) / (1 + g));
+      if (near >= limit) continue;
+      const receding = dot(direction, off) / r;            // +1 afastando, −1 aproximando
+      limit = Math.min(limit, near * (1 + 3 * smoothstep(0.1, 0.8, receding)));
+    }
+    return limit;
+  }
+
+  #assisted(t, h, input, u0) {
+    const { accel } = REGIMES[this.regime];
+    const ref = this.referenceVelocity(t);
+    const rel = sub(this.velocity, ref);
+    const heading = length(rel) > 1 ? normalize(rel) : this.forward();
+    const limitFwd = this.#proximityLimit(t, this.forward());
+    this.speedLimit = Math.min(limitFwd, this.#proximityLimit(t, heading));
+    // A alavanca escala o regime; o limite de proximidade corta por cima.
+    const fwd = Math.min(this.throttle * REGIMES[this.regime].vmax, this.speedLimit);
+    const side = Math.min(0.1 * REGIMES[this.regime].vmax, 0.5 * this.speedLimit);
+    const local = [input.strafe * side, input.lift * side, -(this.climbing ? 0 : fwd)];
+    let want = add(ref, quatRotate(this.orientation, local));
+    if (this.climbing) want = add(want, scale(normalize(this.offset.toMeters()), 12));
+    const speed = length(want), cap = REGIMES.at(-1).vmax;
+    if (speed > cap) want = scale(want, cap / speed);
+
+    const du = sub(celerity(want), u0);
+    const k = (1 - Math.exp(-h / (input.brake ? SPEED_RESPONSE / 2 : SPEED_RESPONSE)));
+    const need = length(du) * k, max = accel * h;
+    return addScaled(u0, du, need > max ? (max / need) * k : k);
+  }
+
+  /** Velocity-Verlet (simplético): órbitas não ganham nem perdem energia de forma sistemática. */
+  #inertial(t, h, input, u0) {
+    const { accel } = REGIMES[this.regime];
+    const gm = this.system.body(this.frameId).gm;
+    const thrustLocal = [input.strafe * accel * 0.2, input.lift * accel * 0.2, -this.throttle * accel];
+    let thrust = quatRotate(this.orientation, thrustLocal);
+    if (input.brake) thrust = scale(normalize(sub(this.velocity, this.referenceVelocity(t))), -Math.min(accel, length(this.velocity) / h));
+    this.properAcceleration = length(thrust);
+    const gravity = (off) => { const r = length(off); return scale(off, -gm / (r * r * r)); };
+    const uHalf = addScaled(u0, add(gravity(this.offset.toMeters()), thrust), h / 2);
+    this.offset = this.offset.plus(scale(velocityFromCelerity(uHalf), h));
+    this.velocity = velocityFromCelerity(addScaled(uHalf, add(gravity(this.offset.toMeters()), thrust), h / 2));
+    this.speedLimit = 0.9999 * C;
+  }
+
+  /**
+   * Piso de voo com varredura: testa o SEGMENTO percorrido contra cada astro, então nem a 0,9999c
+   * (5.000 km por passo) a nave atravessa um planeta.
+   */
+  #collide(t, h, before) {
+    const p0u = this.system.state(this.frameId, t).position.plusPosition(before);
+    const p1u = this.universal(t + h);
+    for (const b of this.system.bodies) {
+      const own = b.id === this.frameId;
+      const p0 = own ? before.toMeters() : p0u.minus(this.system.state(b.id, t).position);
+      const p1 = own ? this.offset.toMeters() : p1u.minus(this.system.state(b.id, t + h).position);
+      const floor = b.radius + (this.climbing ? 0 : b.floor);
+      const d = sub(p1, p0), dd = dot(d, d);
+      const s = dd > 0 ? clamp(-dot(p0, d) / dd, 0, 1) : 1;
+      const closest = addScaled(p0, d, s);
+      if (length(closest) >= floor) continue;
+      // Ponto de entrada na esfera do piso; se já começou abaixo, projeta para fora.
+      let hit = p1;
+      if (length(p0) > floor && dd > 0) {
+        const B = dot(p0, d), Q = dot(p0, p0) - floor * floor;
+        hit = addScaled(p0, d, clamp((-B - Math.sqrt(Math.max(0, B * B - dd * Q))) / dd, 0, 1));
+      }
+      const up = normalize(hit);
+      const rel = this.velocityRelativeTo(b.id, t + h);
+      const inward = Math.min(0, dot(rel, up));
+      this.#adoptFrame(b.id, t + h, UniversalPosition.fromMeters(scale(up, floor)), addScaled(rel, up, -inward));
+      if (inward < -20) {
+        this.throttle = 0;
+        this.bus?.emit('flight:floor-contact', { bodyId: b.id, impactSpeed: -inward });
+      }
+      return;
+    }
+  }
+
+  #adoptFrame(id, t, offset, velocity) {
+    const from = this.frameId;
+    this.frameId = id;
+    this.offset = offset;
+    this.velocity = velocity;
+    if (from !== id) this.bus?.emit('flight:frame-changed', { from, to: id });
+  }
+
+  #updateFrame(t) {
+    const here = this.universal(t);
+    const id = this.system.dominantBody(here, t, this.frameId);
+    if (id === this.frameId) return;
+    this.#adoptFrame(id, t, here.minusPosition(this.system.state(id, t).position), this.velocityRelativeTo(id, t));
+  }
+}

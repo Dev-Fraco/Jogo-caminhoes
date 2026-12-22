@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>UNIVERSE</title>
+<meta name="claude:search" content="UNIVERSE: simulador de exploração espacial em 3D, em português. A pessoa pilota uma nave em primeira pessoa, decola de Alcântara, atravessa a atmosfera e voa até a Lua com posições astronômicas reais. Visual realista e escuro, com cabine, HUD discreto e controles de teclado, mouse e toque.">
+<meta name="theme-color" content="#05080a">
+<link rel="stylesheet" href="./css/main.css">
+<link rel="stylesheet" href="./css/cockpit.css">
+<link rel="stylesheet" href="./css/hud.css">
+<link rel="stylesheet" href="./css/mobile.css">
+</head>
+<body>
+<canvas id="view" aria-label="Vista da nave"></canvas>
+
+<main id="intro">
+  <div class="intro-body">
+    <h1>UNIVERSE</h1>
+    <p id="intro-site">Centro de Lançamento de Alcântara, Maranhão</p>
+    <p id="intro-status" role="status">Preparando a nave…</p>
+    <button id="start" type="button" disabled>Assumir os controles</button>
+    <div class="intro-quality" role="group" aria-label="Perfil gráfico">
+      <button type="button" data-quality="economico">Econômico</button>
+      <button type="button" data-quality="alto">Alto</button>
+      <button type="button" data-quality="ultra">Ultra</button>
+    </div>
+  </div>
+</main>
+
+<div id="hud" hidden>
+  <section class="panel place" aria-label="Posição">
+    <p id="level" class="strong"></p>
+    <p id="position" class="num"></p>
+    <p id="clock" class="num dim"></p>
+    <p class="row"><span class="dim">Rumo</span> <span id="heading" class="num"></span></p>
+    <p id="orbit" class="dim"></p>
+    <p id="perf" class="num dim"></p>
+  </section>
+
+  <section class="panel target" aria-label="Destino">
+    <button id="target-open" type="button"><span class="dim">Destino</span> <span id="target-name" class="strong"></span></button>
+    <div id="targets" hidden></div>
+    <dl>
+      <dt>Distância</dt><dd id="target-distance" class="num"></dd>
+      <dt>Chegada</dt><dd id="target-eta" class="num"></dd>
+      <dt>Luz leva</dt><dd id="target-light" class="num"></dd>
+    </dl>
+    <p id="target-info" class="dim"></p>
+    <p id="target-category" class="dim"></p>
+    <button type="button" data-command="command:align-target" class="action">Alinhar ao destino <kbd>F</kbd></button>
+  </section>
+
+  <section class="panel flight" aria-label="Voo">
+    <div><p class="dim">Velocidade</p><p id="speed" class="big num"></p><p id="speed-note" class="dim"></p></div>
+    <div><p id="altitude-label" class="dim"></p><p id="altitude" class="big num"></p><p id="state" class="dim"></p></div>
+    <div class="power"><p><span id="regime" class="strong"></span> <span id="power" class="num"></span></p>
+      <div class="bar"><i id="power-bar"></i></div>
+      <button type="button" data-command="command:assist-toggle" class="action"><span id="assist"></span> <kbd>Z</kbd></button></div>
+  </section>
+
+  <div class="regimes" role="group" aria-label="Regime de propulsão">
+    <button type="button" data-command="command:regime" data-arg='{"index":0}'>Atmosférico</button>
+    <button type="button" data-command="command:regime" data-arg='{"index":1}'>Orbital</button>
+    <button type="button" data-command="command:regime" data-arg='{"index":2}'>Interplanetário</button>
+    <button type="button" data-command="command:regime" data-arg='{"index":3}'>Relativístico</button>
+  </div>
+  <div class="tools">
+    <button type="button" data-command="command:view-toggle">Vista</button>
+    <button type="button" data-command="command:help-toggle">Ajuda</button>
+  </div>
+
+  <div id="reticle"><i id="stick-dot"></i></div>
+  <div id="marker-prograde" class="marker" hidden><i></i></div>
+  <div id="marker-target" class="marker" hidden><i></i><b></b><span id="marker-target-label" class="num"></span></div>
+  <p id="notice" role="status"></p>
+</div>
+
+<div id="touch" hidden>
+  <div id="stick" aria-label="Direção"><i></i></div>
+  <div class="roll"><button type="button" data-hold="roll:-1" aria-label="Rolar à esquerda">⟲</button><button type="button" data-hold="roll:1" aria-label="Rolar à direita">⟳</button></div>
+  <div id="throttle" aria-label="Potência"><i></i></div>
+  <div class="holds"><button type="button" data-hold="lift:1">Subir</button><button type="button" data-hold="lift:-1">Descer</button><button type="button" data-hold="brake:1">Freio</button></div>
+</div>
+
+<dialog id="help">
+  <h2>Controles</h2>
+  <div class="keys">
+    <p><kbd>R</kbd> <kbd>C</kbd></p><p>Subir e descer (decole com <kbd>R</kbd>)</p>
+    <p><kbd>W</kbd> <kbd>S</kbd></p><p>Aumentar e reduzir a potência</p>
+    <p>Mouse ou setas</p><p>Apontar o nariz (clique na tela para prender o mouse)</p>
+    <p><kbd>Q</kbd> <kbd>E</kbd></p><p>Rolar</p>
+    <p><kbd>A</kbd> <kbd>D</kbd></p><p>Deslocar para os lados</p>
+    <p><kbd>Espaço</kbd> <kbd>X</kbd></p><p>Frear e cortar a potência</p>
+    <p><kbd>1</kbd> a <kbd>4</kbd></p><p>Regime de propulsão</p>
+    <p><kbd>Z</kbd></p><p>Alternar entre voo assistido e inercial</p>
+    <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
+    <p>Botão direito</p><p>Olhar em volta</p>
+    <p><kbd>V</kbd></p><p>Vista da cabine ou externa</p>
+  </div>
+  <p class="touch-help">No celular: círculo à esquerda aponta o nariz, a barra à direita é a potência e arrastar a tela olha em volta.</p>
+  <h2>Gráficos</h2>
+  <div class="intro-quality" role="group" aria-label="Perfil gráfico">
+    <button type="button" data-quality="economico">Econômico</button><button type="button" data-quality="alto">Alto</button><button type="button" data-quality="ultra">Ultra</button>
+  </div>
+  <h2>Dados e créditos</h2>
+  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble. Lua: NASA SVS CGI Moon Kit, LROC. A propulsão da nave é ficcional; o detalhe do solo abaixo de 10 km é procedural.</p>
+  <button type="button" id="help-close">Voltar ao voo</button>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+/**
+ * Contratos entre módulos: a única lista de eventos válidos. O EventBus recusa nomes fora dela,
+ * então um erro de digitação falha na hora em vez de virar silêncio.
+ */
+export const EVENTS = Object.freeze({
+  // Comandos do jogador (ui → spacecraft/travel)
+  'command:assist-toggle': 'sem carga',
+  'command:regime': '{ index } | { delta }',
+  'command:throttle-zero': 'sem carga',
+  'command:target-next': 'sem carga',
+  'command:target-set': '{ id }',
+  'command:align-target': 'sem carga — liga/desliga o alinhamento',
+  'command:view-toggle': 'sem carga — cockpit/externa',
+  'command:quality': "{ profile: 'economico'|'alto'|'ultra'|'auto' }",
+  'command:help-toggle': 'sem carga',
+  // Fatos ocorridos (sistemas → interface e, no futuro, ORION/descobertas/áudio)
+  'flight:liftoff': '{ bodyId }',
+  'flight:frame-changed': '{ from, to }',
+  'flight:floor-contact': '{ bodyId, impactSpeed }',
+  'flight:regime-changed': '{ regime }',
+  'flight:assist-changed': '{ enabled }',
+  'nav:target-changed': '{ id }',
+  'scale:level-changed': '{ from, to }',
+  'stream:ready': '{ id, group, ms }',
+  'stream:error': '{ id, group, message }',
+  'quality:changed': '{ profile, reason }',
+});
+
+/**
+ * @typedef {Object} BodyState         Estado de um astro num instante
+ * @property {import('./UniversalPosition.js').UniversalPosition} position
+ * @property {number[]} velocity       m/s, baricêntrica, ICRF
+ *
+ * @typedef {Object} ControlInput      Entrada unificada de teclado, mouse e toque
+ * @property {number} pitch  [-1,1] nariz para cima +
+ * @property {number} yaw    [-1,1] nariz para a direita +
+ * @property {number} roll   [-1,1] horário +
+ * @property {number} strafe [-1,1] direita +
+ * @property {number} lift   [-1,1] cima +
+ * @property {number} throttleRate [-1,1] variação da alavanca
+ * @property {number|null} throttleSet [0,1] posição direta da alavanca (controle de toque)
+ * @property {boolean} brake
+ */
