@@ -70,6 +70,7 @@ export class Hud {
   }
   show(on) { this.root.hidden = !on; }
   notice(text) {
+    this.onNotice?.(text);
     const n = $('notice'); n.textContent = text; n.classList.add('on');
     clearTimeout(this.timer); this.timer = setTimeout(() => n.classList.remove('on'), 3200);
   }

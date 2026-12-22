@@ -50,11 +50,12 @@
 
 **ADR-25 · Nada de detalhe inventado em mapa real.** Os mapas disponíveis das luas de Urano tinham o hemisfério norte pintado por um modelo de imagem. Essa parte foi descartada e aparece lisa, com o tom vizinho.
 
-## Ponto em aberto: precisa da sua decisão antes da etapa 4
+**ADR-26 · Outras estrelas, só por buraco de minhoca.** Decisão de quem idealizou o jogo, que fecha o antigo ponto em aberto. A travessia dura de 15 s a 1 min conforme a distância; sair da galáxia levará 1 min. A regra (`travel/crossing.js`) é logarítmica: 18 s até Alfa Centauri, 26 s até TRAPPIST-1, 43 s até Kepler-452. As bocas que ligam planetas do Sistema Solar levam o mínimo, 15 s. O calendário não dá saltos: passam os mesmos segundos para todos.
 
-O documento pede três coisas que, juntas, entram em conflito: visitar estrelas reais, nunca passar da luz e não ter aceleração temporal. Em tempo real, a nave chega a Marte em minutos e a Netuno em cerca de 4 horas, mas **a Proxima Centauri em 4,2 anos**. Com a dobra a 5c, Netuno cai para uns 50 minutos, mas Proxima ainda levaria uns 10 meses.
+**ADR-27 · Uma boca estelar por sistema.** O jogador escolhe na lista *Estrelas* aonde ela leva. Assim há um só lugar para ir, e não 17 bocas perto da Terra. Só os astros do sistema em que a nave está são simulados; os outros continuam como estrelas no céu, na posição certa.
 
-- **A. Só buracos de minhoca** levam a outras estrelas. É o que as regras atuais dizem ao pé da letra, e é como está o código.
-- **B. Tempo de bordo.** Perto da luz, a relatividade faz o tempo da tripulação passar mais devagar: a γ = 1.000.000, a viagem a Proxima dura uns 2 minutos *para quem está na nave*, enquanto 4,2 anos passam no universo. É física real, não um pulo, mas o calendário do universo avança e isso pode soar como aceleração temporal.
+**ADR-28 · Exoplanetas: números reais, aparência inventada.** Órbita, tamanho, massa e temperatura vêm do catálogo da NASA. Ninguém viu a superfície de nenhum deles: cor e desenho são gerados a partir do tamanho e da temperatura, e o jogo diz isso na ficha de cada um. O que o catálogo não mede (raio estimado pela massa, inclinação, orientação da órbita) é preenchido por estimativa e marcado como tal.
 
-Recomendo **B para estrelas próximas e buracos de minhoca para o resto**. Não implementei B, porque mudaria uma regra do projeto.
+**ADR-29 · Distância das estrelas do céu.** Fora do Sistema Solar o céu muda, e para isso cada estrela precisa de distância. Só 366 das 5.080 têm paralaxe boa no catálogo de Yale. Para as demais a distância é estimada pelo tipo espectral e pelo brilho. Medida contra o Hipparcos, fora do jogo, a metade central das estimativas erra de −33% a +15%, com casos de até o dobro. Os dados do Hipparcos não entram no jogo, por causa da licença.
+
+**ADR-30 · Modo VR com laço próprio.** O gerenciador WebXR do three.js fixa os planos de corte por quadro, e aqui cada camada do universo tem os seus. `src/vr/` conversa direto com o WebXR: a cena é composta uma vez e desenhada por olho. No visor não há planos externos, tremor nem giro contínuo ao andar, porque enjoam. O perfil VR é próprio e não aparece na tela inicial.

@@ -18,7 +18,7 @@ Documentos irmãos: [PLANO.md](PLANO.md) (etapas), [DECISOES.md](DECISOES.md) (d
 ## 2. Camadas
 
 ```
-ui/  spacecraft/  graphics/      ← conhecem Three.js e/ou o DOM
+ui/  vr/  spacecraft/  graphics/  ← conhecem Three.js e/ou o DOM
           │  (App.js compõe)
 travel/  celestial/  orion/      ← lógica pura
           │
@@ -36,15 +36,17 @@ UNIVERSE/
 │   ├── App.js      composição e laço principal
 │   ├── core/       UniversalPosition, ReferenceFrames, astroFrames, SimulationClock,
 │   │               StreamingManager, EventBus, contracts, vec3, constants
-│   ├── data/       bodies, orbits, rings, maps, asteroids, facts, atmospheres, launchSites, categories
-│   ├── celestial/  Ephemeris, moonOrbits, AsteroidField, CelestialSystem, PlanetQuadtree, WorldStreamer,
+│   ├── data/       bodies, orbits, rings, maps, asteroids, facts, atmospheres, launchSites, categories,
+│   │               starSystems, exoplanets, wormholes, describe (fichas)
+│   ├── celestial/  Ephemeris, moonOrbits, starOrbits, AsteroidField, CelestialSystem, PlanetQuadtree, WorldStreamer,
 │   │               shape (elipsoide), airDensity, terrain/ (cube, tiles, detail, TerrainField)
 │   ├── audio/      mix (regras), AudioEngine (WebAudio)
-│   ├── travel/     LaunchSequence, FlightModel, Navigation, orbits, relativity, regimes
+│   ├── travel/     LaunchSequence, FlightModel, Navigation, orbits, relativity, regimes, crossing (duração da travessia), Journal (diário)
 │   ├── orion/      Orion (pedidos e respostas, por regras)
-│   ├── graphics/   RenderPipeline, PlanetView (malha), BallView (esferas e anéis), CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, transmittance, quality, shaders/
+│   ├── graphics/   RenderPipeline, PlanetView (malha), BallView (esferas e anéis), CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, TunnelView, transmittance, quality, shaders/
+│   ├── vr/         VrSession (WebXR), controls (Touch → comandos), VrPanel, VrLabels
 │   ├── spacecraft/ ShipModel, interior (planta e colisão), Quarters (cômodos), CockpitDisplay, LaunchPad, ExhaustSmoke, materials
-│   └── ui/         Hud, InputManager, TouchControls, SolarMap, OrionPanel, format
+│   └── ui/         Hud, InputManager, TouchControls, SolarMap, StarsPanel, OrionPanel, format
 ├── assets/         planets/ (WebP) · stars/ (catálogo)
 ├── public/         terrain/ (blocos de relevo e cor) · audio/ (falas)
 ├── tools/          geração reproduzível dos assets
@@ -95,7 +97,9 @@ Alvo HDR (`HalfFloat`) → camadas de trás para frente → bloom → ACES, sRGB
 - **Superfície:** `TerrainField` é a fonte única de altura para malha, voo e altímetro. Cada bloco vira, num worker, um mapa com inclinação e sombra projetada pelo relevo; abaixo da resolução dos dados há ruído procedural.
 - **Nuvens:** marcha por volume em meia resolução perto da camada (Alto e Ultra) e camada plana de longe; as duas se fundem.
 - **Lançamento:** nas vistas externas, plataforma, nave e fumaça dividem a mesma profundidade. A sombra da nave vem de uma silhueta invisível.
-- **Sol:** tamanho aparente real, com escurecimento de limbo.
+- **Estrelas:** tamanho aparente real, com escurecimento de limbo, cor pela temperatura e granulação de perto.
+- **Exoplanetas:** o mesmo desenho de esfera dos planetas, com cor calculada no lugar do mapa (`PROCEDURAL`).
+- **Por câmera:** `App.#render` compõe o quadro uma vez; `App.#draw` o desenha por câmera. Na tela há uma; no modo VR, uma por olho, com a projeção assimétrica do visor e os planos de corte de cada camada. Só nave e plataforma têm paralaxe entre os olhos.
 
 ## 7. Viagem
 - Variável integrada: celeridade `u = γv`. A velocidade `v = u/√(1+u²/c²)` é menor que c por construção.
@@ -105,6 +109,8 @@ Alvo HDR (`HalfFloat`) → camadas de trás para frente → bloom → ACES, sRGB
 - **Terreno:** a nave olha à frente, sobe diante de montanhas e nunca toca o solo.
 - **Lançamento:** `LaunchSequence` é uma máquina de estados pura que devolve comandos, falas e planos de câmera.
 - **Limite por proximidade:** proporcional à altitude e à distância de frenagem relativística.
+- **Sistemas estelares:** `CelestialSystem.enter` troca o conjunto ativo de astros. A posição continua em ponto fixo a partir do Sol, então nada precisa ser recalculado.
+- **Travessia:** `FlightModel.transit` conta de 15 a 60 s; a nave sai pela boca gêmea, de frente para a estrela.
 - O relógio corre 1:1. O tempo próprio da nave é acumulado à parte.
 
 ## 8. Comunicação entre módulos

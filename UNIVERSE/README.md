@@ -1,6 +1,6 @@
 # UNIVERSE
 
-Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 3 de 7: Sistema Solar, nave caminhável, mapa e ORION.
+Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 4 de 7: Sistema Solar, 17 sistemas estelares, nave caminhável, mapa, ORION e modo VR.
 
 ```
 npm install
@@ -14,6 +14,10 @@ npm run test:e2e   # navegador real; requer Playwright
 `V` alterna a vista (no lançamento, câmeras externas ou cabine) e `M` liga e desliga o som. `5` liga a dobra a 5× a luz (ficção), `N` mostra ou esconde os nomes dos astros e buracos de minhoca.
 
 `L` levanta da poltrona para andar pela nave (`W A S D`, `Shift` para correr) e senta de volta perto dela. `Tab` abre o mapa. `O` abre a ORION: peça “leve-me a Saturno”, “onde estou?” ou “quanto pesa 70 kg em Marte?”.
+
+**Outras estrelas:** `B` abre a lista. A escolha define aonde leva a *boca estelar*, a 520 mil km da Terra. Voe para dentro dela: a travessia dura de 15 s a 1 min, conforme a distância. O diário anota os sistemas visitados.
+
+**Meta Quest 3:** abra o endereço **https** do jogo no Navegador do visor e toque em *Jogar em VR*. Manche direito guia, esquerdo dá potência (e inclina); aperto esquerdo sobe, direito desce; gatilho esquerdo freia. `X` abre o painel (destinos, estrelas, ORION), o gatilho direito escolhe; `A` alinha, `B` troca o destino, `Y` liga a dobra. Apertar o manche esquerdo levanta ou senta; apertar o direito recentraliza a vista. Em desenvolvimento, com o visor no cabo USB: `npm run dev`, `adb reverse tcp:5173 tcp:5173` e `http://localhost:5173` no visor.
 
 **Onde o relevo é mais fino:** Alcântara, Cabo Canaveral, Andes (Aconcágua, Huascarán), Himalaia, Alpes, Rio, Kilimanjaro, Grand Canyon e Fuji; na Lua, Tycho, Copérnico, Apollo 11, 15 e 17, Orientale, Tsiolkovsky e Shackleton; em Marte e Mercúrio, os recortes de `tools/regions.json`.
 

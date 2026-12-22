@@ -23,7 +23,7 @@ export class SunView {
     // De perto o disco enche a vista e o olho se adapta: aparecem a cor e a granulação, e o halo diminui.
     const near = Math.min(1, Math.max(0, Math.log(ang / 0.03) / Math.log(10)));
     this.uniforms.uGlare.value = Math.min(6, 2.2 * (ang / 0.00465) ** 0.5) * (1 - 0.93 * near);
-    this.uniforms.uDisc.value = ang < 0.03 ? 160 : 40 * (2.6 / 40) ** near;
+    this.uniforms.uDisc.value = ang < 0.03 ? 160 : 40 * (1.5 / 40) ** near;
     this.uniforms.uTint.value.setRGB(...tint.map((c, i) => c * color[i]));
     this.uniforms.uGrain.value = Math.min(1, Math.max(0, (ang - 0.01) / 0.05)); this.uniforms.uTime.value = time % 10_000;
     this.mesh.position.set(direction[0] * D, direction[1] * D, direction[2] * D);

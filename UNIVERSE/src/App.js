@@ -45,6 +45,7 @@ import { AsteroidField } from './celestial/AsteroidField.js';
 import { Orion } from './orion/Orion.js';
 import { OrionPanel } from './ui/OrionPanel.js';
 import { SolarMap } from './ui/SolarMap.js';
+import { VrSession } from './vr/VrSession.js';
 import { StarsPanel } from './ui/StarsPanel.js';
 
 const DASHBOARD_SLOPE = 0.24;   // tangente do ângulo, abaixo da linha de visada, em que começa o painel
@@ -109,7 +110,7 @@ export class App {
     this.map = new SolarMap(this.bus, this.system, () => ({ t: this.clock.t, epochMs: this.system.ephemeris.epochMs, ship: this.flight.universal(this.clock.t), forward: this.flight.forward(), target: this.navigation.targetId }));
     this.orion = new Orion({ journal: this.journal, system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
     this.orionPanel = new OrionPanel(this.bus, this.orion);
-    this.walker = new Walker();
+    this.walker = new Walker(); this.vr = new VrSession(this);
     this.view = 'cockpit';
     this.level = 1;
     this.aligning = false;
@@ -131,7 +132,7 @@ export class App {
     this.streaming.memoryBudget = this.profile.memoryBudget;
     this.pipeline.scale = 1;
     this.pipeline.configure(this.profile);
-    this.resolution = new DynamicResolution({ min: this.profile.minScale });
+    this.resolution = new DynamicResolution({ min: this.profile.minScale, targetMs: this.profile.targetMs });
     this.sky.setProfile(this.profile);
     this.pad.setProfile(this.profile);
     this.bus.emit('quality:changed', { profile: this.profile.name, reason });
@@ -238,18 +239,31 @@ export class App {
     const loop = (now) => {
       requestAnimationFrame(loop);
       const ms = now - last; last = now;
+      if (this.vr.active) return;                          // no modo VR quem dita o ritmo é o visor
       // Aba oculta: o mundo espera. Não há salto de tempo ao voltar.
       this.frame(Math.min(0.1, ms / 1000));
-      if (this.playing && this.resolution.sample(ms)) this.pipeline.setScale(this.resolution.scale);
-      this.fps = (this.fps ?? 60) * 0.95 + (1000 / Math.max(1, ms)) * 0.05;
+      this.sampleFrame(ms);
     };
     requestAnimationFrame(loop);
+  }
+  sampleFrame(ms) {
+    if (this.playing && this.resolution.sample(ms)) this.pipeline.setScale(this.resolution.scale);
+    this.fps = (this.fps ?? 60) * 0.95 + (1000 / Math.max(1, ms)) * 0.05;
+  }
+  /** Chamado pelo modo VR ao entrar e ao sair. */
+  vrChanged(on, profile) {
+    this.view = 'cockpit'; this.input.keys.clear(); this.input.stick = [0, 0]; this.input.look = [0, 0];
+    this.map.toggle(false); this.starsPanel.toggle(false); this.orionPanel.toggle(false);
+    if (on && !this.playing) this.start();
+    this.setQuality(on ? 'vr' : profile);
   }
 
   frame(dt) {
     const { clock, flight, navigation } = this;
-    const { walker } = this, input = this.lastInput = walker.active ? InputManager.idle() : this.input.sample(dt, flight.throttle);
-    if (walker.update(this.playing ? dt : 0, walker.active ? this.input.sampleWalk(dt) : null)) this.audio.step(Math.hypot(walker.vx, walker.vz) > 2);
+    const { walker } = this, vr = this.vr.active ? this.vr : null;
+    vr?.buttons();
+    const input = this.lastInput = walker.active ? InputManager.idle() : vr ? vr.sampleFlight() : this.input.sample(dt, flight.throttle);
+    if (walker.update(this.playing ? dt : 0, !walker.active ? null : vr ? vr.sampleWalk() : this.input.sampleWalk(dt))) this.audio.step(Math.hypot(walker.vx, walker.vz) > 2);
     if (walker.active && walker.room.id !== this.room) { this.room = walker.room.id; this.bus.emit('walk:room', { id: walker.room.id, name: walker.room.name }); }
     if (this.playing) {
       if (this.aligning) {
@@ -286,6 +300,8 @@ export class App {
   }
 
   #cameraPose(t) {
+    // No visor a vista é sempre a dos olhos do piloto: sem planos externos nem tremor.
+    if (this.vr.active) { this.view = 'cockpit'; return this.vr.pose(this.walker.active ? { eye: this.walker.eye(0), yaw: this.walker.yaw } : null); }
     const shot = this.launch.shot();
     if (shot && this.system.terrain.size) return this.#padPose(shot, t);
     const { flight } = this, look = this.input.look;
@@ -320,7 +336,7 @@ export class App {
     camera.fov = (2 * Math.atan(Math.tan((pipeline.baseFov * Math.PI) / 360) / pose.zoom) * 180) / Math.PI;
     camera.position.set(0, 0, 0);
     camera.quaternion.set(...quatMul(Q, pose.localQ));
-    camera.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true); if (this.vr.active) camera.updateProjectionMatrix();
 
     // Deslocamentos câmera–astro: calculados em ponto fixo, uma vez, e só então viram float.
     const offsets = new Map(system.bodies.map((b) => [b.id, add(flight.offsetFrom(b.id, t), eye)])), here = flight.universal(t);
@@ -379,7 +395,7 @@ export class App {
     this.#updateShip(light, transit ? flight.forward() : sunDir, input);
 
     const scene = { t, layers, light, pose, padSeen, together: padSeen && pose.external, smoke: padSeen && this.pad.smoke.active };
-    if (this.vr?.active) this.vr.draw((c, ship, near, output) => this.#draw(scene, c, ship, near, output), pose, Q);
+    if (this.vr.active) this.vr.draw((c, ship, near, output) => this.#draw(scene, c, ship, near, output), pose, Q);
     else {
       const cam = this.shipCamera; cam.fov = camera.fov; cam.aspect = camera.aspect;
       cam.position.set(...pose.local); cam.quaternion.set(...pose.localQ);
@@ -420,7 +436,7 @@ export class App {
     if (padSeen) pipeline.layer(this.pad.scene, 0.5, 70_000, near);
     this.#reentryGlow(t, camera);
     pipeline.drawWarp(flight.warp && this.shakeScale ? smoothstep(1e6, 1e9, flight.warp.speed) : 0, this.flash, now, this.#project(flight.forward(), camera));
-    this.vr?.drawLabels(pipeline, camera);
+    this.vr.drawLabels(pipeline, camera);
     // Por fora, nave, torre e fumaça dividem a mesma profundidade; por dentro, a cabine vem na frente de tudo.
     if (smoke && !together) pipeline.layer(this.pad.smoke.scene, 0.5, 70_000, near, false);
     if (together) pipeline.layer(this.ship.scene, 0.5, 70_000, shipCamera, false);
@@ -573,7 +589,11 @@ export class App {
     const target = this.navigation.solution(flight, t);
     const rel = add(sub(flight.velocity, flight.referenceVelocity(t)), flight.warpVelocity()), speed = length(rel);
     const { walking } = this.pose;                         // as paredes tapam o que está lá fora
-    this.hud.names(walking ? [] : this.#names(t));
+    const names = walking ? [] : this.#names(t);
+    if (this.vr.active) {
+      const inside = walking || flight.transit;
+      this.vr.labels.update(inside || !this.hud.showLabels ? [] : names, inside || !target ? null : { name: system.place(target.id).name, direction: aberrate(target.direction, this.beta), distance: target.surfaceDistance }, walking ? null : flight.forward(), quatRotate(flight.orientation, [0, 1, 0]), pipeline.exposure);
+    } else this.hud.names(names);
     this.hud.walk(walking ? { room: this.walker.room.name, canSit: this.walker.canSit } : null);
     this.hud.markers({
       target: walking || flight.transit ? null : target ? this.#project(aberrate(target.direction, this.beta)) : null,

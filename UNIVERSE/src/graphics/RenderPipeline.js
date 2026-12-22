@@ -22,6 +22,9 @@ export class RenderPipeline {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
     this.renderer.autoClear = false;
+    // No navegador do Quest, o three.js descarta as amostras depois de cada render(). Aqui um quadro soma várias chamadas no mesmo
+    // alvo: sem isto só a última camada sobraria. O descarte é apenas uma dica de desempenho.
+    this.renderer.getContext().invalidateFramebuffer = () => {};
     this.renderer.toneMapping = THREE.NoToneMapping;      // feito no passe final
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
@@ -62,7 +65,7 @@ export class RenderPipeline {
   }
   setScale(s) { this.scale = s; this.resize(); }
   resize() {
-    if (this.eye) { this.#size(this.eye.width, this.eye.height, 1); return; }
+    if (this.eye) { const { width, height, aspect, fov } = this.eye; this.#size(width, height, 1); this.camera.aspect = aspect; this.camera.fov = this.baseFov = fov; return; }
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const ratio = Math.min(devicePixelRatio || 1, this.profile.pixelRatio);
     this.renderer.setPixelRatio(ratio);

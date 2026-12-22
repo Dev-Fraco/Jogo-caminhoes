@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serve } from './server.mjs';
 
@@ -12,11 +12,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const out = fileURLToPath(new URL('./saida/', import.meta.url)); mkdirSync(out, { recursive: true });
 const server = await serve(), browser = await chromium.launch();
 
-async function open(options) {
+async function open(options, { init, quality = 'economico' } = {}) {
   const context = await browser.newContext(options), page = await context.newPage(), errors = [];
+  if (init) await page.addInitScript(init);
   page.on('console', (m) => { if (m.type() === 'error' || /INVALID|GL_/.test(m.text()) && !/ReadPixels/.test(m.text())) errors.push(m.text().slice(0, 400)); });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${server.url}?q=economico&perf&utc=2026-12-22T13:00:00Z`);
+  await page.goto(`${server.url}?q=${quality}&perf&utc=2026-12-22T13:00:00Z`);
   await page.waitForSelector('#start:not([disabled])', { timeout: 60_000 });
   await page.evaluate(() => document.getElementById('start').click());
   await page.waitForTimeout(300);
@@ -243,7 +244,41 @@ async function stars() {
   assert.deepEqual(errors, []);
 }
 
-const all = { estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+/** Modo VR com um Meta Quest 3 simulado (IWER): os dois olhos, painel, controles, andar e volta à tela. Não substitui o visor real. */
+async function headset() {
+  const iwer = readFileSync(fileURLToPath(new URL('../../node_modules/iwer/build/iwer.min.js', import.meta.url)), 'utf8');
+  const { page, errors } = await open({ viewport: { width: 640, height: 320 } }, { quality: 'vr', init: `${iwer};window.__visor = new IWER.XRDevice(IWER.metaQuest3, { stereoEnabled: true }); __visor.installRuntime({ forceInstall: true });` });
+  const hold = async (hand, id, f, value = 1) => { await page.evaluate(([h, i, v]) => __visor.controllers[h].updateButtonValue(i, v), [hand, id, value]); await until(page, f); await page.evaluate(([h, i]) => __visor.controllers[h].updateButtonValue(i, 0), [hand, id]); await page.waitForTimeout(250); };
+  const stick = (hand, x, y) => page.evaluate(([h, x, y]) => __visor.controllers[h].updateAxes('thumbstick', x, y), [hand, x, y]);
+  assert.ok(await page.isVisible('#vr-open')); await page.click('#vr-open'); await until(page, () => __universe.vr.active && __universe.vr.views?.length === 2);
+  await until(page, () => __universe.planets.get('earth')?.basicTexturesReady());
+  // Céu nos dois olhos: a camada de fora precisa sobreviver às seguintes.
+  await page.waitForTimeout(500); const shot = (await page.screenshot({ path: `${out}vr.png`, timeout: 30_000 })).toString('base64');
+  const sky = await page.evaluate(async (b64) => { const i = new Image(); i.src = `data:image/png;base64,${b64}`; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 640, height: 320 }), g = c.getContext('2d'); g.drawImage(i, 0, 0); return [160, 480].map((x) => [...g.getImageData(x, 90, 1, 1).data]); }, shot);
+  for (const [r, , b] of sky) assert.ok(b > 90 && b > r, `céu: ${sky}`);
+  await hold('left', 'x-button', () => __universe.vr.panel.open);
+  // Aponta para "Destinos" e escolhe.
+  const aim = async (label) => { await page.evaluate((label) => {
+    const a = __universe, p = a.vr.panel, i = p.hits.findIndex((h) => h.label === label), h = p.hits[i], V = p.mesh.position.constructor;
+    const at = p.mesh.localToWorld(new V(((h.x + h.w / 2) / 1024 - 0.5) * 0.92, (0.5 - (h.y + h.h / 2) / 896) * 0.805, 0)), eye = new V(...a.vr.pose(null).local), to = at.sub(eye), c = __visor.controllers.right;
+    const r = __visor.position; c.position.set(r.x, r.y, r.z); const d = to.normalize(), q = a.pipeline.camera.quaternion.clone().setFromUnitVectors(new V(0, 0, -1), d); c.quaternion.set(q.x, q.y, q.z, q.w);
+  }, label); await page.waitForFunction((l) => __universe.vr.panel.hits[__universe.vr.panel.hover]?.label === l, label, { timeout: 15_000 }); };
+  await aim('Destinos'); await hold('right', 'trigger', () => __universe.vr.panel.page === 'destinos');
+  await aim('Marte'); await hold('right', 'trigger', () => __universe.navigation.targetId === 'mars');
+  await page.screenshot({ path: `${out}vr-painel.png`, timeout: 30_000 });
+  await hold('left', 'x-button', () => !__universe.vr.panel.open);
+  await hold('left', 'squeeze', () => !__universe.flight.landed);
+  await stick('left', 0, -1); await until(page, () => __universe.flight.throttle > 0.3); await stick('left', 0, 0); await page.evaluate(() => { __universe.flight.throttle = 0; });
+  await stick('right', 1, 0); await until(page, () => __universe.lastInput.yaw > 0.9); await stick('right', 0, 0);
+  await hold('left', 'thumbstick', () => __universe.walker.active);
+  const yaw = await page.evaluate(() => __universe.walker.yaw); await stick('right', 1, 0); await until(page, () => __universe.walker.yaw < Math.PI - 0.5); await stick('right', 0, 0);
+  assert.ok(Math.abs(yaw - await page.evaluate(() => __universe.walker.yaw) - Math.PI / 6) < 1e-6, 'giro de 30°');
+  await stick('left', 0, -1); await page.waitForFunction(() => __universe.walker.stride > 0.5, null, { timeout: 15_000 }); await stick('left', 0, 0);
+  await page.evaluate(() => __universe.vr.session.end()); await until(page, () => !__universe.vr.active && !__universe.pipeline.eye);
+  assert.deepEqual(errors, []);
+}
+
+const all = { vr: headset, estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

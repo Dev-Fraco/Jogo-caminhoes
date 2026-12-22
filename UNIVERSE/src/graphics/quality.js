@@ -3,6 +3,10 @@ export const PROFILES = Object.freeze({
   economico: Object.freeze({ id: 'economico', name: 'Econômico', pixelRatio: 1, msaa: 0, bloom: false, shadows: false,
     textureSize: 2048, maskSize: 2048, chunkGrid: 16, chunkDetail: 1.0, maxLevel: 13, reliefBias: -2, colorBias: -1, aerialSteps: 4, atmosphereSteps: 8, noiseOctaves: 2, cloudShadows: false, cloudSteps: 0, cloudLightSteps: 0,
     starLimit: 5.2, memoryBudget: 140e6, minScale: 0.55 }),
+  // Só para o modo VR: dois olhos a 72 quadros por segundo. Não aparece na tela inicial.
+  vr: Object.freeze({ id: 'vr', name: 'VR', pixelRatio: 1, msaa: 4, bloom: false, shadows: false,
+    textureSize: 4096, maskSize: 2048, chunkGrid: 16, chunkDetail: 1.0, maxLevel: 13, reliefBias: -2, colorBias: 0, aerialSteps: 4, atmosphereSteps: 8, noiseOctaves: 2, cloudShadows: false, cloudSteps: 0, cloudLightSteps: 0,
+    starLimit: 5.8, memoryBudget: 260e6, minScale: 0.5, targetMs: 13.9 }),
   alto: Object.freeze({ id: 'alto', name: 'Alto', pixelRatio: 1.5, msaa: 2, bloom: true, shadows: true,
     textureSize: 4096, maskSize: 2048, chunkGrid: 24, chunkDetail: 1.3, maxLevel: 14, reliefBias: -1, colorBias: 0, aerialSteps: 6, atmosphereSteps: 14, noiseOctaves: 4, cloudShadows: true, cloudSteps: 32, cloudLightSteps: 2, cloudRange: 45, cloudGrowth: 0.105,
     starLimit: 6.1, memoryBudget: 320e6, minScale: 0.6 }),

@@ -7,12 +7,23 @@ Uma etapa só começa com a anterior verde em `npm test` e `npm run test:e2e`.
 | **1. Fundação** ✅ | coordenadas, origem móvel, voo, streaming, Terra e Lua básicas, nave provisória, HUD, teclado, mouse e toque | testes desta pasta |
 | **2. Terra e Lua completas** ✅* | contagem regressiva e decolagem cinematográfica; relevo real por blocos; mapas de maior resolução; achatamento; nuvens volumétricas; arrasto; sombras; som dos motores | decolar, sobrevoar os Andes e a Lua com relevo a 30 qps num Android intermediário |
 | **3. Sistema Solar e nave** ✅* | superfícies de todos os planetas, anéis, luas principais (JPL), cinturões; interior caminhável; mapa; ORION local | sobrevoar os 8 planetas; andar do cockpit ao dormitório |
-| **4. Estrelas** | posições 3D, sistemas múltiplos, exoplanetas (NASA), geração procedural rotulada, aberração e Doppler, progressão | visitar Alfa Centauri pela regra decidida em DECISOES.md |
+| **4. Estrelas** ✅ | posições 3D, sistemas múltiplos, exoplanetas (NASA), geração procedural rotulada, aberração e Doppler, progressão | visitar Alfa Centauri em 18 s pela boca estelar (ADR-26) |
 | **5. Galáxias** | Via Láctea em 3D, nebulosas, aglomerados, Nuvens de Magalhães, M31, M33 | sair da Via Láctea sem saltos |
 | **6. Fenômenos** | buracos negros com lente gravitacional, Sgr A*, pulsares, supernovas, buracos de minhoca, eventos raros, música | travessia contínua |
 | **7. Lançamento** | app Android, KTX2, avaliação do WebGPU, acessibilidade, história | loja e web |
 
 \* Funcional e testada em navegador. **A meta de 30 qps num Android intermediário ainda não foi medida em aparelho real.**
+
+## Extra: modo VR ✅
+Meta Quest 3 pelo navegador, com os controles Touch. Testado só com um visor simulado (IWER); falta o teste no aparelho.
+
+## Limitações conhecidas da etapa 4 e do modo VR
+- São 17 sistemas escolhidos, com 41 planetas. As outras estrelas do céu não podem ser visitadas.
+- Os exoplanetas são esferas sem relevo, com aparência inventada. Não há luas, porque nenhuma foi confirmada.
+- A aberração e o efeito Doppler valem para o céu e a posição dos astros; a cor dos planetas vistos em alta velocidade não muda.
+- O diário guarda os lugares visitados neste navegador. A posição da nave ainda não é salva.
+- Modo VR: sem sombras projetadas, sem nuvens volumosas e sem brilho difuso, para manter dois olhos a 72 quadros por segundo. O desempenho no Quest 3 não foi medido.
+- Modo VR: exige os controles (as mãos livres não funcionam) e página https. O mapa não está no painel do visor; destinos e estrelas estão.
 
 ## Limitações conhecidas da etapa 3
 - Fobos, Deimos e Vesta têm forma irregular; aqui são esferas com o mapa real.
