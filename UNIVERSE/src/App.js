@@ -37,6 +37,10 @@ import { Hud } from './ui/Hud.js';
 import { InputManager } from './ui/InputManager.js';
 import { TouchControls } from './ui/TouchControls.js';
 import { formatDistance } from './ui/format.js';
+import { AsteroidField } from './celestial/AsteroidField.js';
+import { Orion } from './orion/Orion.js';
+import { OrionPanel } from './ui/OrionPanel.js';
+import { SolarMap } from './ui/SolarMap.js';
 
 const DASHBOARD_SLOPE = 0.24;   // tangente do ângulo, abaixo da linha de visada, em que começa o painel
 const SUN_IRRADIANCE = 20;      // unidade de cena a 1 UA; a exposição é ajustada em torno dela
@@ -80,6 +84,9 @@ export class App {
     this.touch = new TouchControls(this.input, this.bus, canvas);
     this.touch.enable(caps.touch);
     this.hud = new Hud(this.bus, this.system);
+    this.map = new SolarMap(this.bus, this.system, () => ({ t: this.clock.t, epochMs: this.system.ephemeris.epochMs, ship: this.flight.universal(this.clock.t), forward: this.flight.forward(), target: this.navigation.targetId }));
+    this.orion = new Orion({ system: this.system, flight: this.flight, navigation: this.navigation, clock: this.clock, bus: this.bus, aligning: () => this.aligning, walking: () => this.walker.active, launching: () => this.launch.active });
+    this.orionPanel = new OrionPanel(this.bus, this.orion);
     this.walker = new Walker();
     this.view = 'cockpit';
     this.level = 1;
@@ -88,7 +95,7 @@ export class App {
     this.showPerf = options.perf;
     this.orbit = { yaw: 0.6, pitch: 0.16 };
     const profile = PROFILES[options.quality] ? options.quality : pickProfile({ ...caps });
-    this.sky = new SkyView(PROFILES[profile], this.system.bodies.length);
+    this.sky = new SkyView(PROFILES[profile], this.system.bodies.length + 40);
     this.pad = new LaunchPad(this.site, this.system.shapes[this.site.bodyId], PROFILES[profile]);
     this.setQuality(profile, options.quality ? '' : 'automático');
     this.#commands();
@@ -116,7 +123,7 @@ export class App {
     on('command:throttle-zero', () => { flight.throttle = 0; });
     on('command:assist-toggle', () => flight.setAssist(!flight.assist, this.clock.t));
     on('command:regime', ({ index, delta }) => flight.setRegime(index ?? flight.regime + delta));
-    on('command:target-next', () => navigation.cycle());
+    on('command:target-next', () => navigation.cycle(1, flight.frameId));
     on('command:target-set', ({ id }) => navigation.setTarget(id));
     on('command:align-target', () => {
       if (flight.landed) { this.hud.notice('Decole antes de alinhar'); return; }
@@ -165,6 +172,8 @@ export class App {
     onStatus('Lendo o catálogo de estrelas e o índice do relevo…');
     const [index] = await Promise.all([loadTerrainIndex(), this.sky.load()]);
     for (const id of Object.keys(index)) this.system.setTerrain(id, new TerrainField(this.system.body(id), index[id]));
+    // Não bloqueia a entrada: sem o arquivo, só faltam os pontos do cinturão.
+    AsteroidField.load(new URL('data/asteroids.bin', document.baseURI).href).then((f) => { this.asteroids = this.map.asteroids = f; }, (e) => console.warn(e.message));
     const { shape } = this.system.terrain.get(this.site.bodyId);
     this.system.terrain.get(this.site.bodyId).setPad(shape.surfaceVector(this.site.lat, this.site.lon), this.site.elevation);
     onStatus('Montando a Terra…');
@@ -294,6 +303,7 @@ export class App {
       if (hasBallView(b)) drawn = this.#ball(b, w, off, d, t, layers);
       if (w.id !== 'sun' && !drawn) points.push({ direction: scale(off, -1 / d), magnitude: system.apparentMagnitude(w.id, flight.universal(t), t), color: BODY_TINT[w.id] ?? [1, .97, .93] });
     }
+    points.push(...this.#asteroids(t, eye));
     streaming.update(performance.now() / 1000, this.playing ? (this.caps.mobile ? 3 : 5) : 24);
     for (const p of this.planets.values()) p.bindTextures();
     for (const v of this.balls.values()) v.bindTextures();
@@ -360,6 +370,14 @@ export class App {
     return true;
   }
 
+  /** Asteroides com brilho para serem vistos daqui; refeito uma vez por segundo. */
+  #asteroids(t, eye) {
+    const f = this.asteroids; if (!f) return [];
+    const at = add(this.flight.universal(t).minus(this.system.state('sun', t).position), eye), now = performance.now();
+    if (now > (this.asteroidsAt ?? 0)) { this.asteroidsAt = now + 1000; f.update(SimulationClock.daysJ2000(this.system.ephemeris.epochMs, t)); f.list = f.visible(at); }
+    return f.list.map((a) => ({ direction: normalize(sub(a.position, at)), magnitude: a.magnitude, color: [1, 0.95, 0.88] }));
+  }
+
   #sunDirectionAt(id, t) { return normalize(this.system.state('sun', t).position.minus(this.system.state(id, t).position)); }
 
   /** Luz solar que chega à nave: atmosfera e sombra do astro de referência. */
@@ -378,12 +396,23 @@ export class App {
     return { up, h, mu, transmittance: tr, sun: tr.map((c) => (c * sunE) / SUN_IRRADIANCE), veil: day * air, sky: day * (air * 1.5 + cover * b.albedo * 1.2) };
   }
 
+  /** A lua `b` está inteira na sombra do seu planeta? */
+  #eclipsed(b, t) {
+    if (b.kind !== 'satélite natural') return false;
+    const { system } = this, host = system.body(b.parent), at = system.state(host.id, t).position, back = system.state(b.id, t).position.minus(at), toSun = normalize(system.state('sun', t).position.minus(at)), along = dot(back, toSun);
+    return along < 0 && length(sub(back, scale(toSun, along))) < host.radius - b.radius * 0.5;
+  }
+
   /** Astro iluminado que mais ofusca, dos que ocupam boa parte da vista (a Terra já é tratada por #lighting). */
   #brightest(wanted, offsets, t) {
+    const here = this.system.body(this.flight.frameId), dark = this.#eclipsed(here, t);
+    if (dark && !this.dark) this.bus.emit('orion:say', { text: `${here.name} está na sombra de ${this.system.body(here.parent).name}: um eclipse. O Sol volta quando a lua sair do outro lado.` });
+    this.dark = dark;
     let best = null;
     for (const w of wanted) {
       if (w.pixels < 30 || w.id === 'sun' || w.id === 'earth') continue;
       const b = this.system.body(w.id), off = offsets.get(w.id), d = length(off), size = Math.asin(Math.min(1, b.radius / d));
+      if (this.#eclipsed(b, t)) continue;                                    // na sombra do planeta: o olho se adapta ao escuro
       const facing = clamp(0.5 + 0.5 * dot(scale(off, 1 / d), this.#sunDirectionAt(w.id, t)) + 0.15, 0, 1);
       const radiance = Math.min(0.95, b.albedo) * 0.35 * facing * sunlight(length(this.system.state('sun', t).position.minus(this.system.state(w.id, t).position)));
       if (!best || radiance * size > best.radiance * best.size) best = { radiance, size };
@@ -467,6 +496,7 @@ export class App {
     const level = scaleLevelFor({ insidePlanetaryInfluence: isPlanet, distanceToSun: universal.distanceTo(sun),
       distanceToGalacticCenter: length(sub(universal.minus(sun), GALACTIC_CENTER_FROM_SUN)) });
     if (level !== this.level) { this.bus.emit('scale:level-changed', { from: this.level, to: level }); this.level = level; }
+    this.map.draw();
     const now = performance.now() / 1000, air = system.air(b.id, altitude);
     const snapshot = {
       ground: isPlanet ? this.agl : null, density: air.density, mach: flight.airSpeed / air.sound, launch: { phase: this.launch.phase, T: this.launch.T }, landed: !!flight.landed, cinema: this.launch.active && this.launch.shot() !== null,

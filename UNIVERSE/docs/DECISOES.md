@@ -38,6 +38,18 @@
 
 **ADR-19 · Buracos de minhoca.** Nenhum foi observado; os do jogo levam o rótulo "Fenômeno fictício". São dois pares: Terra–Saturno e Marte–Netuno. Cada boca acompanha seu astro; entrar por uma é sair pela gêmea, no mesmo quadro, com o mesmo rumo e a mesma velocidade local. O interior da esfera é ilustração, não simulação de lente; a lente fica para a etapa 6. Os que levam a outras estrelas chegam com as estrelas, na etapa 4.
 
+**ADR-20 · Órbitas próprias para as luas.** 22 luas usam uma elipse que precessa, mais termos periódicos, ajustada aos vetores da JPL Horizons entre 2020 e 2045 (`tools/fit-moons.py`). Funciona sem rede e cabe em poucos KB. O maior erro é de 0,48% do raio da órbita. Fora desse intervalo a precisão cai.
+
+**ADR-21 · Dois modos de desenhar um astro.** Com relevo medido (Terra, Lua, Marte, Mercúrio), malha em blocos. Nos demais, um elipsoide calculado por pixel, com anéis, sombras e eclipses. É mais leve e não inventa montanhas.
+
+**ADR-22 · Brilho do Sol adaptado.** Em Netuno a luz é 900 vezes mais fraca que na Terra. O jogo comprime essa diferença, como faz o olho, e não mostra o valor físico.
+
+**ADR-23 · Andar na nave.** A gravidade a bordo é ficção. Ao levantar, a nave mantém o rumo e os comandos ficam parados. Geometria e colisão saem da mesma planta (`interior.js`).
+
+**ADR-24 · ORION por regras.** Roda no aparelho, sem rede, sem chave e sem modelo de linguagem, e diz isso ao jogador. Os fatos ficam em `data/facts.js`; os números vêm do voo. Um modelo de linguagem exigiria servidor próprio, para não expor a chave.
+
+**ADR-25 · Nada de detalhe inventado em mapa real.** Os mapas disponíveis das luas de Urano tinham o hemisfério norte pintado por um modelo de imagem. Essa parte foi descartada e aparece lisa, com o tom vizinho.
+
 ## Ponto em aberto: precisa da sua decisão antes da etapa 4
 
 O documento pede três coisas que, juntas, entram em conflito: visitar estrelas reais, nunca passar da luz e não ter aceleração temporal. Em tempo real, a nave chega a Marte em minutos e a Netuno em cerca de 4 horas, mas **a Proxima Centauri em 4,2 anos**. Com a dobra a 5c, Netuno cai para uns 50 minutos, mas Proxima ainda levaria uns 10 meses.

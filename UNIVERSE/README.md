@@ -1,6 +1,6 @@
 # UNIVERSE
 
-Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 2 de 7: Terra e Lua completas.
+Simulador de exploração espacial em primeira pessoa. JavaScript, Three.js e WebGL 2. Etapa 3 de 7: Sistema Solar, nave caminhável, mapa e ORION.
 
 ```
 npm install
@@ -13,7 +13,9 @@ npm run test:e2e   # navegador real; requer Playwright
 
 `V` alterna a vista (no lançamento, câmeras externas ou cabine) e `M` liga e desliga o som. `5` liga a dobra a 5× a luz (ficção), `N` mostra ou esconde os nomes dos astros e buracos de minhoca.
 
-**Onde o relevo é mais fino:** Alcântara, Cabo Canaveral, Andes (Aconcágua, Huascarán), Himalaia, Alpes, Rio, Kilimanjaro, Grand Canyon e Fuji; na Lua, Tycho, Copérnico, Apollo 11, 15 e 17, Orientale, Tsiolkovsky e Shackleton.
+`L` levanta da poltrona para andar pela nave (`W A S D`, `Shift` para correr) e senta de volta perto dela. `Tab` abre o mapa. `O` abre a ORION: peça “leve-me a Saturno”, “onde estou?” ou “quanto pesa 70 kg em Marte?”.
+
+**Onde o relevo é mais fino:** Alcântara, Cabo Canaveral, Andes (Aconcágua, Huascarán), Himalaia, Alpes, Rio, Kilimanjaro, Grand Canyon e Fuji; na Lua, Tycho, Copérnico, Apollo 11, 15 e 17, Orientale, Tsiolkovsky e Shackleton; em Marte e Mercúrio, os recortes de `tools/regions.json`.
 
 Parâmetros: `?q=economico|alto|ultra`, `?perf`, `?utc=2026-12-22T03:00:00Z`, `?local=kennedy`.
 

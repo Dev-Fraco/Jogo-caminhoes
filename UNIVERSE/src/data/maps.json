@@ -69,23 +69,23 @@
  },
  "miranda": {
   "max": 1024,
-  "mean": 0.1593
+  "mean": 0.1517
  },
  "ariel": {
   "max": 1024,
-  "mean": 0.175
+  "mean": 0.1651
  },
  "umbriel": {
   "max": 1024,
-  "mean": 0.1342
+  "mean": 0.1541
  },
  "titania": {
   "max": 1024,
-  "mean": 0.2792
+  "mean": 0.2743
  },
  "oberon": {
   "max": 1024,
-  "mean": 0.1498
+  "mean": 0.1668
  },
  "jupiter": {
   "max": 1024,

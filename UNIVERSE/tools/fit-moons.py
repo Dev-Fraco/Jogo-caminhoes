@@ -148,7 +148,7 @@ def attempt(name, equator):
 
 
 if __name__ == '__main__':
-    names = [f.stem for f in sorted(SRC.glob('*.json'))]
+    names = [f.stem for f in sorted(SRC.glob('*.json')) if f.stem != 'pluto']     # Plutão: astronomy-engine erra 5 vezes menos
     with ProcessPoolExecutor(4) as ex:
         res = list(ex.map(solve, names))
     for n, o, _ in res:

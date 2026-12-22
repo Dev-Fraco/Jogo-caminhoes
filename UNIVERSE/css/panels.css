@@ -1,0 +1,23 @@
+/* Mapa e ORION. */
+#map { position: fixed; inset: 0; z-index: 5; background: #04070a; }
+#map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } #map-canvas:active { cursor: grabbing; }
+.map-bar { position: absolute; left: calc(16px + var(--sal)); right: calc(16px + var(--sar)); top: calc(14px + var(--sat)); display: flex; gap: 6px; pointer-events: none; }
+.map-bar button { pointer-events: auto; background: var(--glass); padding: 0 14px; min-height: 44px; border-radius: 4px; border: 1px solid var(--line); } .map-bar button:hover { color: var(--signal); }
+#map-close { margin-left: auto; }
+#map-card { left: calc(16px + var(--sal)); bottom: calc(16px + var(--sab)); width: min(330px, calc(100vw - 32px)); background: rgba(8, 14, 18, .9); gap: 6px; }
+#map-info { display: grid; gap: 4px; color: var(--dim); font-size: 13px; } #map-name { font-size: 18px; }
+#map-target, #orion-form button { background: var(--ink); color: #0a1013; font-weight: 700; padding: 0 16px; min-height: 44px; border-radius: 4px; } #map-target { margin-top: 6px; }
+#map-target:disabled { background: none; color: var(--signal); border: 1px solid var(--line); cursor: default; }
+.map-open #hud, .map-open #touch { visibility: hidden; }
+#orion { position: fixed; z-index: 4; left: calc(16px + var(--sal)); bottom: calc(70px + var(--sab)); width: min(390px, calc(100vw - 32px)); background: rgba(8, 14, 18, .88); gap: 10px; }
+#orion header { display: flex; align-items: center; gap: 6px; } #orion header p { margin-right: auto; }
+#orion header button { color: var(--dim); min-height: 36px; padding: 0 8px; } #orion-voice[aria-pressed="true"] { color: var(--signal) !important; }
+#orion-log { display: grid; align-content: start; gap: 8px; height: min(230px, 34vh); overflow-y: auto; user-select: text; -webkit-user-select: text; }
+#orion-log .voce { color: var(--signal); }
+#orion-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } #orion-chips button { white-space: nowrap; font-size: 13px; padding: 0 10px; min-height: 36px; border: 1px solid var(--line); border-radius: 4px; }
+#orion-form { display: flex; gap: 8px; } #orion-input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: rgba(255, 255, 255, .07); border: 1px solid var(--line); border-radius: 4px; padding: 0 12px; min-height: 44px; }
+#orion-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 0; }
+#orion-caption { position: fixed; z-index: 3; left: 50%; bottom: 23%; transform: translateX(-50%); width: min(620px, 86vw); text-align: center; text-shadow: 0 0 6px #000, 0 0 3px #000; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#orion-caption.on { opacity: 1; } .map-open #orion-caption { opacity: 0; }
+#targets { max-height: min(420px, 48vh); overflow-y: auto; } #targets .moon { padding-left: 20px; color: var(--dim); }
+@media (max-height: 480px) { #orion-log { height: 24vh; } #orion { bottom: calc(10px + var(--sab)); } #orion-chips { display: none; } }

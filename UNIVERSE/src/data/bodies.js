@@ -26,7 +26,7 @@ export const BODIES = Object.freeze([
   B({ id: 'sun', name: 'Sol', kind: 'estrela', parent: null, gm: 132712440041.279419 * km3, radius: 695_700 * km,
     albedo: 0, detail: 'superficie', floor: 350_000 * km, temperature: 5772 }),
   B({ id: 'mercury', name: 'Mercúrio', kind: 'planeta', parent: 'sun', gm: 22031.868551 * km3, radius: 2439.7 * km, albedo: 0.142,
-    detail: 'superficie', floor: 60, maxHeight: 4600, minHeight: -5700, tone: 0.75, surface: 'Relevo e cor medidos pela MESSENGER' }),
+    detail: 'superficie', floor: 60, maxHeight: 4600, minHeight: -5700, tone: 0.5, surface: 'Relevo e cor medidos pela MESSENGER' }),
   B({ id: 'venus', name: 'Vênus', kind: 'planeta', parent: 'sun', gm: 324858.592 * km3, radius: 6051.8 * km, albedo: 0.689,
     detail: 'esfera', look: 'nuvens', haze: { color: [1, 0.93, 0.74], scale: 0.0012 }, surface: 'Topo das nuvens; o padrão é procedural' }),
   B({ id: 'earth', name: 'Terra', kind: 'planeta', parent: 'sun', gm: 398600.435507 * km3, radius: 6371.0 * km, albedo: 0.434,

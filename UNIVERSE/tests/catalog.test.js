@@ -28,7 +28,7 @@ test('catálogo de estrelas: íntegro, com marcadores conhecidos no lugar certo'
   assert.ok(polaris[2] > 89);
 });
 test('camadas lógicas não importam Three.js nem o DOM', () => {
-  for (const dir of ['core', 'travel', 'data', 'celestial']) {
+  for (const dir of ['core', 'travel', 'data', 'celestial', 'orion']) {
     const root = new URL(`../src/${dir}/`, import.meta.url);
     for (const f of readdirSync(root).filter((x) => x.endsWith('.js'))) {
       const src = readFileSync(new URL(f, root), 'utf8');

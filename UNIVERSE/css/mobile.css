@@ -34,3 +34,10 @@
 }
 
 .is-touch:has(#hud.walking) #touch > :not(#stick) { visibility: hidden; }
+.is-touch .tools { gap: 3px; } .is-touch .tools button { padding: 0 6px; font-size: 12px; }
+@media (max-width: 800px) and (orientation: landscape) { .is-touch .tools button { padding: 0 4px; font-size: 11px; } .is-touch .target { width: 176px; } }
+@media (orientation: portrait) {
+  .is-touch .tools { left: calc(10px + var(--sal)); } .is-touch .tools button { flex: 1 1 auto; }
+  .is-touch #walk { left: auto; right: calc(14px + var(--sar)); transform: none; }
+  .map-bar button { padding: 0 9px; } #map-close { margin-left: auto; }
+}

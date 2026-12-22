@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>UNIVERSE</title>
-<meta name="claude:search" content="UNIVERSE: simulador de exploração espacial em 3D, em português. A pessoa pilota uma nave em primeira pessoa, decola de Alcântara, atravessa a atmosfera e voa até a Lua com posições astronômicas reais. Visual realista e escuro, com cabine, HUD discreto e controles de teclado, mouse e toque.">
+<meta name="claude:search" content="UNIVERSE: simulador de exploração espacial em 3D, em português. A pessoa pilota uma nave em primeira pessoa, decola de Alcântara, atravessa a atmosfera e visita os planetas, luas e anéis do Sistema Solar em posições astronômicas reais, anda pelo interior da nave, consulta o mapa e conversa com a assistente ORION. Visual realista e escuro, com cabine, HUD discreto e controles de teclado, mouse e toque.">
 <meta name="theme-color" content="#05080a">
 <link rel="stylesheet" href="./css/main.css">
 <link rel="stylesheet" href="./css/cockpit.css">
 <link rel="stylesheet" href="./css/hud.css">
+<link rel="stylesheet" href="./css/panels.css">
 <link rel="stylesheet" href="./css/mobile.css">
 </head>
 <body>
@@ -90,6 +91,22 @@
   <p id="notice" role="status"></p>
 </div>
 
+<section id="map" aria-label="Mapa do Sistema Solar" hidden>
+  <canvas id="map-canvas"></canvas>
+  <div class="map-bar">
+    <button type="button" data-map="sistema">Sistema</button><button type="button" data-map="internos">Internos</button><button type="button" data-map="cinturao">Cinturão</button><button type="button" data-map="nave">Nave</button>
+    <button type="button" id="map-close">Fechar</button>
+  </div>
+  <div id="map-card" class="panel" hidden><p id="map-name" class="strong"></p><p id="map-kind" class="dim"></p><div id="map-info"></div><button type="button" id="map-target"></button></div>
+</section>
+<section id="orion" class="panel" aria-label="ORION, assistente de bordo" hidden>
+  <header><p class="strong">ORION</p><button type="button" id="orion-voice" aria-pressed="false" hidden>Voz</button><button type="button" id="orion-close">Fechar</button></header>
+  <div id="orion-log" role="log"></div>
+  <div id="orion-chips"></div>
+  <form id="orion-form"><input id="orion-input" type="text" maxlength="160" autocomplete="off" enterkeyhint="send" aria-label="Mensagem para a ORION" placeholder="Leve-me a Titã"><button type="submit">Enviar</button></form>
+</section>
+<p id="orion-caption" role="status"></p>
+
 <div id="touch" hidden>
   <div id="stick" aria-label="Direção"><i></i></div>
   <div class="roll"><button type="button" data-hold="roll:-1" aria-label="Rolar à esquerda">⟲</button><button type="button" data-hold="roll:1" aria-label="Rolar à direita">⟳</button></div>
@@ -127,9 +144,9 @@
     <button type="button" data-quality="economico">Econômico</button><button type="button" data-quality="alto">Alto</button><button type="button" data-quality="ultra">Ultra</button>
   </div>
   <h2>Dados e créditos</h2>
-  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Marte: relevo MGS MOLA e cor Viking. Mercúrio: MESSENGER. Luas, Ceres, Vesta, Plutão e Caronte: mosaicos da USGS Astrogeology e da NASA/JPL (Voyager, Galileo, Cassini, Dawn, New Horizons; NASA/JPL-Caltech/SSI/LPI, JHUAPL/SwRI). Júpiter: baseado em “Jupiter”, de Nestaeric (sketchfab.com/Nestaeric), CC BY 4.0, cores alteradas. Saturno: Solar System Scope e Nestaeric, CC BY 4.0, cores alteradas; anéis de imagem da Cassini. Órbitas das luas: ajuste próprio aos vetores da NASA/JPL Horizons. Asteroides: elementos orbitais da NASA/JPL. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
   <p>Os buracos de minhoca e a dobra a 5× a luz são ficção: nenhum buraco de minhoca foi observado até hoje e nada conhecido viaja mais rápido que a luz.</p>
-  <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo mais fino que os dados é procedural.</p>
+  <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo e as nuvens mais finos que os dados são procedurais. A gravidade a bordo também é ficção. A ORION funciona por regras, sem modelo de linguagem.</p>
   <button type="button" id="help-close">Voltar ao voo</button>
   <button type="button" id="help-pad">Voltar à plataforma</button>
 </dialog>

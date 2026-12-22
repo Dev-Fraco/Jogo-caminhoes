@@ -11,8 +11,10 @@ export class Navigation {
     this.targetId = id;
     this.bus?.emit('nav:target-changed', { id });
   }
-  cycle(step = 1) {
-    const ids = [...this.system.bodies, ...this.system.wormholes].map((b) => b.id);
+  /** Próximo destino: Sol, planetas, a Lua, buracos de minhoca e as luas do planeta em que se está (`frameId`). */
+  cycle(step = 1, frameId = null) {
+    const { bodies, wormholes } = this.system, here = bodies.find((b) => b.id === frameId), host = here?.parent === 'sun' ? here.id : here?.parent;
+    const ids = [...bodies.filter((b) => b.kind !== 'satélite natural' || b.id === 'moon' || b.parent === host || b.id === this.targetId), ...wormholes].map((b) => b.id);
     this.setTarget(ids[(ids.indexOf(this.targetId) + step + ids.length) % ids.length]);
   }
   /** @returns {null|{id,name,direction:number[],surfaceDistance:number,closing:number,eta:number,etaShip:number,lightTime:number}} */

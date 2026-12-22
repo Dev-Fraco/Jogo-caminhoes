@@ -32,9 +32,11 @@ export class Hud {
       if (reason !== 'travessia') this.notice({ ligada: 'Dobra ligada: até 5× a velocidade da luz', desligada: 'Dobra desligada', chegada: 'Dobra encerrada: destino à frente' }[reason]);
     });
     bus.on('flight:wormhole', ({ to }) => this.notice(`Travessia concluída: você está perto de ${system.body(system.place(to).anchor).name}`));
-    for (const b of places) {
+    // Cada lua logo depois do seu planeta.
+    const listed = [...system.bodies.filter((b) => !b.parent || b.parent === 'sun').flatMap((b) => [b, ...system.bodies.filter((m) => b.id !== 'sun' && m.parent === b.id)]), ...system.wormholes];
+    for (const b of listed) {
       const el = document.createElement('button');
-      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id;
+      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id; if (b.kind === 'satélite natural') el.className = 'moon';
       el.addEventListener('click', () => { bus.emit('command:target-set', { id: b.id }); list.hidden = true; });
       list.append(el);
     }
@@ -91,7 +93,7 @@ export class Hud {
     if (--this.untilMeasure <= 0) {
       this.untilMeasure = 30;
       const rects = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
-      this.busy = rects('.place, .target, .power, .tools button, .regimes button, #launch-button, #touch > *');
+      this.busy = rects('.place, .target, .power, .tools button, .regimes button, #launch-button, #touch > *, #orion');
       this.readouts = rects('.flight > :nth-child(1), .flight > :nth-child(2)');
     }
     const seen = new Set(), used = this.readouts.flatMap((r) => { const rows = []; for (let y = r.top + 8; y < r.bottom + 8; y += 16) rows.push({ x: r.left, y, width: r.width }); return rows; });
@@ -158,7 +160,7 @@ export class Hud {
     if (t) {
       const b = this.system.place(t.id);
       this.#set('target-info', b.twin ? `Saída perto de ${this.system.body(this.system.place(b.twin).anchor).name}. Voe para dentro da esfera.` : `${b.kind[0].toUpperCase() + b.kind.slice(1)} · raio ${formatDistance(b.radius)} · gravidade ${formatNumber(b.gm / b.radius ** 2, 2)} m/s²`);
-      this.#set('target-category', CATEGORY_LABEL[b.category] + (b.detail === 'ponto' ? ' · por ora visível só como ponto de luz; a superfície chega na etapa 3' : ''));
+      this.#set('target-category', CATEGORY_LABEL[b.category] + (b.surface ? ` · ${b.surface}` : ''));
     } else { this.#set('target-info', ''); this.#set('target-category', ''); }
     this.#set('marker-target-label', t ? `${t.name}  ${formatDistance(t.surfaceDistance)}` : '');
     if (s.perf !== undefined) this.#set('perf', s.perf);

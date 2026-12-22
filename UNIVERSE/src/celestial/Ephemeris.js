@@ -26,6 +26,8 @@ const SPAN = Object.fromEntries(Object.entries(ORBITS).map(([id, o]) => {
   while (o.a * 1e3 * ((o.n * DEG) / DAY * h) ** 4 / 384 > 0.03) h /= 2;
   return [id, h];
 }));
+// A série de Plutão tem degraus de até centenas de metros (integração numérica): um trecho de um dia os alisa.
+SPAN.pluto = DAY;
 
 export class Ephemeris {
   #segments = new Map();
@@ -38,7 +40,8 @@ export class Ephemeris {
     const days = SimulationClock.daysJ2000(this.epochMs, t);
     if (!(id in NAMES)) {
       // Luas e planetas anões: órbita ajustada à JPL Horizons, somada ao astro que os prende.
-      const host = this.sample(BODY_BY_ID[id].parent, t), o = orbitState(id, days);
+      const parent = BODY_BY_ID[id].parent, smooth = parent === 'pluto' && this.state(parent, t);
+      const host = smooth ? { p: smooth.position, v: smooth.velocity } : this.sample(parent, t), o = orbitState(id, days);
       return { p: addScaled(host.p, o.p, 1), v: addScaled(host.v, o.v, 1) };
     }
     const time = Astronomy.MakeTime(days);

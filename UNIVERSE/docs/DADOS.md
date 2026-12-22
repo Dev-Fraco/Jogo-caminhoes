@@ -19,6 +19,18 @@
 | Terra: noite | NASA Black Marble, via `three-globe` 2.45.7 | imagens públicas; pacote MIT |
 | Terra: nuvens | `three-globe` 2.45.7, que credita `turban/webgl-earth` | **confirmar a origem antes de publicar em loja** |
 | Lua | NASA SVS CGI Moon Kit (LROC), via `wakusei-planets` 1.4.0 | domínio público |
+| Marte: relevo e cor | NASA MGS MOLA (463 m) e Viking (925 m), mosaicos USGS Astrogeology | domínio público |
+| Mercúrio: relevo e cor | NASA MESSENGER, DEM e MDIS (665 m), USGS Astrogeology | domínio público |
+| Io, Europa, Ganimedes, Calisto, Caronte, Ceres, Vesta, Fobos | mosaicos USGS Astrogeology (Voyager, Galileo, New Horizons, Dawn, Mars Express) | domínio público |
+| Mimas, Encélado, Tétis, Dione, Reia, Jápeto, Tritão, Plutão | NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute; Plutão: NASA/JHUAPL/SwRI; via `astraeus-data` 0.15.1 | uso livre com crédito |
+| Deimos; luas de Urano (só o hemisfério sul) | USGS Astrogeology, P. Stooke (Viking); NASA/JPL/USGS, T. Becker (Voyager 2); via `wakusei-planets` 1.4.0 | domínio público |
+| Júpiter: mapa | baseado em ["Jupiter"](https://sketchfab.com/3d-models/jupiter-6380860bdb4247b98b30643615c3afab), de Nestaeric; cores atenuadas | CC BY 4.0, crédito obrigatório |
+| Saturno: mapa | Solar System Scope; polos de Nestaeric; cores atenuadas | CC BY 4.0, crédito obrigatório |
+| Saturno: anéis | NASA/JPL/Space Science Institute, Cassini (PIA07874) | domínio público |
+| Urano e Netuno: anéis | NASA NSSDC, Ring Fact Sheets | dado público |
+| Órbitas das luas | ajuste próprio a vetores da NASA/JPL Horizons | dado público |
+| Asteroides e transnetunianos (4.701) | NASA/JPL, elementos orbitais dos numerados (`ELEMENTS.NUMBR`) | dado público |
+| Fichas da ORION (`src/data/facts.js`) | NASA Science, JPL, NSSDC, IAU | redação própria |
 | Atmosfera da Terra | Hillaire 2020; Bruneton & Neyret 2008 | coeficientes publicados |
 | Centro galáctico | Reid & Brunthaler 2004; GRAVITY 2019; Bennett & Bovy 2019 | valores publicados |
 | Fonte B612 | Airbus / PolarSys | SIL OFL 1.1 |
@@ -26,7 +38,9 @@
 ## Validação contra a NASA JPL Horizons
 40 vetores (10 astros, 4 datas entre 2026 e 2030) em `tests/fixtures/horizons.json`, baixados por `tools/fetch-horizons.mjs`.
 Maior erro angular visto do Sol: 17″ (Saturno). Em distância: Terra ~1.500 km, Marte ~3.200 km, Netuno ~334.000 km.
-Basta para ver e navegar. Para luas e asteroides (etapa 3), as posições virão da própria Horizons.
+Basta para ver e navegar. 
+
+Luas: `tests/moons.test.js` confere 22 órbitas com vetores da Horizons, tirados do mesmo conjunto usado no ajuste. É uma checagem do cálculo, não uma prova independente. O maior erro em todo o conjunto é de 0,48% do raio da órbita. Asteroides seguem elipses fixas a partir da época do catálogo: bom por alguns anos, sem perturbações.
 
 ## Validação do relevo
 `tests/terrain.test.js` compara o relevo gravado com altitudes publicadas: Everest (8.849 m), Aconcágua (6.961 m), Mont Blanc (4.808 m), El Alto (4.061 m), Brasília e a profundidade de Tycho. Picos ficam de 30 a 150 m mais baixos porque os dados fazem a média de cada ponto.
@@ -40,10 +54,10 @@ A luz da Lua usa ~12% de refletância média: o mapa do CGI Moon Kit é realçad
 Os buracos de minhoca (`src/data/wormholes.js`) e a dobra a 5× a luz. Nenhum buraco de minhoca foi observado.
 
 ## O que é procedural ou ilustrativo
-O relevo e a textura mais finos que os dados de cada região, inclusive as crateras pequenas da Lua; a forma e a posição exata das nuvens (o mapa usado é fixo e foi girado em longitude, não é a meteorologia do dia); o terreno aplainado em torno da plataforma; a arquitetura da plataforma e da torre; a nave, sua propulsão e os sons.
+O relevo e a textura mais finos que os dados de cada região, inclusive as crateras pequenas da Lua; a forma e a posição exata das nuvens (o mapa usado é fixo e foi girado em longitude, não é a meteorologia do dia); o terreno aplainado em torno da plataforma; a arquitetura da plataforma e da torre; a nave, sua propulsão, a gravidade a bordo e os sons; as faixas de nuvens de Vênus, Urano, Netuno e Titã; o detalhe fino das nuvens de Júpiter e Saturno; as crateras pequenas das luas desenhadas como esfera; a névoa nos limbos.
 
 ## Aviso para uso comercial
 Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. Nada dessas missões está no jogo hoje.
 
 ## Regerar os arquivos
-`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`.
+`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py`, `build-rocky.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`. Mapas das luas: `build-maps.py`. Órbitas: `fetch-moons.py` e `fit-moons.py`. Asteroides: `build-asteroids.py`.

@@ -20,37 +20,38 @@ Documentos irmãos: [PLANO.md](PLANO.md) (etapas), [DECISOES.md](DECISOES.md) (d
 ```
 ui/  spacecraft/  graphics/      ← conhecem Three.js e/ou o DOM
           │  (App.js compõe)
-travel/  celestial/              ← lógica pura
+travel/  celestial/  orion/      ← lógica pura
           │
 core/  data/                     ← lógica pura, sem dependências
 ```
 
-Regra verificada por teste: `core`, `data`, `travel` e `celestial` (e `audio/mix.js`) não importam Three.js nem tocam no DOM. Por isso a física e as coordenadas rodam em Node, sem navegador.
+Regra verificada por teste: `core`, `data`, `travel`, `celestial` e `orion` (e `audio/mix.js`) não importam Three.js nem tocam no DOM. Por isso a física e as coordenadas rodam em Node, sem navegador.
 
 ```
 UNIVERSE/
 ├── index.html
-├── css/            main · cockpit (mira e marcadores) · hud · mobile
+├── css/            main · cockpit (mira e marcadores) · hud · panels (mapa e ORION) · mobile
 ├── src/
 │   ├── main.js     verificação de recursos e tela inicial
 │   ├── App.js      composição e laço principal
 │   ├── core/       UniversalPosition, ReferenceFrames, astroFrames, SimulationClock,
 │   │               StreamingManager, EventBus, contracts, vec3, constants
-│   ├── data/       bodies, atmospheres, launchSites, categories
-│   ├── celestial/  Ephemeris, CelestialSystem, PlanetQuadtree, WorldStreamer,
+│   ├── data/       bodies, orbits, rings, maps, asteroids, facts, atmospheres, launchSites, categories
+│   ├── celestial/  Ephemeris, moonOrbits, AsteroidField, CelestialSystem, PlanetQuadtree, WorldStreamer,
 │   │               shape (elipsoide), airDensity, terrain/ (cube, tiles, detail, TerrainField)
 │   ├── audio/      mix (regras), AudioEngine (WebAudio)
 │   ├── travel/     LaunchSequence, FlightModel, Navigation, orbits, relativity, regimes
-│   ├── graphics/   RenderPipeline, PlanetView, CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, transmittance, quality, shaders/
-│   ├── spacecraft/ ShipModel, CockpitDisplay, LaunchPad, ExhaustSmoke, materials
-│   └── ui/         Hud, InputManager, TouchControls, format
+│   ├── orion/      Orion (pedidos e respostas, por regras)
+│   ├── graphics/   RenderPipeline, PlanetView (malha), BallView (esferas e anéis), CloudVolume, ReliefLoader, terrainWorker, SkyView, SunView, WormholeView, transmittance, quality, shaders/
+│   ├── spacecraft/ ShipModel, interior (planta e colisão), Quarters (cômodos), CockpitDisplay, LaunchPad, ExhaustSmoke, materials
+│   └── ui/         Hud, InputManager, TouchControls, SolarMap, OrionPanel, format
 ├── assets/         planets/ (WebP) · stars/ (catálogo)
 ├── public/         terrain/ (blocos de relevo e cor) · audio/ (falas)
 ├── tools/          geração reproduzível dos assets
 └── tests/          *.test.js (Node) · e2e/ (Chromium)
 ```
 
-`src/systems/` (progressão, eventos, ORION), `assets/effects/` e `assets/spacecraft/` serão criadas quando tiverem conteúdo. Não há pastas nem funções vazias.
+`src/systems/` (progressão, eventos), `assets/effects/` e `assets/spacecraft/` serão criadas quando tiverem conteúdo. Não há pastas nem funções vazias.
 
 ## 3. Universal Coordinate System
 
@@ -107,7 +108,7 @@ Alvo HDR (`HalfFloat`) → camadas de trás para frente → bloom → ACES, sRGB
 - O relógio corre 1:1. O tempo próprio da nave é acumulado à parte.
 
 ## 8. Comunicação entre módulos
-Comandos (`command:*`) saem da interface; fatos (`flight:*`, `nav:*`, `scale:*`, `stream:*`) saem dos sistemas. A lista única está em `core/contracts.js` e o `EventBus` recusa nomes fora dela. O áudio já é um ouvinte desses fatos; progressão, ORION e eventos também serão ouvintes desses fatos, sem alterar os emissores. O estado contínuo é lido pelo retrato (`snapshot`) montado no `App`.
+Comandos (`command:*`) saem da interface; fatos (`flight:*`, `nav:*`, `scale:*`, `stream:*`) saem dos sistemas. A lista única está em `core/contracts.js` e o `EventBus` recusa nomes fora dela. O áudio já é um ouvinte desses fatos; a ORION também; progressão e eventos serão, sem alterar os emissores. O estado contínuo é lido pelo retrato (`snapshot`) montado no `App`.
 
 ## 9. Desempenho no Android
 
@@ -118,7 +119,7 @@ Comandos (`command:*`) saem da interface; fatos (`flight:*`, `nav:*`, `scale:*`,
 | Memória de vídeo | texturas 2K, máscaras em 1 canal: ~37 MB no Econômico | medido no Chromium |
 | Aquecimento | resolução dinâmica até 55% | medir em aparelho |
 | Travada ao enviar textura 4K | envio durante a aproximação, fora do primeiro desenho | melhora com KTX2/Basis (*planejado*) |
-| Coleta de lixo por vetores temporários | só 10 astros por quadro hoje | revisar na etapa 3 |
+| Coleta de lixo por vetores temporários | 34 astros por quadro; os distantes são só um ponto | medir em aparelho |
 | Perda de contexto WebGL | aviso ao jogador | restauração automática *planejada* |
 
 **Nenhum aparelho Android real foi testado até aqui.** A verificação usou Chromium com GPU por software e emulação de toque; ela prova funcionamento, não taxa de quadros.

@@ -43,6 +43,9 @@ JOBS = {
     'jupiter': (WAK / 'jupiter-1024.webp', 0, (1, 1, 1), 0.72, 1024), 'saturn': (WAK / 'saturn-1024.webp', 0, (1, 1, 1), 0.9, 1024),
 }
 VOID = {'pluto', 'charon', 'triton', 'europa', 'ganymede', 'callisto', 'phobos', 'ceres', 'vesta', 'titan'}
+# A Voyager 2 só viu o hemisfério sul das luas de Urano (Sol a 82° S em 1986). O norte destes mapas foi pintado por um modelo de imagem
+# (NOTICE do pacote wakusei-planets): é descartado aqui e preenchido com o tom vizinho.
+UNSEEN_NORTH = {'miranda', 'ariel', 'umbriel', 'titania', 'oberon'}
 
 
 def bands(seed, w, base, stops, contrast, wisps):
@@ -72,11 +75,13 @@ def bake(name):
         a = load(path, top)
         if centre == 180:
             a = np.roll(a, top // 2, 1)
-        if name in VOID:
+        if name in VOID | UNSEEN_NORTH:
             hole = gaussian_filter((a.max(-1) < {'phobos': 60, 'ceres': 45}.get(name, 5)).astype(np.float32), 2, mode=('nearest', 'wrap')) > 0.12
             # só conta como falha o que é extenso; sombra de cratera fica
             wide = gaussian_filter(hole.astype(np.float32), top / 300, mode=('nearest', 'wrap')) > 0.55
             hole = gaussian_filter((hole & wide).astype(np.float32), top / 900, mode=('nearest', 'wrap')) > 0.02
+            if name in UNSEEN_NORTH:
+                hole[:int(top // 2 * (90 - 5) / 180)] = True
             # preenchimento suave calculado em mapa reduzido e ampliado depois
             k0 = top // 512
             pool = lambda z: z.reshape(256, k0, 512, k0, *z.shape[2:]).mean((1, 3))
@@ -112,8 +117,10 @@ def bake(name):
 
 if __name__ == '__main__':
     names = [*JOBS, 'venus', 'uranus', 'neptune', 'titan']
+    only = sys.argv[5].split(',') if len(sys.argv) > 5 else names        # 5º argumento: refaz só alguns
+    out = json.loads((ROOT / 'src/data/maps.json').read_text()) if only != names else {}
     with ProcessPoolExecutor(4) as ex:
-        out = dict(ex.map(bake, names))
+        out.update(ex.map(bake, only))
     (ROOT / 'src/data/maps.json').write_text(json.dumps(out, indent=1) + '\n')
     im = Image.open(WAK / 'saturn-ring-2048.webp'); im.save(ROOT / 'assets/planets/saturn-ring.webp', lossless=True)
     print(out)

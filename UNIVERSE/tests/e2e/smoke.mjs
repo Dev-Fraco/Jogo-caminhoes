@@ -86,13 +86,14 @@ async function desktop() {
       f.step(a.clock.t, 1 / 10); a.navigation.setTarget(null); a.frame(0);
       const shown = (id, text) => { const l = a.hud.labels.get(id); return l && !l.tag.hidden && l.text.includes(text); };
       // De longe, a lua e a boca aparecem dentro da etiqueta do planeta que acompanham.
-      if (shown(b.id, b.name) || (b.twin ? shown(b.anchor, 'buraco de minhoca') : b.id === 'moon' && shown('earth', 'Terra'))) log.names.push(b.id);
+      if (shown(b.id, b.name) || (b.twin ? shown(b.anchor, 'buraco de minhoca') : b.kind === 'satélite natural' && shown(b.parent, a.system.body(b.parent).name))) log.names.push(b.id);
     }
+    log.missing = [...a.system.bodies, ...a.system.wormholes].map((b) => b.id).filter((id) => !log.names.includes(id)); delete log.names;
     a.navigation.setTarget('earth'); return log;
   });
   console.log('além', JSON.stringify(beyond));
   assert.ok(beyond.on && beyond.arrived); assert.ok(beyond.peak > 1 && beyond.peak <= 5.0001);
-  assert.deepEqual(beyond.hole, { from: 'wh-terra', to: 'wh-saturno' }); assert.equal(beyond.frame, 'saturn'); assert.equal(beyond.names.length, 14);
+  assert.deepEqual(beyond.hole, { from: 'wh-terra', to: 'wh-saturno' }); assert.equal(beyond.frame, 'saturn'); assert.deepEqual(beyond.missing, []);
   console.log('viagem', JSON.stringify(trip));
   assert.ok(trip.frames.includes('earth>moon')); assert.ok(trip.distance < 60_000);
   assert.ok(trip.maxJump < 1.2, 'salto de posição'); assert.ok(trip.maxBeta < 1);
@@ -162,7 +163,51 @@ async function launch() {
   assert.deepEqual(errors, []);
 }
 
-const all = { computador: desktop, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+/** Andar da cabine ao dormitório com o teclado, mapa, ORION e sobrevoo dos oito planetas. */
+async function system() {
+  const { page, errors } = await open({ viewport: { width: 640, height: 360 } });
+  await page.keyboard.press('KeyL'); assert.equal(await page.evaluate(() => __universe.walker.active), true);
+  await page.keyboard.down('KeyW'); await until(page, () => __universe.walker.room.id === 'dormitorio'); await page.keyboard.up('KeyW');
+  assert.equal(await page.evaluate(() => __universe.flight.throttle), 0, 'andar não mexe nos comandos');
+  await page.screenshot({ path: `${out}dormitorio.png`, timeout: 30_000 });
+  await page.evaluate(() => { __universe.walker.z = -5; }); await page.keyboard.press('KeyL'); assert.equal(await page.evaluate(() => __universe.walker.active), false);
+
+  await page.keyboard.press('Tab'); await until(page, () => __universe.map.open && __universe.map.hits.some((h) => h.id === 'jupiter'));
+  const at = await page.evaluate(() => { __universe.map.show('jupiter'); const h = __universe.map.hits.find((x) => x.id === 'jupiter'); return [h.x, h.y]; });
+  await page.mouse.click(...at); await page.click('#map-target');
+  assert.equal(await page.evaluate(() => __universe.navigation.targetId), 'jupiter');
+  await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => __universe.map.open), false);
+
+  await page.keyboard.press('KeyO'); await page.keyboard.type('Destino: Saturno'); await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => __universe.navigation.targetId), 'saturn');
+  assert.match(await page.textContent('#orion-log'), /Destino: Saturno/);
+  await page.click('#orion-close');
+
+  const seen = await page.evaluate(async () => {
+    const a = __universe, f = a.flight, S = a.system, log = {}, rate = f.turnRate; a.playing = false; f.landed = null; f.climbing = false;
+    for (const b of S.bodies.filter((x) => x.kind === 'planeta').concat(['titan', 'io', 'pluto', 'phobos', 'charon'].map((id) => S.body(id)))) {
+      // Chega pelo lado iluminado e mergulha a toda até o piso de voo.
+      const t = a.clock.t, sun = S.state('sun', t).position.minus(S.state(b.id, t).position), l = Math.hypot(...sun), P = f.offset.constructor;
+      f.frameId = b.id; f.offset = P.fromMeters(sun.map((c) => (c / l) * (S.shapes[b.id].a + Math.min(b.floor * 1.5 + 4e4, b.radius * 0.25)))); f.velocity = [0, 0, 0]; f.setAssist(true, t); f.setRegime(1); f.throttle = 1; f.turnRate = 60;
+      let low = Infinity;
+      for (let i = 0; i < 60 * 40; i++) {
+        const up = f.offset.toMeters().map((c) => c / Math.hypot(...f.offset.toMeters())); f.alignDirection = up.map((c) => -c); f.throttle = 1;
+        f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, 1); low = Math.min(low, f.groundAltitude(a.clock.t));
+      }
+      f.turnRate = rate;
+      const ready = () => (b.detail === 'esfera' ? a.balls.get(b.id)?.ready() : a.planets.get(b.id)?.basicTexturesReady());
+      for (let i = 0; i < 200 && !ready(); i++) { a.frame(0.0001); await new Promise((r) => setTimeout(r, 20)); }
+      a.frame(0.0001); log[b.id] = { low: Math.round(low), floor: b.floor, frame: f.frameId, drawn: !!ready() };
+    }
+    log.failed = a.streaming.stats().failed; return log;
+  });
+  console.log('planetas', JSON.stringify(seen));
+  const { failed, ...bodies } = seen; assert.equal(failed, 0);
+  for (const [id, s] of Object.entries(bodies)) { assert.equal(s.frame, id); assert.ok(s.drawn, id); assert.ok(s.low > Math.min(1, s.floor * 0.5) && s.low < 40 * s.floor + 2e4, `${id}: ${s.low}`); }
+  assert.deepEqual(errors, []);
+}
+
+const all = { computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));

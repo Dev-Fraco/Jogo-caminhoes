@@ -29,6 +29,7 @@ export class InputManager {
 
   #keyboard() {
     addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;   // digitando para a ORION
       if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey || !FLIGHT_KEYS.has(e.code)) return;
       if (e.target instanceof HTMLButtonElement && e.code === 'Space') e.target.blur();
       e.preventDefault();
