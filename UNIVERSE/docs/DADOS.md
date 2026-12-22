@@ -14,6 +14,11 @@
 | Centro galáctico | Reid & Brunthaler 2004; GRAVITY 2019; Bennett & Bovy 2019 | valores publicados |
 | Fonte B612 | Airbus / PolarSys | SIL OFL 1.1 |
 
+## Validação contra a NASA JPL Horizons
+40 vetores (10 astros, 4 datas entre 2026 e 2030) em `tests/fixtures/horizons.json`, baixados por `tools/fetch-horizons.mjs`.
+Maior erro angular visto do Sol: 17″ (Saturno). Em distância: Terra ~1.500 km, Marte ~3.200 km, Netuno ~334.000 km.
+Basta para ver e navegar. Para luas e asteroides (etapa 3), as posições virão da própria Horizons.
+
 ## Categorias
 `real-confirmado`, `real-incompleto`, `procedural` e `ficticio` (`src/data/categories.js`). No catálogo de estrelas, só 366 das 5.080 têm paralaxe com erro ≤ 20%; as demais ficam como incompletas, com direção e brilho confiáveis, mas distância não.
 
