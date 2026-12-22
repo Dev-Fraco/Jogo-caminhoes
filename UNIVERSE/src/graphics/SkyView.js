@@ -1,7 +1,7 @@
 /**
  * Céu: estrelas do Yale Bright Star Catalogue nas posições reais (J2000/ICRF) e astros distantes
- * como pontos com posição e brilho calculados. Dentro do Sistema Solar a paralaxe estelar é < 1″,
- * então as estrelas ficam no infinito; a posição 3D delas entra na etapa interestelar.
+ * como pontos com posição e brilho calculados. Cada estrela tem distância (medida, ou estimada pelo tipo espectral:
+ * ver tools/build-stars.mjs), então o céu visto de outro sistema é outro.
  */
 import * as THREE from 'three';
 import { DEG } from '../core/constants.js';
@@ -26,9 +26,11 @@ export class SkyView {
   constructor(profile, bodyCount) {
     this.profile = profile;
     this.scene = new THREE.Scene();
-    this.uniforms = { uPx: { value: 1 }, uVisible: { value: 1 } };
+    this.uniforms = { uPx: { value: 1 }, uVisible: { value: 1 }, uObserver: { value: new THREE.Vector3() }, uBeta: { value: new THREE.Vector3() } };
+    this.hidden = [];
     this.material = new THREE.ShaderMaterial({ vertexShader: starVertex, fragmentShader: starFragment, uniforms: this.uniforms,
       blending: THREE.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false });
+    this.starMaterial = this.material.clone(); this.starMaterial.uniforms = this.uniforms; this.starMaterial.defines = { CATALOG: 1 };
     const g = new THREE.BufferGeometry();
     for (const [n, k] of [['position', 3], ['aColor', 3], ['aFlux', 1]]) {
       g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(bodyCount * k), k).setUsage(THREE.DynamicDrawUsage));
@@ -45,13 +47,13 @@ export class SkyView {
 
   #buildStars() {
     const rows = this.catalog.filter((s) => s[3] <= this.profile.starLimit), n = rows.length;
-    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), flux = new Float32Array(n);
-    rows.forEach(([, ra, dec, mag, bv], i) => {
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), flux = new Float32Array(n), near = new Float32Array(n);
+    rows.forEach(([hr, ra, dec, mag, bv, , , , , distance], i) => {
       const c = Math.cos(dec * DEG);
       pos.set([c * Math.cos(ra * DEG), c * Math.sin(ra * DEG), Math.sin(dec * DEG)], i * 3);
       const k = blackbodyColor(temperatureFromBV(bv ?? 0.6));
       col.set([k.r, k.g, k.b], i * 3);
-      flux[i] = fluxOf(mag);
+      flux[i] = this.hidden.includes(hr) ? 0 : fluxOf(mag); near[i] = 1 / distance;
     });
     this.stars?.geometry.dispose();
     if (this.stars) this.scene.remove(this.stars);
@@ -59,10 +61,15 @@ export class SkyView {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aFlux', new THREE.BufferAttribute(flux, 1));
-    this.stars = new THREE.Points(g, this.material);
+    g.setAttribute('aNear', new THREE.BufferAttribute(near, 1));
+    this.stars = new THREE.Points(g, this.starMaterial);
     this.stars.frustumCulled = false;
     this.scene.add(this.stars);
   }
+  /** Estrelas do sistema em que a nave está saem do catálogo: são desenhadas como astros. `hr` = números do catálogo de Yale. */
+  hide(hr) { this.hidden = hr; if (this.catalog) this.#buildStars(); }
+  /** @param {number[]} parsecs posição a partir do Sol @param {number[]} beta velocidade / c */
+  observe(parsecs, beta) { this.uniforms.uObserver.value.set(...parsecs); this.uniforms.uBeta.value.set(...beta); }
   /** @param {{direction:number[], magnitude:number, color:number[]}[]} list */
   updateBodies(list, pixelRatio) {
     this.uniforms.uPx.value = pixelRatio;

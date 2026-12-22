@@ -1,6 +1,6 @@
 /** Cinemática da relatividade especial. Tudo em m/s. */
 import { C } from '../core/constants.js';
-import { addScaled, dot, length, scale } from '../core/vec3.js';
+import { addScaled, dot, length, normalize, scale } from '../core/vec3.js';
 
 /** γ a partir da velocidade. */
 export function gammaOf(v) {
@@ -30,4 +30,15 @@ export function velocityInFrame(v, w) {
   const k = 1 / (1 - vw / (C * C));
   const along = (g / (g + 1)) * (vw / (C * C)) - 1;
   return scale(addScaled(scale(v, 1 / g), w, along), k);
+}
+
+/**
+ * Direção aparente de uma fonte para quem se move com β = v/c: à alta velocidade o céu se fecha para a frente.
+ * @param {number[]} n direção até a fonte @param {number[]} beta
+ */
+export function aberrate(n, beta) {
+  const b2 = dot(beta, beta);
+  if (b2 < 1e-9) return n;
+  const g = 1 / Math.sqrt(1 - b2);
+  return normalize(addScaled(scale(n, 1 / g), beta, 1 + (g / (g + 1)) * dot(beta, n)));
 }

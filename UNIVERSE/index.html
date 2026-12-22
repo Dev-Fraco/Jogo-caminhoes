@@ -34,6 +34,7 @@
   <section class="panel place" aria-label="Posição">
     <p id="level" class="strong"></p>
     <p id="position" class="num"></p>
+    <p id="from-sun" class="num"></p>
     <p id="clock" class="num dim"></p>
     <p class="row"><span class="dim">Rumo</span> <span id="heading" class="num"></span></p>
     <p id="orbit" class="dim"></p>
@@ -72,6 +73,7 @@
     <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
     <button type="button" data-command="command:labels-toggle" id="names" aria-pressed="true">Nomes</button>
     <button type="button" data-command="command:map-toggle">Mapa</button>
+    <button type="button" data-command="command:stars-toggle" id="stars-open">Estrelas</button>
     <button type="button" data-command="command:orion-toggle">ORION</button>
     <button type="button" data-command="command:stand-toggle" id="stand">Levantar</button>
     <button type="button" data-command="command:view-toggle">Vista</button>
@@ -91,11 +93,16 @@
   <p id="notice" role="status"></p>
 </div>
 
-<section id="map" aria-label="Mapa do Sistema Solar" hidden>
+<section id="stars" aria-label="Estrelas" hidden>
+  <header><div><h2>Para qual estrela?</h2><p id="stars-here" class="dim"></p></div><button type="button" id="stars-map">Mapa</button><button type="button" id="stars-close">Fechar</button></header>
+  <p class="dim">A boca estelar leva à estrela que você escolher aqui. Voe até ela e entre: a travessia dura de 15 segundos a 1 minuto, conforme a distância.</p>
+  <div id="stars-list"></div>
+</section>
+<section id="map" aria-label="Mapa do sistema estelar" hidden>
   <canvas id="map-canvas"></canvas>
   <div class="map-bar">
     <button type="button" data-map="sistema">Sistema</button><button type="button" data-map="internos">Internos</button><button type="button" data-map="cinturao">Cinturão</button><button type="button" data-map="nave">Nave</button>
-    <button type="button" id="map-close">Fechar</button>
+    <button type="button" id="map-stars">Estrelas</button><button type="button" id="map-close">Fechar</button>
   </div>
   <div id="map-card" class="panel" hidden><p id="map-name" class="strong"></p><p id="map-kind" class="dim"></p><div id="map-info"></div><button type="button" id="map-target"></button></div>
 </section>
@@ -131,7 +138,8 @@
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
     <p>Botão direito</p><p>Olhar em volta</p>
     <p><kbd>L</kbd></p><p>Levantar e andar pela nave: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> movem, <kbd>Shift</kbd> apressa, o mouse vira a cabeça</p>
-    <p><kbd>Tab</kbd></p><p>Mapa do Sistema Solar</p>
+    <p><kbd>Tab</kbd></p><p>Mapa do sistema em que você está</p>
+    <p><kbd>B</kbd></p><p>Estrelas: escolher aonde a boca estelar leva</p>
     <p><kbd>O</kbd></p><p>Falar com ORION</p>
     <p><kbd>V</kbd></p><p>Vista da cabine ou externa</p>
     <p><kbd>M</kbd></p><p>Ligar e desligar o som</p>
@@ -144,7 +152,8 @@
     <button type="button" data-quality="economico">Econômico</button><button type="button" data-quality="alto">Alto</button><button type="button" data-quality="ultra">Ultra</button>
   </div>
   <h2>Dados e créditos</h2>
-  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Marte: relevo MGS MOLA e cor Viking. Mercúrio: MESSENGER. Luas, Ceres, Vesta, Plutão e Caronte: mosaicos da USGS Astrogeology e da NASA/JPL (Voyager, Galileo, Cassini, Dawn, New Horizons; NASA/JPL-Caltech/SSI/LPI, JHUAPL/SwRI). Júpiter: baseado em “Jupiter”, de Nestaeric (sketchfab.com/Nestaeric), CC BY 4.0, cores alteradas. Saturno: Solar System Scope e Nestaeric, CC BY 4.0, cores alteradas; anéis de imagem da Cassini. Órbitas das luas: ajuste próprio aos vetores da NASA/JPL Horizons. Asteroides: elementos orbitais da NASA/JPL. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>Posições: astronomy-engine (VSOP87, ELP). Estrelas: Yale Bright Star Catalogue. Terra: NASA Blue Marble e Black Marble, com imagens do NASA EOSDIS GIBS; recortes de alta resolução de ESA WorldCover (contém dados Copernicus Sentinel modificados, 2021, CC BY 4.0). Relevo: Terrain Tiles (SRTM, GMTED2010, ETOPO1 e outros). Lua: NASA LRO LOLA e LROC WAC, CGI Moon Kit. Marte: relevo MGS MOLA e cor Viking. Mercúrio: MESSENGER. Luas, Ceres, Vesta, Plutão e Caronte: mosaicos da USGS Astrogeology e da NASA/JPL (Voyager, Galileo, Cassini, Dawn, New Horizons; NASA/JPL-Caltech/SSI/LPI, JHUAPL/SwRI). Júpiter: baseado em “Jupiter”, de Nestaeric (sketchfab.com/Nestaeric), CC BY 4.0, cores alteradas. Saturno: Solar System Scope e Nestaeric, CC BY 4.0, cores alteradas; anéis de imagem da Cassini. Órbitas das luas: ajuste próprio aos vetores da NASA/JPL Horizons. Asteroides: elementos orbitais da NASA/JPL. Exoplanetas: NASA Exoplanet Archive, operado pelo Caltech sob contrato com a NASA. Atmosfera-padrão dos EUA de 1976. Voz: Piper “faber”, sintética.</p>
+  <p>As estrelas e os exoplanetas são reais, com órbitas e tamanhos medidos ou estimados. A aparência deles é inventada: nenhum foi visto de perto.</p>
   <p>Os buracos de minhoca e a dobra a 5× a luz são ficção: nenhum buraco de minhoca foi observado até hoje e nada conhecido viaja mais rápido que a luz.</p>
   <p>A propulsão da nave, a plataforma e a forma de cada nuvem são ficcionais; o relevo e as nuvens mais finos que os dados são procedurais. A gravidade a bordo também é ficção. A ORION funciona por regras, sem modelo de linguagem.</p>
   <button type="button" id="help-close">Voltar ao voo</button>

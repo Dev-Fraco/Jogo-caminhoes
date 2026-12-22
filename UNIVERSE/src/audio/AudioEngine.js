@@ -13,6 +13,7 @@ export class AudioEngine {
     bus.on('command:mute-toggle', () => { this.muted = !this.muted; this.#level(); bus.emit('audio:changed', { muted: this.muted, volume: this.volume }); });
     bus.on('command:volume', ({ value }) => { this.volume = value; this.muted = false; try { localStorage.setItem(KEY, String(value)); } catch { /* armazenamento bloqueado */ } this.#level(); bus.emit('audio:changed', { muted: false, volume: value }); });
     for (const e of ['flight:regime-changed', 'flight:assist-changed', 'nav:target-changed']) bus.on(e, () => this.#blip(e === 'nav:target-changed' ? 740 : 520, 0.05));
+    bus.on('flight:wormhole', () => this.#sweep(90, 420, 1.6)); bus.on('flight:wormhole-exit', () => this.#sweep(420, 80, 1.1));
     bus.on('flight:floor-contact', () => { this.#blip(330, 0.16); setTimeout(() => this.#blip(262, 0.22), 170); });
   }
   #saved() { try { const v = Number(localStorage.getItem(KEY) ?? NaN); return v >= 0 && v <= 1 ? v : 0.8; } catch { return 0.8; } }
@@ -83,6 +84,15 @@ export class AudioEngine {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
     o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + seconds + 0.08);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + seconds + 0.1);
+  }
+
+  /** Entrada e saída do túnel: um deslizar de tom sentido pela estrutura. */
+  #sweep(from, to, seconds) {
+    const { ctx } = this; if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + seconds * 0.25); g.gain.exponentialRampToValueAtTime(0.0006, t + seconds);
+    o.connect(g).connect(this.effects); o.start(t); o.stop(t + seconds + 0.05);
   }
 
   /** Passo no piso de borracha: um sopro curto e grave. */

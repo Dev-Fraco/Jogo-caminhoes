@@ -1,6 +1,7 @@
 /** HUD em HTML. Recebe um retrato do voo e só escreve no DOM o que mudou. */
 import { AU } from '../core/constants.js';
 import { LEVEL_INFO } from '../core/ReferenceFrames.js';
+import { describe } from '../data/describe.js';
 import { CATEGORY_LABEL } from '../data/categories.js';
 import { formatDistance, formatDuration, formatLatLon, formatNumber, formatSpeed } from './format.js';
 
@@ -14,32 +15,17 @@ export class Hud {
       b.addEventListener('click', () => { bus.emit(b.dataset.command, b.dataset.arg ? JSON.parse(b.dataset.arg) : undefined); b.blur(); });
     }
     this.targetMarker = $('marker-target'); this.progradeMarker = $('marker-prograde');
-    const list = $('targets');
     this.labels = new Map(); this.showLabels = true; this.untilMeasure = 0;
-    const places = [...system.bodies, ...system.wormholes];
-    for (const b of places) {
-      const tag = document.createElement('button'), label = document.createElement('span');
-      tag.type = 'button'; tag.className = b.twin ? 'tag hole' : 'tag'; tag.hidden = true; tag.tabIndex = -1;
-      tag.setAttribute('aria-label', `Definir destino: ${b.name}`);
-      tag.append(document.createElement('i'), label);
-      tag.addEventListener('click', () => { bus.emit('command:target-set', { id: b.id }); tag.blur(); });
-      $('labels').append(tag);
-      this.labels.set(b.id, { tag, label, text: '' });
-    }
+    this.#build();
+    bus.on('system:changed', () => this.#build()); bus.on('gate:changed', () => this.#build());
     bus.on('command:labels-toggle', () => { this.showLabels = !this.showLabels; $('names').setAttribute('aria-pressed', String(this.showLabels)); });
     bus.on('flight:warp-changed', ({ active, reason }) => {
       for (const w of document.querySelectorAll('.warp')) w.setAttribute('aria-pressed', String(active));
       if (reason !== 'travessia') this.notice({ ligada: 'Dobra ligada: até 5× a velocidade da luz', desligada: 'Dobra desligada', chegada: 'Dobra encerrada: destino à frente' }[reason]);
     });
-    bus.on('flight:wormhole', ({ to }) => this.notice(`Travessia concluída: você está perto de ${system.body(system.place(to).anchor).name}`));
-    // Cada lua logo depois do seu planeta.
-    const listed = [...system.bodies.filter((b) => !b.parent || b.parent === 'sun').flatMap((b) => [b, ...system.bodies.filter((m) => b.id !== 'sun' && m.parent === b.id)]), ...system.wormholes];
-    for (const b of listed) {
-      const el = document.createElement('button');
-      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id; if (b.kind === 'satélite natural') el.className = 'moon';
-      el.addEventListener('click', () => { bus.emit('command:target-set', { id: b.id }); list.hidden = true; });
-      list.append(el);
-    }
+    bus.on('flight:wormhole', ({ duration }) => this.notice(`Travessia iniciada: ${Math.round(duration)} segundos`));
+    bus.on('flight:wormhole-exit', ({ to }) => { const { anchor } = system.place(to), home = system.systemOf(anchor); this.notice(home === 'sol' ? `Você está perto de ${system.body(anchor).name}` : `Você chegou a ${system.systemName(home)}`); });
+    const list = $('targets');
     $('target-open').addEventListener('click', () => { list.hidden = !list.hidden; });
     const say = (text) => this.notice(text), name = (id) => system.body(id).name;
     bus.on('flight:liftoff', () => say('Decolagem'));
@@ -47,13 +33,40 @@ export class Hud {
     bus.on('audio:changed', ({ muted }) => { $('mute').setAttribute('aria-pressed', String(muted)); $('mute').textContent = muted ? 'Sem som' : 'Som'; });
     bus.on('walk:changed', ({ active }) => say(active ? 'De pé: a nave mantém o rumo' : 'De volta aos comandos'));
     bus.on('walk:room', (r) => say(r.name));
-    bus.on('flight:frame-changed', ({ to }) => say(`Referencial: ${name(to)}`));
+    bus.on('flight:frame-changed', ({ to }) => system.body(to).system || say(`Referencial: ${name(to)}`));
     bus.on('flight:floor-contact', ({ bodyId }) => say(`Altitude mínima de voo: ${name(bodyId)}`));
     bus.on('flight:regime-changed', ({ regime }) => say(`Regime ${regime.name}`));
     bus.on('flight:assist-changed', ({ enabled }) => say(enabled ? 'Assistência ligada: a alavanca define a velocidade' : 'Voo inercial: a alavanca define o empuxo'));
-    bus.on('scale:level-changed', ({ to }) => say(`Escala: ${LEVEL_INFO[to].name}`));
+    bus.on('scale:level-changed', ({ to }) => say(`Escala: ${to === 2 && system.active !== 'sol' ? 'Sistema estelar' : LEVEL_INFO[to].name}`));
     bus.on('quality:changed', ({ profile, reason }) => say(`Gráficos: ${profile}${reason ? ` (${reason})` : ''}`));
     bus.on('stream:error', ({ id }) => say(`Falha ao carregar ${id}; nova tentativa em instantes`));
+  }
+  /** Etiquetas e lista de destinos do sistema em que a nave está. */
+  #build() {
+    const { system, bus } = this, list = $('targets'), aim = (id) => bus.emit('command:target-set', { id });
+    for (const { tag } of this.labels.values()) tag.remove();
+    this.labels.clear();
+    const home = system.active === 'sol' ? [] : [{ id: 'sol', name: 'Sol', twin: true }];
+    for (const b of [...system.bodies, ...system.wormholes, ...home]) {
+      const tag = document.createElement('button'), label = document.createElement('span');
+      tag.type = 'button'; tag.className = b.twin ? 'tag hole' : 'tag'; tag.hidden = true; tag.tabIndex = -1;
+      tag.setAttribute('aria-label', b.id === 'sol' ? 'Voltar ao Sistema Solar' : `Definir destino: ${b.name}`);
+      tag.append(document.createElement('i'), label);
+      // O Sol visto de outra estrela: tocar nele aponta a boca estelar para casa.
+      tag.addEventListener('click', () => { if (b.id === 'sol') bus.emit('command:gate-set', { system: 'sol' }); aim(b.id === 'sol' ? system.gates[system.active].id : b.id); tag.blur(); });
+      $('labels').append(tag);
+      this.labels.set(b.id, { tag, label, text: '' });
+    }
+    // Cada lua logo depois do seu planeta.
+    const top = system.star.id, listed = [...system.bodies.filter((b) => !b.parent || b.parent === top).flatMap((b) => [b, ...system.bodies.filter((m) => b.id !== top && m.parent === b.id)]), ...system.wormholes];
+    const stars = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Escolher outra estrela…', className: 'wide' });
+    stars.addEventListener('click', () => { list.hidden = true; bus.emit('command:stars-toggle'); });
+    list.replaceChildren(stars, ...listed.map((b) => {
+      const el = document.createElement('button');
+      el.type = 'button'; el.textContent = b.name; el.dataset.id = b.id; if (b.kind === 'satélite natural') el.className = 'moon'; if (b.gate) el.className = 'wide';
+      el.addEventListener('click', () => { aim(b.id); list.hidden = true; });
+      return el;
+    }));
   }
   show(on) { this.root.hidden = !on; }
   notice(text) {
@@ -87,7 +100,7 @@ export class Hud {
     const list = [], at = new Map(all.map((p) => [p.id, p]));
     for (const p of all) {
       const host = at.get(p.near);
-      if (host && host.id !== 'sun' && Math.hypot((p.x - host.x) * innerWidth, (p.y - host.y) * innerHeight) < 14) { if (p.hole) host.note = '  + buraco de minhoca'; } else list.push(p);
+      if (host && host.id !== this.system.star.id && Math.hypot((p.x - host.x) * innerWidth, (p.y - host.y) * innerHeight) < 14) { if (p.hole) host.note = '  + buraco de minhoca'; } else list.push(p);
     }
     // Áreas ocupadas por painéis e botões: ali a etiqueta não aparece. Medidas de vez em quando, porque ler o layout custa.
     if (--this.untilMeasure <= 0) {
@@ -137,7 +150,7 @@ export class Hud {
     if (now - this.last < 0.1) return;
     this.last = now;
     this.#set('speed', formatSpeed(s.speed));
-    this.#set('speed-note', s.warp ? 'dobra · motor fictício' : s.gamma > 1.0005 ? `dilatação do tempo ×${formatNumber(s.gamma, 3)}` : s.mach > 0.3 ? `Mach ${formatNumber(s.mach, 1)}` : s.nearGround ? 'em relação ao solo' : `em relação a: ${s.bodyName}`);
+    this.#set('speed-note', s.transit ? 'buraco de minhoca · ficção' : s.warp ? 'dobra · motor fictício' : s.gamma > 1.0005 ? `dilatação do tempo ×${formatNumber(s.gamma, 3)}` : s.mach > 0.3 ? `Mach ${formatNumber(s.mach, 1)}` : s.nearGround ? 'em relação ao solo' : `em relação a: ${s.bodyName}`);
     this.#set('altitude', formatDistance(s.altitude));
     this.#set('altitude-label', `Altitude · ${s.bodyName}`);
     this.#set('ground', s.ground !== null && s.ground < 60_000 && !s.landed ? `solo a ${formatDistance(Math.max(0, s.ground))}` : '');
@@ -147,9 +160,10 @@ export class Hud {
     $('power-bar').style.transform = `scaleX(${s.throttle})`;
     this.#set('assist', s.assist ? 'Assistido' : 'Inercial');
     this.#set('state', s.state);
-    this.#set('level', LEVEL_INFO[s.level].name);
+    this.#set('level', s.system && s.level < 3 ? s.system.name : LEVEL_INFO[s.level].name);
     this.#set('position', s.latLon && s.level === 1 ? formatLatLon(s.latLon) : `${s.ecliptic.map((c) => formatNumber(c / AU, 4)).join('  ')} UA`);
     this.#set('clock', s.date.toISOString().slice(0, 19).replace('T', '  ') + ' UTC');
+    this.#set('from-sun', s.system ? `A ${formatDistance(s.system.distance)} do Sol` : '');
     this.#set('heading', s.nearGround || s.level === 1 ? `${String(Math.round(s.heading) % 360).padStart(3, '0')}°` : '—');
     this.#set('orbit', s.orbit);
     const t = s.target;
@@ -159,7 +173,7 @@ export class Hud {
     this.#set('target-light', t ? formatDuration(t.lightTime) : '—');
     if (t) {
       const b = this.system.place(t.id);
-      this.#set('target-info', b.twin ? `Saída perto de ${this.system.body(this.system.place(b.twin).anchor).name}. Voe para dentro da esfera.` : `${b.kind[0].toUpperCase() + b.kind.slice(1)} · raio ${formatDistance(b.radius)} · gravidade ${formatNumber(b.gm / b.radius ** 2, 2)} m/s²`);
+      this.#set('target-info', b.twin ? `Saída perto de ${this.system.body(this.system.place(b.twin).anchor).name}. Travessia de ${Math.round(this.system.crossingTime(b))} s. Voe para dentro da esfera.` : b.measured ? describe(b)[0] : b.system ? describe(b)[0] : `${b.kind[0].toUpperCase() + b.kind.slice(1)} · raio ${formatDistance(b.radius)} · gravidade ${formatNumber(b.gm / b.radius ** 2, 2)} m/s²`);
       this.#set('target-category', CATEGORY_LABEL[b.category] + (b.surface ? ` · ${b.surface}` : ''));
     } else { this.#set('target-info', ''); this.#set('target-category', ''); }
     this.#set('marker-target-label', t ? `${t.name}  ${formatDistance(t.surfaceDistance)}` : '');

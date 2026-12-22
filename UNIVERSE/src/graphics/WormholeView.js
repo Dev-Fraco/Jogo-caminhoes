@@ -1,8 +1,8 @@
 /** Boca de um buraco de minhoca: quadro voltado para a câmera. Imagem ilustrativa, não simulação de lente. */
 import * as THREE from 'three';
 
-/** Cor da boca conforme o destino, para distinguir uma da outra. */
-const TINT = { earth: [0.25, 0.55, 1], saturn: [1, 0.62, 0.22], mars: [1, 0.3, 0.14], neptune: [0.3, 0.34, 1] };
+/** Cor da boca conforme o destino, para distinguir uma da outra; as estelares levam a cor da estrela. */
+export const TINT = { earth: [0.25, 0.55, 1], saturn: [1, 0.62, 0.22], mars: [1, 0.3, 0.14], neptune: [0.3, 0.34, 1], sol: [1, 0.86, 0.5] };
 
 export class WormholeView {
   constructor() {
@@ -32,10 +32,11 @@ export class WormholeView {
         }` }));
     this.mesh.frustumCulled = false; this.scene.add(this.mesh);
   }
-  update(direction, distance, radius, exit, camera, time) {
+  /** @param {number[]} tint cor linear do outro lado */
+  update(direction, distance, radius, tint, camera, time) {
     const D = 1000, r = Math.tan(Math.asin(Math.min(0.998, radius / distance))) * D;
     const extent = Math.max(r * 1.7, 3.2);                // de longe vira um ponto de luz, ainda visível
-    this.uniforms.uDisc.value = Math.max(0.12, r / extent); this.uniforms.uTime.value = time % 10_000; this.uniforms.uTint.value.setRGB(...TINT[exit]);
+    this.uniforms.uDisc.value = Math.max(0.12, r / extent); this.uniforms.uTime.value = time % 10_000; this.uniforms.uTint.value.setRGB(...tint);
     this.mesh.position.set(...direction.map((c) => c * D)); this.mesh.scale.setScalar(extent); this.mesh.quaternion.copy(camera.quaternion);
   }
 }

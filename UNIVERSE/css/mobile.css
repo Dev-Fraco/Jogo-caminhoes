@@ -41,3 +41,5 @@
   .is-touch #walk { left: auto; right: calc(14px + var(--sar)); transform: none; }
   .map-bar button { padding: 0 9px; } #map-close { margin-left: auto; }
 }
+
+.is-touch .tools #stars-open { display: none; }   /* no celular, a lista abre pelo Mapa e pelo Destino */

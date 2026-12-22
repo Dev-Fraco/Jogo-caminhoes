@@ -19,5 +19,15 @@
 #orion-input:focus-visible { outline: 2px solid var(--signal); outline-offset: 0; }
 #orion-caption { position: fixed; z-index: 3; left: 50%; bottom: 23%; transform: translateX(-50%); width: min(620px, 86vw); text-align: center; text-shadow: 0 0 6px #000, 0 0 3px #000; opacity: 0; transition: opacity .4s; pointer-events: none; }
 #orion-caption.on { opacity: 1; } .map-open #orion-caption { opacity: 0; }
-#targets { max-height: min(420px, 48vh); overflow-y: auto; } #targets .moon { padding-left: 20px; color: var(--dim); }
+#targets { max-height: min(420px, 48vh); overflow-y: auto; } #targets .wide { grid-column: 1 / -1; color: var(--signal); } #targets .moon { padding-left: 20px; color: var(--dim); }
 @media (max-height: 480px) { #orion-log { height: 24vh; } #orion { bottom: calc(10px + var(--sab)); } #orion-chips { display: none; } }
+
+/* Lista de estrelas. */
+#stars { position: fixed; inset: 0; z-index: 6; background: #04070a; overflow-y: auto; display: grid; align-content: start; gap: 14px; padding: calc(18px + var(--sat)) calc(22px + var(--sar)) calc(28px + var(--sab)) calc(22px + var(--sal)); touch-action: pan-y; }
+#stars > * { width: min(860px, 100%); margin-inline: auto; } #stars h2 { font-size: 24px; line-height: 1.25; }
+#stars header { display: flex; gap: 6px; align-items: flex-start; } #stars header div { margin-right: auto; }
+#stars header button { background: var(--glass); padding: 0 14px; min-height: 44px; border-radius: 4px; border: 1px solid var(--line); } #stars header button:hover { color: var(--signal); }
+#stars-list { display: grid; }
+.star { display: grid; grid-template-columns: 1.3fr 1fr 1.2fr 1.5fr; gap: 14px; align-items: baseline; text-align: left; padding: 13px 10px; border-top: 1px solid var(--line); }
+.star:hover { background: rgba(255, 255, 255, .06); } .star[aria-pressed="true"] { color: var(--signal); }
+@media (max-width: 640px) { .star { grid-template-columns: 1fr 1fr; gap: 2px 14px; } .star span:nth-child(even) { text-align: right; } .star span:nth-child(4) { grid-column: 2; } }

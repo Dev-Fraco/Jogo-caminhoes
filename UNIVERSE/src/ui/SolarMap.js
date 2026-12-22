@@ -1,11 +1,13 @@
 /**
- * Mapa do Sistema Solar: posições e órbitas reais, vistas de cima do plano da eclíptica (norte para o leitor).
+ * Mapa do sistema em que a nave está: posições e órbitas, vistas de cima. No Sistema Solar, do norte da eclíptica;
+ * nos outros, de cima do plano da órbita do primeiro planeta (ou do par de estrelas).
  * Arrastar desloca, roda ou pinça aproxima, tocar num astro abre a ficha. O voo continua por baixo.
  */
 import { AU, DAY } from '../core/constants.js';
 import { ICRF_TO_ECLIPTIC } from '../core/astroFrames.js';
 import { SimulationClock } from '../core/SimulationClock.js';
-import { clamp, length, mulMV, sub } from '../core/vec3.js';
+import { clamp, cross, length, mulMV, normalize, sub } from '../core/vec3.js';
+import { describe } from '../data/describe.js';
 import { formatDistance, formatDuration } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +22,8 @@ export class SolarMap {
     this.open = false; this.centre = [0, 0]; this.metersPerPixel = AU / 200; this.follow = 'sun'; this.selected = null;
     this.paths = new Map(); this.hits = []; this.asteroids = null;
     bus.on('command:map-toggle', () => this.toggle());
+    bus.on('system:changed', () => { this.follow = system.star.id; this.selected = null; this.shown = false; this.paths.clear(); this.basis = null; for (const b of this.root.querySelectorAll('[data-map=internos], [data-map=cinturao]')) b.hidden = system.active !== 'sol'; if (this.open) this.toggle(true); });
+    $('map-stars').addEventListener('click', () => { this.toggle(false); bus.emit('command:stars-toggle'); });
     $('map-close').addEventListener('click', () => this.toggle(false));
     $('map-target').addEventListener('click', () => { if (this.selected) { bus.emit('command:target-set', { id: this.selected }); this.#card(); } });
     for (const b of this.root.querySelectorAll('[data-map]')) b.addEventListener('click', () => { this.show(b.dataset.map); b.blur(); });
@@ -34,36 +38,51 @@ export class SolarMap {
   /** Enquadramentos prontos, ou o sistema de um astro. */
   show(what) {
     const half = Math.min(innerWidth, innerHeight) * 0.42;
-    const fit = { sistema: ['sun', 32 * AU], internos: ['sun', 1.75 * AU], cinturao: ['sun', 3.6 * AU] }[what];
+    const fit = { sistema: [this.system.star.id, this.#reach()], internos: ['sun', 1.75 * AU], cinturao: ['sun', 3.6 * AU] }[what];
     if (what === 'nave') { this.follow = 'ship'; this.metersPerPixel = Math.max(5e4, this.#shipScale() / half); }
     else if (fit) { this.follow = fit[0]; this.metersPerPixel = fit[1] / half; }
     else {
-      const moons = this.system.bodies.filter((b) => b.parent === what && what !== 'sun'), here = this.system.state(what, this.state().t).position;
+      const moons = this.system.bodies.filter((b) => b.parent === what && what !== this.system.star.id), here = this.system.state(what, this.state().t).position;
       const reach = moons.length ? Math.max(...moons.map((m) => length(this.system.state(m.id, this.state().t).position.minus(here)))) : this.system.place(what).radius * 8;
       this.follow = what; this.metersPerPixel = (reach * 1.15) / half;
     }
     this.pan = [0, 0]; this.draw(true);
+  }
+  /** Raio que mostra o sistema todo. */
+  #reach() {
+    const { system } = this; if (system.active === 'sol') return 32 * AU;
+    const { t } = this.state(), centre = system.origins[system.active];
+    return 1.15 * Math.max(...system.bodies.map((b) => (b.orbit ? b.orbit.a * (1 + b.orbit.e) : length(system.state(b.id, t).position.minus(centre)))), length(system.wormholes[0].offset));
   }
   #shipScale() {
     const s = this.state(), near = this.system.bodies.map((b) => length(s.ship.minus(this.system.state(b.id, s.t).position)));
     return Math.min(...near) * 2.5;
   }
 
-  /** ICRF em metros, a partir do Sol → plano da eclíptica (x para a direita, y para cima). */
-  #plane(v) { const [x, y] = mulMV(ICRF_TO_ECLIPTIC, v); return [x, y]; }
+  /** ICRF em metros, a partir do centro → plano do mapa (x para a direita, y para cima). */
+  #plane(v) {
+    if (this.system.active === 'sol') { const [x, y] = mulMV(ICRF_TO_ECLIPTIC, v); return [x, y]; }
+    if (!this.basis) {
+      const { system } = this, { t } = this.state(), b = system.bodies.find((o) => o.parent) ?? null;
+      const host = b && system.state(b.parent, t), own = b && system.state(b.id, t), pole = b ? normalize(cross(own.position.minus(host.position), sub(own.velocity, host.velocity))) : [0, 0, 1];
+      const x = normalize(cross(Math.abs(pole[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], pole)); this.basis = [x, cross(pole, x), pole];
+    }
+    const [x, y] = mulMV(this.basis, v); return [x, y];
+  }
+  #period(b) { return PERIOD[b.id] ?? b.orbit?.period ?? 2 * Math.PI * Math.sqrt(this.#axis(b) ** 3 / (this.system.body(b.parent).gm + b.gm)) / DAY; }
 
   /** Órbita: planetas a partir do Sol, luas a partir do planeta. Calculada uma vez, em blocos pequenos para não travar o voo. */
   #path(b) {
     let p = this.paths.get(b.id);
     if (p?.done) return p.points;
     if (!p) {
-      const o = this.system.ephemeris, period = PERIOD[b.id] ?? 2 * Math.PI * Math.sqrt(this.#axis(b) ** 3 / (this.system.body(b.parent).gm + b.gm)) / DAY;
+      const o = this.system.ephemeris, period = this.#period(b);
       this.paths.set(b.id, p = { points: [], period, o, t: this.state().t });
     }
     const N = 240;
     for (let i = 0; i < 24 && p.points.length < N; i++) {
       const t = p.t + (p.points.length / N) * p.period * DAY;
-      p.points.push(this.#plane(sub(p.o.sample(b.id, t).p, p.o.sample(b.parent, t).p)));
+      p.points.push(this.#plane(b.orbit?.barycentric ? p.o.sample(b.id, t).p : sub(p.o.sample(b.id, t).p, p.o.sample(b.parent, t).p)));
     }
     p.done = p.points.length >= N;
     return p.points;
@@ -82,7 +101,7 @@ export class SolarMap {
     const { canvas, g, system } = this, s = this.state(), { t } = s, dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#04070a'; g.fillRect(0, 0, W, H);
-    const sun = system.state('sun', t).position, at = new Map(system.bodies.map((b) => [b.id, this.#plane(system.state(b.id, t).position.minus(sun))]));
+    const top = system.star.id, sun = system.active === 'sol' ? system.state('sun', t).position : system.origins[system.active], at = new Map(system.bodies.map((b) => [b.id, this.#plane(system.state(b.id, t).position.minus(sun))]));
     for (const w of system.wormholes) at.set(w.id, this.#plane(system.wormholePosition(w.id, t).minus(sun)));
     at.set('ship', this.#plane(s.ship.minus(sun)));
     this.pan ??= [0, 0];
@@ -90,7 +109,7 @@ export class SolarMap {
     const X = (p) => W / 2 + (p[0] - cx) / mpp, Y = (p) => H / 2 - (p[1] - cy) / mpp;
 
     // Asteroides e transnetunianos: um ponto por objeto real.
-    if (this.asteroids && mpp > 2e8) {
+    if (this.asteroids && mpp > 2e8 && system.active === 'sol') {
       this.asteroids.update(SimulationClock.daysJ2000(s.epochMs, t));
       const P = this.asteroids.position, m = ICRF_TO_ECLIPTIC; g.fillStyle = 'rgba(190,176,150,.5)';
       for (let k = 0; k < P.length; k += 3) {
@@ -99,13 +118,13 @@ export class SolarMap {
       }
     }
     const spread = (b) => { const h = at.get(b.parent); return Math.hypot(at.get(b.id)[0] - h[0], at.get(b.id)[1] - h[1]) / mpp; };
-    const shown = system.bodies.filter((b) => !b.parent || b.parent === 'sun' || spread(b) > 14);
+    const shown = system.bodies.filter((b) => !b.parent || b.parent === top || spread(b) > 14);
     g.lineWidth = 1;
     for (const b of shown) {
       if (!b.parent) continue;
       const r = spread(b);
       if (r > 60_000) continue;                         // tão de perto que a órbita seria uma reta fora de escala
-      const host = at.get(b.parent), pts = this.#path(b);
+      const host = b.orbit?.barycentric ? [0, 0] : at.get(b.parent), pts = this.#path(b);
       g.strokeStyle = b.id === this.selected ? SIGNAL : 'rgba(150,172,182,.34)'; g.beginPath();
       pts.forEach((p, i) => { const q = [p[0] + host[0], p[1] + host[1]]; if (i) g.lineTo(X(q), Y(q)); else g.moveTo(X(q), Y(q)); });
       if (this.paths.get(b.id).done) g.closePath();
@@ -121,10 +140,10 @@ export class SolarMap {
       const [dx, dy] = spot ?? [r + 7, 4];
       used.push([x + dx, y + dy, w]); g.fillStyle = id === this.selected ? SIGNAL : color; g.fillText(name, x + dx, y + dy);
     };
-    const order = [...shown].sort((a, b) => (b.id === this.selected) - (a.id === this.selected) || (a.parent === 'sun' ? 0 : 1) - (b.parent === 'sun' ? 0 : 1) || b.radius - a.radius);
+    const order = [...shown].sort((a, b) => (b.id === this.selected) - (a.id === this.selected) || (a.parent === top ? 0 : 1) - (b.parent === top ? 0 : 1) || b.radius - a.radius);
     for (const b of order) {
-      const p = at.get(b.id), x = X(p), y = Y(p), r = Math.max(b.id === 'sun' ? 5 : b.parent === 'sun' ? 3.2 : 2.2, b.radius / mpp);
-      g.fillStyle = COLOR[b.id] ?? '#b9bdbe'; g.beginPath(); g.arc(x, y, Math.min(r, 4000), 0, 7); g.fill();
+      const p = at.get(b.id), x = X(p), y = Y(p), r = Math.max(b.kind === 'estrela' ? 5 : b.parent === top ? 3.2 : 2.2, b.radius / mpp);
+      g.fillStyle = COLOR[b.id] ?? (b.kind === 'estrela' ? (b.temperature < 4200 ? '#ffb27a' : b.temperature > 7000 ? '#cfe0ff' : '#ffe9b8') : '#b9bdbe'); g.beginPath(); g.arc(x, y, Math.min(r, 4000), 0, 7); g.fill();
       if (b.id === s.target) { g.strokeStyle = SIGNAL; g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.stroke(); }
       label(b.id, b.name, x, y, Math.min(r, 400), INK);
     }
@@ -158,17 +177,18 @@ export class SolarMap {
     $('map-name').textContent = b.name;
     $('map-kind').textContent = b.twin ? 'Fenômeno fictício' : b.kind[0].toUpperCase() + b.kind.slice(1);
     const lines = [`A ${formatDistance(Math.max(0, d - b.radius))} da nave; a luz leva ${formatDuration(d / 299_792_458)}`];
-    if (!b.twin) {
+    if (b.system) lines.push(...describe(b), b.surface);
+    else if (!b.twin) {
       lines.push(`Raio de ${formatDistance(b.radius)}`);
-      if (b.parent) { const T = PERIOD[id] ?? 2 * Math.PI * Math.sqrt(this.#axis(b) ** 3 / (system.body(b.parent).gm + b.gm)) / DAY; lines.push(`Volta em torno ${b.parent === 'sun' ? 'do Sol' : `de ${system.body(b.parent).name}`}: ${formatDuration(T * DAY)}`); }
+      if (b.parent) { const T = this.#period(b); lines.push(`Volta em torno ${b.parent === 'sun' ? 'do Sol' : `de ${system.body(b.parent).name}`}: ${formatDuration(T * DAY)}`); }
       if (b.surface) lines.push(b.surface);
-    } else lines.push(`Sai perto de ${system.body(system.place(b.twin).anchor).name}`);
+    } else lines.push(`Sai perto de ${system.body(system.place(b.twin).anchor).name}`, `Travessia de ${Math.round(system.crossingTime(b))} segundos`);
     $('map-info').replaceChildren(...lines.map((l) => Object.assign(document.createElement('p'), { textContent: l })));
     $('map-target').textContent = s.target === id ? 'Destino definido' : 'Definir destino'; $('map-target').disabled = s.target === id;
   }
 
   #zoom(k, x, y) {
-    const old = this.metersPerPixel, next = clamp(old * k, 2e3, 60 * AU / 200), r = old / next, dx = x - innerWidth / 2, dy = y - innerHeight / 2;
+    const old = this.metersPerPixel, next = clamp(old * k, 2e3, 120 * AU / 200), r = old / next, dx = x - innerWidth / 2, dy = y - innerHeight / 2;
     this.pan = [dx - (dx - this.pan[0]) * r, dy - (dy - this.pan[1]) * r]; this.metersPerPixel = next; this.draw(true);
   }
   #pointer() {

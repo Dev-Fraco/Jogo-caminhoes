@@ -1,15 +1,39 @@
-/** Pontos de luz: estrelas do catálogo e astros distantes. `position` é direção no ICRF. */
+import { NOISE_GLSL } from './common.glsl.js';
+/**
+ * Pontos de luz: estrelas do catálogo e astros distantes. `position` é a direção no ICRF vista do Sol.
+ * Com CATALOG, cada estrela tem distância (aNear = 1/pc) e o observador, posição: longe do Sol o céu muda de forma e de brilho.
+ * Perto da velocidade da luz, as direções se fecham para a frente (aberração) e a luz muda de cor e força (Doppler).
+ */
 export const starVertex = /* glsl */`
 attribute vec3 aColor;
 attribute float aFlux;
 uniform float uPx, uVisible;   // uVisible: adaptação do olho ao céu claro
 varying vec3 vColor;
+#ifdef CATALOG
+attribute float aNear;
+uniform vec3 uObserver, uBeta;  // pc a partir do Sol; velocidade em unidades de c
+#endif
 void main() {
+  vec3 n = position, tone = aColor;
+  float flux = aFlux;
+#ifdef CATALOG
+  vec3 v = position - uObserver * aNear;
+  float d2 = dot(v, v);
+  n = v / sqrt(max(d2, 1e-12)); flux = min(40.0, aFlux / max(d2, 1e-6));
+  float b2 = dot(uBeta, uBeta);
+  if (b2 > 1e-7) {
+    float g = inversesqrt(max(1e-9, 1.0 - b2)), bn = dot(uBeta, n), D = g * (1.0 + bn);
+    n = normalize(n / g + uBeta * (1.0 + g / (g + 1.0) * bn));
+    flux = min(40.0, flux * clamp(D * D * D, 1e-4, 50.0));
+    tone *= vec3(clamp(pow(D, -0.7), 0.25, 2.0), 1.0, clamp(pow(D, 0.7), 0.15, 2.0));
+  }
+  if (flux < 0.0045) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vColor = vec3(0.0); return; }
+#endif
   // Tamanho cresce devagar com o fluxo; a energia que não cabe no tamanho vai para o brilho.
-  float size = clamp(1.5 + 1.15 * log2(1.0 + aFlux * 6.0), 1.5, 9.0) * uPx;
-  vColor = aColor * min(6.0, 0.10 + aFlux * 2.6) * uVisible;
+  float size = clamp(1.5 + 1.15 * log2(1.0 + flux * 6.0), 1.5, 9.0) * uPx;
+  vColor = tone * min(6.0, 0.10 + flux * 2.6) * uVisible;
   gl_PointSize = max(size, 1.5);
-  gl_Position = projectionMatrix * viewMatrix * vec4(position * 1000.0, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(n * 1000.0, 1.0);
 }`;
 export const starFragment = /* glsl */`
 precision highp float;
@@ -28,12 +52,19 @@ void main() { vP = position.xy * uExtent; gl_Position = projectionMatrix * model
 export const sunFragment = /* glsl */`
 precision highp float;
 varying vec2 vP;                 // em raios solares aparentes
-uniform vec3 uTint;
-uniform float uDisc, uGlare, uExtent;
+uniform vec3 uTint, uRight, uUp, uBack;   // eixos do quadro no ICRF: a granulação fica presa à estrela
+uniform float uDisc, uGlare, uExtent, uGrain, uTime;
+${NOISE_GLSL}
 void main() {
   float r = length(vP), aa = fwidth(r);
   float mu = sqrt(max(0.0, 1.0 - min(1.0, r * r)));
   float disc = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, r)) * (1.0 - 0.6 * (1.0 - mu));
+  if (uGrain > 0.0 && r < 1.0) {   // granulação e manchas, procedurais
+    vec3 p = uRight * vP.x + uUp * vP.y + uBack * mu;
+    float g = vnoise(p * 42.0 + uTime * 0.05, 4096.0) * 0.5 + vnoise(p * 97.0 - uTime * 0.07, 4096.0) * 0.3 + vnoise(p * 230.0, 4096.0) * 0.2;
+    float big = vnoise(p * 3.1 + 7.0, 4096.0) * 0.6 + vnoise(p * 7.3, 4096.0) * 0.4, spot = smoothstep(0.76, 0.84, vnoise(p * 9.0 + 3.0, 4096.0)) * smoothstep(0.55, 0.35, abs(p.z));
+    disc *= 1.0 + uGrain * ((g - 0.5) * 0.9 + (big - 0.5) * 0.5 - spot * 0.75);
+  }
   float edge = 1.0 - smoothstep(0.6, 1.0, r / uExtent);
   float glare = uGlare * edge * (0.35 / (1.0 + r * r * 0.22) + 0.02 / (1.0 + r * 0.25));
   gl_FragColor = vec4(uTint * (disc * uDisc + glare), 1.0);

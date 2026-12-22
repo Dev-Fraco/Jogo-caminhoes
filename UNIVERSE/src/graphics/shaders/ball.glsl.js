@@ -19,8 +19,37 @@ uniform float uC, uStretch, uFlat, uSunE, uTone, uRadiusM, uTexel, uHazeH, uTime
 uniform vec2 uRingR;                   // raio interno e externo dos anéis, em raios
 uniform vec3 uRingTone;
 uniform vec4 uShade[SHADERS];          // astros que podem fazer sombra: xyz em raios, w = raio
-uniform float uSunR;                   // raio aparente do Sol (rad)
+uniform float uSunR;                   // raio aparente da estrela (rad)
+uniform vec3 uSunTint;                 // cor da luz da estrela, relativa à do Sol
 ${NOISE_GLSL}
+#ifdef PROCEDURAL
+// Exoplanetas: ninguém viu a superfície de nenhum. Cor e desenho são inventados a partir do tamanho e da temperatura.
+uniform vec3 uDark, uMid, uLight;
+uniform float uSeed, uGlow;
+float fbm(vec3 q, float foot) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 6; i++) { s += a * (1.0 - smoothstep(0.35, 1.0, foot)) * (vnoise(q, 4096.0) - 0.5); q = q * 2.07 + 13.7; foot *= 2.07; a *= 0.52; }
+  return s + 0.5;
+}
+/** Cor em torno de 1 e brilho próprio (rocha derretida, gás quente). */
+vec3 invent(vec3 p, float foot, out vec3 glow) {
+  vec3 q = p * 2.2 + uSeed * 57.0 + 20.0; float f = foot * 2.2;
+  glow = vec3(0.0);
+#ifdef CLOUDY
+  float drift = fbm(q * vec3(1.0, 1.0, 2.0), f) - 0.5;
+  float band = vnoise(vec3(p.z * (5.0 + 6.0 * uSeed) + drift * 1.6 + 40.0, uSeed * 90.0, 3.5), 4096.0), fine = vnoise(vec3(p.z * 21.0 + drift * 3.0 + 80.0, uSeed * 33.0, 8.5), 4096.0);
+  glow = vec3(1.0, 0.22, 0.05) * uGlow * (0.6 + 0.8 * band);
+  return mix(mix(uDark, uMid, smoothstep(0.2, 0.6, band)), uLight, smoothstep(0.55, 0.95, band * 0.8 + fine * 0.3)) * (0.94 + 0.24 * drift);
+#else
+  float land = fbm(q, f), low = fbm(q * 0.6 + 31.0, f * 0.6), fine = fbm(q * 5.0, f * 5.0);
+  vec3 c = mix(uDark, uMid, smoothstep(0.38, 0.55, low * 0.7 + land * 0.3));
+  c = mix(c, uLight, smoothstep(0.55, 0.68, land)) * (0.72 + 0.56 * fine);
+  float crack = 1.0 - smoothstep(0.0, 0.045 + f * 0.05, abs(fbm(q * 2.6 + 5.0, f * 2.6) - 0.5)), sea = smoothstep(0.47, 0.40, low);
+  glow = vec3(1.0, 0.20, 0.025) * uGlow * (crack * 1.2 + sea * (0.7 + 1.4 * fine));
+  return c;
+#endif
+}
+#endif
 
 vec4 sampleMap(vec2 uv) {
   vec2 a = vec2(uv.x, fract(uv.x + 0.5));
@@ -105,13 +134,21 @@ void main() {
     swirl = vec3(sum) * amp;
     uv.y += swirl.x * 0.0022; uv.x += n1.x * amp * 0.0012;
   }
+#ifdef PROCEDURAL
+  vec3 glow, albedo = invent(normalize(p + swirl.x * 0.004), foot / uRadiusM, glow) * uTone * (1.0 + swirl.x * 0.34);
+#else
   vec3 albedo = sampleMap(uv).rgb * uTone * (1.0 + swirl.x * 0.34);
+#endif
   // Minnaert: escurecimento de borda de atmosferas espessas.
   float wrap = smoothstep(-0.04, 0.10, muSun + 0.02);
   vec3 color = albedo * uSunE * 0.3183 * pow(max(1e-4, mu0), 0.92) * pow(max(0.04, mu), -0.08) * wrap * 1.15;
   color = mix(color, uHaze * uSunE * 0.3183 * uTone * 0.5 * mu0, pow(1.0 - mu, 5.0) * 0.55);
 #else
+#ifdef PROCEDURAL
+  vec3 glow, albedo = invent(p, foot / uRadiusM, glow) * uTone;
+#else
   vec3 albedo = sampleMap(uv).rgb * uTone;
+#endif
   vec3 N = up;
   float cell = uTexel * 14.0, h = 0.0, amp = 1.0;
   for (int i = 0; i < OCTAVES; i++) {
@@ -130,7 +167,10 @@ void main() {
   float refl = mix(1.6 * nl / max(0.05, nl + nv), 1.25 * nl, ice);
   vec3 color = albedo * uSunE * 0.3183 * refl * smoothstep(-0.02, 0.01, muSun);
 #endif
-  color *= shade;
+  color *= shade * uSunTint;
+#ifdef PROCEDURAL
+  color += glow * (0.45 + 0.55 * smoothstep(-0.2, 0.7, muSun)) * (0.4 + 0.6 * mu);
+#endif
   vec4 outC = vec4(color, 1.0) * cover;
 
   // Névoa do limbo, por fora do disco.
@@ -139,7 +179,7 @@ void main() {
     float lit = smoothstep(-0.10, 0.25, dot(gu, uSun)) * eclipse(g / S);
     float fwd = 1.0 + 2.0 * pow(max(0.0, dot(ray, uSun)), 6.0);
     float f = exp(-max(0.0, q - 1.0) / uHazeH) * smoothstep(uHazeH * 6.0, uHazeH * 4.0, q - 1.0);
-    vec4 hz = vec4(uHaze * uSunE * 0.10 * lit * fwd, 0.55) * f * (1.0 - cover);
+    vec4 hz = vec4(uHaze * uSunTint * uSunE * 0.10 * lit * fwd, 0.55) * f * (1.0 - cover);
     outC += hz * vec4(1.0);
   }
 #ifdef HAS_RINGS

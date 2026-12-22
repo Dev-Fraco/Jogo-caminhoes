@@ -15,9 +15,9 @@ import { UniversalPosition } from '../src/core/UniversalPosition.js';
 function ship() {
   const ms = Date.parse('2026-12-22T13:00:00Z'), bus = new EventBus(), system = new CelestialSystem(ms), flight = new FlightModel(system, bus), navigation = new Navigation(system, bus), clock = new SimulationClock(ms);
   flight.landed = null; flight.frameId = 'mars'; flight.offset = UniversalPosition.fromMeters([1.2e7, 0, 0]); flight.velocity = [0, 0, 0];
-  const sent = []; for (const e of ['command:target-set', 'command:align-target', 'command:map-toggle', 'command:warp-toggle', 'command:throttle-zero', 'orion:say']) bus.on(e, (d) => sent.push([e, d]));
+  const sent = []; for (const e of ['command:gate-set', 'command:target-set', 'command:align-target', 'command:map-toggle', 'command:warp-toggle', 'command:throttle-zero', 'orion:say']) bus.on(e, (d) => sent.push([e, d]));
   bus.on('command:target-set', ({ id }) => navigation.setTarget(id));
-  return { sent, bus, orion: new Orion({ system, flight, navigation, clock, bus, aligning: () => false, walking: () => false, launching: () => false }) };
+  return { sent, bus, system, orion: new Orion({ system, flight, navigation, clock, bus, aligning: () => false, walking: () => false, launching: () => false }) };
 }
 test('ORION executa pedidos e responde com dados', () => {
   const { orion, sent } = ship();
@@ -32,6 +32,20 @@ test('ORION executa pedidos e responde com dados', () => {
   assert.match(orion.ask('leve-me ao buraco de minhoca'), /Destino: o buraco de minhoca para Netuno/);
   assert.match(orion.ask('xyzzy'), /Não entendi/);
   assert.match(orion.ask('quem é você?'), /sem modelo de linguagem/);
+});
+test('ORION leva a outras estrelas pela boca estelar', () => {
+  const { orion, sent, system } = ship();
+  const gate = sent; assert.match(orion.ask('Leve-me a TRAPPIST-1'), /leva a TRAPPIST-1, a 40,\d anos-luz.*26 segundos.*Alinhando/);
+  assert.deepEqual(gate.splice(0).map((s) => s[0]), ['command:gate-set', 'command:target-set', 'command:align-target']);
+  assert.match(orion.ask('leve-me a Kepler-186 f'), /Kepler-186, a 5\d\d anos-luz/);
+  assert.match(orion.ask('fale de Alfa Centauri'), /4,3 anos-luz.*80 anos/);
+  assert.match(orion.ask('que estrelas posso visitar?'), /17 estrelas.*Proxima/);
+  assert.match(orion.ask('fale de Proxima Centauri b'), /Massa.*Descoberto em 2016/);
+  assert.match(orion.ask('voltar para casa'), /Já estamos no Sistema Solar/);
+  assert.match(orion.ask('quais os planetas de trappist-1?'), /TRAPPIST-1 b.*TRAPPIST-1 h/);
+  assert.match(orion.ask('quais os planetas?'), /Mercúrio.*Netuno/);
+  system.enter('sirius');
+  assert.match(orion.ask('leve-me a Marte'), /leva ao Sistema Solar/);
 });
 test('ORION se apresenta uma vez a cada astro novo', () => {
   const { bus, sent } = ship();

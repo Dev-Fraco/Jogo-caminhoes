@@ -11,6 +11,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { finalFragment, finalVertex, heatFragment, warpFragment } from './shaders/sky.glsl.js';
 
+/** Projeção de um olho (campo assimétrico dado pelo visor) com os planos de corte da camada. */
+function clipProjection(camera) {
+  const { near, far } = camera, e = camera.projectionMatrix.fromArray(camera.userData.projection).elements;
+  e[10] = (far + near) / (near - far); e[14] = (2 * far * near) / (near - far);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+
 export class RenderPipeline {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
@@ -55,20 +62,26 @@ export class RenderPipeline {
   }
   setScale(s) { this.scale = s; this.resize(); }
   resize() {
+    if (this.eye) { this.#size(this.eye.width, this.eye.height, 1); return; }
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const ratio = Math.min(devicePixelRatio || 1, this.profile.pixelRatio);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.renderWidth = Math.max(2, Math.round(w * ratio * this.scale));
-    this.renderHeight = Math.max(2, Math.round(h * ratio * this.scale));
-    this.target.setSize(this.renderWidth, this.renderHeight);
-    this.bloom?.setSize(this.renderWidth, this.renderHeight);
+    this.#size(w, h, ratio);
     this.camera.aspect = w / h;
     // Em retrato, abre o campo vertical para manter o horizonte e o painel visíveis.
     this.baseFov = w >= h ? 68 : 88;
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   }
+  #size(w, h, ratio) {
+    this.renderWidth = Math.max(2, Math.round(w * ratio * this.scale));
+    this.renderHeight = Math.max(2, Math.round(h * ratio * this.scale));
+    this.target.setSize(this.renderWidth, this.renderHeight);
+    this.bloom?.setSize(this.renderWidth, this.renderHeight);
+  }
+  /** Modo VR: a imagem passa a ter o tamanho de um olho; null volta à tela. */
+  setEye(eye) { this.eye = eye; this.resize(); }
   get pixelsPerRadian() { return this.renderHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
 
   begin() {
@@ -80,13 +93,15 @@ export class RenderPipeline {
   /** Desenha uma camada com seus planos de corte. clear = false continua na profundidade da anterior. */
   layer(scene, near, far, camera = this.camera, clear = true) {
     camera.near = near; camera.far = far;
-    camera.updateProjectionMatrix();
+    if (camera.userData.projection) clipProjection(camera); else camera.updateProjectionMatrix();
     if (clear) this.renderer.clearDepth();
     this.renderer.render(scene, camera);
   }
-  end() {
+  /** @param {null|{target:THREE.WebGLRenderTarget, viewport:{x,y,width,height}}} output onde pôr a imagem pronta; null = tela */
+  end(output = null) {
     if (this.bloom) this.bloom.render(this.renderer, null, this.target, 0, false);
-    this.renderer.setRenderTarget(null);
+    if (output) { const { x, y, width, height } = output.viewport; output.target.viewport.set(x, y, width, height); output.target.scissor.set(x, y, width, height); output.target.scissorTest = true; }
+    this.renderer.setRenderTarget(output?.target ?? null);
     this.final.material.uniforms.tDiffuse.value = this.target.texture;
     this.final.render(this.renderer);
   }

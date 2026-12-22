@@ -93,7 +93,7 @@ export class LaunchPad {
     this.sun.castShadow = profile.shadows;
     const size = profile.id === 'ultra' ? 4096 : 2048;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
-    const count = { economico: 80, alto: 180, ultra: 320 }[profile.id];
+    const count = { economico: 80, vr: 80, alto: 180, ultra: 320 }[profile.id];
     if (this.smoke.count !== count) { this.smoke.mesh.geometry.dispose(); this.smoke = new ExhaustSmoke(count); }
   }
 

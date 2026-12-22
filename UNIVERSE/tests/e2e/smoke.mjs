@@ -79,6 +79,7 @@ async function desktop() {
     await run(60 * 60, () => { f.alignDirection = a.navigation.solution(f, a.clock.t).direction; return !!f.warp; });
     log.arrived = !f.warp; f.setRegime(2); f.throttle = 1;
     await run(60 * 60, () => { if (log.hole) return false; f.alignDirection = a.navigation.solution(f, a.clock.t).direction; });
+    const entered = a.clock.t; await run(60 * 70, () => { log.warpInside ??= f.warpBlock(a.clock.t); return !!f.transit; }); log.crossing = a.clock.t - entered;
     log.frame = f.frameId; a.frame(0);
     log.names = [];
     for (const b of [...a.system.bodies, ...a.system.wormholes]) {           // olha para cada um e confere a etiqueta
@@ -93,7 +94,7 @@ async function desktop() {
   });
   console.log('além', JSON.stringify(beyond));
   assert.ok(beyond.on && beyond.arrived); assert.ok(beyond.peak > 1 && beyond.peak <= 5.0001);
-  assert.deepEqual(beyond.hole, { from: 'wh-terra', to: 'wh-saturno' }); assert.equal(beyond.frame, 'saturn'); assert.deepEqual(beyond.missing, []);
+  assert.equal(beyond.hole.from, 'wh-terra'); assert.equal(beyond.hole.to, 'wh-saturno'); assert.ok(Math.abs(beyond.crossing - 15) < 0.5, 'travessia'); assert.equal(beyond.warpInside, 'travessia'); assert.equal(beyond.frame, 'saturn'); assert.deepEqual(beyond.missing, []);
   console.log('viagem', JSON.stringify(trip));
   assert.ok(trip.frames.includes('earth>moon')); assert.ok(trip.distance < 60_000);
   assert.ok(trip.maxJump < 1.2, 'salto de posição'); assert.ok(trip.maxBeta < 1);
@@ -207,7 +208,42 @@ async function system() {
   assert.deepEqual(errors, []);
 }
 
-const all = { computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
+/** Lista de estrelas, boca estelar, chegada a Alfa Centauri e a TRAPPIST-1, diário e volta à plataforma. */
+async function stars() {
+  const { page, errors } = await open({ viewport: { width: 640, height: 360 } });
+  await page.keyboard.press('KeyB'); await page.click('#stars-list [data-system="alfacen"]');
+  assert.deepEqual(await page.evaluate(() => [__universe.navigation.targetId, __universe.system.destinations.sol, document.getElementById('stars').hidden]), ['wh-estelar', 'alfacen', true]);
+  const trip = await page.evaluate(async () => {
+    const a = __universe, f = a.flight, S = a.system, out = []; a.playing = false; f.landed = null; f.climbing = false;
+    const draw = async () => { a.playing = true; a.frame(0.0001); a.playing = false; await new Promise((r) => setTimeout(r)); };
+    const cross = async (to) => {
+      const from = S.active, g = S.gates[from], P = f.offset.constructor, log = { to }; a.bus.emit('command:gate-set', { system: to });
+      f.frameId = g.anchor; f.offset = P.fromMeters(g.offset.map((c, i) => c - (i === 0 ? 3 * g.radius : 0))); f.velocity = f.referenceVelocity(a.clock.t); f.setRegime(1); f.turnRate = 60;
+      for (let i = 0; i < 60 * 120 && !f.transit; i++) { f.alignDirection = [1, 0, 0]; f.throttle = 1; f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, 1); }
+      const t0 = a.clock.t; let i = 0; f.alignDirection = null; f.throttle = 0;
+      while (f.transit && i < 60 * 70) { f.step(a.clock.t, 1 / 60); a.clock.advance(1 / 60, 1); if (i++ % 180 === 0) { await draw(); log.state ??= document.getElementById('state').textContent; } }
+      log.seconds = a.clock.t - t0; log.active = S.active; log.target = a.navigation.targetId;
+      for (let k = 0; k < 4; k++) await draw();
+      log.level = document.getElementById('level').textContent; log.labels = a.hud.labels.size;
+      const b = S.bodies.at(-1); f.frameId = b.id; f.offset = P.fromMeters([b.radius * 4, 0, 0]); f.velocity = [0, 0, 0]; f.turnRate = 60; f.alignDirection = [-1, 0, 0]; f.step(a.clock.t, 1 / 60);
+      await draw(); await draw(); log.ball = [...a.balls.keys()]; log.map = null;
+      a.bus.emit('command:map-toggle'); log.map = a.map.hits.length; a.bus.emit('command:map-toggle');
+      out.push(log);
+    };
+    await cross('alfacen'); await cross('trappist1');
+    out.push(JSON.parse(localStorage.getItem('universe.diario')).systems); a.playing = true; return out;
+  });
+  console.log('estrelas', JSON.stringify(trip));
+  await page.screenshot({ path: `${out}trappist.png`, timeout: 30_000 });
+  const [cen, trap, systems] = trip;
+  assert.ok(Math.abs(cen.seconds - 18.2) < 0.3); assert.equal(cen.active, 'alfacen'); assert.equal(cen.target, 'alfacen-a'); assert.match(cen.level, /Alfa Centauri/); assert.match(cen.state, /Travessia/);
+  assert.equal(trap.active, 'trappist1'); assert.ok(trap.seconds > 20 && trap.seconds < 30); assert.ok(trap.ball.includes('trappist1-ph')); assert.ok(trap.map >= 8);
+  assert.deepEqual(systems.sort(), ['alfacen', 'sol', 'trappist1']);
+  await page.keyboard.press('KeyH'); await page.click('#help-pad'); await until(page, () => __universe.system.active === 'sol' && __universe.flight.landed && __universe.hud.labels.has('moon'));
+  assert.deepEqual(errors, []);
+}
+
+const all = { estrelas: stars,  computador: desktop, sistema: system, celular: mobile, lançamento: launch }, chosen = process.argv[2] ? [process.argv[2]] : Object.keys(all);   // argumento: roda só uma parte
 const results = await Promise.allSettled(chosen.map((n) => all[n]()));
 await browser.close(); server.close();
 results.forEach((r, i) => console.log(chosen[i], r.status === 'fulfilled' ? 'ok' : `FALHOU\n${r.reason.stack}`));
