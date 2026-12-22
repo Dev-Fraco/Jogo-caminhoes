@@ -43,6 +43,8 @@ export class Hud {
     bus.on('flight:liftoff', () => say('Decolagem'));
     bus.on('launch:phase', ({ phase }) => { if (phase === 'concluida') say('Os comandos são seus'); if (phase === 'interrompida') say('Contagem interrompida'); });
     bus.on('audio:changed', ({ muted }) => { $('mute').setAttribute('aria-pressed', String(muted)); $('mute').textContent = muted ? 'Sem som' : 'Som'; });
+    bus.on('walk:changed', ({ active }) => say(active ? 'De pé: a nave mantém o rumo' : 'De volta aos comandos'));
+    bus.on('walk:room', (r) => say(r.name));
     bus.on('flight:frame-changed', ({ to }) => say(`Referencial: ${name(to)}`));
     bus.on('flight:floor-contact', ({ bodyId }) => say(`Altitude mínima de voo: ${name(bodyId)}`));
     bus.on('flight:regime-changed', ({ regime }) => say(`Regime ${regime.name}`));
@@ -109,6 +111,14 @@ export class Hud {
       seen.add(p.id);
     }
     for (const [id, l] of this.labels) if (!seen.has(id) && !l.tag.hidden) l.tag.hidden = true;
+  }
+
+  /** Quem anda vê só o cômodo e, perto da poltrona, o botão de sentar. */
+  walk(w) {
+    this.root.classList.toggle('walking', !!w);
+    if ($('walk').hidden === !!w) $('walk').hidden = !w;
+    if (w) { this.#set('walk-room', w.room); if ($('walk-sit').hidden === w.canSit) $('walk-sit').hidden = !w.canSit; }
+    this.#set('stand', w ? 'Sentar' : 'Levantar');
   }
 
   #launch({ launch, landed, cinema }) {

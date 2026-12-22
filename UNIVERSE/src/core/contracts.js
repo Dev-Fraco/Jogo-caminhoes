@@ -14,6 +14,9 @@ export const EVENTS = Object.freeze({
   'command:quality': "{ profile: 'economico'|'alto'|'ultra'|'auto' }",
   'command:help-toggle': 'sem carga',
   'command:warp-toggle': 'sem carga — dobra a 5c (ficção)',
+  'command:stand-toggle': 'sem carga — levantar da poltrona ou sentar',
+  'command:map-toggle': 'sem carga — mapa do Sistema Solar',
+  'command:orion-toggle': 'sem carga — conversa com ORION',
   'command:labels-toggle': 'sem carga — nomes dos astros',
   'command:launch': 'sem carga — inicia a contagem, ou a interrompe',
   'command:return-to-pad': 'sem carga — volta à plataforma inicial',
@@ -34,6 +37,9 @@ export const EVENTS = Object.freeze({
   'launch:phase': "{ phase: 'contagem'|'interrompida'|'subida'|'concluida' }",
   'audio:voice': '{ clip } — arquivo em public/audio',
   'audio:changed': '{ muted, volume }',
+  'walk:changed': '{ active }',
+  'walk:room': '{ id, name }',
+  'orion:say': '{ text } — fala proativa da assistente',
   'quality:changed': '{ profile, reason }',
 });
 

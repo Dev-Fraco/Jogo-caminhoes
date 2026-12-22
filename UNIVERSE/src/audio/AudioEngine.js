@@ -85,6 +85,16 @@ export class AudioEngine {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + seconds + 0.1);
   }
 
+  /** Passo no piso de borracha: um sopro curto e grave. */
+  step(run) {
+    const { ctx } = this; if (!ctx) return;
+    this.soft ??= this.#noise(0.5, true);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = this.soft; f.type = 'lowpass'; f.frequency.value = 210 + Math.random() * 90;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(run ? 0.55 : 0.34, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    s.connect(f).connect(g).connect(this.effects); s.start(t, Math.random() * 0.2); s.stop(t + 0.2);
+  }
+
   update(state) {
     if (!this.ctx) return;
     const m = this.levels = mixFor(state), t = this.ctx.currentTime, set = (p, v, k = 0.09) => p.setTargetAtTime(v, t, k);

@@ -294,7 +294,7 @@ export class FlightModel {
       const off = b.id === this.frameId ? this.offset.toMeters() : here.minus(this.system.state(b.id, t).position);
       const r = length(off), clear = r - b.radius;
       // Relevo só perto: longe, o raio médio basta e poupa a consulta ao terreno.
-      const alt = Math.max(0, (clear < 2e5 ? r - this.system.groundRadius(b.id, off, t) : clear) - b.floor);
+      const alt = Math.max(0, (clear < 2e5 + 0.1 * b.radius * (b.flattening ? 1 : 0) ? r - this.system.groundRadius(b.id, off, t) : clear) - b.floor);
       // Distância de frenagem relativística a aceleração própria constante: γ−1 = a·d/c² (60% de margem).
       const g = 0.6 * accel * (alt + 50) / (C * C);
       const near = Math.min(APPROACH_MIN + APPROACH_RATE * alt, C * Math.sqrt(g * (2 + g)) / (1 + g));
@@ -393,7 +393,7 @@ export class FlightModel {
       const p0 = own ? before.toMeters() : p0u.minus(this.system.state(b.id, t).position);
       const p1 = own ? this.offset.toMeters() : p1u.minus(this.system.state(b.id, t + h).position);
       // Com relevo, a esfera interna só impede atravessar o astro; o solo real é tratado em #ground.
-      const floor = this.system.hasGround(b.id) ? this.system.shapes[b.id].b - 500 : b.radius + (this.climbing ? 0 : b.floor);
+      const floor = this.system.hasGround(b.id) ? this.system.shapes[b.id].b + (b.minHeight ?? -500) : b.radius + (this.climbing ? 0 : b.floor);
       const d = sub(p1, p0), dd = dot(d, d);
       const s = dd > 0 ? clamp(-dot(p0, d) / dd, 0, 1) : 1;
       const closest = addScaled(p0, d, s);
@@ -422,7 +422,7 @@ export class FlightModel {
     const b = this.system.body(this.frameId);
     if (!this.system.hasGround(b.id)) return;
     const off = this.offset.toMeters(), r = length(off);
-    if (r - b.radius > 4e4) return;
+    if (r - this.system.shapes[b.id].a > 4e4 + b.floor) return;
     const ground = this.system.groundRadius(b.id, off, t), limit = ground + (this.climbing ? 0 : b.floor);
     if (r >= limit) return;
     const up = scale(off, 1 / r);

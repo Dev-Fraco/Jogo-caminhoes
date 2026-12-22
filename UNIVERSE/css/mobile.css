@@ -32,3 +32,5 @@
   .is-touch .flight > :nth-child(1), .is-touch .flight > :nth-child(2) { top: calc(50% - 90px); }
   .intro-body { padding-left: 22px; padding-right: 22px; }
 }
+
+.is-touch:has(#hud.walking) #touch > :not(#stick) { visibility: hidden; }

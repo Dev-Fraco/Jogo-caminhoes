@@ -27,7 +27,8 @@ uniform vec4 uColorUV, uReliefUV;     // xy = canto do bloco de malha no bloco d
 uniform mat3 uFace;                   // colunas: normal, u e v da face do cubo
 uniform vec3 uSun;                    // direção do Sol, eixos do corpo
 uniform mat3 uToFixed;                // ICRF → corpo
-uniform float uSunE, uRadiusM, uFlat, uCloudShift; // uFlat = 1/(1−f)²
+uniform vec3 uSkyTint;                // luz difusa do céu, sem oceano
+uniform float uSunE, uTone, uRadiusM, uFlat, uCloudShift; // uFlat = 1/(1−f)²
 ${NOISE_GLSL}
 #ifdef HAS_ATMOSPHERE
 ${SCATTER_GLSL}
@@ -88,7 +89,8 @@ void main() {
   vec3 N = normalize(up - grad);
   float muSun = dot(up, uSun);
 
-#ifdef HAS_ATMOSPHERE
+  albedo *= uTone;
+#ifdef HAS_OCEAN
   // Quanto do bloco de cor cabe num pixel: longe da resolução do dado, o ruído quebra a borda da costa.
   float water = smoothstep(0.30, 0.70, (1.0 - tex.a) * 1.457 + fine * 0.25);
   float land = 1.0 - water;
@@ -120,10 +122,21 @@ void main() {
   vec3 L, Tr;
   aerial(-V, uSun, distM * 0.001, hKm, mix(0.5, ign(gl_FragCoord.xy), 0.15), L, Tr);
   color = color * Tr + L * uSunE;
+#elif defined(HAS_ATMOSPHERE)
+  // Atmosfera rala sobre solo seco: Marte.
+  N = bump(N, posF, fine * (1.8 + 7.0 * min(slope, 0.6)));
+  albedo *= 1.0 + fine * 0.26;
+  vec3 P = uCamKm + posF * 0.001 * vec3(1.0, 1.0, uStretch);
+  float hKm = max(0.0, length(P) - uRadiusKm);
+  float day = smoothstep(-0.12, 0.25, muSun);
+  vec3 color = albedo * uSunE * (sunTransmittance(hKm, muSun) * shadow * max(0.0, dot(N, uSun)) * 0.3183 + uSkyTint * day * (0.6 + 0.4 * dot(N, up)) * 0.5);
+  vec3 L, Tr;
+  aerial(-V, uSun, distM * 0.001, hKm, mix(0.5, ign(gl_FragCoord.xy), 0.15), L, Tr);
+  color = color * Tr + L * uSunE;
 #else
   N = bump(N, posF, fine * (2.2 + 6.0 * min(slope, 0.6)));
-  // O mapa do CGI Moon Kit tem o contraste esticado (média linear 0,30); a Lua real reflete ~12%.
-  albedo *= 0.40 * (1.0 + fine * 0.22);
+  // uTone: o mapa do CGI Moon Kit tem o contraste esticado (média linear 0,30); a Lua real reflete ~12%.
+  albedo *= 1.0 + fine * 0.22;
   // Lommel–Seeliger: poeira escura sem escurecimento de borda, como a Lua cheia real.
   float mu0 = max(0.0, dot(N, uSun)), mu = max(0.0, dot(N, V));
   float sunlit = shadow * smoothstep(-0.03, 0.004, muSun);

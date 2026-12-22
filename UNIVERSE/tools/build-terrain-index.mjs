@@ -2,7 +2,7 @@
 import { readdirSync, writeFileSync, statSync } from 'node:fs';
 const root = new URL('../public/terrain/', import.meta.url), out = {};
 let bytes = 0;
-for (const body of ['earth', 'moon']) {
+for (const body of ['earth', 'moon', 'mars', 'mercury']) {
   out[body] = {};
   for (const [kind, ext] of [['h', '.bin'], ['c', '.webp']]) {
     const dir = new URL(`${body}/${kind}/`, root), files = readdirSync(dir).filter((f) => f.endsWith(ext)).sort();

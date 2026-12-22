@@ -6,7 +6,7 @@ import { clamp } from '../core/vec3.js';
 
 const KEY_COMMANDS = {
   KeyX: ['command:throttle-zero'], KeyZ: ['command:assist-toggle'], KeyT: ['command:target-next'],
-  KeyF: ['command:align-target'], KeyV: ['command:view-toggle'], KeyH: ['command:help-toggle'], KeyG: ['command:launch'], KeyM: ['command:mute-toggle'], KeyN: ['command:labels-toggle'], Digit5: ['command:warp-toggle'],
+  KeyF: ['command:align-target'], KeyV: ['command:view-toggle'], KeyH: ['command:help-toggle'], KeyG: ['command:launch'], KeyM: ['command:mute-toggle'], KeyN: ['command:labels-toggle'], KeyL: ['command:stand-toggle'], Tab: ['command:map-toggle'], KeyO: ['command:orion-toggle'], Digit5: ['command:warp-toggle'],
   Digit1: ['command:regime', { index: 0 }], Digit2: ['command:regime', { index: 1 }],
   Digit3: ['command:regime', { index: 2 }], Digit4: ['command:regime', { index: 3 }],
 };
@@ -21,6 +21,8 @@ export class InputManager {
     this.stick = [0, 0];             // manche do mouse: x = guinada, y = arfagem
     this.look = [0, 0];              // olhar livre: guinada, arfagem (rad)
     this.looking = false;
+    this.walking = false;            // de pé: teclas movem o corpo e o mouse gira a cabeça
+    this.turn = [0, 0];              // giro da cabeça desde o último quadro
     this.touch = { pitch: 0, yaw: 0, roll: 0, lift: 0, strafe: 0, brake: false, throttleSet: null };
     this.#keyboard(); this.#mouse();
   }
@@ -57,7 +59,8 @@ export class InputManager {
     canvas.addEventListener('pointermove', (e) => {
       if (!this.enabled || e.pointerType === 'touch') return;
       const locked = document.pointerLockElement === canvas;
-      if (this.looking) this.addLook(e.movementX * 0.0028, e.movementY * 0.0028);
+      if (this.walking) { if (locked || drag || this.looking) { this.turn[0] -= e.movementX * 0.0026; this.turn[1] -= e.movementY * 0.0026; } }
+      else if (this.looking) this.addLook(e.movementX * 0.0028, e.movementY * 0.0028);
       else if (locked) {
         this.stick[0] = clamp(this.stick[0] + e.movementX * 0.0032, -1, 1);
         this.stick[1] = clamp(this.stick[1] - e.movementY * 0.0032, -1, 1);
@@ -76,9 +79,20 @@ export class InputManager {
   }
 
   addLook(dx, dy) {
+    if (this.walking) { this.turn[0] += dx; this.turn[1] += dy; return; }
     this.look[0] = clamp(this.look[0] - dx, -2.6, 2.6);
     this.look[1] = clamp(this.look[1] - dy, -1.2, 1.3);
   }
+
+  /** Comandos de quem anda pela nave. O giro acumulado é zerado a cada leitura. */
+  sampleWalk(dt) {
+    const k = (c) => (this.keys.has(c) ? 1 : 0), t = this.touch, turn = this.turn;
+    this.turn = [0, 0];
+    return { x: clamp(k('KeyD') - k('KeyA') + t.yaw, -1, 1), z: clamp(k('KeyW') - k('KeyS') - t.pitch, -1, 1), run: !!(k('ShiftLeft') || k('ShiftRight')),
+      yaw: turn[0] + (k('ArrowLeft') - k('ArrowRight')) * 1.8 * dt, pitch: turn[1] + (k('ArrowUp') - k('ArrowDown')) * 1.2 * dt };
+  }
+  /** Comandos de voo em repouso: a nave segue sozinha enquanto o piloto anda. */
+  static idle() { return { pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, throttleRate: 0, throttleSet: null, brake: false }; }
 
   /** @returns {import('../core/contracts.js').ControlInput} */
   sample(dt, throttle) {

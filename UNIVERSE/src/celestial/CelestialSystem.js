@@ -47,7 +47,8 @@ export class CelestialSystem {
   #influenceRadius(b) {
     if (!b.parent) return Infinity;
     const a = length(sub(this.ephemeris.state(b.id, 0).position, this.ephemeris.state(b.parent, 0).position));
-    return a * (b.gm / BODY_BY_ID[b.parent].gm) ** 0.4;
+    // Em luas minúsculas a esfera de influência fica dentro do próprio corpo: vale então a vizinhança, só para referência.
+    return Math.max(3 * b.radius, a * (b.gm / BODY_BY_ID[b.parent].gm) ** 0.4);
   }
 
   /**
@@ -82,7 +83,10 @@ export class CelestialSystem {
   }
   /** Densidade do ar (kg/m³) e velocidade do som (m/s) na altitude dada. */
   air(id, altitude) {
-    return this.body(id).atmosphere ? { density: airDensity(altitude), sound: soundSpeed(altitude) } : { density: 0, sound: NaN };
+    const { air } = this.body(id);
+    if (!air) return { density: 0, sound: NaN };
+    if (id === 'earth') return { density: airDensity(altitude), sound: soundSpeed(altitude) };
+    return { density: altitude < 20 * air.scale ? air.density * Math.exp(-altitude / air.scale) : 0, sound: air.sound };     // isotérmica
   }
 
   /** Latitude geodésica e longitude de um deslocamento ICRF a partir do centro do astro. */

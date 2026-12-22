@@ -68,10 +68,11 @@ export class TerrainField {
     if (minWave < spacing * 1.6) {
       const e = 2 / 2 ** tile.level / INNER, gx = this.base(tile, u + e, v) - this.base(tile, u - e, v), gy = this.base(tile, u, v + e) - this.base(tile, u, v - e);
       const slope = Math.hypot(gx, gy) / (2 * spacing);
-      if (this.body.atmosphere) { if (raw > 0) h += fbmDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave, clamp(slope * 1.4, 0.02, 0.8) * smoothstep(0, 60, raw)); }
+      if (this.body.ocean) { if (raw > 0) h += fbmDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave, clamp(slope * 1.4, 0.02, 0.8) * smoothstep(0, 60, raw)); }
+      else if (this.body.atmosphere) h += craterDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave) * 0.4 + fbmDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave, clamp(slope * 1.1, 0.03, 0.6));
       else h += craterDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave) + fbmDetail(d[0] * r, d[1] * r, d[2] * r, spacing, minWave, clamp(slope * 0.8, 0.03, 0.5));
     }
-    if (this.body.atmosphere) h = Math.max(0, h);              // mar em 0; terras abaixo do nível do mar ficam em 0
+    if (this.body.ocean) h = Math.max(0, h);              // mar em 0; terras abaixo do nível do mar ficam em 0
     if (this.pad) {
       const c = dot(d, this.pad.dir);
       if (c > 0.99999) {

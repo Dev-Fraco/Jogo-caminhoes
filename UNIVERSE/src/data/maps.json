@@ -1,0 +1,114 @@
+{
+ "io": {
+  "max": 4096,
+  "mean": 0.2652
+ },
+ "europa": {
+  "max": 4096,
+  "mean": 0.305
+ },
+ "ganymede": {
+  "max": 4096,
+  "mean": 0.174
+ },
+ "callisto": {
+  "max": 4096,
+  "mean": 0.0435
+ },
+ "mimas": {
+  "max": 2048,
+  "mean": 0.1798
+ },
+ "enceladus": {
+  "max": 4096,
+  "mean": 0.2094
+ },
+ "tethys": {
+  "max": 4096,
+  "mean": 0.1864
+ },
+ "dione": {
+  "max": 4096,
+  "mean": 0.2042
+ },
+ "rhea": {
+  "max": 4096,
+  "mean": 0.1737
+ },
+ "iapetus": {
+  "max": 4096,
+  "mean": 0.1596
+ },
+ "triton": {
+  "max": 4096,
+  "mean": 0.2973
+ },
+ "pluto": {
+  "max": 4096,
+  "mean": 0.1606
+ },
+ "charon": {
+  "max": 2048,
+  "mean": 0.2538
+ },
+ "ceres": {
+  "max": 4096,
+  "mean": 0.2465
+ },
+ "vesta": {
+  "max": 4096,
+  "mean": 0.0939
+ },
+ "phobos": {
+  "max": 2048,
+  "mean": 0.3492
+ },
+ "deimos": {
+  "max": 1024,
+  "mean": 0.2658
+ },
+ "miranda": {
+  "max": 1024,
+  "mean": 0.1593
+ },
+ "ariel": {
+  "max": 1024,
+  "mean": 0.175
+ },
+ "umbriel": {
+  "max": 1024,
+  "mean": 0.1342
+ },
+ "titania": {
+  "max": 1024,
+  "mean": 0.2792
+ },
+ "oberon": {
+  "max": 1024,
+  "mean": 0.1498
+ },
+ "jupiter": {
+  "max": 1024,
+  "mean": 0.3425
+ },
+ "saturn": {
+  "max": 1024,
+  "mean": 0.6216
+ },
+ "venus": {
+  "max": 1024,
+  "mean": 0.7578
+ },
+ "uranus": {
+  "max": 1024,
+  "mean": 0.6546
+ },
+ "neptune": {
+  "max": 1024,
+  "mean": 0.4561
+ },
+ "titan": {
+  "max": 1024,
+  "mean": 0.4306
+ }
+}

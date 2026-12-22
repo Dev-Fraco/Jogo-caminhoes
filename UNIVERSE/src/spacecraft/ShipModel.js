@@ -1,10 +1,12 @@
 /**
- * Nave PROVISÓRIA da fundação: cabine em primeira pessoa e casco para a vista externa.
- * Eixos: −Z à frente, +Y acima, +X à direita; metros. Interior caminhável: etapa 3 do plano.
+ * Nave: cabine em primeira pessoa, cômodos caminháveis (Quarters.js) e casco para a vista externa.
+ * Eixos: −Z à frente, +Y acima, +X à direita; metros.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Quarters } from './Quarters.js';
+import { ROOMS, WINDOWS } from './interior.js';
 import { makeMaterials } from './materials.js';
 
 /** Olhos do piloto, a partir do centro da nave. */
@@ -45,6 +47,8 @@ function ring(y, rx, rz, dz, angles) {
   return angles.map((a) => V(Math.sin(a) * rx, y, EZ + dz - Math.cos(a) * rz));
 }
 
+const p0 = (throttle, thrusting) => Math.min(1, thrusting * (0.3 + 0.7 * throttle));
+
 export class ShipModel {
   constructor() {
     this.materials = makeMaterials();
@@ -53,6 +57,8 @@ export class ShipModel {
     this.exterior = new THREE.Group();
     this.scene.add(this.interior, this.exterior);
     this.#buildInterior();
+    this.quarters = new Quarters(this.materials, this.displayTexture);
+    this.interior.add(this.quarters.group, this.quarters.seat);
     this.#buildExterior();
     this.#buildLights();
     this.setView('cockpit');
@@ -84,9 +90,6 @@ export class ShipModel {
     }
     add(new THREE.BoxGeometry(3.4, 0.06, 5.2), M.rubber, 0, -0.38, -6.4);
     add(new THREE.BoxGeometry(1.4, 0.05, 2.8), M.lining, 0, 2.03, -5.2);
-    add(new THREE.BoxGeometry(3.3, 2.5, 0.08), M.lining, 0, 0.85, back);
-    add(new RoundedBoxGeometry(0.95, 1.95, 0.06, 3, 0.03), M.frame, 0, 0.65, back - 0.06);
-    add(new RoundedBoxGeometry(0.8, 1.8, 0.06, 3, 0.03), M.shell, 0, 0.65, back - 0.09);
 
     // Painel: mesa inclinada com um único mostrador contínuo.
     const dash = new THREE.Group();
@@ -141,6 +144,12 @@ export class ShipModel {
       const w = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.62, 0.08, 3, 0.06), glassMat);
       w.position.set(Math.sin(a) * 1.35, 1.05, -8.35 - Math.cos(a) * 0.75);
       w.lookAt(Math.sin(a) * 6, 4.2, -8.35 - Math.cos(a) * 7);
+      g.add(w);
+    }
+    // Janelas dos cômodos.
+    for (const [s, z0, z1] of WINDOWS) {
+      const w = new THREE.Mesh(new RoundedBoxGeometry(z1 - z0, 0.86, 0.1, 3, 0.05), glassMat);
+      w.position.set(s * 2.24, 0.86, (z0 + z1) / 2); w.rotation.set(-0.42, (s * Math.PI) / 2, 0, 'YXZ');
       g.add(w);
     }
     // Asas curtas e naceles.
@@ -198,7 +207,9 @@ export class ShipModel {
     this.panel = new THREE.PointLight(0x9cc4dc, 0.35, 2.4, 2);
     this.panel.position.set(0, 0.62, EZ - 1.0);
     this.fill = new THREE.AmbientLight(0xa9b4c4, 0.10);
-    this.scene.add(this.sun, this.sun.target, this.sky, this.cabin, this.panel, this.fill);
+    // Duas luminárias seguem os dois cômodos mais próximos; mais luzes pesariam em todos os materiais.
+    this.lamps = [0, 1].map(() => new THREE.PointLight(0xffe2bd, 0, 7, 2));
+    this.scene.add(this.sun, this.sun.target, this.sky, this.cabin, ...this.lamps, this.panel, this.fill);
     this.scene.traverse((o) => {
       if (!o.isMesh) return;
       const m = o.material;
@@ -214,13 +225,16 @@ export class ShipModel {
     pmrem.dispose();
   }
 
+  /** view: 'cockpit' (sentado), 'andando' ou 'externa'. */
   setView(view) {
     if (view === this.view) return;
     this.view = view;
-    const inside = view === 'cockpit';
+    const inside = view !== 'externa', walking = view === 'andando';
+    this.quarters.seat.visible = walking;
     this.interior.visible = inside; this.exterior.visible = !inside;
-    this.cabin.visible = this.panel.visible = inside;
-    const s = this.sun.shadow.camera, r = inside ? 2.6 : 13;
+    this.cabin.visible = view === 'cockpit'; this.panel.visible = inside;
+    for (const l of this.lamps) l.visible = walking;
+    const s = this.sun.shadow.camera, r = walking ? 5.4 : inside ? 2.6 : 13;
     s.left = s.bottom = -r; s.right = s.top = r; s.near = 0.1; s.far = inside ? 12 : 60;
     s.updateProjectionMatrix();
   }
@@ -228,8 +242,9 @@ export class ShipModel {
   /**
    * @param {object} s direções nos eixos da nave
    */
-  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, lift, time }) {
-    const focus = this.view === 'cockpit' ? [0, 0.6, EZ] : [0, 0, 0], d = this.view === 'cockpit' ? 6 : 30;
+  update({ sunDirection, sunColor, upDirection, skyLight, throttle, input, landed, thrusting, lift, time, walker }) {
+    const inside = this.view !== 'externa', walking = this.view === 'andando';
+    const focus = walking ? [0, 0.6, walker.z] : inside ? [0, 0.6, EZ] : [0, 0, 0], d = inside ? 6 : 30;
     this.sun.target.position.set(...focus);
     this.sun.position.set(...focus.map((f, i) => f + sunDirection[i] * d));
     const peak = Math.max(...sunColor, 1e-6);
@@ -237,9 +252,14 @@ export class ShipModel {
     this.sun.intensity = 6 * peak;
     this.sky.position.set(...upDirection);
     // Por fora, o casco recebe a luz devolvida pelo solo ou pelo planeta logo abaixo.
-    this.sky.intensity = skyLight * (this.view === 'cockpit' ? 1 : 2.4);
-    this.sky.groundColor.setHex(this.view === 'cockpit' ? 0x40382c : 0x8a8272);
-    this.scene.environmentIntensity = (this.view === 'cockpit' ? 0.16 : 0.03) + 0.22 * Math.min(1, skyLight) + 0.05 * peak;
+    this.sky.intensity = skyLight * (walking ? 0.35 : inside ? 1 : 2.4);
+    this.sky.groundColor.setHex(inside ? 0x40382c : 0x8a8272);
+    this.scene.environmentIntensity = (inside ? 0.16 : 0.03) + (walking ? 0.08 : 0.22) * Math.min(1, skyLight) + 0.05 * peak;
+    if (walking) {
+      const near = ROOMS.map((r) => ({ r, d: Math.abs(r.lamp[2] - walker.z) })).sort((a, b) => a.d - b.d);
+      this.lamps.forEach((l, i) => { const { r, d: far } = near[i]; l.position.set(...r.lamp); l.intensity = 5 * Math.max(0, Math.min(1, (near[2].d - far) / 1.5)); });
+    }
+    this.quarters.update({ doors: walker.doors, power: p0(throttle, thrusting), time });
     this.throttleLever.rotation.x = 0.5 - throttle * 1.0;
     this.stick.rotation.set(input.pitch * 0.25, -input.yaw * 0.18, -input.roll * 0.3);
     const p = thrusting * (0.25 + 0.75 * throttle);

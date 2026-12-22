@@ -20,7 +20,7 @@ const CLOUD_SHIFT = -0.0514;
 /** Mapas globais equirretangulares: [uniforme, arquivo, tipo]. Cor e relevo vêm em blocos. */
 const TEXTURES = {
   earth: [['uNight', 'earth-night', 'mask'], ['uClouds', 'earth-clouds', 'mask']],
-  moon: [],
+  moon: [], mars: [], mercury: [],
 };
 /** Refaz a sombra do relevo quando o Sol se moveu mais que isto (cosseno de 1°). */
 const RESHADE = Math.cos(Math.PI / 180);
@@ -45,7 +45,7 @@ export class PlanetView {
     this.fallback = { uNight: solidTexture(0, 0, 0), uClouds: solidTexture(0, 0, 0), uColor: solidTexture(70, 70, 70, true), uRelief: solidTexture(128, 128, 255) };
     const u = this.uniforms = {
       uSun: { value: new THREE.Vector3(1, 0, 0) }, uToFixed: { value: new THREE.Matrix3() },
-      uSunE: { value: 20 }, uRadiusM: { value: body.radius }, uFlat: { value: 1 / (1 - shape.f) ** 2 },
+      uSunE: { value: 20 }, uTone: { value: body.tone ?? 1 }, uSkyTint: { value: new THREE.Vector3(...(atm?.skyTint ?? [0, 0, 0])) }, uRadiusM: { value: body.radius }, uFlat: { value: 1 / (1 - shape.f) ** 2 },
       uNight: { value: this.fallback.uNight }, uClouds: { value: this.fallback.uClouds },
       uColor: { value: this.fallback.uColor }, uRelief: { value: this.fallback.uRelief },
       uColorUV: { value: new THREE.Vector4(0, 0, 1, 0) }, uReliefUV: { value: new THREE.Vector4(0, 0, 1, 0) }, uFace: { value: new THREE.Matrix3() },
@@ -74,6 +74,7 @@ export class PlanetView {
     }
     this.surfaceMaterial = new THREE.ShaderMaterial({ vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: u, defines });
     if (!atm) return;
+    if (body.ocean) defines.HAS_OCEAN = 1;
 
     const above = (shape.a + CLOUD_ALTITUDE) / shape.a;
     this.cloudUniforms = { ...u, uBelow: { value: 0 }, uNear: { value: 0 }, uNearRange: { value: profile.cloudRange ?? 1 } };
@@ -87,11 +88,12 @@ export class PlanetView {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     }));
-    if (profile.cloudSteps) { this.volume = new CloudVolume(this.renderer, profile, u, this.relief); this.group.add(this.volume.mesh); }
+    if (!body.clouds) { this.clouds.geometry.dispose(); this.clouds.material.dispose(); this.clouds = null; }
+    if (this.clouds && profile.cloudSteps) { this.volume = new CloudVolume(this.renderer, profile, u, this.relief); this.group.add(this.volume.mesh); }
     this.shellMeters = this.shellKm * 1.03e3;
     this.atmosphere.renderOrder = 1;                   // depois do solo, antes das nuvens
-    this.clouds.renderOrder = 2;
-    for (const m of [this.clouds, this.atmosphere]) { m.matrixAutoUpdate = false; m.frustumCulled = false; this.group.add(m); }
+    if (this.clouds) this.clouds.renderOrder = 2;
+    for (const m of [this.clouds, this.atmosphere].filter(Boolean)) { m.matrixAutoUpdate = false; m.frustumCulled = false; this.group.add(m); }
   }
 
   /** Publica a demanda de texturas para o tier pedido pelo WorldStreamer. */
@@ -146,12 +148,15 @@ export class PlanetView {
     this.ground = shape.radiusAt(d[2]) + (alt < 3e5 ? this.field.height(d) : 0);
     this.#updateChunks(cam);
     if (this.atm) {
-      const [sx, sy, sz] = this.cloudScale;
-      this.clouds.matrix.makeScale(sx, sy, sz).setPosition(-cam[0], -cam[1], -cam[2]);
-      this.clouds.material.side = alt < CLOUD_ALTITUDE ? THREE.BackSide : THREE.FrontSide;
+      if (this.clouds) {
+        const [sx, sy, sz] = this.cloudScale;
+        this.clouds.matrix.makeScale(sx, sy, sz).setPosition(-cam[0], -cam[1], -cam[2]);
+        this.clouds.material.side = alt < CLOUD_ALTITUDE ? THREE.BackSide : THREE.FrontSide;
+        this.clouds.matrixWorldNeedsUpdate = true;
+      }
       this.cloudUniforms.uBelow.value = alt < CLOUD_ALTITUDE ? 1 : 0;
       this.atmosphere.matrix.makeScale(this.shellMeters, this.shellMeters, this.shellMeters).setPosition(-cam[0], -cam[1], -cam[2]);
-      this.clouds.matrixWorldNeedsUpdate = this.atmosphere.matrixWorldNeedsUpdate = true;
+      this.atmosphere.matrixWorldNeedsUpdate = true;
       u.uCamKm.value.set(cam[0] / 1e3, cam[1] / 1e3, (cam[2] * shape.stretch) / 1e3);
       u.uCamH.value = Math.max(0.001, alt / 1e3);
     }
@@ -299,12 +304,12 @@ export class PlanetView {
 
   /** Planos de corte justos para a camada deste astro (m). */
   depthRange() {
-    const { shape } = this.field, r = length(this.camera), low = shape.b, peak = shape.a + (this.body.maxHeight ?? 0);
-    const top = Math.max(peak, this.atm ? shape.a + CLOUD_ALTITUDE + 1000 : 0), agl = Math.max(1, r - this.ground);
+    const { shape } = this.field, r = length(this.camera), low = shape.b + (this.body.minHeight ?? 0), peak = shape.a + (this.body.maxHeight ?? 0);
+    const top = Math.max(peak, this.clouds ? shape.a + CLOUD_ALTITUDE + 1000 : 0), agl = Math.max(1, r - this.ground);
     if (r - shape.a > shape.a * 0.5) return [Math.max(1, (r - top) * 0.9), r + top];
     // Perto: do solo sob a nave até os picos além do horizonte.
     const reach = Math.sqrt(Math.max(0, r * r - low * low)) + Math.sqrt(Math.max(0, top * top - low * low));
-    const gap = this.atm ? Math.min(agl, Math.abs(this.altitude - CLOUD_ALTITUDE) + 50) : agl;
+    const gap = this.clouds ? Math.min(agl, Math.abs(this.altitude - CLOUD_ALTITUDE) + 50) : agl;
     return [Math.max(1, gap * 0.12), reach * 1.1 + 1000];
   }
 

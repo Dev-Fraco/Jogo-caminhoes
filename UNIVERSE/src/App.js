@@ -23,6 +23,7 @@ import { RenderPipeline } from './graphics/RenderPipeline.js';
 import { ReliefLoader } from './graphics/ReliefLoader.js';
 import { loadTerrainIndex } from './graphics/assets.js';
 import { PlanetView, hasDetailedView } from './graphics/PlanetView.js';
+import { BallView, hasBallView } from './graphics/BallView.js';
 import { SkyView } from './graphics/SkyView.js';
 import { SunView } from './graphics/SunView.js';
 import { WormholeView } from './graphics/WormholeView.js';
@@ -30,6 +31,7 @@ import { DynamicResolution, PROFILES, pickProfile } from './graphics/quality.js'
 import { CockpitDisplay } from './spacecraft/CockpitDisplay.js';
 import { LaunchPad, PAD_TOP } from './spacecraft/LaunchPad.js';
 import { GEAR_HEIGHT, PILOT_EYE, ShipModel } from './spacecraft/ShipModel.js';
+import { ROOMS, Walker } from './spacecraft/interior.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { Hud } from './ui/Hud.js';
 import { InputManager } from './ui/InputManager.js';
@@ -38,8 +40,10 @@ import { formatDistance } from './ui/format.js';
 
 const DASHBOARD_SLOPE = 0.24;   // tangente do ângulo, abaixo da linha de visada, em que começa o painel
 const SUN_IRRADIANCE = 20;      // unidade de cena a 1 UA; a exposição é ajustada em torno dela
+/** Luz do Sol numa cena a `d` metros dele. Cai com d^0,8, e não com o quadrado: é o olho adaptado à penumbra. */
+const sunlight = (d) => SUN_IRRADIANCE * clamp((AU / d) ** 0.8, 0.1, 1.5);
 const BODY_TINT = { mercury: [1, .93, .85], venus: [1, .97, .88], earth: [.72, .84, 1], moon: [1, .97, .92], mars: [1, .66, .42],
-  jupiter: [1, .93, .82], saturn: [1, .92, .74], uranus: [.75, .95, 1], neptune: [.62, .78, 1], sun: [1, .96, .9] };
+  jupiter: [1, .93, .82], saturn: [1, .92, .74], uranus: [.75, .95, 1], neptune: [.62, .78, 1], sun: [1, .96, .9], io: [1, .92, .62], titan: [1, .8, .45], pluto: [1, .88, .76] };
 
 export class App {
   constructor(canvas, caps, options = {}) {
@@ -69,12 +73,14 @@ export class App {
     this.sunView = new SunView();
     this.holeView = new WormholeView(); this.flash = 0;
     this.planetScene = new THREE.Scene();
-    this.planets = new Map();
+    this.planets = new Map();           // relevo em blocos
+    this.balls = new Map();             // esferas exatas
     this.shipCamera = new THREE.PerspectiveCamera();
     this.input = new InputManager(canvas, this.bus);
     this.touch = new TouchControls(this.input, this.bus, canvas);
     this.touch.enable(caps.touch);
     this.hud = new Hud(this.bus, this.system);
+    this.walker = new Walker();
     this.view = 'cockpit';
     this.level = 1;
     this.aligning = false;
@@ -94,6 +100,8 @@ export class App {
     this.profile = PROFILES[id];
     for (const p of this.planets.values()) { this.planetScene.remove(p.group); p.dispose(); }
     this.planets.clear();
+    for (const v of this.balls.values()) v.dispose();
+    this.balls.clear();
     this.streaming.memoryBudget = this.profile.memoryBudget;
     this.pipeline.scale = 1;
     this.pipeline.configure(this.profile);
@@ -125,13 +133,31 @@ export class App {
       if (this.launch.active) { this.launch.cinematic = !this.launch.cinematic; this.view = 'cockpit'; return; }
       this.view = this.view === 'cockpit' ? 'externa' : 'cockpit';
     });
-    on('command:launch', () => { if (this.launch.phase === 'contagem') this.launch.abort(flight); else if (this.launch.start(flight)) { this.view = 'cockpit'; this.aligning = false; } });
+    on('command:stand-toggle', () => {
+      if (this.launch.active) { this.hud.notice('Espere a decolagem terminar'); return; }
+      if (!this.walker.active) this.#walk(true);
+      else if (this.walker.canSit) this.#walk(false);
+      else this.hud.notice('Volte à cabine para se sentar');
+    });
+    on('command:launch', () => {
+      this.#walk(false); if (this.launch.phase === 'contagem') this.launch.abort(flight); else if (this.launch.start(flight)) { this.view = 'cockpit'; this.aligning = false; } });
     on('command:return-to-pad', () => {
+      this.#walk(false);
       this.launch.phase = 'parada'; this.aligning = false; this.view = 'cockpit';
       flight.placeOnPad(this.site, GEAR_HEIGHT + PAD_TOP, this.clock.t); flight.setAssist(true, this.clock.t); flight.setRegime(0); flight.throttle = 0;
     });
     this.bus.on('launch:phase', ({ phase }) => { if (phase === 'concluida') this.view = 'cockpit'; });
     on('command:quality', ({ profile }) => this.setQuality(profile));
+  }
+
+  /** Levantar ou sentar. De pé, a nave mantém rumo e velocidade; a gravidade a bordo é ficção. */
+  #walk(on) {
+    const { walker, input } = this;
+    if (on === walker.active) return;
+    if (on) { walker.stand(); this.view = 'cockpit'; } else walker.sit();
+    input.walking = on; input.stick = [0, 0]; input.look = [0, 0]; input.turn = [0, 0];
+    this.room = ROOMS[0].id;
+    this.bus.emit('walk:changed', { active: on });
   }
 
   /** Carrega o mínimo para o primeiro quadro; o resto chega por streaming. */
@@ -172,7 +198,9 @@ export class App {
 
   frame(dt) {
     const { clock, flight, navigation } = this;
-    const input = this.lastInput = this.input.sample(dt, flight.throttle);
+    const { walker } = this, input = this.lastInput = walker.active ? InputManager.idle() : this.input.sample(dt, flight.throttle);
+    if (walker.update(this.playing ? dt : 0, walker.active ? this.input.sampleWalk(dt) : null)) this.audio.step(Math.hypot(walker.vx, walker.vz) > 2);
+    if (walker.active && walker.room.id !== this.room) { this.room = walker.room.id; this.bus.emit('walk:room', { id: walker.room.id, name: walker.room.name }); }
     if (this.playing) {
       if (this.aligning) {
         const s = navigation.solution(flight, clock.t);
@@ -211,6 +239,10 @@ export class App {
     const shot = this.launch.shot();
     if (shot && this.system.terrain.size) return this.#padPose(shot, t);
     const { flight } = this, look = this.input.look;
+    if (this.walker.active && this.view === 'cockpit') {
+      const w = this.walker, [x, y] = this.tremor ?? [0, 0];
+      return { local: w.eye(this.shakeScale), localQ: quatMul(quatFromAxisAngle([0, 1, 0], w.yaw), quatFromAxisAngle([1, 0, 0], w.pitch + x / 2 + y / 4)), zoom: 1, distance: 0, external: false, walking: true };
+    }
     if (this.view === 'cockpit') {
       const q = quatMul(quatFromAxisAngle([0, 1, 0], look[0]), quatFromAxisAngle([1, 0, 0], look[1]));
       const [x, y, z] = this.tremor ?? [0, 0, 0];
@@ -229,7 +261,7 @@ export class App {
     this.agl = flight.groundAltitude(t);
     this.tremor = shake(performance.now() / 1000, { lift, power: flight.landed ? 0 : flight.throttle, pressure: flight.dynamicPressure, near: 1 - smoothstep(20, 400, this.agl) }).map((a) => a * this.shakeScale);
     const pose = this.pose = this.#cameraPose(t), Q = flight.orientation;
-    this.ship.setView(pose.external ? 'externa' : 'cockpit');
+    this.ship.setView(pose.external ? 'externa' : pose.walking ? 'andando' : 'cockpit');
     const eye = quatRotate(Q, pose.local);
     camera.fov = (2 * Math.atan(Math.tan((pipeline.baseFov * Math.PI) / 360) / pose.zoom) * 180) / Math.PI;
     camera.position.set(0, 0, 0);
@@ -239,7 +271,7 @@ export class App {
     // Deslocamentos câmera–astro: calculados em ponto fixo, uma vez, e só então viram float.
     const offsets = new Map(system.bodies.map((b) => [b.id, add(flight.offsetFrom(b.id, t), eye)]));
     const sunOff = offsets.get('sun'), sunDist = length(sunOff), sunDir = scale(sunOff, -1 / sunDist);
-    const sunE = SUN_IRRADIANCE * clamp((AU / sunDist) ** 2, 0.02, 3);
+    const sunE = sunlight(sunDist);
 
     // Streaming: níveis previstos à frente da nave.
     const wanted = this.worldStreamer.update(flight, t, pipeline.pixelsPerRadian);
@@ -259,17 +291,19 @@ export class App {
         drawn = view.meshes.size > 0 && view.basicTexturesReady();
         if (drawn) layers.push({ d, view });
       }
-      if (w.id !== 'sun' && !drawn) points.push({ direction: scale(off, -1 / d), magnitude: system.apparentMagnitude(w.id, flight.universal(t), t), color: BODY_TINT[w.id] });
+      if (hasBallView(b)) drawn = this.#ball(b, w, off, d, t, layers);
+      if (w.id !== 'sun' && !drawn) points.push({ direction: scale(off, -1 / d), magnitude: system.apparentMagnitude(w.id, flight.universal(t), t), color: BODY_TINT[w.id] ?? [1, .97, .93] });
     }
     streaming.update(performance.now() / 1000, this.playing ? (this.caps.mobile ? 3 : 5) : 24);
     for (const p of this.planets.values()) p.bindTextures();
+    for (const v of this.balls.values()) v.bindTextures();
     this.sky.updateBodies(points, Math.max(1, pipeline.renderHeight / 900));
 
     const light = this.#lighting(t, eye, sunDir, sunE);
-    this.#exposure(dt, light);
+    this.#exposure(dt, light, this.#brightest(wanted, offsets, t));
 
     this.sky.uniforms.uVisible.value = 1 - 0.985 * light.veil;
-    for (const l of layers) l.view.prepass(camera, [pipeline.renderWidth, pipeline.renderHeight]);
+    for (const l of layers) l.view?.prepass(camera, [pipeline.renderWidth, pipeline.renderHeight]);
     pipeline.begin();
     pipeline.layer(this.sky.scene, 1, 2000);
     layers.push({ d: sunDist, sun: true });
@@ -285,6 +319,8 @@ export class App {
       } else if (l.hole) {
         this.holeView.update(l.direction, l.d, l.hole.radius, system.place(l.hole.twin).anchor, camera, performance.now() / 1000);
         pipeline.layer(this.holeView.scene, 1, 60_000);
+      } else if (l.ball) {
+        pipeline.layer(l.ball.scene, ...l.ball.depthRange());
       } else {
         for (const p of this.planets.values()) p.group.visible = p === l.view;
         pipeline.layer(this.planetScene, ...l.view.depthRange());
@@ -306,6 +342,24 @@ export class App {
     this.#updateHud(t, input);
   }
 
+  /** Atualiza o astro desenhado como esfera; devolve se já cobre o ponto de luz. */
+  #ball(b, w, off, d, t, layers) {
+    let view = this.balls.get(b.id);
+    if (w.tier === 0) { if (view) { view.dispose(); this.balls.delete(b.id); } return false; }
+    if (!view) { view = new BallView(b, { renderer: this.pipeline.renderer, streaming: this.streaming, profile: this.profile }); this.balls.set(b.id, view); }
+    view.requestTextures(w.tier, w.priority);
+    const { system } = this, here = system.state(b.id, t).position, toSun = system.state('sun', t).position.minus(here), sunDistance = length(toSun);
+    // Eclipses: o planeta sobre a lua, as luas sobre o planeta e uma lua sobre a outra. Ficam os mais próximos da linha do Sol.
+    const dir = scale(toSun, 1 / sunDistance);
+    const shaders = w.pixels < 4 ? [] : system.bodies.filter((o) => o.id !== b.id && o.id !== 'sun' && (o.id === b.parent || o.parent === b.id || (b.parent !== 'sun' && o.parent === b.parent)))
+      .map((o) => { const offset = system.state(o.id, t).position.minus(here), along = dot(offset, dir); return { offset, radius: o.radius, along, miss: length(sub(offset, scale(dir, along))) - o.radius - b.radius }; })
+      .filter((s) => s.along > 0 && s.miss < b.radius * 0.2).sort((x, y) => x.miss - y.miss);
+    view.update({ camOffset: off, axes: system.ephemeris.rotation(b.id, t).axes, sunDirection: dir, sunDistance, sunE: sunlight(sunDistance), shaders, camera: this.pipeline.camera });
+    if (!view.ready()) return false;
+    layers.push({ d, ball: view });
+    return true;
+  }
+
   #sunDirectionAt(id, t) { return normalize(this.system.state('sun', t).position.minus(this.system.state(id, t).position)); }
 
   /** Luz solar que chega à nave: atmosfera e sombra do astro de referência. */
@@ -324,10 +378,24 @@ export class App {
     return { up, h, mu, transmittance: tr, sun: tr.map((c) => (c * sunE) / SUN_IRRADIANCE), veil: day * air, sky: day * (air * 1.5 + cover * b.albedo * 1.2) };
   }
 
-  /** Adaptação do olho: lenta, entre superfície clara e espaço. */
-  #exposure(dt, light) {
+  /** Astro iluminado que mais ofusca, dos que ocupam boa parte da vista (a Terra já é tratada por #lighting). */
+  #brightest(wanted, offsets, t) {
+    let best = null;
+    for (const w of wanted) {
+      if (w.pixels < 30 || w.id === 'sun' || w.id === 'earth') continue;
+      const b = this.system.body(w.id), off = offsets.get(w.id), d = length(off), size = Math.asin(Math.min(1, b.radius / d));
+      const facing = clamp(0.5 + 0.5 * dot(scale(off, 1 / d), this.#sunDirectionAt(w.id, t)) + 0.15, 0, 1);
+      const radiance = Math.min(0.95, b.albedo) * 0.35 * facing * sunlight(length(this.system.state('sun', t).position.minus(this.system.state(w.id, t).position)));
+      if (!best || radiance * size > best.radiance * best.size) best = { radiance, size };
+    }
+    return best;
+  }
+
+  /** Adaptação do olho: lenta, entre superfície clara e espaço. `view` = {radiance, size} do astro mais claro à vista. */
+  #exposure(dt, light, view) {
     const bright = clamp(light.sky / 1.6 + 0.65 * light.sun[1], 0, 1);
-    const target = 0.85 - 0.45 * bright;
+    let target = 0.85 - 0.45 * bright;
+    if (view) target += (Math.min(target, clamp(0.8 / view.radiance, 0.12, 1)) - target) * smoothstep(0.03, 0.35, view.size);
     this.pipeline.exposure += (target - this.pipeline.exposure) * (this.playing ? 1 - Math.exp(-dt * 1.2) : 1);
   }
 
@@ -347,7 +415,7 @@ export class App {
     cam.position.set(...pose.local); cam.quaternion.set(...pose.localQ);
     const thrusting = flight.warp ? 1 : flight.landed ? 0 : flight.assist ? clamp((this.launch.active ? 0 : 0.18) + flight.throttle * (this.launch.active ? 2 : 1), 0, 1) : flight.throttle > 0 ? 1 : 0;
     ship.update({ sunDirection: quatRotate(inv, sunDir), sunColor: light.sun, upDirection: quatRotate(inv, light.up), skyLight: light.sky,
-      throttle: flight.throttle, input, landed: !!flight.landed || flight.climbing, thrusting, lift: this.lift, time: this.clock.t });
+      throttle: flight.throttle, input, landed: !!flight.landed || flight.climbing, thrusting, lift: this.lift, time: this.clock.t, walker: this.walker });
     if (together) pipeline.layer(ship.scene, 0.5, 70_000, cam, false);
     else if (pose.external) pipeline.layer(ship.scene, 1, Math.max(200, pose.distance * 2), cam);
     else pipeline.layer(ship.scene, 0.05, 200, cam);
@@ -383,10 +451,12 @@ export class App {
     const { flight, system, clock, streaming, pipeline } = this, b = system.body(flight.frameId);
     const target = this.navigation.solution(flight, t);
     const rel = add(sub(flight.velocity, flight.referenceVelocity(t)), flight.warpVelocity()), speed = length(rel);
-    this.hud.names(this.#names(t));
+    const { walking } = this.pose;                         // as paredes tapam o que está lá fora
+    this.hud.names(walking ? [] : this.#names(t));
+    this.hud.walk(walking ? { room: this.walker.room.name, canSit: this.walker.canSit } : null);
     this.hud.markers({
-      target: target ? this.#project(target.direction) : null,
-      prograde: speed > 2 ? this.#project(scale(rel, 1 / speed)) : null, stick: this.input.stick,
+      target: walking ? null : target ? this.#project(target.direction) : null,
+      prograde: speed > 2 && !walking ? this.#project(scale(rel, 1 / speed)) : null, stick: this.input.stick,
     });
     const off = flight.offset.toMeters(), altitude = flight.altitude(t), fwd = flight.forward();
     const right = quatRotate(flight.orientation, [1, 0, 0]), shipUp = quatRotate(flight.orientation, [0, 1, 0]);
@@ -416,6 +486,7 @@ export class App {
     this.snapshot = snapshot;
   }
   #stateText(f, input) {
+    if (this.walker.active) return 'Piloto fora do assento: rumo mantido';
     if (this.launch.phase === 'contagem') return 'Contagem regressiva';
     if (this.launch.active) return 'Subida automática';
     if (f.landed) return 'Na plataforma';

@@ -70,6 +70,9 @@
   <div class="tools">
     <button type="button" class="warp" data-command="command:warp-toggle" aria-pressed="false">5× luz</button>
     <button type="button" data-command="command:labels-toggle" id="names" aria-pressed="true">Nomes</button>
+    <button type="button" data-command="command:map-toggle">Mapa</button>
+    <button type="button" data-command="command:orion-toggle">ORION</button>
+    <button type="button" data-command="command:stand-toggle" id="stand">Levantar</button>
     <button type="button" data-command="command:view-toggle">Vista</button>
     <button type="button" data-command="command:mute-toggle" id="mute" aria-pressed="false">Som</button>
     <button type="button" data-command="command:help-toggle">Ajuda</button>
@@ -83,6 +86,7 @@
   <div id="reticle"><i id="stick-dot"></i></div>
   <div id="marker-prograde" class="marker" hidden><i></i></div>
   <div id="marker-target" class="marker" hidden><i></i><b></b><span id="marker-target-label" class="num"></span></div>
+  <section id="walk" hidden><p id="walk-room" class="strong"></p><button type="button" id="walk-sit" data-command="command:stand-toggle">Sentar e pilotar <kbd>L</kbd></button></section>
   <p id="notice" role="status"></p>
 </div>
 
@@ -109,6 +113,9 @@
     <p><kbd>Z</kbd></p><p>Alternar entre voo assistido e inercial</p>
     <p><kbd>T</kbd> <kbd>F</kbd></p><p>Próximo destino e alinhar a ele</p>
     <p>Botão direito</p><p>Olhar em volta</p>
+    <p><kbd>L</kbd></p><p>Levantar e andar pela nave: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> movem, <kbd>Shift</kbd> apressa, o mouse vira a cabeça</p>
+    <p><kbd>Tab</kbd></p><p>Mapa do Sistema Solar</p>
+    <p><kbd>O</kbd></p><p>Falar com ORION</p>
     <p><kbd>V</kbd></p><p>Vista da cabine ou externa</p>
     <p><kbd>M</kbd></p><p>Ligar e desligar o som</p>
   </div>

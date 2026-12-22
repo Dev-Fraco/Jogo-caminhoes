@@ -36,3 +36,10 @@
 /* Planos externos do lançamento: só a contagem fica na tela. */
 #hud.cinema > :not(#launch, .tools, #notice) { visibility: hidden; }
 #hud.cinema #launch { top: auto; bottom: calc(24px + var(--sab)); } #hud.cinema #launch-time { font-size: clamp(38px, 6vw, 68px); } #hud.cinema #launch-button { background: var(--glass); color: var(--ink); font-weight: 400; }
+
+/* De pé, longe dos comandos. */
+#walk { position: absolute; left: 50%; bottom: calc(22px + var(--sab)); transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; text-shadow: 0 0 5px rgba(0, 0, 0, .9); }
+#walk[hidden] { display: none; }
+#walk-sit { background: var(--ink); color: #0a1013; font-weight: 700; padding: 12px 20px; min-height: 44px; border-radius: 4px; text-shadow: none; }
+#hud.walking > :is(.place, .target, .flight, .regimes, #launch) { visibility: hidden; }
+#hud.walking #reticle { opacity: .55; }
