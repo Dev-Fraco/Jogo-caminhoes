@@ -15,26 +15,28 @@ export interface BlobStore {
 }
 
 export class IdbBlobStore implements BlobStore {
-  private db: Promise<IDBDatabase>;
+  private db: Promise<IDBDatabase | null>;
+  /** Se o navegador bloquear o IndexedDB, os arquivos ficam só na memória (somem ao recarregar). */
+  private fallback = new MemoryBlobStore();
   constructor(name = 'metacidade-arquivos') {
-    this.db = new Promise((res, rej) => {
+    this.db = new Promise<IDBDatabase>((res, rej) => {
       const r = indexedDB.open(name, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('blobs');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
-    });
+    }).catch(() => null);
   }
   private async tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     const db = await this.db;
     return new Promise((res, rej) => {
-      const req = fn(db.transaction('blobs', mode).objectStore('blobs'));
+      const req = fn(db!.transaction('blobs', mode).objectStore('blobs'));
       req.onsuccess = () => res(req.result);
       req.onerror = () => rej(req.error);
     });
   }
-  async put(id: string, blob: Blob) { await this.tx('readwrite', (s) => s.put(blob, id)); }
-  async get(id: string) { return (await this.tx<Blob | undefined>('readonly', (s) => s.get(id))) ?? null; }
-  async delete(id: string) { await this.tx('readwrite', (s) => s.delete(id)); }
+  async put(id: string, blob: Blob) { if (!(await this.db)) return this.fallback.put(id, blob); await this.tx('readwrite', (s) => s.put(blob, id)); }
+  async get(id: string) { if (!(await this.db)) return this.fallback.get(id); return (await this.tx<Blob | undefined>('readonly', (s) => s.get(id))) ?? null; }
+  async delete(id: string) { if (!(await this.db)) return this.fallback.delete(id); await this.tx('readwrite', (s) => s.delete(id)); }
 }
 
 export class MemoryBlobStore implements BlobStore {

@@ -62,7 +62,12 @@ const city = buildCity(layout, assets);
 scene.add(city.group);
 const lights = new TrafficLights(layout);
 scene.add(lights.group);
-const api = new LocalMarketApi();
+// Alguns navegadores (ou páginas incorporadas) bloqueiam o localStorage: usa memória nesse caso.
+function storage(): Pick<Storage, 'getItem' | 'setItem'> {
+  try { const k = '__teste'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; }
+  catch { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }; }
+}
+const api = new LocalMarketApi(storage());
 const userAssets = new UserAssets(new IdbBlobStore());
 // Shopping no Lote Central: a logo do anúncio vem dos arquivos que o dono enviou para o terreno dele.
 const shopping = new Shopping(layout, assets, async (ad) => {
