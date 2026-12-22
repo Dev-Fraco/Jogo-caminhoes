@@ -6,6 +6,7 @@ import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { buildWidgets, glowTexture } from './widgets.js';
 import { rec, onRec, startRecognition, keyOf, pump, setLimiteMao, esquecerCarta, esquecerMao } from './recognizer.js';
 import { construirPaineis, SLOTS, VISIVEIS_PADRAO, VERSAO_LAYOUT } from './paineis.js';
+import { cartasNoAr } from './cartas-no-ar.js';
 import { Partida } from './core/partida.js';
 import { Acervo } from './core/acervo/acervo.js';
 import { armazemIDB, armazemMemoria } from './core/acervo/armazem.js';
@@ -30,6 +31,9 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x000000, 0); // transparente: o passthrough aparece atrás de tudo
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
+// Nitidez no óculos: desenha a imagem maior que o padrão e sem foveação (as bordas ficam tão nítidas quanto o centro).
+renderer.xr.setFramebufferScaleFactor(1.3);
+renderer.xr.setFoveation(0);
 renderer.domElement.id = 'gl';
 renderer.domElement.style.display = ''; // o Three força display:block; quem decide é o CSS
 document.body.appendChild(renderer.domElement);
@@ -67,7 +71,7 @@ const ctx = {
   sair: () => exit(),
 };
 
-widgets = [...buildWidgets({ desfazer: () => partida.desfazer(), partida: () => setVisivel('partida', true, true) }), ...construirPaineis(ctx)];
+widgets = [...buildWidgets({ desfazer: () => partida.desfazer(), partida: () => setVisivel('partida', true, true) }), ...construirPaineis(ctx), cartasNoAr(ctx)];
 widgets.forEach((w) => scene.add(w));
 const pickables = [];
 widgets.forEach((w) => (w.userData.pick || []).forEach((m) => { m.userData.root = w; pickables.push(m); }));
@@ -282,8 +286,9 @@ const aviso = (texto) => rec.listeners.forEach((f) => f({ type: 'aviso', texto }
 // Quantas cartas a sua mão pode ter agora (uma a mais na sua vez de comprar: a carta nova).
 const tamMao = () => { const e = partida.estado; if (!e) return 10; const n = e.maos[e.eu].n; return n + (e.vez === e.eu && e.fase === 'comprar' ? 1 : 0); };
 setLimiteMao(tamMao);
-onRec((ev) => { if (ev.type === 'change' || ev.type === 'status' || ev.type === 'mode') byId('mesa')?.userData.sujo?.(); });
-setInterval(() => byId('mesa')?.userData.sujo?.(), 1000); // estado da câmera
+const sujarMesa = () => { byId('mesa')?.userData.sujo?.(); byId('ar')?.userData.sujo?.(); };
+onRec((ev) => { if (ev.type === 'change' || ev.type === 'status' || ev.type === 'mode') sujarMesa(); });
+setInterval(sujarMesa, 1000); // estado da câmera
 let maoTimer = null;
 onRec((ev) => {
   if (ev.type !== 'change') return;

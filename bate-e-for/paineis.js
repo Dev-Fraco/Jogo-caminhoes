@@ -474,7 +474,7 @@ function painelPartida(ctx) {
 
 // ---------------- Menu: lista de todos os painéis ----------------
 export const NOMES_PAINEIS = {
-  mesa: 'Mesa ao vivo', estrategia: 'Inteligência estratégica', mao: 'Minha mão', for: 'Chance do For', adversarios: 'Adversários', memoria: 'Memória da partida',
+  ar: 'Cartas no ar', mesa: 'Mesa (painel)', estrategia: 'Inteligência estratégica', mao: 'Minha mão', for: 'Chance do For', adversarios: 'Adversários', memoria: 'Memória da partida',
   registro: 'Registro manual', aprendizado: 'Aprendizado', partida: 'Partida', leitura: 'Leitura da câmera', luz: 'Iluminação', historico: 'Lixo (cartas)', lixo: 'Anel do lixo',
 };
 function painelMenu(ctx) {
@@ -501,10 +501,10 @@ export function construirPaineis(ctx) {
 
 // Posição inicial de cada painel em volta da cabeça: [direita, cima, frente] em metros.
 export const SLOTS = {
-  mesa: [0, 0.0, 0.85],
+  ar: [0, -0.02, 0.75], mesa: [0, 0.0, 0.85],
   estrategia: [0, 0.17, 0.85], mao: [-0.47, 0.12, 0.8], for: [0.57, -0.03, 0.78], adversarios: [0.49, 0.1, 0.8],
-  leitura: [0.47, -0.22, 0.8], luz: [-0.86, 0.2, 0.7], menu: [-0.5, -0.05, 0.78], historico: [-0.86, -0.12, 0.7],
+  leitura: [0.47, -0.22, 0.8], luz: [-0.86, 0.2, 0.7], menu: [-0.8, -0.08, 0.55], historico: [-0.86, -0.12, 0.7],
   memoria: [-0.9, -0.05, 0.62], registro: [0, -0.4, 0.62], aprendizado: [0.9, -0.05, 0.62], partida: [0, 0, 0.62], lixo: [0.3, -0.55, 0.5],
 };
-export const VISIVEIS_PADRAO = ['mesa', 'for', 'menu'];
-export const VERSAO_LAYOUT = 2; // mudou o conjunto de painéis: layouts antigos voltam ao padrão
+export const VISIVEIS_PADRAO = ['ar', 'menu'];
+export const VERSAO_LAYOUT = 3; // mudou o conjunto de painéis: layouts antigos voltam ao padrão
