@@ -165,3 +165,32 @@ test('lixo: a primeira carta vista antes de qualquer jogada é a carta inicial d
   const e = estadoInicial({ jogadores: ['Você', 'Ana'], eu: 0, primeiro: 1 });
   assert.deepEqual(interpretarNovaNoLixo(e, '4d', 0.9).eventos.map((x) => x.tipo), ['lixo_inicial']);
 });
+
+// Partida de verdade gravada pelo Quest (85 s): a mão muda, cartas vão e vêm, ninguém deu a mão inteira de uma vez.
+// No fim a mão é Q♥ A♥ 2♥ 3♥ 3♦ 8♥ 8♣ 9♦ 9♠.
+const VERDADE_QUEST = ['2h', '3d', '3h', '8c', '8h', '9d', '9s', 'Ah', 'Qh'];
+test('partida real no Quest: no fim, a mão guardada tem pelo menos 8 das 9 cartas certas', () => {
+  const quadros = real(960).quest_partida;
+  const m = new MemoriaVisual(); let t = 0;
+  for (const q of quadros) { t += 167; m.quadro(q.map(([name, score, box]) => ({ name, score, box })), t, 9); }
+  const vista = m.maoVista(9); const resto = [...VERDADE_QUEST];
+  const certas = vista.filter((k) => { const i = resto.indexOf(k); if (i < 0) return false; resto.splice(i, 1); return true; }).length;
+  assert.ok(certas >= 8, `${certas}/9: ${vista.join(' ')}`);
+});
+
+test('partida real no Quest: mexer na mão (carta de baixo, mão arrumando) não vira carta no lixo', () => {
+  const { ev } = rodarReal(real(960).quest_partida);
+  assert.deepEqual(ev.filter((e) => e.tipo === 'mesa_nova').map((e) => e.carta), []);
+});
+
+test('mesma carta lida ora ♥ ora ♦ conta uma vez só; duas de verdade (vistas juntas) contam as duas', () => {
+  const um = new MemoriaVisual();
+  const base = ['Q', 'A', '2'].map((r, i) => ({ name: r + 'H', score: 0.9, box: [0.1 + i * 0.05, 0.2, 0.04, 0.07] }));
+  const q = (n) => [...base, { name: n, score: 0.9, box: [0.25, 0.2, 0.04, 0.07] }];
+  rodar(um, [...Array(8).fill(q('3H')), ...Array(4).fill(q('3D'))].map((x) => x.map((d) => ({ ...d }))), 0, 9);
+  assert.deepEqual(um.maoVista(9).filter((k) => k[0] === '3'), ['3h']);
+  const dois = new MemoriaVisual();
+  const ambos = [...base, { name: '3H', score: 0.9, box: [0.25, 0.2, 0.04, 0.07] }, { name: '3D', score: 0.9, box: [0.3, 0.2, 0.04, 0.07] }];
+  rodar(dois, Array(8).fill(ambos), 0, 9);
+  assert.deepEqual(dois.maoVista(9).filter((k) => k[0] === '3'), ['3d', '3h']);
+});
