@@ -3,11 +3,10 @@ import { toFace, facePoint } from '../celestial/terrain/cube.js';
 import { INNER, bicubic, buildReliefMap, decodeHeights, tileKey } from '../celestial/terrain/tiles.js';
 import { clamp } from '../core/vec3.js';
 import { buildCloudNoise } from './cloudNoise.js';
+import { readTile } from './tileSource.js';
 
-async function fetchTile(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`relevo ${r.status}`);
-  const buf = await r.arrayBuffer(), view = new DataView(buf);
+async function fetchTile(source) {
+  const buf = await readTile(source), view = new DataView(buf);
   if (buf.byteLength < 8 || view.getUint32(0) !== 0x55543100) throw new Error('bloco de relevo inválido');
   const q = view.getFloat32(4, true);
   const raw = await new Response(new Blob([new Uint8Array(buf, 8)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
@@ -27,9 +26,9 @@ export function createReliefBuilder() {
   };
   return async (job) => (job.kind === 'cloud-noise' ? { noise: buildCloudNoise() } : relief(job));
 
-  async function relief({ url, body, face, level, x, y, radius, sun, h, q }) {
+  async function relief({ source, body, face, level, x, y, radius, sun, h, q }) {
     const reshade = !!h;
-    if (!reshade) ({ h, q } = await fetchTile(url));
+    if (!reshade) ({ h, q } = await fetchTile(source));
     const tile = { face, level, x, y, h, q };
     if (!reshade && level <= 3) {
       cache.set(`${body}/${tileKey(level, face, x, y)}`, { ...tile, h: h.slice() });

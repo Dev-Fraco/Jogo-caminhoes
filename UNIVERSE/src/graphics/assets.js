@@ -1,5 +1,6 @@
 /** Texturas: URLs resolvidas pelo empacotador e carga assíncrona com decodificação fora da thread principal. */
 import * as THREE from 'three';
+import { readTile } from './tileSource.js';
 
 const urls = import.meta.glob('../../assets/planets/*.webp', { eager: true, query: '?url', import: 'default' });
 export const planetTextureUrl = (name) => {
@@ -28,17 +29,22 @@ export async function loadTexture(renderer, name, kind) {
 }
 /** Blocos de terreno: arquivos em public/, endereçados por nome (public/terrain/index.json lista os que existem). */
 const publicUrl = (path) => new URL(path, document.baseURI).href;
-export const terrainUrl = (body, kind, key) => publicUrl(`terrain/${body}/${kind}/${key}.${kind === 'h' ? 'bin' : 'webp'}`);
+let packs = null;                                      // só existe em builds empacotados (tools/pack-terrain.mjs)
+export function terrainSource(body, kind, key) {
+  const p = packs?.[body]?.[kind]?.[key];
+  if (p) return { url: publicUrl(`terrain/${body}-${kind}-${p[0]}.bin`), offset: p[1], length: p[2] };
+  return { url: publicUrl(`terrain/${body}/${kind}/${key}.${kind === 'h' ? 'bin' : 'webp'}`) };
+}
 export const TILE_BYTES = 512 * 512 * 4 * 1.34;
 export async function loadTerrainIndex() {
   const r = await fetch(publicUrl('terrain/index.json'));
   if (!r.ok) throw new Error(`Índice do terreno indisponível (${r.status})`);
-  return r.json();
+  const { packs: table, ...index } = await r.json();
+  packs = table ?? null;
+  return index;
 }
-const tileLoader = new THREE.ImageBitmapLoader();
-tileLoader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-export async function loadTileTexture(renderer, url) {
-  const image = await tileLoader.loadAsync(url), tex = new THREE.Texture(image);
+export async function loadTileTexture(renderer, source) {
+  const image = await createImageBitmap(new Blob([await readTile(source)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), tex = new THREE.Texture(image);
   tex.flipY = false;                                   // linha 0 = v mínimo do bloco
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;

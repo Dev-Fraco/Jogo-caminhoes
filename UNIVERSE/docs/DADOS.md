@@ -42,4 +42,4 @@ O relevo e a textura mais finos que os dados de cada região, inclusive as crate
 Hipparcos e Tycho são distribuídos pela ESA sob CC BY-NC 3.0 IGO (não comercial). Confira também os termos do Gaia antes de incluí-lo num jogo com anúncios ou vendas. Nada dessas missões está no jogo hoje.
 
 ## Regerar os arquivos
-`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Falas: `build-voice.py`.
+`node tools/build-stars.mjs` e `python3 tools/build-textures.py` (instruções no cabeçalho). Blocos de terreno: `build-earth-height.py`, `build-earth-color.py`, `build-moon.py` e, por fim, `build-terrain-index.mjs`; recortes em `tools/regions.json`. Para hospedagens com limite de arquivos, `tools/pack-terrain.mjs <build>` junta os blocos em ~90 pacotes. Falas: `build-voice.py`.

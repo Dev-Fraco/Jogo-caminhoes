@@ -11,7 +11,7 @@ import { tileKey } from '../celestial/terrain/tiles.js';
 import { dot, length, mulMV } from '../core/vec3.js';
 import { CloudVolume } from './CloudVolume.js';
 import { buildTransmittance } from './transmittance.js';
-import { TILE_BYTES, loadTexture, loadTileTexture, reliefTexture, solidTexture, terrainUrl, textureBytes } from './assets.js';
+import { TILE_BYTES, loadTexture, loadTileTexture, reliefTexture, solidTexture, terrainSource, textureBytes } from './assets.js';
 import { cloudFragment, cloudVertex, surfaceFragment, surfaceVertex } from './shaders/surface.glsl.js';
 import { atmosphereFragment, atmosphereVertex } from './shaders/atmosphere.glsl.js';
 
@@ -213,7 +213,7 @@ export class PlanetView {
     for (let f = 0; f < 6; f++) { const key = tileKey(0, f, 0, 0); if (!colors.has(key)) colors.set(key, 1e4); }
     streaming.demand(`colors:${body.id}`, [...colors].map(([key, priority]) => ({
       id: this.#id('color', key), priority: 500 + priority, bytes: TILE_BYTES,
-      load: () => loadTileTexture(this.renderer, terrainUrl(body.id, 'c', key)), dispose: (x) => x.dispose() })));
+      load: () => loadTileTexture(this.renderer, terrainSource(body.id, 'c', key)), dispose: (x) => x.dispose() })));
     for (const [id, mesh] of this.meshes) {
       if (active.has(id)) continue;
       this.group.remove(mesh); this.meshes.delete(id); this.pool.push(mesh);
@@ -227,7 +227,7 @@ export class PlanetView {
     return { id, priority: 2e3 + priority, bytes: TILE_BYTES + 512 * 512 * 2,
       load: async () => {
         const sun = this.sun;
-        const r = await this.relief.run({ url: terrainUrl(body.id, 'h', t.key), body: body.id, face: t.face, level: t.level, x: t.x, y: t.y, radius: field.shape.a, sun });
+        const r = await this.relief.run({ source: terrainSource(body.id, 'h', t.key), body: body.id, face: t.face, level: t.level, x: t.x, y: t.y, radius: field.shape.a, sun });
         const texture = reliefTexture(this.renderer, r.map);
         field.addTile(t.key, { ...t, h: r.h, q: r.q, sun });
         return texture;
