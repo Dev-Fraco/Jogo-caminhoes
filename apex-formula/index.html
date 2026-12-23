@@ -53,6 +53,10 @@
         <button id="drs-now" type="button">DRS</button>
         <button id="energy" type="button" aria-label="Modo da bateria"></button>
       </div>
+      <div id="shift" data-scene="drive" role="group" aria-label="Marchas">
+        <button id="shift-up" type="button" aria-label="Subir marcha"><svg viewBox="0 0 24 24"><path d="m4 15 8-8 8 8" /></svg></button>
+        <button id="shift-down" type="button" aria-label="Reduzir marcha"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8" /></svg></button>
+      </div>
       <p id="flag" role="status" hidden></p>
       <section id="telemetry" aria-label="Telemetria" hidden>
         <header><strong>Telemetria</strong><span id="telemetry-sky"></span><button id="telemetry-close" type="button">Fechar</button></header>
@@ -66,6 +70,7 @@
         <button id="open-telemetry" type="button">Telemetria</button>
         <button id="auto" type="button" aria-pressed="false">Piloto automático</button>
         <button id="start-replay" type="button">Ver replay</button>
+        <button id="gearbox" type="button"></button>
         <button id="neutral" type="button">Neutro</button>
         <button id="center-gyro" type="button">Centralizar direção</button>
         <div id="tune" role="group" aria-label="Ajustes do volante"></div>
@@ -293,7 +298,7 @@
           <label class="check"><input type="checkbox" id="set-stability" /> Controle de estabilidade (segura o carro para não rodar)</label>
           <label class="check"><input type="checkbox" id="set-automatic" /> Câmbio automático</label>
         </details>
-        <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger.</p>
+        <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger. Texturas de solo e árvores: Poly Haven.</p>
         <p id="save-note" class="note"></p>
         <div class="row">
           <button id="fullscreen" type="button">Tela cheia</button>

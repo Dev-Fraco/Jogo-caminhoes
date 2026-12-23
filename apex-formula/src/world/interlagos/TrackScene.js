@@ -5,7 +5,7 @@ import { buildForest } from '../../render/vegetation.js';
 import { TrackPhysics } from '../../track/TrackPhysics.js';
 import { buildWhitePaint } from '../../track/geometry.js';
 import { buildPitPaint } from '../../track/pitGeometry.js';
-import { loadTrack } from '../../track/loadTrack.js';
+import { loadTextures, loadTrack } from '../../track/loadTrack.js';
 import { brakeBoardsOf } from '../../track/brakeBoards.js';
 import { buildBoards } from './boardsView.js';
 import { StructuresView } from './StructuresView.js';
@@ -76,13 +76,14 @@ export class TrackScene {
   }
 
   async init() {
-    const { data, photo, surface } = await loadTrack(this.base);
+    const [{ data, photo, surface }, textures] = await Promise.all([loadTrack(this.base), loadTextures()]);
     this.track = data;
     this.inspector = new TrackInspector(data);
     const solid = new TrackPhysics(this.physics, data);
     solid.build();
 
-    this.materials = makeGroundMaterials({ photo, surface, sizeX: data.sizeX, sizeZ: data.sizeZ, quality: this.graphics.quality });
+    this.materials = makeGroundMaterials({ photo, surface, sizeX: data.sizeX, sizeZ: data.sizeZ, quality: this.graphics.quality, textures });
+    this.#markBorder();
     this.terrain = new TerrainMesh({
       heights: solid.carved, columns: data.columns, rows: data.rows, step: data.terrainStep,
       sizeX: data.sizeX, sizeZ: data.sizeZ, material: this.materials.terrain, metersPerTile: METERS_PER_TILE,
@@ -97,9 +98,9 @@ export class TrackScene {
     this.corners = corners;
     this.root.add(buildBoards(boards));
     this.root.add(...this.#pitLane(solid.pit, paint.material), structures.object);
-    this.root.add(this.terrain.object, this.road = splitRoad(toGeometry(solid.road, { uv: true }), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(), this.#horizon());
+    this.root.add(this.terrain.object, this.road = splitRoad(toGeometry(solid.road, { uv: true }).setAttribute('border', this.border), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(textures.trees), this.#horizon());
     this.graphics.scene.add(this.root);
-    this.graphics.scene.fog = new Fog(0xb4c4d2, 350, 2600);
+    this.graphics.scene.fog = new Fog(0xb4c4d2, 600, 5200);
   }
 
   /** Marca no asfalto o trilho por onde os carros passam: mais escuro de borracha e o primeiro a secar. */
@@ -119,8 +120,21 @@ export class TrackScene {
     for (const mesh of this.road.children) mesh.geometry.setAttribute('groove', attribute);
   }
 
+  /** Distância (m) de cada ponto do asfalto até a borda: o desenho do piso traça a faixa branca com ela. */
+  #markBorder() {
+    const { track } = this;
+    const columns = 15;
+    const values = new Float32Array(track.count * columns);
+    for (let i = 0; i < track.count; i += 1) {
+      const [l, r] = [track.left[i], track.right[i]];
+      for (let j = 0; j < 9; j += 1) values[i * columns + 3 + j] = j === 4 ? Math.min(l, r) : j < 4 ? (l * j) / 4 : (r * (8 - j)) / 4;
+    }
+    this.border = new BufferAttribute(values, 1);
+  }
+
   #pitLane(pit, white) {
     const g = toGeometry(pit, { uv: true });
+    g.setAttribute('border', new BufferAttribute(new Float32Array(pit.positions.length / 3).fill(99), 1)); // sem faixa na borda
     g.addGroup(0, pit.pavedCount, 0);
     g.addGroup(pit.pavedCount, pit.indices.length - pit.pavedCount, 1);
     const paint = buildPitPaint(this.track);
@@ -142,11 +156,11 @@ export class TrackScene {
   }
 
   /** Posição e altura de cada árvore vêm do levantamento a laser. */
-  #trees() {
+  #trees(image) {
     const { trees } = this.track;
     const list = [];
     for (let i = 0; i < trees.length; i += 4) list.push({ x: trees[i] / 10, z: trees[i + 1] / 10, y: trees[i + 2] / 10, height: trees[i + 3] / 10 });
-    return buildForest(list);
+    return buildForest(list, { image, anisotropy: this.graphics.quality.anisotropy });
   }
 
   /** Fora da área medida não há dados: um chão neutro que some na névoa, só para não aparecer o vazio. */

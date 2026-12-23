@@ -29,7 +29,8 @@ npm run build         # versão final em dist/
 | --- | --- | --- |
 | Virar | ← → ou A D | barra à esquerda: deslize para o lado da curva; há botões e giroscópio em Ajustes → Direção |
 | Acelerar e frear | ↑ ↓ ou W S | barras à direita: quanto mais alto o dedo, mais pedal |
-| Trocar marcha | E sobe, Q reduz | + e − |
+| Trocar marcha | E sobe, Q reduz | câmbio manual: setas grandes ao lado dos pedais (a de cima fica azul na hora de subir) |
+| Câmbio automático ou manual | U | Mais |
 | Montar corrida, encerrar classificação, abandonar | G | botão Corrida |
 | Voltar à pista | R | botão |
 | Piloto automático | P | Mais |
@@ -48,6 +49,7 @@ npm run build         # versão final em dist/
 **Volante ou controle USB:** conecte, aperte um botão dele e abra Ajustes → Direção → Configurar; o assistente pede um comando de cada vez.
 
 O câmbio começa automático. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.
+Botões de volume: o Chrome e os aplicativos que abrem páginas no Android não entregam essas teclas ao jogo. O código já as aceita para o futuro aplicativo próprio (Etapa 8), só no câmbio manual.
 Ré: parado, reduza da 1ª até aparecer R. Os quadrados do painel mostram o uso de cada pneu: verde sobra, amarelo no limite, vermelho deslizando. O contorno mostra a temperatura: azul frio, vermelho quente ou furado.
 
 ## Controles da volta de inspeção

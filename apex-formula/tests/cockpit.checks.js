@@ -7,7 +7,7 @@ import { LapTrace } from '../src/race/LapTrace.js';
 import { ReplayRecorder } from '../src/race/ReplayRecorder.js';
 import { createCarState, packState } from '../src/render/carState.js';
 import { solveElbow } from '../src/render/cockpit/CockpitView.js';
-import { shakeOffset } from '../src/world/drive/driveCameras.js';
+import { fitFov, shakeOffset } from '../src/world/drive/driveCameras.js';
 
 const volume = (geometry) => {
   const p = geometry.index ? geometry.toNonIndexed().attributes.position : geometry.attributes.position;
@@ -148,5 +148,19 @@ describe('som', () => {
       const w = engineWeights(rpm);
       expect(w.reduce((sum, v) => sum + v * v, 0)).toBeCloseTo(1, 5);
     }
+  });
+});
+
+describe('Campo de visão', () => {
+  const horizontal = (vertical, aspect) => (Math.atan(Math.tan((vertical * Math.PI) / 360) * aspect) * 360) / Math.PI;
+
+  it('tela larga e baixa não abre demais, para a curva não encolher ao longe', () => {
+    expect(horizontal(58, 793 / 271)).toBeGreaterThan(110); // como era
+    expect(horizontal(fitFov(58, 793 / 271), 793 / 271)).toBeCloseTo(92, 5);
+  });
+
+  it('tela comum fica como estava', () => {
+    expect(fitFov(58, 16 / 9)).toBe(58);
+    expect(fitFov(58, 0.5)).toBe(58);
   });
 });

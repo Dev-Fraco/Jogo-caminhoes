@@ -51,5 +51,5 @@ Paradas, engenheiro, estratégia, carreira, contratos, temporadas.
 
 ## Etapa 8 — Otimização e acabamento
 
-Medição em aparelhos Android reais, LOD, memória, pacote Android, validação final.
+Medição em aparelhos Android reais, LOD, memória, pacote Android (com os botões de volume trocando marcha), validação final.
 Medições em Android serão feitas também ao fim das etapas 2, 3 e 5: descobrir um problema de desempenho só na 8 sairia caro.

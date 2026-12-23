@@ -88,6 +88,7 @@ export class DriveSettings {
     $('hud').dataset.steer = tilting ? 'gyro' : settings.get('steerMode') === 'buttons' ? 'buttons' : 'slide';
     $('center-gyro').hidden = !tilting;
     $('hud').dataset.gears = settings.get('automatic') ? 'automatic' : 'manual';
+    $('gearbox').textContent = settings.get('automatic') ? 'Usar câmbio manual' : 'Usar câmbio automático';
     $('hud').dataset.camera = settings.get('driveCamera');
   }
 

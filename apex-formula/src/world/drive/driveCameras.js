@@ -17,6 +17,14 @@ export function shakeOffset(out, time, vibration, speed, strength) {
   return out.set(n(71, 113) * 0.5, n(83, 131), n(67, 101) * 0.3).multiplyScalar(size);
 }
 
+/** Abertura horizontal máxima (graus). Em tela larga e baixa, manter só a vertical abriria mais de 115° e encolheria a curva lá na frente. */
+const WIDEST = 92;
+/** Campo vertical que respeita o limite horizontal nesta proporção de tela. */
+export function fitFov(vertical, aspect, widest = WIDEST) {
+  const limit = (Math.atan(Math.tan((widest * Math.PI) / 360) / aspect) * 360) / Math.PI;
+  return Math.min(vertical, limit);
+}
+
 /** Câmeras da pilotagem. Leem só `scene.state`, então servem ao carro ao vivo e ao replay. */
 export function registerDriveCameras(rig, scene) {
   const { camera, focus } = rig.graphics;
@@ -35,9 +43,11 @@ export function registerDriveCameras(rig, scene) {
   };
   const trim = () => setting('cameraFov')[id] ?? 0;
   /** Abre o campo aos poucos conforme a velocidade, mais a correção que o jogador salvou para esta câmera. */
-  const zoom = (base, gain, dt) => {
+  const zoom = (base, gain, dt, widest) => {
     // Em tela em pé o campo horizontal ficaria estreito demais.
-    const wanted = base + Math.min(gain, state.velocity.length() * 0.1) + (camera.aspect < 1 ? 14 : 0) + trim();
+    const opening = Math.min(gain, state.velocity.length() * 0.1);
+    const fitted = fitFov(base, camera.aspect, widest);
+    const wanted = fitted + (opening * fitted) / base * 0.7 + (camera.aspect < 1 ? 14 : 0) + trim();
     fov += (wanted - fov) * Math.min(1, dt * 4);
     setFov(fov);
   };
@@ -54,7 +64,7 @@ export function registerDriveCameras(rig, scene) {
     const floor = scene.track.project(camera.position.x, camera.position.z);
     if (floor) camera.position.y = Math.max(camera.position.y, scene.track.roadHeight(floor.s, floor.lateral) + height);
   };
-  const register = (name, mode) => rig.register(name, { ...mode, enter: () => { id = name; fov = mode.fov + trim() + (camera.aspect < 1 ? 14 : 0); mode.enter?.(); } });
+  const register = (name, mode) => rig.register(name, { ...mode, enter: () => { id = name; fov = fitFov(mode.fov, camera.aspect) + trim() + (camera.aspect < 1 ? 14 : 0); mode.enter?.(); } });
   let snap = true;
   scene.bus.on('drive:placed', () => { snap = true; });
 
@@ -68,16 +78,18 @@ export function registerDriveCameras(rig, scene) {
       eye.copy(forward);
       const speed = Math.hypot(v.x, v.z);
       if (speed > 6 && v.x * forward.x + v.z * forward.z > 0) eye.set(forward.x * 0.45 + (v.x / speed) * 0.55, forward.y, forward.z * 0.45 + (v.z / speed) * 0.55);
+      // Em descida e subida a câmera acompanha só parte da rampa: o horizonte e a próxima curva ficam no quadro.
+      eye.y *= 0.5;
       eye.normalize();
       if (snap) heading.copy(eye);
       heading.lerp(eye, 1 - Math.exp(-dt * 7)).normalize();
-      camera.position.copy(position).addScaledVector(heading, -5.9);
-      camera.position.y += 1.95;
+      camera.position.copy(position).addScaledVector(heading, -7.4);
+      camera.position.y += 2.35;
       aboveRoad(0.9);
       shake(dt, 0.8);
       camera.up.set(0, 1, 0);
-      target.copy(position).addScaledVector(heading, 5);
-      target.y += 0.4;
+      target.copy(position).addScaledVector(heading, 12);
+      target.y += 0.25;
       camera.lookAt(target);
       zoom(58, 12, dt);
       snap = false;
@@ -114,17 +126,17 @@ export function registerDriveCameras(rig, scene) {
         camera.position.set(...at).add(sway);
         shake(dt, vibration);
         camera.position.applyQuaternion(quaternion).add(position);
-        target.set(...look).applyQuaternion(quaternion).add(position);
+        target.set(...(wide && camera.aspect > 2.2 ? wide.look : look)).applyQuaternion(quaternion).add(position);
         camera.up.set(0, 1, 0).lerp(up, lean).normalize();
         camera.lookAt(target);
-        // Tela muito larga e baixa: fecha o campo para o volante continuar legível.
-        if (wide && camera.aspect > 2.2) zoom(wide.fov, wide.gain, dt);
+        // Tela muito larga e baixa: fecha o campo para o volante continuar legível e olha mais alto, para a pista aparecer.
+        if (wide && camera.aspect > 2.2) zoom(wide.fov, wide.gain, dt, 130);
         else zoom(base, gain, dt);
         focus.copy(position).addScaledVector(forward, 6);
       },
     };
   };
-  register('cockpit', mounted({ fov: 58, gain: 6, at: [0, 0.8, 0.0], look: [0, 0.6, 0.85], lean: 0.9, head: 1, near: 0.03, wide: { fov: 47, gain: 4 } }));
+  register('cockpit', mounted({ fov: 58, gain: 6, at: [0, 0.8, 0.0], look: [0, 0.6, 0.85], lean: 0.9, head: 1, near: 0.03, wide: { fov: 47, gain: 4, look: [0, 0.7, 0.85] } }));
   register('helmet', mounted({ fov: 68, gain: 8, at: [0, 0.775, 0.03], look: [0, 0.62, 9], lean: 0.75, head: 1.5, near: 0.04, vibration: 1.3 }));
   register('roll', mounted({ fov: 62, gain: 8, at: [0, 1.17, -0.42], look: [0, 0.5, 9], lean: 1 }));
   register('nose', mounted({ fov: 66, gain: 10, at: [0, 0.4, 2.35], look: [0, 0.3, 12], lean: 1, hide: false }));

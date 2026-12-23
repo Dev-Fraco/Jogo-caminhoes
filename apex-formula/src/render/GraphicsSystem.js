@@ -22,7 +22,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { QUALITY, guessQuality } from '../config/quality.js';
+import { QUALITY, guessQuality, pixelRatioFor } from '../config/quality.js';
 import { AdaptiveQuality } from './AdaptiveQuality.js';
 
 const SUN_DIRECTION = new Vector3(-0.55, 0.62, 0.42).normalize();
@@ -242,7 +242,7 @@ export class GraphicsSystem {
   resize() {
     const width = Math.max(1, innerWidth);
     const height = Math.max(1, innerHeight);
-    this.pixelRatio = Math.min(devicePixelRatio || 1, this.quality.maxPixelRatio) * this.scale;
+    this.pixelRatio = pixelRatioFor(this.quality, width, height, devicePixelRatio || 1) * this.scale;
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -258,8 +258,8 @@ export class GraphicsSystem {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN_DIRECTION, 90);
   }
 
-  sampleFrame(frameMs) {
-    this.adaptive?.sample(frameMs);
+  sampleFrame({ frameMs, simMs, renderMs }) {
+    this.adaptive?.sample(frameMs, simMs + renderMs);
   }
 
   render() {

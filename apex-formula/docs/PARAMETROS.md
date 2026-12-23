@@ -55,11 +55,11 @@ Nunca alteram a física.
 
 | Campo | Significado |
 | --- | --- |
-| `maxPixelRatio` | teto de densidade de pixels |
+| `megapixels` | orçamento de pixels da imagem; nunca menos de 1 px por ponto da tela, nem mais que a densidade do aparelho |
 | `shadowMap` | lado da textura de sombras (0 desliga) |
 | `shadowRange` | meia-largura, em metros, da área com sombra |
 | `anisotropy` | nitidez do asfalto visto de lado |
-| `textureSize` | lado das texturas procedurais; definido ao abrir o jogo |
+| `textureSize` | lado das texturas procedurais e dos letreiros; definido ao abrir o jogo |
 | `skySize` | lado de cada face do céu |
 
 ## Ajustes do jogador — `src/config/settings.js`

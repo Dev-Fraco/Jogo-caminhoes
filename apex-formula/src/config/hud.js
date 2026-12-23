@@ -4,6 +4,7 @@ export const HUD_ITEMS = Object.freeze([
   { id: 'brake', label: 'Freio', selector: '.pedal.brake', side: 1 },
   { id: 'gas', label: 'Acelerador', selector: '.pedal.gas', side: 1 },
   { id: 'energy', label: 'Bateria', selector: '#energy', side: 1 },
+  { id: 'shift', label: 'Marchas', selector: '#shift', side: 1 },
   { id: 'drs', label: 'DRS', selector: '#drs-now', side: 1 },
   { id: 'dash', label: 'Painel', selector: '#dash' },
   { id: 'drive', label: 'Volta e mapa', selector: '#drive' },

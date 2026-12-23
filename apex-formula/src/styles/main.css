@@ -457,7 +457,7 @@ dialog details > * + * { margin-top: 10px; }
   #systems { gap: 6px; }
   #systems #battery { width: 52px; }
   #systems span:has(#fuel) { display: none; }
-  #next-turn { top: calc(var(--safe-t) + 392px); }
+  #next-turn { left: auto; right: var(--safe-r); top: calc(var(--safe-t) + 330px); transform: none; }
   .slide { width: 200px; }
   #telemetry { z-index: 3; }
 }
@@ -494,3 +494,51 @@ dialog details > * + * { margin-top: 10px; }
 #hud-all[aria-pressed='true'] { background: #fff; color: #14171a; }
 #garage-items .truth { grid-column: 1 / -1; color: var(--ink); }
 #hud-name::before { content: '⠿'; margin-right: 8px; color: var(--muted); }
+
+/* Botões grandes de marcha: só no toque e com câmbio manual. */
+#shift { display: none; position: absolute; gap: 8px; }
+#shift button { width: 64px; min-height: 60px; padding: 0; background-color: rgb(20 23 26 / 55%); touch-action: none; }
+#shift button:active { background: #fff; color: #14171a; }
+#shift svg { display: block; width: 34px; margin: auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Hora de subir a marcha. */
+#shift-up.now { background: #2f6fed; }
+#hud[data-replay] #shift { display: none !important; }
+@media (pointer: coarse) {
+  #hud[data-gears='manual'] #shift { display: flex; flex-direction: column; right: calc(var(--safe-r) + 220px); bottom: calc(var(--safe-b) + 6px); }
+  #hud[data-gears='manual'][data-steer='gyro'] #shift { right: calc(var(--safe-r) + 158px); }
+  #hud[data-gears='manual'] nav :is(#gear-down, #gear-up) { display: none; }
+}
+@media (pointer: coarse) and (max-width: 560px) {
+  #hud[data-gears='manual'] #shift, #hud[data-gears='manual'][data-steer='gyro'] #shift { flex-direction: row-reverse; right: var(--safe-r); bottom: calc(var(--safe-b) + 268px); }
+}
+
+/* Celular deitado: painéis finos e translúcidos, para a pista e o carro aparecerem. */
+@media (max-height: 340px) {
+  #drive { padding: 4px 8px; grid-template-columns: auto 46px; column-gap: 8px; background: rgb(20 23 26 / 50%); }
+  #drive svg { width: 46px; grid-row: 1 / 4; }
+  #drive h2 { font-size: 13px; width: 112px; }
+  #drive dl { font-size: 12px; }
+  #hud[data-race='idle'] #drive :is(#sectors, dl > :nth-child(n + 7)), #hud:not([data-race]) #drive :is(#sectors, dl > :nth-child(n + 7)) { display: none; }
+  #hud[data-mode='drive'] nav button { background-color: rgb(20 23 26 / 55%); }
+  #hud[data-mode='drive'] nav button.primary { background-color: var(--accent); }
+  .slide { height: 74px; background: rgb(20 23 26 / 40%); }
+  .pedal, #boost button, #shift button { background-color: rgb(20 23 26 / 40%); }
+  #next-turn, #hud:is([data-camera='cockpit'], [data-camera='helmet']) #next-turn { left: 50%; top: calc(var(--safe-t) + 44px); transform: translateX(-50%); }
+  #hud:is([data-camera='cockpit'], [data-camera='helmet']) #next-turn { left: 60%; }
+}
+@media (max-height: 480px) {
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash { grid-template-columns: 26px 54px 1fr; column-gap: 8px; width: 264px; padding: 4px 8px 5px; background: rgb(20 23 26 / 62%); left: calc(var(--safe-l) + 220px); translate: none; }
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash > :is(dl, #pedals, #tyres) { display: none; }
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash #systems { grid-column: 3; grid-row: 2; margin: 0; gap: 6px; font-size: 11px; justify-content: flex-end; }
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash #systems span:has(#fuel) { display: none; }
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash #battery { width: 44px; }
+  #dash #gear { font-size: 32px; line-height: 1; }
+  #dash #speed { font-size: 24px; line-height: 1; }
+  #dash small { font-size: 10px; }
+}
+@media (max-height: 480px) and (max-width: 780px) {
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash { width: 200px; }
+  #hud:not([data-camera='cockpit'], [data-camera='helmet']) #dash #compound { display: none; }
+  #hud[data-gears='manual']:not([data-camera='cockpit'], [data-camera='helmet']) #dash { width: 128px; grid-template-columns: 26px 1fr; }
+  #hud[data-gears='manual'] #dash #systems { display: none !important; }
+}

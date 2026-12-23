@@ -32,6 +32,7 @@ export class DrivePanel {
       KeyE: () => this.shift(1),
       KeyQ: () => this.shift(-1),
       KeyR: () => this.scene.recover(),
+      KeyU: () => this.toggleGearbox(),
       KeyP: () => this.toggleAuto(),
       KeyM: () => this.toggleMenu(),
       KeyV: () => (scene.replay ? scene.endReplay() : this.startReplay()),
@@ -77,6 +78,13 @@ export class DrivePanel {
     ];
     listen($('gear-up'), 'click', () => this.shift(1));
     listen($('gear-down'), 'click', () => this.shift(-1));
+    // Ao encostar, não ao soltar: marcha não pode esperar o dedo sair. O clique sem dedo é o do leitor de tela.
+    for (const [id, direction] of [['shift-up', 1], ['shift-down', -1]]) {
+      listen($(id), 'pointerdown', (e) => { e.preventDefault(); this.shift(direction); });
+      listen($(id), 'click', (e) => e.detail === 0 && this.shift(direction));
+    }
+    listen($('gearbox'), 'click', () => this.toggleGearbox());
+    listen(window, 'keydown', (e) => this.#volumeKey(e));
     $('lights').replaceChildren(...Array.from({ length: LIGHTS }, () => document.createElement('i')));
     this.lights = [...$('lights').children];
     this.pedalBars = [...document.querySelectorAll('#pedals i')];
@@ -95,8 +103,12 @@ export class DrivePanel {
     if (scene.replay) return;
     const { display } = scene.view.cockpit;
     if (id === 'neutral') {
-      if (scene.vehicle.neutral()) display.say('CÂMBIO', 'NEUTRO');
-      if (scene.vehicle.assists.automatic) this.toast('Neutro: E ou + engata a primeira');
+      // Tocar de novo sai do neutro: na tela do celular pode não haver botão de marcha à vista.
+      if (scene.vehicle.transmission.gear === 0) scene.vehicle.shift(1);
+      else {
+        if (scene.vehicle.neutral()) display.say('CÂMBIO', 'NEUTRO');
+        if (scene.vehicle.assists.automatic) this.toast('Neutro: toque de novo para engatar a primeira');
+      }
     } else if (id === 'page') display.page = (display.page + 1) % 3;
     else if (id === 'energy') this.systems.energy();
     else if (id === 'drs') this.systems.drs();
@@ -117,6 +129,24 @@ export class DrivePanel {
     this.#syncTune();
     // Quem vê o volante de perto já lê o valor nele.
     if (!['cockpit', 'helmet'].includes(this.settings.get('driveCamera')) && $('menu').hidden) this.toast(`${ADJUSTERS[index].label}: ${text}`);
+  }
+
+  toggleGearbox() {
+    const automatic = !this.settings.get('automatic');
+    this.settings.set('automatic', automatic);
+    this.toast(automatic ? 'Câmbio automático' : 'Câmbio manual: você troca as marchas');
+  }
+
+  /**
+   * Botões de volume como borboletas. O Chrome do Android não entrega essas teclas às páginas; um aplicativo próprio, sim.
+   * Só no câmbio manual e na pilotagem, para o volume continuar funcionando no resto do tempo.
+   */
+  #volumeKey(e) {
+    const direction = { AudioVolumeUp: 1, VolumeUp: 1, AudioVolumeDown: -1, VolumeDown: -1 }[e.key];
+    if (!direction || this.settings.get('automatic') || this.scene.replay || document.querySelector('dialog[open]')) return;
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    e.preventDefault();
+    if (!e.repeat) this.shift(direction);
   }
 
   toast(text, state = '', time = 2200) {
@@ -229,7 +259,7 @@ export class DrivePanel {
     const next = here && !replay && state.forward > 5 ? corners.reduce((a, b) => (ahead(a) < ahead(b) ? a : b)) : null;
     const distance = next ? ahead(next) : Infinity;
     const element = $('next-turn');
-    element.hidden = distance > 300;
+    element.hidden = distance > 500;
     if (element.hidden) return;
     element.className = next.side < 0 ? 'right' : '';
     element.lastElementChild.textContent = `${Math.ceil(distance / 10) * 10} m`;
@@ -253,6 +283,7 @@ export class DrivePanel {
       this.lit = lit;
       this.lights.forEach((e, i) => e.classList.toggle('on', i < lit));
       $('lights').classList.toggle('full', lit > LIGHTS);
+      $('shift-up').classList.toggle('now', lit >= LIGHTS - 1);
     }
     const g = state.gear;
     const gear = g < 0 ? 'R' : g === 0 ? 'N' : String(g);

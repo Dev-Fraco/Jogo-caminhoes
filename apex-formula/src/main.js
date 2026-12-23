@@ -73,7 +73,7 @@ async function start() {
   systems.add(physics).add(graphics).add(world).add(cameras).add(hud);
   const audio = new AudioSystem({ world, graphics, settings, bus });
   systems.add(audio);
-  systems.add({ name: 'adaptiveQuality', update: () => graphics.sampleFrame(loop.stats.frameMs) });
+  systems.add({ name: 'adaptiveQuality', update: () => graphics.sampleFrame(loop.stats) });
   await systems.init({ bus, settings }, (...args) => boot.progress(...args));
 
   bus.on('graphics:context', ({ lost }) => boot.notice(lost ? 'O aparelho liberou a placa de vídeo. Restaurando a imagem' : ''));

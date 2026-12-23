@@ -41,7 +41,7 @@ export function buildBoards(boards) {
     const row = ROWS.indexOf(b.distance);
     const column = b.side > 0 ? 0 : 1;
     const height = b.width * (b.distance ? 0.62 : 0.4);
-    const foot = b.lift + (b.distance ? 0.75 : 0.5);
+    const foot = b.lift + (b.distance ? 0.75 : 1.3);
     // Esquerda de quem corre: (tz, -tx).
     const base = positions.length / 3;
     for (const [side, v] of [[1, 1], [-1, 1], [1, 0], [-1, 0]]) {

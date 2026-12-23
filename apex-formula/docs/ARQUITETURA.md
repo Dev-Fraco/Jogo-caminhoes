@@ -31,7 +31,7 @@ src/
     AdaptiveQuality.js decide resolução e perfil pelo tempo de quadro
     CameraRig.js       modos de câmera registráveis
     bodyViews.js       liga corpos físicos a objetos 3D (individuais ou instanciados)
-    textures.js        texturas procedurais
+    textures.js        texturas procedurais (campo de provas, letreiros)
     groundMaterial.js  solo: foto aérea + detalhe procedural
     TerrainMesh.js     terreno em blocos com 3 níveis de detalhe
     vegetation.js      árvores instanciadas
@@ -108,7 +108,7 @@ O carro só se move por essas forças. Velocidade e posição são escritas apen
 
 **Reflexos conferidos no aparelho.** Num celular real tudo que olhava para o sol ficou preto: havia valores inválidos nos reflexos do céu. O brilho do sol foi limitado e, ao abrir, o jogo desenha uma esfera de prova; se alguma direção sair preta, usa luz ambiente simples.
 
-**Qualidade adaptativa.** Primeiro cai a resolução, depois o perfil. Para cima, só a resolução sobe durante o jogo, com espera crescente, para não oscilar.
+**Qualidade adaptativa.** Cada perfil tem um orçamento de pixels, então a tela pequena de um celular usa quase toda a densidade do aparelho. Se faltar desempenho, primeiro cai a resolução, no máximo até 70%, depois o perfil; se quem atrasa é o processador, a resolução não muda. Para cima, só a resolução sobe durante o jogo, com espera crescente, para não oscilar.
 
 **Salvamento.** IndexedDB, com localStorage e memória como reservas. Cada documento leva versão, e as migrações são encadeadas. Versão mais nova que o jogo é recusada em vez de mal interpretada.
 

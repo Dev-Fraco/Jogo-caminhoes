@@ -75,6 +75,7 @@ Outra pista só precisa gerar os mesmos arquivos em outra pasta.
 ## Licenças — conferir antes de publicar comercialmente
 
 - **pmsp-lidar:** o registro da AWS indica GPL v3.0. Os arquivos acima derivam dele. É preciso confirmar o que isso exige de um jogo vendido em loja.
+- **Poly Haven (CC0):** fotos de asfalto e grama e as imagens das árvores (`public/textures`), feitas dos modelos `jacaranda_tree` e `island_tree_02`. Posição e altura de cada árvore são medidas; a espécie não.
 - **OpenStreetMap (nomes dos trechos):** ODbL, exige crédito, que já está nos Ajustes.
 - **f1-circuits (traçado inicial, usado só para guiar a detecção):** MIT.
 

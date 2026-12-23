@@ -63,8 +63,8 @@ export class WeatherView {
     graphics.scene.backgroundIntensity = 1 - 0.18 * grey - 0.22 * wet;
     const { fog } = graphics.scene;
     fog.color.copy(HAZE.clear).lerp(HAZE.grey, grey).lerp(HAZE.storm, wet);
-    fog.near = 350 * (1 - 0.92 * Math.sqrt(wet)) ** 1.2;
-    fog.far = 2600 - 1950 * Math.sqrt(wet);
+    fog.near = 600 * (1 - 0.92 * Math.sqrt(wet)) ** 1.2;
+    fog.far = 5200 - 4550 * Math.sqrt(wet);
     materials.setWater(weather.water, weather.line);
   }
 

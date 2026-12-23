@@ -110,11 +110,33 @@ for (const { name, options } of screens) {
       await layout('celular pequeno', ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost']);
       await page.setViewportSize({ width: 793, height: 271 });
       await layout('com botão de DRS', ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost']);
+      await page.evaluate(() => window.__apex.settings.set('automatic', false));
+      const driving = ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost', '#shift'];
+      await layout('câmbio manual em tela baixa', driving);
+      await page.setViewportSize({ width: 667, height: 331 });
+      await layout('câmbio manual em celular pequeno', driving);
+      await page.setViewportSize({ width: 793, height: 271 });
+      await page.evaluate(() => window.__apex.settings.set('automatic', true));
       await page.evaluate(() => window.__apex.settings.set('autoDrs', true));
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'cockpit'));
       await layout('cockpit em tela baixa', ['#drive', '#dash', '#hud nav', '.slide', '.pedals']);
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'chase'));
       await page.setViewportSize(options.viewport);
+    }
+    if (options.hasTouch) {
+      await page.evaluate(() => window.__apex.settings.set('automatic', false));
+      await layout('câmbio manual', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', '.slide', '.pedals', '#boost', '#shift']);
+      const gear = () => car('vehicle.transmission.gear');
+      const settled = (g) => wait((n) => window.__apex.world.vehicle.transmission.gear === n && !window.__apex.world.vehicle.transmission.shifting, g).then(() => true, () => false);
+      check('começa em primeira', await settled(1));
+      await page.tap('#shift-down');
+      check('botão grande reduz a marcha', await settled(0));
+      await page.tap('#shift-up');
+      check('botão grande sobe a marcha', await settled(1));
+      const volume = (key) => page.evaluate((k) => !window.dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true })), key);
+      check('tecla de volume troca marcha no manual, quando o sistema a entrega', (await volume('AudioVolumeDown')) && (await settled(0)) && (await volume('AudioVolumeUp')) && (await settled(1)));
+      await page.evaluate(() => window.__apex.settings.set('automatic', true));
+      check('no automático a tecla de volume fica com o aparelho', !(await volume('AudioVolumeUp')) && (await gear()) === 1);
     }
     // Sem placa de vídeo a janela grande é lenta demais; o layout já foi conferido no tamanho real.
     if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });

@@ -1,13 +1,23 @@
 import { TrackData } from './TrackData.js';
 
+async function download(url, read) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Não foi possível baixar ${url.split('/').pop()} (${response.status})`);
+  return read(response);
+}
+
+const downloadImage = (url) => download(url, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+
+/** Texturas de natureza e de piso, comuns a qualquer circuito. */
+export async function loadTextures(base = './textures/') {
+  const [asphalt, asphaltNormal, grass, trees] = await Promise.all(['asphalt', 'asphalt-normal', 'grass', 'trees'].map((name) => downloadImage(`${base}${name}.webp`)));
+  return { asphalt, asphaltNormal, grass, trees };
+}
+
 /** Baixa os arquivos de um circuito. `base` termina em barra, ex.: './tracks/interlagos/'. */
 export async function loadTrack(base) {
-  const get = async (file, read) => {
-    const response = await fetch(base + file);
-    if (!response.ok) throw new Error(`Não foi possível baixar ${file} (${response.status})`);
-    return read(response);
-  };
-  const image = (file) => get(file, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+  const get = (file, read) => download(base + file, read);
+  const image = (file) => downloadImage(base + file);
   const [json, terrain, trees, photo, surface, scene] = await Promise.all([
     get('track.json', (r) => r.json()),
     get('terrain.bin', async (r) => new Uint16Array(await r.arrayBuffer())),

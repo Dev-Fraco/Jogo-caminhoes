@@ -4,6 +4,7 @@ import { FixedClock } from '../src/core/FixedClock.js';
 import { SystemManager } from '../src/core/SystemManager.js';
 import { defaultSettings, sanitizeSettings } from '../src/config/settings.js';
 import { AdaptiveQuality } from '../src/render/AdaptiveQuality.js';
+import { QUALITY, pixelRatioFor } from '../src/config/quality.js';
 import { Storage, createMemoryBackend } from '../src/save/Storage.js';
 import { SettingsStore } from '../src/save/SettingsStore.js';
 
@@ -125,7 +126,20 @@ describe('AdaptiveQuality', () => {
     const q = new AdaptiveQuality({ level: 'high', targetFps: 60 });
     feed(q, 40, 30);
     expect(q.level).toBe('low');
-    expect(q.scale).toBeLessThan(0.7);
+    expect(q.scale).toBeCloseTo(0.7, 5); // nunca abaixo disso: a pista ao longe viraria borrão
+  });
+
+  it('não borra a imagem quando quem atrasa é o processador', () => {
+    const q = new AdaptiveQuality({ level: 'medium', targetFps: 60 });
+    for (let t = 0; t < 20_000; t += 30) q.sample(30, 28);
+    expect([q.level, q.scale]).toEqual(['low', 1]);
+  });
+
+  it('tela pequena usa a densidade do aparelho; tela grande não fica abaixo de 1 px por ponto', () => {
+    expect(pixelRatioFor(QUALITY.medium, 793, 271, 3)).toBeGreaterThan(2.5);
+    expect(pixelRatioFor(QUALITY.low, 793, 271, 3)).toBeGreaterThan(2);
+    expect(pixelRatioFor(QUALITY.low, 1920, 1080, 1)).toBe(1);
+    expect(pixelRatioFor(QUALITY.ultra, 393, 760, 2)).toBe(2);
   });
 
   it('não mexe em nada quando o aparelho acompanha', () => {

@@ -1,12 +1,12 @@
 import { ClampToEdgeWrapping, RepeatWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat, SRGBColorSpace, Texture, UnsignedByteType } from 'three';
 import { PUDDLE_METERS, PUDDLE_SIZE, puddleMap } from '../weather/puddles.js';
-import { makeAsphalt, makeGrass } from './textures.js';
+
 
 /**
- * Solo do circuito: a foto aérea dá a cor real em escala de metros e as texturas procedurais dão o detalhe de perto.
- * A máscara de solo escolhe entre detalhe de grama e de asfalto. De longe os mipmaps do detalhe viram cor média e só a foto aparece.
+ * Solo do circuito: a foto aérea dá a cor real em escala de metros; fotos de grama e de asfalto dão o detalhe, em três escalas
+ * para não parecer tecido repetido. A máscara de solo escolhe entre os dois, com a borda refeita nítida em qualquer distância.
  */
-export function makeGroundMaterials({ photo, surface, sizeX, sizeZ, quality }) {
+export function makeGroundMaterials({ photo, surface, sizeX, sizeZ, quality, textures: { asphalt: asphaltImage, asphaltNormal, grass: grassImage } }) {
   const photoMap = new Texture(photo);
   Object.assign(photoMap, {
     colorSpace: SRGBColorSpace, flipY: false, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping,
@@ -19,9 +19,12 @@ export function makeGroundMaterials({ photo, surface, sizeX, sizeZ, quality }) {
   Object.assign(puddles, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
   /** x: água fora do trilho; y: no trilho (mm). */
   const water = { value: [0, 0] };
-  const options = { size: quality.textureSize, anisotropy: quality.anisotropy };
-  const asphalt = makeAsphalt(options);
-  const grass = makeGrass(options);
+  const tile = (image, color) => {
+    const t = new Texture(image);
+    return Object.assign(t, { flipY: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: quality.anisotropy, needsUpdate: true }, color ? { colorSpace: SRGBColorSpace } : {});
+  };
+  const asphalt = { map: tile(asphaltImage, true), normalMap: tile(asphaltNormal, false) };
+  const grass = { map: tile(grassImage, true) };
 
   /** @param {{ road: boolean }} kind `road` esconde da foto as linhas e marcas claras, que na pista são desenhadas à parte. */
   const make = ({ road }) => {
@@ -31,35 +34,56 @@ export function makeGroundMaterials({ photo, surface, sizeX, sizeZ, quality }) {
         photoMap: { value: photoMap }, pavedMap: { value: paved }, grassMap: { value: grass.map }, areaSize: { value: [sizeX, sizeZ] }, puddleMap: { value: puddles }, water,
       });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nvarying vec2 vGround;${road ? '\nattribute float groove;\nvarying float vGroove;' : ''}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGround = position.xz;${road ? '\nvGroove = groove;' : ''}`);
+        .replace('#include <common>', `#include <common>\nvarying vec2 vGround;${road ? '\nattribute float groove, border;\nvarying float vGroove, vBorder;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGround = position.xz;${road ? '\nvGroove = groove;\nvBorder = border;' : ''}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           varying vec2 vGround;
           uniform sampler2D photoMap, pavedMap, grassMap;
           uniform sampler2D puddleMap;
           uniform vec2 areaSize, water;
-          ${road ? 'varying float vGroove;' : ''}`)
+          ${road ? 'varying float vGroove, vBorder;' : ''}`)
         .replace('#include <map_fragment>', `
           vec2 areaUv = vGround / areaSize + 0.5;
           vec3 photo = texture2D( photoMap, areaUv ).rgb;
           float pavedness = ${road ? '1.0' : 'texture2D( pavedMap, areaUv ).r'};
+          ${road ? '' : `float rim = max( 0.06, fwidth( pavedness ) * 0.7 );
+          pavedness = smoothstep( 0.5 - rim, 0.5 + rim, pavedness );`}
           const vec3 L = vec3( 0.333 );
           float fineAsphalt = dot( texture2D( map, vMapUv ).rgb, L ) / max( 0.002, dot( textureLod( map, vMapUv, 12.0 ).rgb, L ) );
           vec2 grassUv = vMapUv * 0.55;
-          float fineGrass = dot( texture2D( grassMap, grassUv ).rgb, L ) / max( 0.002, dot( textureLod( grassMap, grassUv, 12.0 ).rgb, L ) );
+          vec3 grassMean = textureLod( grassMap, grassUv, 12.0 ).rgb;
+          float grassLight = max( 0.002, dot( grassMean, L ) );
+          float fineGrass = dot( texture2D( grassMap, grassUv ).rgb, L ) / grassLight;
+          // Manchas de 13 m e de 60 m: é o que dá textura ao chão na distância em que se olha pilotando.
+          vec3 patchA = texture2D( grassMap, grassUv * 0.22 ).rgb;
+          vec3 patchB = texture2D( grassMap, grassUv.yx * 0.047 ).rgb;
+          float patches = 0.5 * ( dot( patchA, L ) + dot( patchB, L ) ) / grassLight;
+          float worn = dot( texture2D( map, vMapUv.yx * 0.13 ).rgb, L ) / max( 0.002, dot( textureLod( map, vMapUv, 12.0 ).rgb, L ) );
           ${road ? `
           float light = dot( photo, L );
           photo *= min( 1.0, 0.2 / max( light, 0.001 ) );
-          photo = mix( vec3( dot( photo, L ) ), photo, 0.45 );` : ''}
+          photo = mix( vec3( dot( photo, L ) ), photo, 0.3 );` : `
+          float bright = dot( photo, L );
+          // Grama: metade da cor vem da foto aérea, metade de um verde vivo com a mesma claridade.
+          vec3 lawn = mix( photo, vec3( 0.62, 1.0, 0.3 ) * bright * 1.35, 0.5 );
+          // Área de escape: a tinta volta a ter a cor forte que a foto do alto desbotou.
+          vec3 tarmac = max( vec3( 0.0 ), mix( vec3( bright ), photo, 1.25 ) );
+          photo = mix( lawn, tarmac, pavedness );`}
           // A textura fina só vale de perto; longe, a repetição dela apareceria como um tecido.
-          float near = 1.0 - smoothstep( 12.0, 90.0, length( vViewPosition ) );
-          fineAsphalt = mix( 1.0, fineAsphalt, near );
+          float near = 1.0 - smoothstep( 25.0, 140.0, length( vViewPosition ) );
+          fineAsphalt = mix( 1.0, fineAsphalt, near * 0.6 );
           fineGrass = mix( 1.0, fineGrass, near );
-          diffuseColor.rgb *= photo * ${road ? '0.54' : '0.72'} * mix( mix( 1.0, fineGrass, 0.85 ), fineAsphalt, pavedness );
+          diffuseColor.rgb *= photo * ${road ? '0.54' : '0.72'} * mix( mix( 1.0, fineGrass, 0.9 ) * mix( 1.0, patches, 0.9 ), fineAsphalt * mix( 1.0, worn, 0.8 ), pavedness );
           float groove = ${road ? 'clamp( vGroove, 0.0, 1.0 )' : '0.0'};
           // Borracha deixada pelos carros escurece o trilho.
-          diffuseColor.rgb *= 1.0 - 0.2 * groove;
+          diffuseColor.rgb *= 1.0 - 0.3 * groove;
+          ${road ? `
+          // Faixa branca da borda: 15 cm de verdade, mas nunca mais fina que um pixel e meio, para a curva aparecer desde longe.
+          float line = max( 0.15, min( 0.9, fwidth( vBorder ) * 1.6 ) );
+          float soft = min( 0.5, fwidth( vBorder ) );
+          float white = 1.0 - smoothstep( line - soft * 0.5, line + soft * 0.5, vBorder );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.66 ), white );` : ''}
           float film = mix( water.x, water.y, groove );
           float pool = texture2D( puddleMap, vGround / ${PUDDLE_METERS.toFixed(1)} ).r;
           float depth = film * ( 0.7 + 1.5 * pool * min( 1.0, film ) );

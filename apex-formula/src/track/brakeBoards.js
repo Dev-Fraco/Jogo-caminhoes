@@ -56,7 +56,7 @@ export function layoutBoards(track, line, room) {
       if (corners.length > 1 && gap < 15 && gap > -170) continue;
       for (const side of [1, -1]) put(track.wrap(s), side, 2.6, distance, 2.4);
     }
-    put(track.wrap(corner.at + 32), -corner.side, 5, 0, 7);
+    put(track.wrap(corner.at + 32), -corner.side, 7, 0, 12);
   });
   return boards;
 }
