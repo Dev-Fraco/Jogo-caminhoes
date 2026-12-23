@@ -17,6 +17,8 @@ const bar = (v) => `${n(v, 2)} bar`;
 export const SETUP_GROUPS = Object.freeze([
   {
     id: 'aero', label: 'Aerodinâmica',
+    // Números medidos com a física do jogo; ver docs/PARAMETROS.md
+    note: 'Não é enfeite: muda a física do carro. Medido no jogo: as duas asas em 5 dão 342 km/h de máxima e 1.318 kg de pressão a 250 km/h; em 45, 314 km/h e 1.571 kg. Baixar o carro 12 mm dá mais 71 kg de pressão.',
     items: [
       { key: 'frontWing', label: 'Asa dianteira', step: 1, format: clicks, hint: 'Mais asa: a frente segura mais em curva rápida e o carro anda um pouco menos em reta. Demais, a traseira solta.' },
       { key: 'rearWing', label: 'Asa traseira', step: 1, format: clicks, hint: 'Mais asa: traseira presa e freada mais segura, com menos velocidade em reta.' },

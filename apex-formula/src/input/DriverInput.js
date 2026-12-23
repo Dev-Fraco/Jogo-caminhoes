@@ -13,6 +13,8 @@ const approach = (value, target, step) => value + Math.min(step, Math.max(-step,
 
 /** Inclinação do celular que pede o volante todo, com sensibilidade 1. */
 const FULL_TILT = 40;
+/** Barra de direção: o volante alcança o dedo em até 0,12 s, para um toque na ponta não virar de uma vez. */
+const BAR_RATE = 8;
 
 /**
  * Junta teclado, toque (botões ou faixa de deslizar), giroscópio e volante ou controle USB num único comando de volante e pedais.
@@ -57,6 +59,7 @@ export class DriverInput {
     this.releases = (this.releases ?? 0) + 1;
     this.direction = 0;
     this.loose = 0;
+    this.bar = 0;
     this.pedal = { throttle: 0, brake: 0 };
   }
 
@@ -123,7 +126,8 @@ export class DriverInput {
   #analog(dt, pad, speed) {
     if (pad && this.padActive) return pad.stick ? pad.steer * steeringRange(speed) : pad.steer;
     const { gyro, setting, touch } = this;
-    if (touch.wheel !== null) return shapeAxis(touch.wheel, 0.04, 1.35) * steeringRange(speed);
+    this.bar = approach(this.bar, touch.wheel ?? 0, dt * BAR_RATE);
+    if (touch.wheel !== null || this.bar !== 0) return shapeAxis(this.bar, 0.04, 1.35) * steeringRange(speed);
     if (setting('steerMode') !== 'gyro' || gyro?.state !== 'active') return null;
     const full = FULL_TILT / setting('gyroSensitivity');
     const tilt = gyro.read(dt, setting('gyroCenter')) * (setting('gyroInvert') ? -1 : 1);

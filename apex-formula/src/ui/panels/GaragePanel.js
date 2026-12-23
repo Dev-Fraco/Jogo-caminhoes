@@ -124,6 +124,7 @@ export class GaragePanel {
     }
     this.syncs = rows.map((r) => r.sync);
     $('garage-items').replaceChildren(...rows.map((r) => r.element));
+    $('garage-items').prepend(make('p', { className: 'note truth', textContent: group.note ?? 'Estes ajustes mudam a física do carro, não só o número na tela.' }));
     $('garage-items').scrollTop = 0;
     this.#sync();
   }
@@ -161,10 +162,19 @@ export class GaragePanel {
   #sync() {
     for (const sync of this.syncs) sync();
     // Números da própria física, a 250 km/h, com o carro na altura do acerto.
-    const aero = new Aero(CAR, this.draft, this.scene.vehicle.downforce);
-    const height = (this.draft.rideHeightFront + this.draft.rideHeightRear) / 2 - 0.02;
-    aero.height = height;
-    aero.compute(1 / 120, 0, 250 / 3.6, this.scene.airDensity, height);
-    $('garage-aero').textContent = `A 250 km/h: ${number(aero.downforce / 9.81)} kg de pressão, ${number(aero.frontShare * 100, 1)}% na frente, ${number(aero.drag / 9.81)} kg de arrasto`;
+    const measure = (setup) => {
+      const aero = new Aero(CAR, setup, this.scene.vehicle.downforce);
+      const height = (setup.rideHeightFront + setup.rideHeightRear) / 2 - 0.02;
+      aero.height = height;
+      aero.compute(1 / 120, 0, 250 / 3.6, this.scene.airDensity, height);
+      return aero;
+    };
+    const aero = measure(this.draft);
+    const normal = measure(DEFAULT_SETUP);
+    const change = (key) => {
+      const d = Math.round((aero[key] - normal[key]) / 9.81);
+      return d ? ` (${d > 0 ? '+' : '−'}${number(Math.abs(d))})` : '';
+    };
+    $('garage-aero').textContent = `A 250 km/h: ${number(aero.downforce / 9.81)} kg de pressão${change('downforce')}, ${number(aero.frontShare * 100, 1)}% na frente, ${number(aero.drag / 9.81)} kg de arrasto${change('drag')}`;
   }
 }

@@ -134,7 +134,9 @@ it('a faixa de deslizar vira para o lado do dedo e solta no centro', async () =>
   const input = new DriverInput();
   r.rolling(60, 2);
   input.touch.wheel = 0.6;
-  expect(input.step(1 / 120, r.car).steer).toBeGreaterThan(0.1);
+  r.for(0.15, () => input.step(1 / 120, r.car));
+  expect(r.car.controls.steer).toBeGreaterThan(0.1);
   input.touch.wheel = null;
+  r.for(0.15, () => input.step(1 / 120, r.car));
   expect(input.step(1 / 120, r.car).steer).toBe(0);
 });

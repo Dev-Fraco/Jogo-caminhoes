@@ -10,7 +10,7 @@ const OPTION_LABELS = {
   targetFps: { 30: '30 (economiza bateria)', 60: '60' },
   scene: { drive: 'Interlagos: dirigir', interlagos: 'Interlagos: volta de inspeção', provingGround: 'Campo de provas' },
   racingLine: { off: 'Desligado', braking: 'Só onde frear', full: 'Inteiro' },
-  steerMode: { buttons: 'Botões', slide: 'Deslizar o dedo', gyro: 'Giroscópio (inclinar o celular)' },
+  steerMode: { slide: 'Barra: deslizar para os lados', buttons: 'Botões ‹ e ›', gyro: 'Giroscópio (inclinar o celular)' },
 };
 
 const CHECKS = ['showStats', 'traction', 'abs', 'stability', 'automatic', 'autoDrs', 'brakeAssist', 'cornerAssist', 'steerAssist', 'gyroInvert'];

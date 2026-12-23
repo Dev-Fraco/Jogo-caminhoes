@@ -165,20 +165,22 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
 @media (min-height: 500px) { #hud[data-camera='cockpit'] #dash { display: none; } }
 /* Com o giroscópio, cada polegar fica com um pedal. */
 #hud:not([data-steer='buttons']) .turn, #hud:not([data-steer='slide']) .slide { display: none; }
-.slide { position: absolute; pointer-events: auto; left: var(--safe-l); bottom: calc(var(--safe-b) + 8px); width: 210px; height: 96px; zoom: var(--touch, 1); border-radius: 14px; background: rgb(20 23 26 / 45%); touch-action: none; overflow: hidden; }
-.slide i { position: absolute; top: 14px; bottom: 26px; left: calc(50% - 22px); width: 44px; border-radius: 10px; background: rgb(255 255 255 / 35%); transform: translateX(calc(var(--turn, 0) * -88px)); }
+/* Barra de direção: enche do meio para o lado da curva, como os pedais enchem para cima. */
+.slide { --turn: 0; position: absolute; pointer-events: auto; left: var(--safe-l); bottom: calc(var(--safe-b) + 8px); display: flex; align-items: center; justify-content: space-between; width: 210px; height: 84px; padding: 0 10px; border: 1px solid var(--line); border-radius: 14px; background: rgb(20 23 26 / 55%); touch-action: none; overflow: hidden; }
+.slide i { position: absolute; inset: 0 50% 0 0; transform: scaleX(max(0, var(--turn))); transform-origin: right; background: #2f6fed; }
+.slide b { position: absolute; inset: 0 0 0 50%; transform: scaleX(max(0, -1 * var(--turn))); transform-origin: left; background: #2f6fed; }
+.slide::after { content: ''; position: absolute; top: 14px; bottom: 14px; left: calc(50% - 1px); width: 2px; background: rgb(255 255 255 / 45%); }
+.slide :is(svg, span) { position: relative; pointer-events: none; }
+.slide svg { width: 34px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.slide span { align-self: end; margin-bottom: 8px; font-size: 14px; font-weight: 650; }
 #next-turn { position: absolute; top: calc(var(--safe-t, 0px) + 62px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 3px 12px; border-radius: 8px; background: rgb(196 22 28 / 88%); color: #fff; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 #next-turn[hidden] { display: none; }
 #next-turn svg { width: 34px; height: 24px; fill: none; stroke: currentColor; stroke-width: 4; }
 #next-turn.right svg { transform: scaleX(-1); }
-.slide.on i { background: rgb(255 255 255 / 85%); }
-.slide span { position: absolute; inset: auto 0 5px; text-align: center; font-size: 12px; color: rgb(255 255 255 / 80%); pointer-events: none; }
 #drive-hint .tilting { display: none; }
 #hud[data-steer='gyro'] #drive-hint .coarse { display: none; }
 #hud[data-steer='gyro'] #drive-hint .tilting { display: inline; }
 #hud[data-steer='gyro'] .pedals { left: var(--safe-l); justify-content: space-between; }
-.turn { zoom: var(--touch, 1); transform-origin: left bottom; }
-.pedals { zoom: var(--touch, 1); }
 
 dialog details { border-top: 1px solid var(--line); padding-top: 4px; }
 dialog summary { min-height: 40px; display: flex; align-items: center; font-weight: 650; cursor: pointer; }
@@ -331,9 +333,9 @@ dialog details > * + * { margin-top: 10px; }
 #garage-name { flex: 1 1 130px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #262b30; color: var(--ink); font: inherit; font-size: 16px; }
 @media (pointer: coarse) {
   /* Ao lado dos pedais, ao alcance do polegar direito. */
-  #boost { right: calc(var(--safe-r) + 152px * var(--touch, 1)); bottom: calc(var(--safe-b) + 6px); flex-direction: column; }
+  #boost { right: calc(var(--safe-r) + 152px); bottom: calc(var(--safe-b) + 6px); flex-direction: column; }
   #boost button { min-width: 58px; min-height: 52px; background-color: rgb(20 23 26 / 55%); }
-  #hud[data-steer='gyro'] #boost { right: calc(var(--safe-r) + 90px * var(--touch, 1)); }
+  #hud[data-steer='gyro'] #boost { right: calc(var(--safe-r) + 90px); }
 }
 @media (max-height: 480px) {
   #systems { margin-top: 3px; font-size: 12px; }
@@ -346,7 +348,7 @@ dialog details > * + * { margin-top: 10px; }
 @media (max-height: 340px) {
   #flag { left: calc(var(--safe-l) + 346px); top: calc(var(--safe-t) + 47px); translate: none; }
   /* Entre os botões e o painel do carro: só o essencial e o que está com problema. */
-  #telemetry { left: calc(var(--safe-l) + 226px); right: calc(var(--safe-r) + 152px * var(--touch, 1)); top: calc(var(--safe-t) + 42px); width: auto; translate: none; padding: 5px; }
+  #telemetry { left: calc(var(--safe-l) + 226px); right: calc(var(--safe-r) + 152px); top: calc(var(--safe-t) + 42px); width: auto; translate: none; padding: 5px; }
   #hud #telemetry header { display: none; }
   #telemetry-tyres { grid-template-columns: repeat(4, 1fr); }
   #telemetry-systems { grid-template-columns: repeat(4, 1fr); margin-top: 4px; }
@@ -456,6 +458,7 @@ dialog details > * + * { margin-top: 10px; }
   #systems #battery { width: 52px; }
   #systems span:has(#fuel) { display: none; }
   #next-turn { top: calc(var(--safe-t) + 392px); }
+  .slide { width: 200px; }
   #telemetry { z-index: 3; }
 }
 @media (max-height: 480px) {
@@ -466,8 +469,28 @@ dialog details > * + * { margin-top: 10px; }
 /* Celular estreito deitado: o painel perde rotação e força g para caber entre as setas e os pedais. */
 @media (max-height: 480px) and (max-width: 780px) {
   #dash dl, #systems span:has(#fuel) { display: none; }
-  #dash { grid-template-columns: 40px 74px 32px; left: calc(var(--safe-l) + 184px * var(--touch, 1)); translate: none; column-gap: 8px; padding-inline: 10px; }
+  #dash { grid-template-columns: 40px 74px 32px; left: calc(var(--safe-l) + 214px); translate: none; column-gap: 8px; padding-inline: 10px; }
   #systems { gap: 6px; }
   #systems #battery { width: 46px; }
 }
 @media (max-height: 480px) { #drive-hint { top: 104px; } }
+
+/* Editor da tela */
+#hud-editor { position: fixed; z-index: 5; inset: 0; touch-action: none; }
+#hud-editor[hidden] { display: none; }
+#hud[data-editing] :is(#next-turn, #flag, #toast, #drive-hint, #stats) { display: none !important; }
+.hud-frame { position: absolute; min-height: 0; padding: 0; border: 2px dashed rgb(255 255 255 / 75%); border-radius: 10px; background: none; touch-action: none; cursor: move; }
+.hud-frame.chosen { border: 2px solid var(--accent); }
+.hud-frame span { position: absolute; top: 0; left: 0; padding: 0 6px; border-radius: 7px 0 7px 0; background: rgb(20 23 26 / 85%); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.hud-frame.chosen span { background: var(--accent); color: #14171a; }
+.hud-frame:active { transform: none; }
+#hud-panel { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; gap: 6px; width: min(330px, calc(100vw - 24px)); padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-solid); }
+#hud-grip { display: flex; align-items: center; justify-content: space-between; cursor: move; touch-action: none; }
+#hud-panel label { display: grid; grid-template-columns: 104px 1fr 46px; align-items: center; gap: 6px; font-size: 14px; }
+#hud-panel input { min-width: 0; min-height: 34px; margin: 0; accent-color: var(--accent); }
+#hud-panel output { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+#hud-panel button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+#hud-panel .row { display: flex; justify-content: space-between; gap: 8px; }
+#hud-all[aria-pressed='true'] { background: #fff; color: #14171a; }
+#garage-items .truth { grid-column: 1 / -1; color: var(--ink); }
+#hud-name::before { content: '⠿'; margin-right: 8px; color: var(--muted); }

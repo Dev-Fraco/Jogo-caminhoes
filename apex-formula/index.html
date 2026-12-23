@@ -77,14 +77,14 @@
         <button id="replay-exit" class="primary" type="button">Sair</button>
       </div>
       <p id="toast" role="status" hidden></p>
-      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu, H muda a bateria.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
+      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu, H muda a bateria.</span><span class="coarse">Barra da esquerda: deslize para o lado da curva. Pedais à direita: deslize para cima.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
       <div id="next-turn" hidden aria-hidden="true"><svg viewBox="0 0 34 24"><path d="M12 3 4 12l8 9M22 3l-8 9 8 9M32 3l-8 9 8 9" /></svg><output></output></div>
       <div id="touch" data-scene="drive">
         <div class="turn">
           <button type="button" data-hold="left" aria-label="Virar à esquerda"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg></button>
           <button type="button" data-hold="right" aria-label="Virar à direita"><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8" /></svg></button>
         </div>
-        <div class="slide" data-wheel role="slider" aria-label="Volante: deslize o dedo para os lados" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i><span>Deslize para virar</span></div>
+        <div class="slide" data-wheel role="slider" aria-label="Volante: deslize para o lado da curva" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i><b></b><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg><span>Direção</span><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8" /></svg></div>
         <div class="pedals">
           <div class="pedal brake" data-pedal="brake" role="slider" aria-label="Freio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Freio</span></div>
           <div class="pedal gas" data-pedal="throttle" role="slider" aria-label="Acelerador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Acel.</span></div>
@@ -159,6 +159,19 @@
       </nav>
     </div>
 
+    <div id="hud-editor" hidden>
+      <section id="hud-panel" aria-label="Editar HUD">
+        <div id="hud-grip"><strong id="hud-name"></strong><button id="hud-all" type="button">Todos</button></div>
+        <label>Tamanho <input id="hud-size" type="range" step="5" /><output id="hud-size-value"></output></label>
+        <label>Transparência <input id="hud-clear" type="range" step="5" /><output id="hud-clear-value"></output></label>
+        <div class="row">
+          <button id="hud-reset" type="button">Restaurar</button>
+          <button id="hud-cancel" type="button">Cancelar</button>
+          <button id="hud-save" class="primary" type="button">Salvar</button>
+        </div>
+      </section>
+    </div>
+
     <dialog id="race-setup" aria-labelledby="race-title">
       <form method="dialog">
         <h2 id="race-title">Corrida em Interlagos</h2>
@@ -227,6 +240,11 @@
     <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog">
         <h2 id="settings-title">Ajustes</h2>
+        <details open data-scene="drive">
+          <summary>Tela de pilotagem (HUD)</summary>
+          <p class="note">Aumente, diminua, mova ou deixe transparente cada botão.</p>
+          <button id="edit-hud" type="button">Editar HUD</button>
+        </details>
         <details open>
           <summary>Imagem</summary>
           <label>Qualidade gráfica <select id="set-quality"></select></label>
@@ -251,7 +269,6 @@
           </div>
           <div class="slider" data-key="throttleSensitivity">Sensibilidade do acelerador</div>
           <div class="slider" data-key="brakeSensitivity">Sensibilidade do freio</div>
-          <div class="slider" data-key="touchScale">Tamanho dos controles na tela</div>
           <fieldset id="pad">
             <legend>Volante ou controle USB</legend>
             <p id="pad-note" class="note" role="status"></p>

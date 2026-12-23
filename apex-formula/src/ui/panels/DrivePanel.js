@@ -4,6 +4,8 @@ import { formatLap } from '../../race/LapTimer.js';
 import { number } from '../Hud.js';
 import { CAR } from '../../config/car.js';
 import { DriveSettings } from './DriveSettings.js';
+import { HudLayout } from '../HudLayout.js';
+import { HudEditor } from './HudEditor.js';
 import { GaragePanel } from './GaragePanel.js';
 import { SystemsPanel } from './SystemsPanel.js';
 import { RacePanel } from './RacePanel.js';
@@ -19,6 +21,8 @@ export class DrivePanel {
     this.race = new RacePanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
     this.garage = new GaragePanel({ scene, settings, toast: (...args) => this.toast(...args) });
     this.systems = new SystemsPanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
+    this.hudLayout = new HudLayout(settings);
+    this.hudEditor = new HudEditor({ scene, settings, layout: this.hudLayout, toast: (...args) => this.toast(...args) });
     this.keys = {
       KeyH: () => this.press('energy'),
       KeyB: () => this.press('drs'),
@@ -54,6 +58,8 @@ export class DrivePanel {
     this.options.init(listen);
     this.race.init(listen);
     this.garage.init(listen);
+    this.hudLayout.init(listen);
+    this.hudEditor.init(listen);
     this.systems.init(listen);
     this.#buildTune(listen);
     this.#wireReplay(listen);
@@ -184,6 +190,7 @@ export class DrivePanel {
   syncSettings() {
     this.options.sync();
     this.race.sync();
+    this.hudLayout.apply();
   }
 
   shift(direction) {

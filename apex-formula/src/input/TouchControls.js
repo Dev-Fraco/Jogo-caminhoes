@@ -15,21 +15,21 @@ export class TouchControls {
         end: () => { this.input.touch[element.dataset.hold] = false; element.classList.remove('on'); },
       });
     }
-    // Faixa de deslizar: o centro é onde o dedo encostou, então não é preciso olhar para ela.
+    // Barra de direção, como os pedais: o lugar do dedo é o comando. O meio é reto; as pontas, volante todo.
     for (const element of this.root.querySelectorAll('[data-wheel]')) {
-      let start = null;
       const set = (value) => {
         this.input.touch.wheel = value;
         element.style.setProperty('--turn', (value ?? 0).toFixed(3));
+        element.setAttribute('aria-valuenow', Math.round(-(value ?? 0) * 100));
         element.classList.toggle('on', value !== null);
       };
       this.#hold(listen, element, {
         move: (e) => {
-          start ??= e.clientX;
-          const reach = element.getBoundingClientRect().width * 0.42;
-          set(Math.min(1, Math.max(-1, (start - e.clientX) / reach)));
+          const box = element.getBoundingClientRect();
+          // 8% de folga em cada ponta, como nos pedais.
+          set(Math.min(1, Math.max(-1, (box.left + box.width / 2 - e.clientX) / (box.width * 0.42))));
         },
-        end: () => { start = null; set(null); },
+        end: () => set(null),
       });
     }
     for (const element of this.root.querySelectorAll('[data-pedal]')) {

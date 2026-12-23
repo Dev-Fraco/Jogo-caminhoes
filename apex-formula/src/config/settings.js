@@ -1,4 +1,5 @@
 import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS } from './race.js';
+import { cleanHud } from './hud.js';
 import { sanitizeSetup } from './car.js';
 import { DAMAGE_LEVELS } from './damage.js';
 import { WEAR_OPTIONS } from './rules.js';
@@ -77,7 +78,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
   showStats: bool(true),
 
   /** Direção no celular. Teclado, volante e controle USB funcionam em qualquer modo. */
-  steerMode: oneOf('buttons', ['buttons', 'slide', 'gyro']),
+  steerMode: oneOf('slide', ['buttons', 'slide', 'gyro']),
   /** 1 = volante todo com 40° de inclinação; 2 = com 20°. */
   gyroSensitivity: range(1, 0.5, 2.5),
   /** Graus em torno do centro sem efeito. */
@@ -93,8 +94,8 @@ export const SETTINGS_SCHEMA = Object.freeze({
   /** Acima de 1 o pedal responde mais no começo do curso; 0 e 100% não mudam. */
   throttleSensitivity: range(1, 0.5, 2),
   brakeSensitivity: range(1, 0.5, 2),
-  /** Tamanho dos controles de toque. */
-  touchScale: range(1, 0.8, 1.25),
+  /** Tamanho, lugar e transparência das partes da tela (config/hud.js). */
+  hud: { def: {}, clean: cleanHud },
   /** Eixos e botões de cada volante ou controle USB, pelo nome do aparelho. */
   gamepads: { def: {}, clean: cleanGamepads },
 

@@ -27,7 +27,7 @@ npm run build         # versão final em dist/
 
 | Ação | Teclado | Toque |
 | --- | --- | --- |
-| Virar | ← → ou A D | botões ou faixa de deslizar à esquerda (Ajustes → Direção) |
+| Virar | ← → ou A D | barra à esquerda: deslize para o lado da curva; há botões e giroscópio em Ajustes → Direção |
 | Acelerar e frear | ↑ ↓ ou W S | barras à direita: quanto mais alto o dedo, mais pedal |
 | Trocar marcha | E sobe, Q reduz | + e − |
 | Montar corrida, encerrar classificação, abandonar | G | botão Corrida |
@@ -41,6 +41,7 @@ npm run build         # versão final em dist/
 | Telemetria | L | Mais (tocar no painel fecha) |
 | Modo da bateria | H | botão Bateria |
 | DRS manual | B | botão DRS, se "Abrir o DRS sozinho" estiver desligado |
+| Editar a tela (tamanho, lugar e transparência) | | Ajustes → Tela de pilotagem → Editar HUD |
 | Neutro e página da tela do volante | N e F | tocar no volante |
 
 **Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, a faixa de deslizar assume.

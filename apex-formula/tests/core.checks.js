@@ -100,7 +100,7 @@ describe('Salvamento', () => {
     const bus = new EventBus();
     const store = new SettingsStore(storage, bus);
     let saved;
-    bus.on('settings:changed', async () => { await store.pendingSave; saved = (await storage.load('settings', { version: 1 }))?.scene; });
+    bus.on('settings:changed', async () => { await store.pendingSave; saved = (await storage.load('settings', { version: 2 }))?.scene; });
     store.set('scene', 'provingGround');
     await new Promise((r) => setTimeout(r));
     expect(saved).toBe('provingGround');

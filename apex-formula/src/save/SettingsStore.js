@@ -1,7 +1,16 @@
+import { HUD_LAYOUTS } from '../config/hud.js';
 import { sanitizeSettings } from '../config/settings.js';
 
 const KEY = 'settings';
-const VERSION = 1;
+export const VERSION = 2;
+export const MIGRATIONS = {
+  /** A barra horizontal passou a ser o modo normal de virar, e o tamanho dos controles foi para o editor da tela. */
+  1: ({ touchScale: size = 1, ...data }) => ({
+    ...data,
+    steerMode: data.steerMode === 'gyro' ? 'gyro' : 'slide',
+    hud: size === 1 ? {} : Object.fromEntries(HUD_LAYOUTS.map((l) => [l, Object.fromEntries(['steer', 'brake', 'gas'].map((id) => [id, { x: 0, y: 0, size, opacity: 1 }]))])),
+  }),
+};
 
 /** Configurações vivas do jogador. Emite 'settings:changed' ({ key, value }) e grava sozinho. */
 export class SettingsStore {
@@ -14,7 +23,7 @@ export class SettingsStore {
 
   async load() {
     try {
-      this.values = sanitizeSettings(await this.storage.load(KEY, { version: VERSION }));
+      this.values = sanitizeSettings(await this.storage.load(KEY, { version: VERSION, migrations: MIGRATIONS }));
     } catch (error) {
       console.warn('Configurações não puderam ser lidas; usando o padrão.', error);
     }

@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const percent = (v) => `${number(v * 100)}%`;
 const FORMAT = {
   gyroSensitivity: (v) => `${percent(v)} (volante todo com ${number(40 / v)}°)`, gyroDeadzone: (v) => `${number(v, 1)}°`, gyroResponse: (v) => percent(v),
-  buttonSensitivity: percent, buttonReturn: percent, throttleSensitivity: percent, brakeSensitivity: percent, touchScale: percent,
+  buttonSensitivity: percent, buttonReturn: percent, throttleSensitivity: percent, brakeSensitivity: percent,
   shake: percent, volume: percent, fov: (v) => `${v > 0 ? '+' : ''}${number(v)}°`,
 };
 const GYRO_TEXT = {
@@ -87,7 +87,6 @@ export class DriveSettings {
     const tilting = gyro && scene.gyro.state === 'active';
     $('hud').dataset.steer = tilting ? 'gyro' : settings.get('steerMode') === 'buttons' ? 'buttons' : 'slide';
     $('center-gyro').hidden = !tilting;
-    $('hud').style.setProperty('--touch', settings.get('touchScale'));
     $('hud').dataset.gears = settings.get('automatic') ? 'automatic' : 'manual';
     $('hud').dataset.camera = settings.get('driveCamera');
   }

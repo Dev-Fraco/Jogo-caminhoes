@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas', 'garagem', 'sistemas'];
+const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas', 'garagem', 'sistemas', 'tela'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
@@ -100,19 +100,19 @@ for (const { name, options } of screens) {
   const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
   const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
   if (part === 'dirigir') {
-    await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals', '#boost'] : [])]);
+    await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.slide', '.pedals', '#boost'] : [])]);
     if (name === 'celular-deitado') {
       // Tamanho que sobra dentro do aplicativo num celular real, com as barras do sistema.
       await page.setViewportSize({ width: 793, height: 271 });
-      await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost']);
       await page.evaluate(() => window.__apex.settings.set('autoDrs', false));
       await page.setViewportSize({ width: 667, height: 331 });
-      await layout('celular pequeno', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await layout('celular pequeno', ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost']);
       await page.setViewportSize({ width: 793, height: 271 });
-      await layout('com botão de DRS', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await layout('com botão de DRS', ['#drive', '#dash', '#hud nav', '.slide', '.pedals', '#boost']);
       await page.evaluate(() => window.__apex.settings.set('autoDrs', true));
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'cockpit'));
-      await layout('cockpit em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
+      await layout('cockpit em tela baixa', ['#drive', '#dash', '#hud nav', '.slide', '.pedals']);
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'chase'));
       await page.setViewportSize(options.viewport);
     }
@@ -130,8 +130,8 @@ for (const { name, options } of screens) {
         await page.keyboard.down(key);
         return () => page.keyboard.up(key);
       }
-      const box = await page.locator({ throttle: '[data-pedal=throttle]', brake: '[data-pedal=brake]', left: '[data-hold=left]' }[kind]).boundingBox();
-      const point = { id: kind.length, x: box.x + box.width / 2, y: box.y + box.height * 0.1 };
+      const box = await page.locator({ throttle: '[data-pedal=throttle]', brake: '[data-pedal=brake]', left: '[data-wheel]' }[kind]).boundingBox();
+      const point = { id: kind.length, x: box.x + box.width * (kind === 'left' ? 0.1 : 0.5), y: box.y + box.height * (kind === 'left' ? 0.5 : 0.1) };
       fingers.push(point);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers });
       return () => {
@@ -329,7 +329,7 @@ for (const { name, options } of screens) {
     await shot('6-garagem');
     const wing = await car('vehicle.setup.rearWing');
     const drag = await page.locator('#garage-aero').textContent();
-    for (let i = 0; i < 4; i += 1) await press('#garage-items .tuner:nth-child(2) button:last-of-type');
+    for (let i = 0; i < 4; i += 1) await press('#garage-items .tuner:nth-of-type(2) button:last-of-type');
     check('a garagem recalcula a aerodinâmica', (await page.locator('#garage-aero').textContent()) !== drag);
     await page.fill('#garage-name', 'Teste <b>');
     await press('#garage-save');
@@ -367,6 +367,44 @@ for (const { name, options } of screens) {
     await wait(() => document.querySelector('#tyres i').dataset.heat === 'flat' && window.__apex.world.vehicle.telemetry.forward > 8);
     check('anda na chuva com pneu furado, com traçado desenhado', true);
     await shot('6-chuva');
+  } else if (part === 'tela') {
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
+    const size = async (selector) => { const b = await page.locator(selector).boundingBox(); return [b.x, b.y, b.width, b.height]; };
+    const range = (id, value) => page.locator(id).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+    const first = options.hasTouch ? '.pedal.gas' : '#energy';
+    const [, , width] = await size(first);
+    await press('#open-settings');
+    await press('#edit-hud');
+    check('editar pausa o jogo e mostra as molduras', await page.evaluate(() => window.__apex.clock.paused && document.querySelectorAll('.hud-frame').length >= 4));
+    await layout('editor', ['#hud-panel']);
+    await range('#hud-size', 130);
+    await range('#hud-clear', 50);
+    await shot('7-editor');
+    check('todos os controles crescem', Math.abs((await size(first))[2] - width * 1.3) < 1.5);
+    if (options.hasTouch) {
+      const [brake, gas] = [await size('.pedal.brake'), await size('.pedal.gas')];
+      check('freio e acelerador aumentados não se cobrem', brake[0] + brake[2] <= gas[0] + 0.5);
+    }
+    await press('#hud-cancel');
+    check('cancelar desfaz', Math.abs((await size(first))[2] - width) < 1);
+    await press('#open-settings');
+    await press('#edit-hud');
+    const frame = await page.locator('.hud-frame[data-item=dash]').boundingBox();
+    const from = [frame.x + 12, frame.y + frame.height - 10];
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(from[0] + 30, from[1] - 40, { steps: 3 });
+    await page.mouse.up();
+    await range('#hud-clear', 60);
+    await press('#hud-save');
+    const moved = await size('#dash');
+    check('arrastar move e a transparência vale só para o escolhido', Math.abs(moved[0] - frame.x - 30) < 2 && Math.abs(moved[1] - frame.y + 40) < 2
+      && (await page.evaluate(() => [document.getElementById('dash').style.opacity, document.getElementById('energy').style.opacity].join())) === '0.4,');
+    await page.evaluate(() => window.__apex.settings.pendingSave);
+    await page.reload();
+    await ready();
+    check('a tela editada continua depois de reabrir', Math.abs((await size('#dash'))[0] - moved[0]) < 2);
+    check('o jogo volta a andar', !(await page.evaluate(() => window.__apex.clock.paused)));
   } else if (part === 'interlagos') {
     await openScene('interlagos');
     await shot('0-interlagos');

@@ -76,7 +76,7 @@ Nunca alteram a física.
 | `gyroSensitivity`, `gyroDeadzone`, `gyroResponse`, `gyroInvert`, `gyroCenter` | volante todo com 40° ÷ sensibilidade; zona morta em graus; expoente da curva; centro em graus |
 | `buttonSensitivity`, `buttonReturn` | rapidez para virar e para voltar ao centro |
 | `throttleSensitivity`, `brakeSensitivity` | curva do pedal: 0 e 100% não mudam, só o meio do curso |
-| `touchScale` | tamanho dos controles na tela |
+| `hud` | tamanho (50 a 200%), lugar e transparência (0 a 90%) de cada parte da tela, por orientação; partes em `src/config/hud.js` |
 | `gamepads` | mapa de cada aparelho USB, gravado pelo assistente |
 | `cameraFov` | correção do campo de visão por câmera (−15° a +20°) |
 | `shake`, `volume` | tremor da câmera e volume geral |
@@ -199,3 +199,15 @@ Nenhum destes números é público. Todos são *estimativas* calibradas para as 
 | Quebras de motor dos adversários | `src/race/reliability.js` | cerca de 3% por carro em 71 voltas, só com danos completos | estimativa |
 
 Os textos de ajuda da garagem e os acertos prontos ficam em `src/config/setupGuide.js`.
+
+## Efeito medido de asas e altura
+
+Carro em reta até a máxima, pressão e arrasto a 250 km/h e curva sustentada a 200 km/h, em plano (médias da simulação).
+
+| Acerto | Máxima | Pressão | Arrasto | Curva a 200 km/h |
+| --- | --- | --- | --- | --- |
+| Padrão (asas 25, alturas 52 e 78 mm) | 330 km/h | 1.451 kg | 333 kg | 3,33 g |
+| Asas em 5 | 342 km/h | 1.318 kg | 283 kg | 3,19 g |
+| Asas em 45 | 314 km/h | 1.571 kg | 394 kg | 3,45 g |
+| 12 mm mais baixo | 329 km/h | 1.522 kg | 333 kg | 3,42 g |
+| 14 mm mais alto | 331 km/h | 1.368 kg | 333 kg | 3,22 g |
