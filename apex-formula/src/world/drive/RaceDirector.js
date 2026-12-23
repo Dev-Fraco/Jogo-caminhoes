@@ -1,6 +1,9 @@
 import { racingPaths, RaceDriver } from '../../ai/RaceDriver.js';
 import { DIFFICULTY } from '../../config/race.js';
 import { TEAMS, liveryOf } from '../../config/teams.js';
+import { RaceControl } from '../../race/RaceControl.js';
+import { planFailures } from '../../race/reliability.js';
+import { chooseCompound, fuelFor } from '../../race/strategy.js';
 import { Entrant } from '../../race/Entrant.js';
 import { RaceWeekend } from '../../race/RaceWeekend.js';
 import { FieldView } from '../../render/FieldView.js';
@@ -23,6 +26,9 @@ export class RaceDirector {
     this.rivals = [];
     /** Um por adversário: `state` para desenho e som, `hidden` quando está fora da pista. */
     this.cars = [];
+    this.control = new RaceControl({ track, bus, weather: scene.weather });
+    /** O carro do jogador na pista livre, para vácuo, DRS e limites valerem também fora de corrida. */
+    this.solo = Object.assign(new Entrant({ vehicle: scene.vehicle, player: true, driver: {}, team: {}, ai: null }), { progress: 0 });
     this.weekend = new RaceWeekend({
       track, bus, random: Math.random,
       place: (e, s, lateral) => {
@@ -32,6 +38,7 @@ export class RaceDirector {
           scene.timer.reset();
         }
       },
+      prepare: (e, session) => this.#prepare(e, session),
     });
   }
 
@@ -43,10 +50,26 @@ export class RaceDirector {
     return this.weekend.player;
   }
 
+  /** Pneus, tanque e bateria antes de cada sessão. O jogador pode ter escolhido os seus. */
+  #prepare(e, session) {
+    const { scene, format } = this;
+    const { settings, weather } = scene;
+    const get = (key) => settings.get(key);
+    const laps = session === 'race' ? format.laps : 4;
+    const auto = chooseCompound({ laps, wear: get('tyreWear'), weather, session, random: e.player ? () => 0.1 : Math.random });
+    e.vehicle.wearRate = get('tyreWear');
+    e.vehicle.useFuel = get('fuelUse');
+    e.vehicle.damage.level = get('damage');
+    e.vehicle.service({ compound: e.player && get('tyreChoice') !== 'auto' ? get('tyreChoice') : auto, fuel: get('fuelUse') ? fuelFor(laps) : undefined, charge: 1 });
+  }
+
   /** @param {{ laps: number, difficulty: string, qualifying: boolean, start: string, opponents: number, seat: string }} options */
   start({ opponents, seat, ...format }) {
     const { scene } = this;
     this.#clear();
+    this.format = format;
+    scene.weather.start(scene.settings.get('weather'));
+    scene.airChanged();
     const mine = pickSeat(seat);
     const { grip, lapses } = DIFFICULTY[format.difficulty];
     const { airDensity, track, physics, line } = scene;
@@ -59,7 +82,7 @@ export class RaceDirector {
     const seed = Math.floor(Math.random() * 1e6);
     this.rivals = chosen.map(({ team, driver }, i) => new Entrant({
       team, driver,
-      vehicle: new Vehicle(physics, { airDensity, surfaceAt, power: team.power, downforce: team.downforce, rays: 1 }),
+      vehicle: new Vehicle(physics, { airDensity, surfaceAt, power: team.power, downforce: team.downforce, rays: 1, weather: scene.weather }),
       ai: new RaceDriver(this.paths, { skill: driver.skill, grip, lapses, airDensity, seed: seed + i * 7919 }),
     }));
     scene.setSeat(mine);
@@ -69,6 +92,9 @@ export class RaceDirector {
     scene.graphics.scene.add(this.view.object);
     this.cars = this.rivals.map((entrant) => ({ entrant, state: createCarState(), hidden: false }));
     scene.autopilot = false;
+    this.control.reset();
+    this.control.enabled = scene.settings.get('raceRules');
+    planFailures([...this.rivals, player], { laps: format.laps, damage: scene.settings.get('damage') });
     this.weekend.begin([...this.rivals, player], format);
   }
 
@@ -77,7 +103,10 @@ export class RaceDirector {
     const { weekend, scene } = this;
     const racing = weekend.phase === 'race';
     for (const e of weekend.entrants) {
-      if (e.out) continue;
+      if (e.out) {
+        if (e.player) Object.assign(e.vehicle.controls, { steer: 0, throttle: 0, brake: 1 });
+        continue;
+      }
       const { controls } = e.vehicle;
       const held = weekend.holds(e);
       if (e.player) {
@@ -96,6 +125,7 @@ export class RaceDirector {
   }
 
   #robot(dt, e, racing) {
+    this.engineer(dt, e);
     e.ai.think(dt, e, this.weekend.entrants, racing && !e.finished, this.weekend.caution);
     e.ai.drive(dt, e.vehicle, e.here);
     if (e.finished) {
@@ -103,8 +133,31 @@ export class RaceDirector {
     }
   }
 
+  /** Decisões do piloto virtual além do volante: ritmo pela aderência e uso da bateria. */
+  engineer(dt, e) {
+    e.ai.adapt(dt, e.vehicle);
+    e.vehicle.energy.mode = e.ai.energyMode(e.vehicle.energy.level, e.ai.straight, e.ai.near);
+  }
+
   step(dt) {
-    this.weekend.step(dt);
+    const { weekend, scene, solo } = this;
+    weekend.step(dt);
+    if (this.active) this.control.step(dt, weekend.entrants, weekend);
+    else {
+      solo.vehicle = scene.vehicle;
+      solo.observe(dt, scene.track, 0);
+      this.control.step(dt, [solo]);
+    }
+    const { line } = scene;
+    for (const e of this.active ? weekend.entrants : [solo]) {
+      // O trilho seco tem cerca de 2,5 m de meia largura em torno da linha de corrida.
+      if (!e.out && e.here) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - line.sample(line.offset, e.here.s)) - 1.2) / 2.3));
+    }
+  }
+
+  /** Quem o jogador é agora, em corrida ou na pista livre. */
+  get me() {
+    return this.player ?? this.solo;
   }
 
   /** Estados para desenho, ao vivo. No replay quem preenche é o gravador. */
@@ -121,6 +174,7 @@ export class RaceDirector {
 
   /** O jogador voltou à pista pelo botão. */
   recovered(s) {
+    if (!this.active) this.solo.s = null;
     this.player?.replaced(s, this.scene.track);
   }
 
@@ -139,6 +193,7 @@ export class RaceDirector {
   }
 
   dispose() {
+    this.control.dispose();
     this.#clear();
   }
 }

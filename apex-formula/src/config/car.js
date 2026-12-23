@@ -8,7 +8,7 @@ const deg = Math.PI / 180;
 const rpm = Math.PI / 30;
 
 export const CAR = Object.freeze({
-  /** Com piloto e 30 kg de combustível. */
+  /** Com piloto e 30 kg de combustível; o peso real acompanha o tanque (config/powertrain.js). */
   mass: 830,
   wheelbase: 3.4,
   /** Fração do peso no eixo dianteiro com o carro parado. */
@@ -80,12 +80,16 @@ export const CAR = Object.freeze({
     sideArea: 1.5,
     /** Efeito solo: ganho por metro ao abaixar, em torno da altura de referência; abaixo de `stallHeight` o fluxo se perde. */
     groundEffect: { height: 0.045, gain: 7, max: 1.18, min: 0.45, stallHeight: 0.012 },
-    /** Fração de sustentação e arrasto da asa traseira que some com o flap aberto (DRS, Etapa 6). */
-    drs: { lift: 0.5, drag: 0.62 },
+    /** Vácuo: quanto do arrasto e da sustentação some colado atrás de outro carro. A asa dianteira sofre mais que o resto. */
+    wake: { drag: 0.32, front: 0.3, rest: 0.18 },
+    /** Abertura dos radiadores (setup): arrasto a mais, totalmente abertos. */
+    radiatorDrag: 0.07,
+    /** Fração de sustentação e arrasto da asa traseira que some com o flap aberto, e tempo para abrir (s). */
+    drs: { lift: 0.5, drag: 0.62, time: 0.18 },
   },
 
   engine: {
-    /** Torque no virabrequim (N·m) por rotação, só do motor a combustão; o motor elétrico entra na Etapa 6. */
+    /** Torque no virabrequim (N·m) por rotação, só do motor a combustão; o elétrico está em config/powertrain.js. */
     torque: [[0, 160], [3000, 270], [4500, 360], [6000, 440], [7500, 515], [9000, 560], [10500, 566], [11500, 530], [12200, 482], [12800, 420], [14000, 250]],
     idle: 4000 * rpm,
     limiter: 12500 * rpm,
@@ -111,7 +115,7 @@ export const CAR = Object.freeze({
   },
 });
 
-/** Ajustes do piloto. Todos entram na física; a tela de garagem chega na Etapa 6. */
+/** Ajustes do piloto. Todos entram na física. Nomes e explicações: config/setupGuide.js */
 export const DEFAULT_SETUP = Object.freeze({
   frontWing: 25, rearWing: 25, // cliques, 0 a 50
   rideHeightFront: 0.052, rideHeightRear: 0.078, // m
@@ -123,6 +127,8 @@ export const DEFAULT_SETUP = Object.freeze({
   brakeBias: 0.565, brakePressure: 1,
   diffPreload: 80, diffPower: 0.32, diffCoast: 0.4, // N·m e fração do torque
   finalDrive: 1,
+  pressureFL: 1.62, pressureFR: 1.62, pressureRL: 1.45, pressureRR: 1.45, // bar, com o pneu na temperatura da manta
+  radiator: 0.4, // abertura, 0 a 1
   gears: Object.freeze([15.1, 11.75, 9.5, 7.95, 6.85, 6.0, 5.32, 4.76]), // rotação do motor / rotação da roda
 });
 
@@ -138,6 +144,8 @@ export const SETUP_LIMITS = Object.freeze({
   brakeBias: [0.5, 0.7], brakePressure: [0.7, 1],
   diffPreload: [0, 300], diffPower: [0, 1], diffCoast: [0, 1],
   finalDrive: [0.88, 1.12],
+  pressureFL: [1.3, 1.9], pressureFR: [1.3, 1.9], pressureRL: [1.15, 1.75], pressureRR: [1.15, 1.75],
+  radiator: [0, 1],
 });
 
 /** Aderência e resistência ao rolamento dos pneus lisos secos em cada piso, relativas ao asfalto. */

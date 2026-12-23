@@ -53,7 +53,7 @@ export function createChassis(physics, car) {
     .setAdditionalMassProperties(car.mass, { x: 0, y: car.cgHeight, z: 0 }, car.inertia, { x: 0, y: 0, z: 0, w: 1 })
     .setCanSleep(false)
     .setCcdEnabled(true);
-  const info = { surface: 'car', car: null };
+  const info = { surface: 'car', car: null, onImpact: null };
   const chassis = physics.createBody(desc, colliders, info);
   chassis.info = info;
   const { body } = chassis;

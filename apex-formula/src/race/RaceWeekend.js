@@ -9,10 +9,11 @@ import { DIFFICULTY, RACE } from '../config/race.js';
 export class RaceWeekend {
   /**
    * @param {{ track: object, bus: { emit(type: string, payload: object): void }, random: () => number,
-   *   place: (entrant: object, s: number, lateral: number) => void }} context `place` põe o carro parado na pista
+   *   place: (entrant: object, s: number, lateral: number) => void, prepare?: (entrant: object, session: string) => void }} context
+   *   `place` põe o carro parado na pista; `prepare` calça pneus e abastece antes de cada sessão
    */
-  constructor({ track, bus, random, place }) {
-    Object.assign(this, { track, bus, random, place });
+  constructor({ track, bus, random, place, prepare = () => {} }) {
+    Object.assign(this, { track, bus, random, place, prepare });
     this.phase = 'idle';
     this.entrants = [];
     this.order = [];
@@ -67,7 +68,7 @@ export class RaceWeekend {
     const { length } = this.track;
     runners.forEach((e, i) => {
       const s = length - 260 - i * 62;
-      this.#release(e, s, s - length, 0);
+      this.#release(e, s, s - length, 0, 'qualifying');
       e.quickLap = null;
     });
     this.flag = false;
@@ -151,7 +152,7 @@ export class RaceWeekend {
       const { poleAt, spacing, poleLateral, otherLateral } = track.grid;
       // O bico, 2,8 m à frente do centro do carro, fica atrás da marca pintada.
       const at = poleAt - i * spacing - 3.2;
-      this.#release(e, track.wrap(at), at, i % 2 === 0 ? poleLateral : otherLateral);
+      this.#release(e, track.wrap(at), at, i % 2 === 0 ? poleLateral : otherLateral, 'race');
       e.gridSlot = i + 1;
       e.position = i + 1;
       e.reaction = 0.17 + this.random() * 0.12 + (1 - e.driver.skill) * 0.25;
@@ -162,15 +163,29 @@ export class RaceWeekend {
     this.#enter('grid');
   }
 
-  #release(e, s, progress, lateral) {
+  #release(e, s, progress, lateral, session) {
     e.vehicle.setActive(true);
     e.reset(progress);
+    this.prepare(e, session);
     this.place(e, s, lateral);
     e.s = this.track.wrap(s);
     e.lateral = lateral;
     e.done = false;
     e.laps = progress < 0 ? -1 : 0;
     e.ai.reset();
+  }
+
+  /** Quebra ou dano grave: fim de prova. O carro do jogador fica onde parou e a corrida dele termina. */
+  retire(e, reason) {
+    if (e.out || e.finished) return;
+    e.retirement = reason;
+    this.bus.emit('race:retired', { entrant: e, reason });
+    this.bus.emit('race:notice', { text: e.player ? `Fim de prova: ${reason}` : `${e.driver.name} abandonou: ${reason}` });
+    if (!e.player) this.#remove(e);
+    else {
+      e.out = true;
+      if (this.phase === 'race') this.#close();
+    }
   }
 
   #remove(e) {
@@ -230,7 +245,8 @@ export class RaceWeekend {
   #lap(e, lap) {
     if (this.phase === 'qualifying') {
       // A primeira passagem pela linha abre a volta rápida.
-      if (e.laps > 0 && !e.done && (e.quickLap === null || lap < e.quickLap)) e.quickLap = lap;
+      if (e.laps > 0 && !e.done && !e.lapVoid && (e.quickLap === null || lap < e.quickLap)) e.quickLap = lap;
+      e.lapVoid = false;
       if (this.flag) e.done = true;
       if (e.laps > 0) this.bus.emit('race:lap', { entrant: e, lap });
       return;
@@ -310,8 +326,7 @@ export class RaceWeekend {
     e.idle = moving ? 0 : e.idle + dt;
     if (e.idle < 5 || (this.phase === 'race' && this.clock < 8)) return;
     if (e.rescues >= 2) {
-      this.#remove(e);
-      this.bus.emit('race:notice', { text: `${e.driver.name} abandonou` });
+      this.retire(e, 'acidente');
       return;
     }
     const { track } = this;

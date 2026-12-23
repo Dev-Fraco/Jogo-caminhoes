@@ -13,6 +13,7 @@ export class Entrant {
     Object.assign(this, {
       progress, laps: 0, lapStart: 0, lastLap: null, bestLap: null, position: 0, out: false, finished: false, time: null, penalty: 0,
       s: null, lateral: 0, speed: 0, drift: 0, here: null, cutting: false, idle: 0, rescues: 0, gap: 0, reaction: 0,
+      drs: null, control: null, flag: 'green', blue: false, stopped: 0, gained: 0, lapVoid: false, broken: 0,
     });
   }
 
@@ -28,6 +29,8 @@ export class Entrant {
     const half = track.length / 2;
     const ds = this.s === null ? 0 : track.wrap(here.s - this.s + half) - half;
     this.cutting = Math.abs(ds) > JUMP;
+    // Metros ganhos de uma vez, por cima do que o carro andou: sinal de corte de caminho.
+    if (ds > 12) this.gained += ds;
     if (this.cutting) return null;
     this.s = here.s;
     this.progress += ds;

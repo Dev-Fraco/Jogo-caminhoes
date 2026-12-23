@@ -9,6 +9,10 @@ export class Engine {
     this.load = 0;
     this.cut = false;
     this.torque = 0;
+    /** Fração da mistura que chega e queima: 0 sem combustível ou com o motor quebrado. */
+    this.supply = 1;
+    /** Torque da queima, sem descontar atrito: é o que gasta combustível. */
+    this.burn = 0;
   }
 
   get rpm() {
@@ -32,6 +36,7 @@ export class Engine {
     let burn = this.cut ? 0 : this.load * (this.fullTorque(this.speed) + friction);
     // Marcha lenta: a injeção mantém a rotação mínima.
     if (this.speed < spec.idle * 1.03) burn = Math.max(burn, friction + (spec.idle - this.speed) * 3);
+    this.burn = burn *= this.supply;
     this.torque = burn - friction;
     return this.torque;
   }

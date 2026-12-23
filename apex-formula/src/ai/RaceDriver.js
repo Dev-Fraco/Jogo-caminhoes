@@ -1,4 +1,5 @@
 import { CAR } from '../config/car.js';
+import { FLAGS } from '../config/rules.js';
 import { seededRandom } from '../render/textures.js';
 import { RacingLine } from '../track/racingLine.js';
 import { pilotProfile } from '../vehicle/pilotProfile.js';
@@ -14,7 +15,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** As três trajetórias da pista: a ideal e uma junto a cada borda. Custam caro e são as mesmas para todos os pilotos. */
 export function racingPaths(track, ideal = new RacingLine(track)) {
-  return { track, ideal, left: new RacingLine(track, { strip: 'left' }), right: new RacingLine(track, { strip: 'right' }) };
+  return { profiles: new Map(), track, ideal, left: new RacingLine(track, { strip: 'left' }), right: new RacingLine(track, { strip: 'right' }) };
 }
 
 /**
@@ -42,12 +43,54 @@ export class RaceDriver {
   /** Recalcula as velocidades: o pior piloto usa 5% menos aderência que o melhor. */
   setPace(grip) {
     this.grip = grip;
-    const k = grip * (0.985 - 0.09 * (1 - this.skill));
-    const profile = pilotProfile(this.airDensity, { grip: 1.72 * k, brakeGrip: 1.62 * k });
-    this.speeds = Object.fromEntries(['ideal', 'left', 'right'].map((id) => [id, this.paths[id].speedProfile(profile)]));
+    this.feel = 1; // aderência do carro agora em relação ao seco com pneu novo
+    this.wing = 1;
+    this.#plan();
+  }
+
+  /**
+   * Velocidades para a aderência que o piloto sente. Os perfis são guardados em degraus de 1%, comuns a todos: calcular um
+   * custa quase 2 ms, e 22 pilotos sentindo a chuva chegar pediriam centenas. O resto do degrau entra em `fine`.
+   */
+  #plan() {
+    const k = this.grip * (0.985 - 0.09 * (1 - this.skill)) * this.feel;
+    const [grip, wing] = [Math.max(20, Math.round(k * 100)), Math.max(2, Math.round(this.wing * 10))];
+    this.fine = Math.sqrt((k * 100) / grip);
+    const { profiles } = this.paths;
+    const key = `${grip}/${wing}/${this.airDensity.toFixed(4)}`;
+    if (!profiles.has(key)) {
+      const base = pilotProfile(this.airDensity, { grip: 0.0172 * grip, brakeGrip: 0.0162 * grip });
+      const profile = { ...base, downforce: (base.downforce * wing) / 10 };
+      if (profiles.size > 160) profiles.delete(profiles.keys().next().value);
+      profiles.set(key, Object.fromEntries(['ideal', 'left', 'right'].map((id) => [id, this.paths[id].speedProfile(profile)])));
+    }
+    this.speeds = profiles.get(key);
+  }
+
+  /** Duas vezes por segundo o piloto reavalia pneus, pista, danos e peso, e muda o ritmo. */
+  adapt(dt, vehicle) {
+    this.sense -= dt;
+    if (this.sense > 0) return;
+    this.sense += 0.5;
+    const now = vehicle.gripAt(45) * Math.sqrt(CAR.mass / vehicle.mass);
+    // Percebe a perda de aderência depressa e confia na volta dela devagar.
+    this.feel += (now - this.feel) * (now < this.feel ? 0.6 : 0.25);
+    const { damage } = vehicle;
+    this.wing = 1 - 0.35 * damage.frontWing - 0.3 * damage.rearWing - 0.3 * damage.floor;
+    this.#plan();
+  }
+
+  /** Bateria: ataca com alguém à frente ao alcance ou colado atrás; poupa quando está quase vazia. */
+  energyMode(level, straight, near) {
+    if (level < 0.12) this.saving = true;
+    else if (level > 0.35) this.saving = false;
+    if (this.saving) return 0;
+    return straight && near && level > 0.2 ? 2 : 1;
   }
 
   reset() {
+    this.sense = this.random() * 0.5;
+    this.near = false;
     this.lane = 0;
     this.wanted = 0;
     this.lo = -Infinity;
@@ -68,7 +111,7 @@ export class RaceDriver {
     const { ideal } = this.paths;
     let t = 0;
     for (let i = 0; i < ideal.count; i += 1) t += (2 * ideal.segment[i]) / (this.speeds.ideal[i] + this.speeds.ideal[(i + 1) % ideal.count]);
-    return t * LOSS;
+    return (t * LOSS) / this.fine;
   }
 
   /** Posição lateral do caminho em `s` com a faixa dada. */
@@ -83,9 +126,9 @@ export class RaceDriver {
   speedAt(s) {
     const { ideal } = this.paths;
     const a = ideal.sample(this.speeds.ideal, s);
-    if (this.lane === 0) return a;
+    if (this.lane === 0) return a * this.fine;
     const id = this.lane > 0 ? 'left' : 'right';
-    return a + (this.paths[id].sample(this.speeds[id], s) - a) * Math.min(1, Math.abs(this.lane) * 1.15);
+    return (a + (this.paths[id].sample(this.speeds[id], s) - a) * Math.min(1, Math.abs(this.lane) * 1.15)) * this.fine;
   }
 
   /** Faixa que leva o carro à lateral pedida. */
@@ -100,6 +143,7 @@ export class RaceDriver {
   /**
    * Decide a faixa e o teto de velocidade olhando os outros carros.
    * @param {{ s: number, lateral: number, speed: number, progress: number }} me
+   *   `me.flag` e `me.blue` vêm da direção de prova
    * @param {typeof me[]} others todos os carros na pista
    */
   think(dt, me, others, racing = true, caution = 0) {
@@ -108,6 +152,8 @@ export class RaceDriver {
     this.wait += THINK;
     const { track, ideal } = this.paths;
     const { s, speed } = me;
+    this.flag = me.flag ?? 'green';
+    if (this.flag === 'vsc' || this.flag === 'yellow') racing = false;
     const half = track.length / 2;
     this.cap = Infinity;
     // Engarrafado há um tempo: aceita passar mais rente, senão uma fila parada nunca se desfaz.
@@ -156,11 +202,14 @@ export class RaceDriver {
       const gap = frontGap - LENGTH;
       this.stuck = gap < 6 + speed * 0.3 ? this.stuck + THINK : 0;
       const faster = mine - front.speed;
-      if (!this.pass && racing && gap < 5 + speed * 0.45 && (front.speed < 9 || (straight && this.caution < 0.5 && (faster > 1.5 || this.stuck > 1.2)))) {
+      this.near = gap < 8 + speed * 0.9;
+      if (!this.pass && racing && !me.blue && gap < 5 + speed * 0.45 && (front.speed < 9 || (straight && this.caution < 0.5 && (faster > 1.5 || this.stuck > 1.2)))) {
         const side = this.#openSide(front, lo, hi);
         if (side) this.pass = { car: front, side, time: 0 };
       }
-    } else this.stuck = 0;
+    } else this.stuck = this.near = 0;
+    this.straight = straight;
+    if (chaser < 14 + speed * 0.25) this.near = true;
 
     if (this.pass) {
       const { car, side } = this.pass;
@@ -180,6 +229,11 @@ export class RaceDriver {
         if (this.defended === 0 && this.random() < 0.02 + 0.03 * this.skill) this.defended = 5;
         if (this.defended > 1) this.wanted = 0.55 * this.#nextTurn(s, speed);
       }
+    }
+    // Bandeira azul: sai do traçado numa reta e tira o pé até o líder passar.
+    if (me.blue && straight && !front) {
+      this.wanted = -0.7 * (this.#nextTurn(s, speed) || 1);
+      this.cap = Math.min(this.cap, speed - 1.5);
     }
     // Respeito às laterais ocupadas, sempre por último. O volante também obedece a estes limites (ver drive).
     const [edgeLo, edgeHi] = [ideal.sample(ideal.min, s) - 0.3, ideal.sample(ideal.max, s) + 0.3];
@@ -253,7 +307,7 @@ export class RaceDriver {
     const fx = 2 * (q.x * q.z + q.w * q.y);
     const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
     const arc = (2 * (dx * fz - dz * fx)) / (dx * dx + dz * dz);
-    const limit = 9.81 * 1.7 + 0.011 * speed * speed;
+    const limit = (9.81 * 1.7 + 0.011 * speed * speed) * this.feel;
     const slip = clamp(((arc * speed * speed) / limit) * 0.055, -0.075, 0.075);
     const spin = vehicle.telemetry.yawRate - arc * speed;
     out.steer = clamp((Math.atan(arc * CAR.wheelbase) + slip - 0.05 * spin) / CAR.steering.maxAngle, -1, 1);
@@ -262,8 +316,12 @@ export class RaceDriver {
     if (this.lapse > 0) target *= 1.05;
     // Fora da sua linha a curva fica mais fechada; no pelotão da largada todos entram com folga.
     target *= 1 - 0.03 * Math.min(2, Math.abs(this.shift)) - 0.12 * (this.caution ?? 0);
+    // Ar sujo tira pressão da frente do carro nas curvas.
+    target *= 1 - 0.05 * vehicle.wake;
+    if (this.flag === 'vsc') target *= FLAGS.vscPace;
+    else if (this.flag === 'yellow') target *= 0.86;
     // Fora do asfalto a aderência é outra: volta devagar.
-    if (!here.inside) target = Math.min(target, 28);
+    if (!here.inside) target = Math.min(target, 28 * Math.sqrt(Math.min(1, this.feel)));
     const error = Math.min(target, this.cap) - speed;
     if (error >= -0.4) {
       out.throttle = clamp(0.35 + error * 0.45, 0, 1);

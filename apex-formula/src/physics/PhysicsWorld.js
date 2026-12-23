@@ -16,6 +16,8 @@ export class PhysicsWorld {
   #forces = new Set();
   #tracks = new Map();
   #colliderInfo = new Map();
+  /** Índice do colisor dentro do corpo dele. */
+  #colliderPart = new Map();
   #events = null;
 
   /** @param {{ bus?: import('../core/EventBus.js').EventBus, step?: number }} [options] */
@@ -53,7 +55,7 @@ export class PhysicsWorld {
    */
   createBody(bodyDesc, colliderDescs, info = {}) {
     const body = this.world.createRigidBody(bodyDesc);
-    for (const desc of colliderDescs) this.#attach(desc, body, info);
+    colliderDescs.forEach((desc, i) => this.#colliderPart.set(this.#attach(desc, body, info).handle, i));
     const track = new PoseTrack(body);
     this.#tracks.set(body.handle, track);
     return { body, track };
@@ -71,7 +73,10 @@ export class PhysicsWorld {
   }
 
   removeBody(body) {
-    for (let i = 0; i < body.numColliders(); i += 1) this.#colliderInfo.delete(body.collider(i).handle);
+    for (let i = 0; i < body.numColliders(); i += 1) {
+      this.#colliderInfo.delete(body.collider(i).handle);
+      this.#colliderPart.delete(body.collider(i).handle);
+    }
     this.#tracks.delete(body.handle);
     this.world.removeRigidBody(body);
   }
@@ -86,8 +91,13 @@ export class PhysicsWorld {
     this.world.step(this.#events);
     for (const track of this.#tracks.values()) track.afterStep();
     this.#events.drainContactForceEvents((event) => {
-      const a = this.infoOf(event.collider1());
-      const b = this.infoOf(event.collider2());
+      const [c1, c2] = [event.collider1(), event.collider2()];
+      const a = this.infoOf(c1);
+      const b = this.infoOf(c2);
+      const force = event.totalForceMagnitude();
+      // Quem quiser reagir à batida (danos) recebe a força e qual dos seus volumes foi atingido.
+      a?.onImpact?.(this.#colliderPart.get(c1), force, b);
+      b?.onImpact?.(this.#colliderPart.get(c2), force, a);
       this.bus?.emit('physics:impact', { a, b, force: event.maxForceMagnitude(), time });
     });
   }
@@ -107,6 +117,7 @@ export class PhysicsWorld {
     this.world?.free();
     this.#tracks.clear();
     this.#colliderInfo.clear();
+    this.#colliderPart.clear();
     this.#forces.clear();
     this.world = null;
   }

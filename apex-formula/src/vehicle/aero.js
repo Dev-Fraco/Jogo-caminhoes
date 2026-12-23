@@ -1,6 +1,11 @@
+import { DAMAGE_EFFECT } from '../config/damage.js';
+
 /** Sustentação negativa e arrasto por parte do carro. Devolve forças no referencial do carro. */
 export class Aero {
-  constructor(car, setup, efficiency = 1) {
+  /** @param {import('./systems/Damage.js').Damage} [damage] peças quebradas perdem sustentação e ganham arrasto */
+  constructor(car, setup, efficiency = 1, damage = null) {
+    this.damage = damage;
+    this.bodyDrag = car.aero.bodyDrag + car.aero.radiatorDrag * ((setup.radiator ?? 0.4) - 0.4);
     this.spec = car.aero;
     this.car = car;
     // Cada clique de asa muda 1,1% da sustentação; o arrasto da asa cresce com o quadrado dela.
@@ -30,8 +35,9 @@ export class Aero {
    * @param {number} density massa específica do ar
    * @param {number} height altura média do assoalho (m)
    * @param {number} drs abertura do flap traseiro, 0 a 1
+   * @param {number} wake esteira de outro carro, 0 a 1
    */
-  compute(dt, vx, vz, density, height, drs = 0) {
+  compute(dt, vx, vz, density, height, drs = 0, wake = 0) {
     const { spec, out } = this;
     // O fluxo sob o carro não responde na hora: ~50 ms.
     this.height += (height - this.height) * Math.min(1, dt / 0.05);
@@ -40,12 +46,16 @@ export class Aero {
     // De lado ou de ré, as asas quase não trabalham.
     const facing = speed2 > 1 ? Math.max(0.05, vz / Math.sqrt(speed2)) : 1;
     const work = q * facing * facing;
-    const fw = this.front.lift * work;
-    const rw = this.rear.lift * (1 - spec.drs.lift * drs) * work;
-    const floor = this.floorLift * this.floorFactor(this.height) * work;
+    const { damage } = this;
+    const lost = damage ? DAMAGE_EFFECT : null;
+    const rest = 1 - spec.wake.rest * wake;
+    const fw = this.front.lift * work * (1 - spec.wake.front * wake) * (lost ? 1 - lost.frontWing.lift * damage.frontWing : 1);
+    const rw = this.rear.lift * (1 - spec.drs.lift * drs) * work * rest * (lost ? 1 - lost.rearWing.lift * damage.rearWing : 1);
+    const floor = this.floorLift * this.floorFactor(this.height) * work * rest * (lost ? 1 - lost.floor * damage.floor : 1);
     const wingDrag = this.front.drag + this.rear.drag * (1 - spec.drs.drag * drs);
     // Parte do arrasto é o preço da sustentação do assoalho; de lado, a área exposta é maior.
-    this.drag = q * (spec.bodyDrag + wingDrag + (1 - facing) * 1.4);
+    const broken = lost ? lost.frontWing.drag * damage.frontWing * 0.3 + lost.rearWing.drag * damage.rearWing * 0.3 : 0;
+    this.drag = q * (this.bodyDrag + wingDrag + broken + (1 - facing) * 1.4) * (1 - spec.wake.drag * wake);
     this.downforce = fw + rw + floor;
     const moment = fw * this.front.z + rw * this.rear.z + floor * spec.floor.z;
     const rearArm = this.car.wheelbase * this.car.frontWeight;

@@ -62,7 +62,7 @@ export class AntiLock {
     this.trim[i] = Math.min(1.1, Math.max(0.1, this.trim[i] + dt * (error > 0 ? 1.5 * error : 4 * Math.max(-1.5, error))));
     const quick = error < 0 ? 1 + 0.5 * Math.max(-1.4, error) : 1;
     // Se a roda já desacelerou demais, o torque precisa ficar abaixo do que o pneu devolve para ela voltar a girar.
-    const limit = wheel.load * tyreGrip(wheel.tyre, wheel.load) * wheel.axle.radius * this.trim[i] * quick;
+    const limit = wheel.load * tyreGrip(wheel.tyre, wheel.load) * wheel.mu * wheel.axle.radius * this.trim[i] * quick;
     this.factor[i] = Math.min(1, limit / torque);
     return torque * this.factor[i];
   }
