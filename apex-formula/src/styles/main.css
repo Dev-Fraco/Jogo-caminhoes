@@ -171,6 +171,23 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #hud[data-mode='drive'] #stats > :nth-child(n + 7) { display: none; }
 }
 
+/* Celular deitado dentro de um aplicativo, com as barras do sistema: sobra menos de 330 px de altura */
+@media (max-height: 340px) {
+  #hud[data-mode='drive'] nav { max-width: 62%; }
+  #hud[data-mode='drive'] nav button { min-height: 36px; padding: 0 9px; font-size: 13px; }
+  #hud[data-mode='drive'] nav #gear-down, #hud[data-mode='drive'] nav #gear-up { min-width: 40px; }
+  #hud[data-mode='drive'] nav, #hud nav .group { flex-wrap: nowrap; }
+  #hud[data-mode='drive'] #stats { display: none; }
+  #hud[data-mode='drive'] header { display: none; }
+  #drive { top: var(--safe-t); }
+  .pedal { height: min(170px, calc(100dvh - var(--safe-t) - var(--safe-b) - 60px)); }
+  .turn button { width: 84px; height: 84px; }
+  #dash { padding: 6px 12px; }
+  #dash #gear { font-size: 40px; }
+  #dash #speed { font-size: 30px; }
+  #drive-hint { top: 64px; font-size: 13px; max-width: 44vw; }
+}
+
 /* Celular em pé */
 @media (max-width: 560px) {
   #results { right: var(--safe-r); width: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

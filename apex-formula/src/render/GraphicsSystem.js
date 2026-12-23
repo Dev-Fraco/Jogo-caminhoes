@@ -6,14 +6,19 @@ import {
   Fog,
   HalfFloatType,
   HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
   NoToneMapping,
+  OrthographicCamera,
   PCFShadowMap,
   PMREMGenerator,
   PerspectiveCamera,
   SRGBColorSpace,
   Scene,
+  SphereGeometry,
   Vector3,
   WebGLCubeRenderTarget,
+  WebGLRenderTarget,
   WebGLRenderer,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -21,6 +26,9 @@ import { QUALITY, guessQuality } from '../config/quality.js';
 import { AdaptiveQuality } from './AdaptiveQuality.js';
 
 const SUN_DIRECTION = new Vector3(-0.55, 0.62, 0.42).normalize();
+const SKY_OUTPUT = 'gl_FragColor = vec4( texColor, 1.0 );';
+/** Brilho máximo do céu. Muito acima do branco da tela e muito abaixo do teto dos números de 16 bits. */
+const SKY_LIMIT = '40.0';
 const HAZE = new Color(0xb4c4d2);
 
 function deviceProfile() {
@@ -44,6 +52,7 @@ export class GraphicsSystem {
     /** Ponto em torno do qual as sombras são calculadas; a câmera ativa o atualiza. */
     this.focus = new Vector3();
     this.contextLost = false;
+    this.ambient = new HemisphereLight(0xffffff, 0xffffff, 0.45);
   }
 
   init() {
@@ -94,6 +103,12 @@ export class GraphicsSystem {
     u.mieDirectionalG.value = 0.8;
     u.cloudCoverage.value = 0.32;
     u.sunPosition.value.copy(SUN_DIRECTION);
+    // O disco do sol passa de 60.000 e o céu é gravado em números de 16 bits, cujo teto é 65.504. Em algumas placas de
+    // celular a redução da imagem estoura esse teto, vira infinito e deixa preta toda superfície voltada para o sol.
+    // O brilho direto do sol não se perde: ele é uma luz à parte.
+    const material = this.sky.material;
+    material.fragmentShader = material.fragmentShader.replace(SKY_OUTPUT, `gl_FragColor = vec4( clamp( texColor, 0.0, ${SKY_LIMIT} ), 1.0 );`);
+    if (material.fragmentShader.includes(SKY_OUTPUT)) throw new Error('O céu do Three.js mudou: rever o limite de brilho');
     this.scene.fog = new Fog(HAZE, 180, 1500);
     this.scene.environmentIntensity = 0.2;
     this.scene.backgroundIntensity = 1;
@@ -121,6 +136,40 @@ export class GraphicsSystem {
     this.environment = environment;
     this.scene.background = target.texture;
     this.scene.environment = environment.texture;
+    this.environmentOk = this.#reflectsLight(environment.texture);
+    if (!this.environmentOk) {
+      // Melhor sem reflexos do que com a pista preta.
+      console.info('Reflexos do céu inválidos nesta placa de vídeo; usando luz ambiente simples.');
+      this.scene.environment = null;
+    }
+    this.ambient.intensity = this.environmentOk ? 0.45 : 2.2;
+  }
+
+  /** Desenha uma esfera branca, fosca e depois brilhante, iluminada só pelos reflexos, e confere se nenhuma direção saiu preta.
+   * Um valor inválido no céu (infinito ou NaN) aparece como preto na tela em parte das placas de celular. */
+  #reflectsLight(texture) {
+    const size = 32;
+    const target = new WebGLRenderTarget(size, size);
+    const ball = new Mesh(new SphereGeometry(1, 24, 16), new MeshStandardMaterial({ roughness: 1, envMap: texture }));
+    const scene = new Scene();
+    scene.add(ball);
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    const pixels = new Uint8Array(size * size * 4);
+    let ok = true;
+    for (const [x, y, z, roughness] of [[0, 4, 0.01, 1], [-3, 3, 2, 1], [3, 1, -3, 1], [0, 4, 0.01, 0.35], [-3, 3, 2, 0.35]]) {
+      ball.material.roughness = roughness;
+      camera.position.set(x, y, z);
+      camera.lookAt(0, 0, 0);
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(scene, camera);
+      this.renderer.setRenderTarget(null);
+      this.renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+      for (let j = 8; j < 24; j += 1) for (let i = 8; i < 24; i += 1) if (pixels[(j * size + i) * 4 + 1] < 3) ok = false;
+    }
+    ball.geometry.dispose();
+    ball.material.dispose();
+    target.dispose();
+    return ok;
   }
 
   #buildLights() {
@@ -130,7 +179,9 @@ export class GraphicsSystem {
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     // Luz que o chão devolve: o céu capturado não tem solo.
-    this.scene.add(new HemisphereLight(0xece6da, 0x8a8474, 0.45));
+    this.ambient.color.setHex(0xece6da);
+    this.ambient.groundColor.setHex(0x8a8474);
+    this.scene.add(this.ambient);
   }
 
   #startQuality() {

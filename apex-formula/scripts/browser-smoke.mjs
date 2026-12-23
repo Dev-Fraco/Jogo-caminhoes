@@ -98,9 +98,16 @@ for (const { name, options } of screens) {
     const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
     const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
     await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals'] : [])]);
+    if (name === 'celular-deitado') {
+      // Tamanho que sobra dentro do aplicativo num celular real, com as barras do sistema.
+      await page.setViewportSize({ width: 793, height: 271 });
+      await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
+      await page.setViewportSize(options.viewport);
+    }
     // Sem placa de vídeo a janela grande é lenta demais; o layout já foi conferido no tamanho real.
     if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
     await wait(() => window.__apex.clock.tick > 150);
+    check('reflexos do céu válidos', await page.evaluate(() => window.__apex.graphics.environmentOk && window.__apex.graphics.scene.environment !== null));
     check('carro parado no grid, que é uma subida', Math.abs(await car('vehicle.telemetry.forward')) < 0.05);
 
     // Acelera e vira com o comando de verdade: tecla no computador, dedo no celular.
