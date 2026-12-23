@@ -1,0 +1,251 @@
+import { CAR } from '../config/car.js';
+import { seededRandom } from '../render/textures.js';
+import { RacingLine } from '../track/racingLine.js';
+import { pilotProfile } from '../vehicle/pilotProfile.js';
+
+/** Largura que um carro precisa ao lado de outro, de eixo a eixo (m), e comprimento de carro. */
+const BESIDE = 2.35;
+const LENGTH = 5.6;
+const THINK = 1 / 30;
+/** Volta simulada ÷ volta teórica do perfil. */
+const LOSS = 1.018;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** As três trajetórias da pista: a ideal e uma junto a cada borda. Custam caro e são as mesmas para todos os pilotos. */
+export function racingPaths(track, ideal = new RacingLine(track)) {
+  return { track, ideal, left: new RacingLine(track, { strip: 'left' }), right: new RacingLine(track, { strip: 'right' }) };
+}
+
+/**
+ * Piloto adversário. Dirige com os mesmos comandos do jogador (volante e pedais) sobre a mesma física.
+ *
+ * O caminho é uma mistura entre a linha ideal e a linha da borda esquerda ou direita: `lane` vai de -1 (direita) a
+ * 1 (esquerda). Cada linha tem sua própria velocidade de curva, então quem disputa por dentro freia antes de verdade.
+ */
+export class RaceDriver {
+  /**
+   * @param {ReturnType<typeof racingPaths>} paths
+   * @param {{ skill: number, grip?: number, lapses?: number, airDensity: number, seed?: number }} options
+   *   skill 0 a 1; grip: fração da aderência usada; lapses: frequência de erros (1 = normal)
+   */
+  constructor(paths, { skill, grip = 1, lapses = 1, airDensity, seed = 1 }) {
+    this.paths = paths;
+    this.skill = skill;
+    this.lapses = lapses;
+    this.airDensity = airDensity;
+    this.random = seededRandom(seed);
+    this.setPace(grip);
+    this.reset();
+  }
+
+  /** Recalcula as velocidades: o pior piloto usa 5% menos aderência que o melhor. */
+  setPace(grip) {
+    this.grip = grip;
+    const k = grip * (0.985 - 0.09 * (1 - this.skill));
+    const profile = pilotProfile(this.airDensity, { grip: 1.72 * k, brakeGrip: 1.62 * k });
+    this.speeds = Object.fromEntries(['ideal', 'left', 'right'].map((id) => [id, this.paths[id].speedProfile(profile)]));
+  }
+
+  reset() {
+    this.lane = 0;
+    this.wanted = 0;
+    this.cap = Infinity;
+    this.pass = null;
+    this.lapse = 0;
+    this.wait = this.random() * THINK;
+    this.defended = 0;
+    this.stuck = 0;
+  }
+
+  /** Tempo de volta provável (s): o teórico do perfil mais o que se perde na pilotagem, medido em voltas simuladas. */
+  estimate() {
+    const { ideal } = this.paths;
+    let t = 0;
+    for (let i = 0; i < ideal.count; i += 1) t += (2 * ideal.segment[i]) / (this.speeds.ideal[i] + this.speeds.ideal[(i + 1) % ideal.count]);
+    return t * LOSS;
+  }
+
+  /** Posição lateral do caminho em `s` com a faixa dada. */
+  lateral(s, lane = this.lane) {
+    const { ideal, left, right } = this.paths;
+    const a = ideal.sample(ideal.offset, s);
+    if (lane === 0) return a;
+    const side = lane > 0 ? left : right;
+    return a + (side.sample(side.offset, s) - a) * Math.abs(lane);
+  }
+
+  speedAt(s) {
+    const { ideal } = this.paths;
+    const a = ideal.sample(this.speeds.ideal, s);
+    if (this.lane === 0) return a;
+    const id = this.lane > 0 ? 'left' : 'right';
+    return a + (this.paths[id].sample(this.speeds[id], s) - a) * Math.min(1, Math.abs(this.lane) * 1.15);
+  }
+
+  /** Faixa que leva o carro à lateral pedida. */
+  #laneFor(s, lateral) {
+    const { ideal, left, right } = this.paths;
+    const a = ideal.sample(ideal.offset, s);
+    const edge = lateral > a ? left.sample(left.offset, s) : right.sample(right.offset, s);
+    const span = Math.abs(edge - a);
+    return span < 0.15 ? 0 : Math.sign(lateral - a) * Math.min(1, Math.abs(lateral - a) / span);
+  }
+
+  /**
+   * Decide a faixa e o teto de velocidade olhando os outros carros.
+   * @param {{ s: number, lateral: number, speed: number, progress: number }} me
+   * @param {typeof me[]} others todos os carros na pista
+   */
+  think(dt, me, others, racing = true) {
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait += THINK;
+    const { track, ideal } = this.paths;
+    const { s, speed } = me;
+    const half = track.length / 2;
+    this.cap = Infinity;
+    let lo = -Infinity;
+    let hi = Infinity;
+    let target = null;
+    let front = null;
+    let frontGap = Infinity;
+    let chaser = Infinity;
+    const reach = 25 + speed * 1.3;
+    for (const o of others) {
+      if (o === me || o.out) continue;
+      const ds = track.wrap(o.s - s + half) - half;
+      if (ds < -40 || ds > reach) continue;
+      const side = o.lateral - me.lateral;
+      if (Math.abs(ds) < LENGTH + 0.6) {
+        // Lado a lado: deixa espaço. A previsão de meio segundo evita que os dois fechem juntos.
+        if (Math.abs(side) > 1.4) {
+          const other = o.lateral + clamp(o.drift ?? 0, -2, 2) * 0.4;
+          if (side > 0) hi = Math.min(hi, other - BESIDE);
+          else lo = Math.max(lo, other + BESIDE);
+          continue;
+        }
+        if (ds < 0) continue; // já está em cima de quem vem atrás: a responsabilidade é dele
+      }
+      if (ds < 0) {
+        if (o.speed > speed - 2 && Math.abs(side) < 3.5) chaser = Math.min(chaser, -ds);
+        continue;
+      }
+      // Alguém à frente: importa se vai estar no caminho.
+      const inWay = Math.min(Math.abs(side), Math.abs(o.lateral - this.lateral(o.s))) < BESIDE - 0.25;
+      if (this.pass?.car === o) target = o;
+      if (inWay && ds < frontGap) [front, frontGap] = [o, ds];
+    }
+
+    const straight = Math.abs(ideal.sample(ideal.curvature, s + speed * 0.4)) < 0.0045;
+    const mine = Math.min(ideal.sample(this.speeds.ideal, s + speed * 0.6), speed + 6);
+    // Quer passar quem anda mais rápido que o da frente, ou quem está preso atrás há um tempo.
+    if (front) {
+      const gap = frontGap - LENGTH;
+      this.stuck = gap < 6 + speed * 0.3 ? this.stuck + THINK : 0;
+      const faster = mine - front.speed;
+      if (!this.pass && racing && straight && gap < 5 + speed * 0.45 && (faster > 1.5 || this.stuck > 1.2 || front.speed < 12)) {
+        const side = this.#openSide(front, lo, hi);
+        if (side) this.pass = { car: front, side, time: 0 };
+      }
+    } else this.stuck = 0;
+
+    if (this.pass) {
+      const { car, side } = this.pass;
+      const ds = track.wrap(car.s - s + half) - half;
+      this.pass.time += THINK;
+      if (ds < -LENGTH - 1.5 || ds > reach || this.pass.time > 9 || car.out) this.pass = null;
+      else {
+        target = car;
+        this.wanted = this.#laneFor(s + speed * 0.5, car.lateral + side * (BESIDE + 0.35));
+      }
+    }
+    if (!target) {
+      this.wanted = 0;
+      // Defesa: um único movimento por reta, para o lado de dentro da próxima curva, com alguém colado.
+      this.defended = Math.max(0, this.defended - THINK);
+      if (racing && straight && speed > 45 && chaser < 14 && !front) {
+        if (this.defended === 0 && this.random() < 0.02 + 0.03 * this.skill) this.defended = 5;
+        if (this.defended > 1) this.wanted = 0.55 * this.#nextTurn(s, speed);
+      }
+    }
+    // Respeito às laterais ocupadas, sempre por último.
+    const at = s + 4 + speed * 0.25;
+    const planned = this.lateral(at, this.wanted);
+    if (lo > hi) this.wanted = this.#laneFor(at, (lo + hi) / 2);
+    else if (planned < lo || planned > hi) this.wanted = this.#laneFor(at, clamp(planned, lo, hi));
+
+    // Teto de velocidade: conseguir igualar a do carro da frente antes de encostar.
+    if (front) {
+      const clear = Math.abs(front.lateral - me.lateral) > BESIDE - 0.2 && Math.abs(front.lateral - this.lateral(front.s)) > BESIDE - 0.5;
+      const gap = frontGap - LENGTH - 0.8 - speed * (this.pass ? 0.02 : 0.055);
+      const slowing = 9 + 0.0022 * speed * speed;
+      if (!clear) this.cap = gap > 0 ? Math.sqrt(front.speed ** 2 + 2 * slowing * gap) : Math.max(0, front.speed + gap * 1.2);
+    }
+
+    // Erros: de vez em quando o piloto chega forte demais numa curva. O resto é a física que resolve.
+    if (this.lapse > 0) this.lapse -= THINK;
+    else if (this.random() < THINK * this.lapses * (0.0012 + 0.006 * (1 - this.skill))) this.lapse = 1.6;
+  }
+
+  /** Lado com espaço para passar: 1 esquerda, -1 direita, 0 nenhum. Prefere o lado de dentro da próxima curva. */
+  #openSide(o, lo, hi) {
+    const { ideal } = this.paths;
+    const at = o.s + 15;
+    const left = Math.min(hi, ideal.sample(ideal.max, at)) - (o.lateral + BESIDE);
+    const right = o.lateral - BESIDE - Math.max(lo, ideal.sample(ideal.min, at));
+    if (left < 0.1 && right < 0.1) return 0;
+    const inside = this.#nextTurn(o.s, o.speed);
+    return left + inside * 1.5 > right - inside * 1.5 ? (left >= 0.1 ? 1 : -1) : (right >= 0.1 ? -1 : 1);
+  }
+
+  /** Sentido da próxima curva de verdade: 1 esquerda, -1 direita. */
+  #nextTurn(s, speed) {
+    const { ideal } = this.paths;
+    for (let d = 20; d < 120 + speed * 4; d += 12) {
+      const k = ideal.sample(ideal.curvature, s + d);
+      if (Math.abs(k) > 0.007) return Math.sign(k);
+    }
+    return 0;
+  }
+
+  /** Volante e pedais deste passo. `here`: projeção do carro na pista, já calculada pela corrida. */
+  drive(dt, vehicle, here, out = vehicle.controls) {
+    const { track } = this.paths;
+    if (!here) return Object.assign(out, { steer: 0, throttle: 0.2, brake: 0 });
+    const p = vehicle.body.translation();
+    const q = vehicle.body.rotation();
+    const speed = Math.max(0, vehicle.telemetry.forward);
+    // Troca de faixa em ritmo humano: cerca de 3 m por segundo em velocidade.
+    const rate = dt * (0.25 + 0.5 * Math.min(1, speed / 40));
+    this.lane += clamp(this.wanted - this.lane, -rate, rate);
+
+    // Direção: arco até o ponto visado, com a deriva dos pneus dianteiros compensada.
+    const s = here.s + 5 + speed * 0.24;
+    const f = track.at(s, (this.frame ??= {}));
+    const offset = this.lateral(s);
+    const dx = f.x + f.tz * offset - p.x;
+    const dz = f.z - f.tx * offset - p.z;
+    const fx = 2 * (q.x * q.z + q.w * q.y);
+    const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const arc = (2 * (dx * fz - dz * fx)) / (dx * dx + dz * dz);
+    const limit = 9.81 * 1.7 + 0.011 * speed * speed;
+    const slip = clamp(((arc * speed * speed) / limit) * 0.055, -0.075, 0.075);
+    const spin = vehicle.telemetry.yawRate - arc * speed;
+    out.steer = clamp((Math.atan(arc * CAR.wheelbase) + slip - 0.05 * spin) / CAR.steering.maxAngle, -1, 1);
+
+    let target = Math.min(this.speedAt(here.s + speed * 0.05), this.speedAt(here.s + speed * 0.12));
+    if (this.lapse > 0) target *= 1.05;
+    // Fora do asfalto a aderência é outra: volta devagar.
+    if (!here.inside) target = Math.min(target, 28);
+    const error = Math.min(target, this.cap) - speed;
+    if (error >= -0.4) {
+      out.throttle = clamp(0.35 + error * 0.45, 0, 1);
+      out.brake = 0;
+    } else {
+      out.throttle = 0;
+      out.brake = Math.min(1, (-error - 0.4) * 0.28);
+    }
+    return out;
+  }
+}

@@ -1,0 +1,335 @@
+import { DIFFICULTY, RACE } from '../config/race.js';
+
+/**
+ * Regras do fim de semana, sem nada de tela: classificação em três partes, grid, luzes, corrida, bandeirada e resultado.
+ *
+ * `phase`: idle → [qualifying →] grid → lights → race → over
+ * Eventos: race:phase, race:light, race:start, race:lap, race:finish, race:notice.
+ */
+export class RaceWeekend {
+  /**
+   * @param {{ track: object, bus: { emit(type: string, payload: object): void }, random: () => number,
+   *   place: (entrant: object, s: number, lateral: number) => void }} context `place` põe o carro parado na pista
+   */
+  constructor({ track, bus, random, place }) {
+    Object.assign(this, { track, bus, random, place });
+    this.phase = 'idle';
+    this.entrants = [];
+    this.order = [];
+  }
+
+  get player() {
+    return this.entrants.find((e) => e.player);
+  }
+
+  get running() {
+    return !['idle', 'over'].includes(this.phase);
+  }
+
+  /** @param {{ laps: number, difficulty: string, qualifying: boolean, start: 'last' | 'middle' | 'first', heldStart?: boolean }} format */
+  begin(entrants, format) {
+    this.entrants = entrants;
+    this.format = format;
+    this.grip = DIFFICULTY[format.difficulty].grip;
+    this.results = null;
+    this.qualified = [];
+    if (format.qualifying) this.#qualify(1);
+    else {
+      // Sem classificação: do melhor para o pior conjunto, com um pouco de sorte.
+      const rivals = entrants.filter((e) => !e.player).sort((a, b) => this.#strength(b) - this.#strength(a));
+      const slot = { first: 0, middle: Math.floor(rivals.length / 2), last: rivals.length }[format.start];
+      if (this.player) rivals.splice(slot, 0, this.player);
+      this.#toGrid(rivals);
+    }
+  }
+
+  #strength(e) {
+    e.luck ??= this.random();
+    return e.driver.skill * 0.1 + e.team.power * 0.5 + e.team.downforce * 0.5 + e.luck * 0.012;
+  }
+
+  #enter(phase) {
+    this.phase = phase;
+    this.clock = 0;
+    this.bus.emit('race:phase', { phase, part: this.part });
+  }
+
+  // --- classificação ---------------------------------------------------------------------------------------------
+
+  #qualify(part) {
+    this.part = part;
+    const pool = part === 1 ? [...this.entrants] : this.advancing;
+    this.pool = pool;
+    const outside = this.entrants.filter((e) => !pool.includes(e));
+    for (const e of outside) this.#remove(e);
+    const runners = pool.filter((e) => !e.player).sort((a, b) => this.#strength(b) - this.#strength(a));
+    if (this.player && pool.includes(this.player)) runners.push(this.player); // sai por último, com a pista livre atrás
+    const { length } = this.track;
+    runners.forEach((e, i) => {
+      const s = length - 260 - i * 62;
+      this.#release(e, s, s - length, 0);
+      e.quickLap = null;
+    });
+    this.flag = false;
+    this.#enter('qualifying');
+  }
+
+  /** Tempo restante de pista nesta parte (s). */
+  get remaining() {
+    return Math.max(0, RACE.qualifyingTime - this.clock);
+  }
+
+  #stepQualifying() {
+    if (this.remaining === 0) this.flag = true;
+    this.order = this.#byTime(this.pool);
+    if (!this.flag) return;
+    // Acaba quando todos completaram a volta aberta; quem está perdido há muito tempo não segura a sessão.
+    if (this.pool.every((e) => e.done || e.out) || this.clock > RACE.qualifyingTime + 130) this.finishQualifying();
+  }
+
+  /** Encerra a parte atual. Quem ainda não tem volta recebe um tempo estimado pelo ritmo, menos o jogador. */
+  finishQualifying() {
+    if (this.phase !== 'qualifying') return;
+    for (const e of this.pool) if (e.quickLap === null && !e.player) e.quickLap = this.#estimate(e);
+    this.#settle();
+  }
+
+  #estimate(e) {
+    return e.ai.estimate() * (1 + (this.random() - 0.5) * 0.006) * (1 + (1 - (e.team.power + e.team.downforce) / 2) * 0.35);
+  }
+
+  #byTime(list) {
+    return [...list].sort((a, b) => (a.quickLap ?? 1e6 + (a.driver.number)) - (b.quickLap ?? 1e6 + b.driver.number));
+  }
+
+  #settle() {
+    const order = this.#byTime(this.pool);
+    const cut = this.#cut(this.part);
+    const eliminated = this.part === 3 ? order : order.slice(cut);
+    for (const e of order) (e.quali ??= {})[`q${this.part}`] = e.quickLap;
+    this.qualified = [...eliminated, ...this.qualified];
+    this.advancing = order.slice(0, cut);
+    this.order = order;
+    if (this.part === 3) {
+      this.#toGrid(this.qualified);
+      return;
+    }
+    const inside = !this.player || this.advancing.includes(this.player);
+    if (inside) {
+      this.bus.emit('race:notice', { text: this.player ? `Você passou para o Q${this.part + 1}` : `Q${this.part + 1}` });
+      this.#qualify(this.part + 1);
+      return;
+    }
+    // O jogador ficou fora: o resto da classificação sai por estimativa, para não fazê-lo esperar.
+    this.bus.emit('race:notice', { text: `Eliminado no Q${this.part}: larga em ${this.qualified.indexOf(this.player) + 1 + cut}º` });
+    for (let part = this.part + 1; part <= 3; part += 1) {
+      this.part = part;
+      this.pool = this.advancing;
+      for (const e of this.pool) {
+        e.quickLap = this.#estimate(e);
+        (e.quali ??= {})[`q${part}`] = e.quickLap;
+      }
+      const list = this.#byTime(this.pool);
+      const keep = part === 3 ? 0 : this.#cut(part);
+      this.qualified = [...list.slice(keep), ...this.qualified];
+      this.advancing = list.slice(0, keep);
+    }
+    this.#toGrid(this.qualified);
+  }
+
+  /** Com menos de 22 carros a proporção de eliminados é a mesma. */
+  #cut(part) {
+    return part === 3 ? 0 : Math.max(2, Math.round((RACE.cut[part - 1] / 22) * this.entrants.length));
+  }
+
+  // --- largada e corrida -----------------------------------------------------------------------------------------
+
+  #toGrid(order) {
+    const { track } = this;
+    this.grid = [...order];
+    order.forEach((e, i) => {
+      const { poleAt, spacing, poleLateral, otherLateral } = track.grid;
+      // O bico, 2,8 m à frente do centro do carro, fica atrás da marca pintada.
+      const at = poleAt - i * spacing - 3.2;
+      this.#release(e, track.wrap(at), at, i % 2 === 0 ? poleLateral : otherLateral);
+      e.gridSlot = i + 1;
+      e.position = i + 1;
+      e.reaction = 0.17 + this.random() * 0.12 + (1 - e.driver.skill) * 0.25;
+    });
+    this.order = order;
+    this.lights = 0;
+    this.flag = false;
+    this.#enter('grid');
+  }
+
+  #release(e, s, progress, lateral) {
+    e.vehicle.setActive(true);
+    e.reset(progress);
+    this.place(e, s, lateral);
+    e.s = this.track.wrap(s);
+    e.lateral = lateral;
+    e.done = false;
+    e.laps = progress < 0 ? -1 : 0;
+    e.ai.reset();
+  }
+
+  #remove(e) {
+    e.out = true;
+    e.vehicle.setActive(false);
+  }
+
+  /** Avança as regras. Chamar depois da física, uma vez por passo. */
+  step(dt) {
+    if (this.phase === 'idle') return;
+    this.clock += dt;
+    for (const e of this.entrants) {
+      if (e.out) continue;
+      const lap = e.observe(dt, this.track, this.clock);
+      if (lap !== null) this.#lap(e, lap);
+      if (!e.player && ['race', 'qualifying'].includes(this.phase)) this.#watch(dt, e);
+    }
+    this[{ qualifying: 'stepQualifying', grid: 'stepGrid', lights: 'stepLights', race: 'stepRace', over: 'stepOver' }[this.phase]]();
+  }
+
+  stepQualifying() { this.#stepQualifying(); }
+
+  stepOver() {}
+
+  stepGrid() {
+    if (this.clock > RACE.gridWait) this.#enter('lights');
+  }
+
+  stepLights() {
+    const lit = Math.min(5, Math.floor(this.clock / RACE.lightEvery));
+    if (lit !== this.lights) {
+      this.lights = lit;
+      this.bus.emit('race:light', { lit });
+      if (lit === 5) this.outAt = this.clock + RACE.hold[0] + this.random() * (RACE.hold[1] - RACE.hold[0]);
+    }
+    const { player } = this;
+    if (player && !player.penalty && Math.abs(player.vehicle.telemetry.forward) > 0.6) {
+      player.penalty = RACE.jumpStart;
+      this.bus.emit('race:notice', { text: `Largada queimada: ${RACE.jumpStart} s somados no fim`, state: 'slower' });
+    }
+    if (lit === 5 && this.clock >= this.outAt) {
+      this.lights = 0;
+      this.#enter('race');
+      for (const e of this.entrants) e.lapStart = 0;
+      this.bus.emit('race:light', { lit: 0 });
+      this.bus.emit('race:start', {});
+    }
+  }
+
+  stepRace() {
+    this.#rank();
+    if (!this.flag) return;
+    this.flagClock ??= this.clock;
+    if (this.entrants.every((e) => e.finished || e.out) || this.clock > this.flagClock + RACE.finishWindow) this.#close();
+  }
+
+  #lap(e, lap) {
+    if (this.phase === 'qualifying') {
+      // A primeira passagem pela linha abre a volta rápida.
+      if (e.laps > 0 && !e.done && (e.quickLap === null || lap < e.quickLap)) e.quickLap = lap;
+      if (this.flag) e.done = true;
+      if (e.laps > 0) this.bus.emit('race:lap', { entrant: e, lap });
+      return;
+    }
+    if (this.phase !== 'race') return;
+    // Quem larga atrás da linha abre a primeira volta ao cruzá-la, mas o tempo dela conta desde as luzes.
+    if (e.laps === 0) {
+      e.lapStart = 0;
+      e.lastLap = e.bestLap = null;
+      return;
+    }
+    this.bus.emit('race:lap', { entrant: e, lap });
+    if (e.laps >= this.format.laps || this.flag) {
+      e.finished = true;
+      e.time = this.clock + e.penalty;
+      if (!this.flag) {
+        this.flag = true;
+        this.flagClock = this.clock;
+      }
+      this.bus.emit('race:finish', { entrant: e });
+    }
+  }
+
+  #rank() {
+    this.order = [...this.entrants].sort((a, b) => {
+      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      if (a.finished) return b.laps - a.laps || a.time - b.time;
+      if (a.out !== b.out) return a.out ? 1 : -1;
+      return b.progress - a.progress;
+    });
+    const leader = this.order[0];
+    this.order.forEach((e, i) => {
+      e.position = i + 1;
+      const ahead = this.order[i - 1];
+      // Intervalo: distância até o da frente na velocidade de quem persegue.
+      e.gap = ahead ? (ahead.progress - e.progress) / Math.max(18, e.speed) : 0;
+      e.behind = leader ? Math.floor((leader.progress - e.progress) / this.track.length) : 0;
+    });
+  }
+
+  /** Classificação final. Quem não recebeu a bandeirada entra pela distância percorrida. */
+  #close() {
+    this.#rank();
+    const winner = this.order[0];
+    this.results = this.order.map((e, i) => ({
+      entrant: e, position: i + 1, grid: e.gridSlot, laps: Math.max(0, e.laps), bestLap: e.bestLap,
+      time: e.finished ? e.time : null, gap: e.finished && e.laps === winner.laps ? e.time - winner.time : null,
+      lapsDown: winner.laps - Math.max(0, e.laps), retired: e.out, points: !e.out && i < RACE.points.length ? RACE.points[i] : 0, penalty: e.penalty,
+    }));
+    this.#enter('over');
+  }
+
+  /** Encerra já: usado quando o jogador recebeu a bandeirada e não quer esperar o resto. */
+  finishRace() {
+    if (this.phase !== 'race') return;
+    this.#close();
+  }
+
+  abandon() {
+    for (const e of this.entrants) if (!e.player) this.#remove(e);
+    this.entrants = this.player ? [this.player] : [];
+    this.order = [];
+    this.#enter('idle');
+  }
+
+  /** Adversário parado: os fiscais o recolocam na pista quando ela está livre; na terceira vez ele abandona. */
+  #watch(dt, e) {
+    if (e.finished && this.phase === 'race' && e.progress > (e.laps + 0.12) * this.track.length) {
+      this.#remove(e); // completou a volta de desaceleração
+      return;
+    }
+    const moving = e.speed > 2.5 && e.here;
+    e.idle = moving ? 0 : e.idle + dt;
+    if (e.idle < 5 || (this.phase === 'race' && this.clock < 8)) return;
+    if (e.rescues >= 2) {
+      this.#remove(e);
+      this.bus.emit('race:notice', { text: `${e.driver.name} abandonou` });
+      return;
+    }
+    const { track } = this;
+    const s = e.here?.s ?? e.s;
+    const half = track.length / 2;
+    const busy = this.entrants.some((o) => {
+      if (o === e || o.out || o.s === null) return false;
+      const ds = track.wrap(o.s - s + half) - half;
+      return ds > -(25 + o.speed * 3) && ds < 12;
+    });
+    if (busy) return;
+    e.rescues += 1;
+    e.idle = 0;
+    const lateral = e.ai.lateral(s, 0) * 0.6;
+    this.place(e, s, lateral);
+    e.replaced(s, track);
+    e.ai.reset();
+  }
+
+  /** O que o piloto virtual deve fazer agora: null = dirigir; caso contrário, segurar o carro. */
+  holds(e) {
+    if (this.phase === 'grid' || this.phase === 'lights') return true;
+    return this.phase === 'race' && this.clock < e.reaction;
+  }
+}
