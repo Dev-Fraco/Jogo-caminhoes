@@ -6,7 +6,7 @@ import { PhysicsWorld } from '../src/physics/PhysicsWorld.js';
 import { TrackData } from '../src/track/TrackData.js';
 import { TrackPhysics } from '../src/track/TrackPhysics.js';
 import { buildPitPaint } from '../src/track/pitGeometry.js';
-import { buildWalls } from '../src/track/walls.js';
+import { buildWalls, wallColliders } from '../src/track/walls.js';
 import { buildWhitePaint } from '../src/track/geometry.js';
 
 const file = (name) => readFileSync(new URL(`../public/tracks/interlagos/${name}`, import.meta.url));
@@ -226,6 +226,38 @@ describe('Interlagos: boxes, muros e construções', () => {
     console.log(`corpo parou a ${lowest.toFixed(2)} m do eixo; muro a -9,7 m`);
     expect(lowest).toBeGreaterThan(-9.8);
     expect(lowest).toBeLessThan(-7);
+  });
+
+  it('as faces de colisão dos muros apontam para fora', () => {
+    for (const { positions: q, indices } of wallColliders(solid.walls)) {
+      let volume = 0; // positivo só quando a malha fechada tem as faces viradas para fora
+      const [ox, oy, oz] = q;
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3).map((k) => [q[k] - ox, q[k + 1] - oy, q[k + 2] - oz]);
+        volume += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+      }
+      expect(volume).toBeGreaterThan(0);
+    }
+  });
+
+  it('raspar no muro não faz o corpo tropeçar', () => {
+    // 200 km/h quase paralelo ao muro da reta, sem gravidade, para isolar o contato lateral.
+    const f = track.at(60);
+    const p = track.point(60, -8);
+    const { body } = physics.createBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(p.px, f.y + 1.5, p.pz).setLinvel((f.tx - f.tz * 0.04) * 55, 0, (f.tz + f.tx * 0.04) * 55)
+        .setGravityScale(0).setCcdEnabled(true).lockRotations(),
+      [RAPIER.ColliderDesc.ball(0.8).setMass(800).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)],
+    );
+    let slowest = Infinity;
+    for (let i = 0; i < 300; i += 1) {
+      physics.fixedUpdate(1 / 120, 0);
+      const v = body.linvel();
+      slowest = Math.min(slowest, Math.hypot(v.x, v.y, v.z));
+    }
+    physics.removeBody(body);
+    console.log(`velocidade mínima raspando no muro sem atrito: ${(slowest * 3.6).toFixed(1)} de 198 km/h`);
+    expect(slowest * 3.6).toBeGreaterThan(190);
   });
 
   it('as faces das construções apontam para fora', () => {

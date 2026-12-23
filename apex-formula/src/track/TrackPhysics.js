@@ -3,9 +3,9 @@ import { LAYER, collisionGroups } from '../config/physics.js';
 import { buildKerbs, buildRoad, carveTerrain } from './geometry.js';
 import { buildPitLane } from './pitGeometry.js';
 import { buildStructures } from './structures.js';
-import { layoutWalls, wallBlocks } from './walls.js';
+import { layoutWalls, wallColliders } from './walls.js';
 
-/** Colisores fixos do circuito: piso em malha exata, terreno em campo de alturas, muros em blocos e construções em malha. */
+/** Colisores fixos do circuito: piso em malha exata, terreno em campo de alturas, muros e construções em malha. */
 export class TrackPhysics {
   constructor(physics, track) {
     this.physics = physics;
@@ -30,8 +30,8 @@ export class TrackPhysics {
     // Piso e acostamento da faixa de boxes são colisores separados, porque a aderência é diferente.
     add(RAPIER.ColliderDesc.trimesh(this.pit.positions, this.pit.indices.slice(0, this.pit.pavedCount), smooth), 'asphalt');
     add(RAPIER.ColliderDesc.trimesh(this.pit.positions, this.pit.indices.slice(this.pit.pavedCount), smooth), 'grass');
-    for (const { x, y, z, yaw, half, surface } of wallBlocks(this.walls)) {
-      add(RAPIER.ColliderDesc.cuboid(...half).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }), surface, LAYER.BARRIER);
+    for (const { positions, indices, surface } of wallColliders(this.walls)) {
+      add(RAPIER.ColliderDesc.trimesh(positions, indices, smooth), surface, LAYER.BARRIER);
     }
     for (const part of Object.values(this.structures)) {
       if (part.solid) add(RAPIER.ColliderDesc.trimesh(part.positions, part.indices), 'concrete', LAYER.BARRIER);

@@ -48,19 +48,32 @@ export function layoutWalls(track) {
   });
 }
 
-/** Um bloco sólido por trecho. A grade também segura o carro, por isso entra na altura do bloco. */
-export function wallBlocks(walls) {
-  const out = [];
-  for (const w of walls) {
-    for (let i = 0; i + 1 < w.line.length; i += 1) {
-      const [a, b] = [w.line[i], w.line[i + 1]];
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const y0 = Math.min(a.y, b.y) - 0.6;
-      const y1 = Math.max(a.y, b.y) + Math.max(w.height, w.fence);
-      out.push({ x: (a.x + b.x) / 2, y: (y0 + y1) / 2, z: (a.z + b.z) / 2, yaw: Math.atan2(-dz, dx), half: [Math.hypot(dx, dz) / 2 + 0.05, (y1 - y0) / 2, w.thickness / 2], surface: w.surface });
+/**
+ * Colisão: uma malha contínua e fechada por muro, com vértices compartilhados, para o carro raspar sem tropeçar em emendas.
+ * A grade também segura o carro, por isso entra na altura.
+ */
+export function wallColliders(walls) {
+  return walls.map((w) => {
+    const positions = [];
+    const indices = [];
+    const top = Math.max(w.height, w.fence);
+    // Quatro cantos por seção: esquerda-baixo, esquerda-cima, direita-cima, direita-baixo.
+    for (const p of w.line) {
+      for (const [side, y] of [[1, -0.6], [1, top], [-1, top], [-1, -0.6]]) {
+        positions.push(p.x + p.nx * side * (w.thickness / 2), p.y + y, p.z + p.nz * side * (w.thickness / 2));
+      }
     }
-  }
-  return out;
+    const n = w.line.length;
+    for (let i = 0; i + 1 < n; i += 1) {
+      for (let k = 0; k < 4; k += 1) {
+        const [a, b] = [i * 4 + k, i * 4 + ((k + 1) % 4)];
+        indices.push(a, b, a + 4, b, b + 4, a + 4);
+      }
+    }
+    const e = (n - 1) * 4;
+    indices.push(0, 2, 1, 0, 3, 2, e, e + 1, e + 2, e, e + 2, e + 3);
+    return { positions: new Float32Array(positions), indices: new Uint32Array(indices), surface: w.surface };
+  });
 }
 
 /**
