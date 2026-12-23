@@ -1,0 +1,30 @@
+// Montes de material no terreno, masseira, linha de pedreiro, andaime e a placa da obra
+import * as T from 'three';
+import { M, mundoUV } from './materiais.js';
+import { geos } from './obra.js';
+import { TIPOS as VEG } from './vegetacao.js';
+import { L, A, E } from './projetos.js';
+const m = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
+function monte() { const g = new T.SphereGeometry(1, 28, 12, 0, 6.283, 0, 1.5708), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), n = Math.sin(x * 7 + z * 3) * .05 + Math.sin(z * 9 - x * 4) * .04; p.setY(i, Math.max(0, Math.max(0, 1 - r) ** 1.15 + n * (1 - r))); } g.computeVertexNormals(); return g; }
+export class Canteiro {
+  constructor(cena, saco) {
+    this.g = new T.Group(); cena.add(this.g); const G = geos(), mo = monte(), S = o => { o.castShadow = o.receiveShadow = true; this.g.add(o); return o; };
+    const ma = mundoUV(M.areia, .5), mm = G.mMassa.clone(); mm.onBeforeCompile = G.mMassa.onBeforeCompile; mm.customProgramCacheKey = G.mMassa.customProgramCacheKey; mm.roughness = .5;
+    this.areia = S(new T.Mesh(mo, ma)); this.areia.position.set(-9.3, 0, -6.2); this.massa = S(new T.Mesh(mo, mm)); this.massa.position.set(-6.75, .05, -4.15); const tb = S(new T.Mesh(G.cubo, G.mMad)); tb.scale.set(1.7, .05, 1.5); tb.position.set(-6.75, .025, -4.15); this.tabua = tb;
+    const I = (g, mt, n) => { const o = S(new T.InstancedMesh(g, mt, n)); o.count = 0; o.frustumCulled = false; return o; }; this.tij = I(G.bloco, G.mBloco, 420); this.sac = I(VEG.cimento[0][0], VEG.cimento[0][1], 24); this.mad = I(G.cubo, G.mMad, 40); this.fer = I(G.cubo, new T.MeshStandardMaterial({ color: 0x6b4a3a, roughness: .7, metalness: .5 }), 40); this.tel = I(G.telha, G.mTelha, 14); this.cx = I(G.cubo, new T.MeshStandardMaterial({ color: 0xb08a5c, roughness: .95 }), 30); this.mini = I(G.bloco, G.mBloco, 60);
+    this.linha = new T.Mesh(new T.BoxGeometry(1, .004, .004), new T.MeshBasicMaterial({ color: 0xf6f3e6 })); this.linha.visible = false; cena.add(this.linha); this.and = new T.Group(); cena.add(this.and); this.chave = '';
+  }
+  em(o) { this.g.visible = !!o; if (!o) return; this.g.position.set(o.lote.x, o.lote.y, o.lote.z); this.g.rotation.y = o.lote.r; }
+  por(im, i, x, y, z, sx = 1, sy = 1, sz = 1, r = 0) { im.setMatrixAt(i, m.compose(v.set(x, y, z), q.setFromAxisAngle(Y, r), s.set(sx, sy, sz))); }
+  atualizar(e, sv, obra) {
+    const k = [e.tijolo, e.cimento, e.areia, e.ferro, e.madeira, e.telha, e.piso, e.kit, e.esquadria, e.tinta, sv.canteiro, sv.pilha].map(x => Math.ceil(x)).join(); if (k === this.chave) return; this.chave = k; const fim = (im, n) => { im.count = n; im.instanceMatrix.needsUpdate = true; };
+    const a = Math.min(1.7, .5 + Math.cbrt(e.areia) * .42); this.areia.visible = e.areia > .05; this.areia.scale.set(a, a * .55, a); this.massa.visible = sv.canteiro > 1; const b = .35 + Math.cbrt(sv.canteiro / 120) * .4; this.massa.scale.set(b, b * .5, b);
+    const n = Math.min(420, Math.max(0, Math.ceil(e.tijolo - sv.pilha))); for (let i = 0; i < n; i++) { const c = i % 70, x = c % 7, z = Math.floor(c / 7), y = Math.floor(i / 70); this.por(this.tij, i, 7.4 + x * .3, A / 2 + y * (A + .004), -2.4 - z * .098 - (y % 2) * .01, 1, 1, 1, (((i * 37) % 11) - 5) * .004); } fim(this.tij, n);
+    const c = Math.min(24, Math.ceil(e.cimento)); for (let i = 0; i < c; i++) this.por(this.sac, i, -9.9 + (i % 3) * .62, Math.floor(i / 6) * .15, -2.2 - (Math.floor(i / 3) % 2) * .75, 1, 1, 1, ((i * 13) % 5 - 2) * .03); fim(this.sac, c);
+    const w = Math.min(40, Math.ceil(e.madeira)); for (let i = 0; i < w; i++) this.por(this.mad, i, 8.1 + (i % 8) * .09, .05 + Math.floor(i / 8) * .1, -8.6, .075, .085, 3.8); fim(this.mad, w); const f = Math.min(40, Math.ceil(e.ferro)); for (let i = 0; i < f; i++) this.por(this.fer, i, 9.3 + (i % 10) * .035, .02 + Math.floor(i / 10) * .03, -8.6, .014, .014, 4); fim(this.fer, f);
+    const t = Math.min(14, Math.ceil(e.telha / 40)); for (let i = 0; i < t; i++) this.por(this.tel, i, 8.2 + (i % 2) * 1.05, Math.floor(i / 2) * .13, -5.6, 1, 1, 1); fim(this.tel, t); let u = 0; const cx = (n, x, d, z) => { for (let i = 0; i < Math.min(8, Math.ceil(n)); i++) this.por(this.cx, u++, x + (i % 2) * .5, .13 + Math.floor(i / 2) * .27, z, .46, .26, d); }; cx(e.piso / 5, 7.4, .46, -6.9); cx(e.kit / 2, 8.6, .4, -6.9); cx(e.tinta / 20, 9.8, .4, -6.9); fim(this.cx, u);
+    const p = Math.min(60, Math.max(0, Math.floor(sv.pilha))); if (p) { const o = obra.local(v.copy(sv.pilhaPos)), ox = o.x, oz = o.z; for (let i = 0; i < p; i++) this.por(this.mini, i, ox + (i % 3) * .3 - .3, A / 2 + Math.floor(i / 15) * A, oz + Math.floor((i % 15) / 3) * .1 - .2); } fim(this.mini, p);
+  }
+  esticar(o, k) { const et = o?.atual; if (!et || et.tipo !== 'alvenaria' || k < 0) { this.linha.visible = false; return; } const a = et.slots[k], w = et.ws[a.w], y = a.p[1] + A / 2; this.linha.visible = true; const b = (w.fora || 1) > 0 ? -1 : 1; o.mundo(v.set((w.x0 + w.x1) / 2 - w.dz * b * (E / 2 + .008), y, (w.z0 + w.z1) / 2 + w.dx * b * (E / 2 + .008)), this.linha.position); this.linha.rotation.y = o.lote.r + w.ang; this.linha.scale.x = w.c + .3; }
+  andaime(a) { this.and.clear(); if (!a) return; const G = geos(), cano = M.metal.clone(); cano.vertexColors = false; cano.color.set('#c9962c'); const B = (w, h, d, x, y, z, mt) => { const o = new T.Mesh(G.cubo, mt); o.scale.set(w, h, d); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; this.and.add(o); }; const h = a.h; for (const x of [-.98, .98]) for (const z of [-.45, .45]) B(.045, h, .045, x, h / 2, z, cano); for (let y = .25; y < h; y += .55) { for (const x of [-.98, .98]) B(.03, .03, .9, x, y, 0, cano); } for (const z of [-.45, .45]) B(1.96, .03, .03, 0, h - .1, z, cano); for (const z of [-.3, 0, .3]) B(2.1, .04, .28, 0, h - .03, z, G.mMad); this.and.position.set(a.x, a.y, a.z); this.and.rotation.y = a.r; }
+}

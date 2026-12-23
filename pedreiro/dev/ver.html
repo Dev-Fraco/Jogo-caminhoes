@@ -1,0 +1,10 @@
+<!DOCTYPE html><body style="margin:0"><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1500,850);document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;
+const s=new T.Scene();s.background=new T.Color(0x8fa3b5);s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;const L=new T.DirectionalLight(0xffffff,2);L.position.set(4,8,6);s.add(L);
+const c=new T.PerspectiveCamera(40,1500/850,.02,200),G=new GLTFLoader(),q=new URLSearchParams(location.search).get('q');const ld=n=>G.loadAsync('/m/'+n+'.glb');
+if(q=='carros'){let i=0;const C=[0xb01818,0xd8d8d8,0x223a66,0x303236,0xf0f0ee,0x1c5a8a,0xe8b020];for(const n of['hatch','sedan','suv','pickup','furgao','caminhao','onibus']){const g=await ld(n),car=g.scene.getObjectByName('carro'),w=g.scene.getObjectByName('roda'),o=new T.Group();o.add(car);car.traverse(m=>{if(m.material?.name=='lataria')m.material.color.set(C[i])});for(const [x,h,y] of car.userData.rodas){const k=w.clone();k.position.set(x,h,-y);o.add(k)}o.position.set((i%4)*4.2-6+(i>3?2:0),0,i>3?-8:0);o.rotation.y=i%2?.5:Math.PI-.6;s.add(o);i++}c.position.set(0,3.4,12);c.lookAt(0,.6,-3)}
+if(q=='gente'){let i=0;for(const n of['servente','homem1','homem2','mulher1','mulher2']){const g=await ld(n);g.scene.position.x=i++*1-2;s.add(g.scene)}c.position.set(0,1.4,5);c.lookAt(0,.95,0)}
+if(q=='mao'){const g=await ld('ferramentas');const b=g.scene,p=b.getObjectByName('pega');for(const n of['colher','colherMassa','marreta','rolo','desempenadeira']){const o=b.getObjectByName(n);o.removeFromParent();if(n.startsWith('colher'))p.add(o)}const t=(await ld('pecas')).scene.getObjectByName('tijolo');b.getObjectByName('pegaTijolo').add(t);s.add(b);c.fov=62;c.updateProjectionMatrix();c.position.set(0,0,0);c.lookAt(0,0,-1)}
+r.render(s,c);document.title='ok';
+</script>
