@@ -32,10 +32,15 @@ src/
     CameraRig.js       modos de câmera registráveis
     bodyViews.js       liga corpos físicos a objetos 3D (individuais ou instanciados)
     textures.js        texturas procedurais
+    groundMaterial.js  solo: foto aérea + detalhe procedural
+    TerrainMesh.js     terreno em blocos com 3 níveis de detalhe
+    vegetation.js      árvores instanciadas
+  track/               circuito genérico: TrackData (consultas), geometry (malhas), TrackPhysics (colisão), loadTrack
   geometry/            malhas puras (zebra, roda)
-  world/provingGround/ campo de provas: medidas, simulação, visual
+  world/interlagos/    cenário da pista, volta de inspeção e câmeras
+  world/provingGround/ campo de provas: medidas, simulação, visual, câmeras
   save/                armazenamento versionado e ajustes
-  ui/                  tela de carregamento e painel
+  ui/                  tela de carregamento, painel comum e um painel por cenário
 ```
 
 ## Para onde cresce
@@ -44,7 +49,7 @@ As pastas são criadas na etapa em que ganham código de verdade.
 
 | Sistema pedido | Pasta | Etapa |
 | --- | --- | --- |
-| Circuitos | `track/` + `data/tracks/interlagos/` | 2 |
+| Circuitos | `track/` + `public/tracks/<pista>/` (iniciado) | 2 |
 | Física do veículo, pneus, aerodinâmica, câmbio | `vehicle/` (`Chassis`, `Suspension`, `Tyre`, `Aero`, `Engine`, `Gearbox`, `Differential`, `Brakes`) | 3 |
 | Controles (toque, giroscópio, teclado, volante) | `input/` | 4 |
 | Cockpit e câmeras do carro | `cockpit/`, `render/` | 4 |

@@ -1,20 +1,17 @@
-import { CAMERA_LABELS } from '../render/CameraRig.js';
 import { QUALITY } from '../config/quality.js';
 import { SETTINGS_SCHEMA } from '../config/settings.js';
-import { WHEELS } from '../world/provingGround/layout.js';
 
 const $ = (id) => document.getElementById(id);
-const number = (value, digits = 0) =>
+export const number = (value, digits = 0) =>
   value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const kmh = (ms) => number(ms * 3.6);
 
 const OPTION_LABELS = {
   quality: { auto: 'Automática', ...Object.fromEntries(Object.entries(QUALITY).map(([k, q]) => [k, q.label])) },
   targetFps: { 30: '30 (economiza bateria)', 60: '60' },
-  camera: CAMERA_LABELS,
+  scene: { interlagos: 'Interlagos', provingGround: 'Campo de provas' },
 };
 
-/** Interface da Etapa 1: botões dos ensaios, resultados, ajustes e painel de desempenho. */
+/** Interface comum a todos os cenários: ajustes, câmera, desempenho. O `panel` traz o que é próprio de cada um. */
 export class Hud {
   name = 'hud';
   #cleanup = [];
@@ -22,21 +19,25 @@ export class Hud {
   #frames = 0;
   #sums = { frame: 0, sim: 0, render: 0 };
 
-  constructor({ settings, storage, bus, clock, loop, physics, graphics, ground }) {
-    Object.assign(this, { settings, storage, bus, clock, loop, physics, graphics, ground });
+  constructor({ settings, storage, bus, clock, loop, physics, graphics, panel, cameraKey, cameraLabels }) {
+    Object.assign(this, { settings, storage, bus, clock, loop, physics, graphics, panel, cameraKey, cameraLabels });
   }
 
   init() {
-    this.#listen($('launch'), 'click', () => this.launch());
-    this.#listen($('wheels'), 'click', () => this.ground.sim.releaseWheels());
-    this.#listen($('reset'), 'click', () => this.ground.sim.reset());
-    this.#listen($('slow'), 'click', () => this.toggleSlowMotion());
+    this.panel.init((...args) => this.#listen(...args));
+    for (const element of document.querySelectorAll('[data-scene]')) element.hidden = element.dataset.scene !== this.settings.get('scene');
     this.#listen($('camera'), 'click', () => this.nextCamera());
     this.#listen($('open-settings'), 'click', () => $('settings').showModal());
     this.#listen($('fullscreen'), 'click', () => this.#toggleFullscreen());
     this.#listen(window, 'keydown', (e) => this.#onKey(e));
     this.#buildSettings();
-    this.#cleanup.push(this.bus.on('settings:changed', () => this.#syncSettings()));
+    this.#cleanup.push(this.bus.on('settings:changed', async ({ key }) => {
+      this.#syncSettings();
+      if (key !== 'scene') return;
+      // Trocar de cenário recarrega a página: libera toda a memória de vídeo, o que importa no celular.
+      await this.settings.pendingSave;
+      location.reload();
+    }));
     this.#syncSettings();
     $('hud').hidden = false;
   }
@@ -46,32 +47,14 @@ export class Hud {
     this.#cleanup.push(() => target.removeEventListener(type, handler));
   }
 
-  launch() {
-    const speed = Number(document.querySelector('input[name=speed]:checked').value) / 3.6;
-    if (this.ground.sim.readings.sled.state !== 'ready') this.ground.sim.reset();
-    this.ground.sim.launchSled(speed);
-  }
-
-  toggleSlowMotion() {
-    const slow = this.clock.timeScale === 1;
-    this.clock.timeScale = slow ? 0.2 : 1;
-    $('slow').setAttribute('aria-pressed', String(slow));
-  }
-
   nextCamera() {
-    const ids = SETTINGS_SCHEMA.camera.options;
-    this.settings.set('camera', ids[(ids.indexOf(this.settings.get('camera')) + 1) % ids.length]);
+    const ids = SETTINGS_SCHEMA[this.cameraKey].options;
+    this.settings.set(this.cameraKey, ids[(ids.indexOf(this.settings.get(this.cameraKey)) + 1) % ids.length]);
   }
 
   #onKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('settings').open) return;
-    const actions = {
-      KeyT: () => this.launch(),
-      KeyR: () => this.ground.sim.releaseWheels(),
-      Backspace: () => this.ground.sim.reset(),
-      KeyL: () => this.toggleSlowMotion(),
-      KeyC: () => this.nextCamera(),
-    };
+    const actions = { KeyC: () => this.nextCamera(), ...this.panel.keys };
     if (!actions[e.code]) return;
     e.preventDefault();
     actions[e.code]();
@@ -104,7 +87,7 @@ export class Hud {
     for (const key of Object.keys(OPTION_LABELS)) $(`set-${key}`).value = String(this.settings.get(key));
     $('set-showStats').checked = this.settings.get('showStats');
     $('stats').hidden = !this.settings.get('showStats');
-    $('camera').textContent = `Câmera: ${CAMERA_LABELS[this.settings.get('camera')]}`;
+    $('camera').textContent = `Câmera: ${this.cameraLabels[this.settings.get(this.cameraKey)]}`;
   }
 
   update(frameDt) {
@@ -116,25 +99,11 @@ export class Hud {
     this.#age += frameDt;
     // Texto a 5 Hz: reescrever a página a cada quadro custa caro no celular e fica ilegível.
     if (this.#age < 0.2) return;
-    this.#showResults();
+    this.panel.refresh();
     if (this.settings.get('showStats')) this.#showStats();
     this.#age = 0;
     this.#frames = 0;
     this.#sums = { frame: 0, sim: 0, render: 0 };
-  }
-
-  #showResults() {
-    const { sled, ramp } = this.ground.sim.readings;
-    $('sled-speed').textContent = kmh(sled.speed);
-    $('sled-note').textContent = sled.impactSpeed
-      ? `Impacto a ${kmh(sled.impactSpeed)} km/h`
-      : { ready: 'Pronto para disparar', thrust: 'Foguete ligado', coasting: 'Foguete desligado', stopped: 'Parado' }[sled.state];
-    $('ramp-value').textContent = number(ramp.measured, 3);
-    const theory = `Teoria: ${number(ramp.theory, 3)}`;
-    $('ramp-note').textContent = ramp.state === 'done'
-      ? `${theory} · erro ${number(Math.abs(ramp.measured / ramp.theory - 1) * 100, 1)}%`
-      : theory;
-    $('wheels').disabled = ramp.state !== 'ready';
   }
 
   #showStats() {

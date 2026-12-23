@@ -10,6 +10,7 @@ import {
 /** Sistema da cena da Etapa 1: junta os ensaios físicos (ProvingGroundSim) ao que é desenhado. */
 export class ProvingGround {
   name = 'provingGround';
+  cameraSetting = 'camera';
 
   constructor({ physics, graphics }) {
     this.physics = physics;
@@ -25,7 +26,7 @@ export class ProvingGround {
 
     const m = buildMaterials(this.graphics.quality);
     this.wheelFactory = new WheelFactory();
-    this.root.add(buildGround(m), buildMarkings(m), buildKerbMesh(m), buildRamp(m), buildWall(m), buildTrees(m));
+    this.root.add(buildGround(m), buildMarkings(m), buildKerbMesh(m), buildRamp(m), buildWall(m), buildTrees());
 
     const tyres = buildRoadTyres(m, this.sim.tyres.length);
     this.views.push(new InstancedBodyView(this.sim.tyres.map((t) => t.track), tyres));

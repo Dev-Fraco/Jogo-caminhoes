@@ -2,8 +2,8 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <title>Apex Formula — campo de provas</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Cena 3D interativa do campo de provas: dispare um trenó de 800 kg contra uma barreira de pneus, solte rodas numa rampa e compare a física medida com a teoria." />
+    <title>Apex Formula — Interlagos</title>
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Volta de inspeção em 3D pelo circuito de Interlagos em escala real, com traçado, relevo e inclinação das curvas medidos por laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
@@ -14,10 +14,27 @@
     <div id="hud" hidden>
       <header>
         <h1>Apex Formula</h1>
-        <p>Campo de provas · Etapa 1</p>
+        <p data-scene="interlagos">Interlagos · volta de inspeção</p>
+        <p data-scene="provingGround">Campo de provas</p>
       </header>
 
-      <section id="results" aria-label="Resultados dos ensaios">
+      <section id="lap" data-scene="interlagos" aria-label="Ponto atual da pista">
+        <h2 id="place"></h2>
+        <dl>
+          <dt>Distância</dt><dd id="distance"></dd>
+          <dt>Altitude</dt><dd id="altitude"></dd>
+          <dt>Rampa</dt><dd id="slope"></dd>
+          <dt>Inclinação</dt><dd id="camber"></dd>
+          <dt>Largura</dt><dd id="width"></dd>
+        </dl>
+        <svg id="map" viewBox="0 0 150 190" role="img" aria-label="Mapa da pista"><polyline id="map-line" /><circle id="map-dot" r="5" /></svg>
+      </section>
+      <figure id="altimetry" data-scene="interlagos">
+        <svg id="profile" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="Perfil de altitude; toque para ir a um ponto"><polygon id="profile-area" /><circle id="profile-dot" r="4" /></svg>
+        <figcaption id="range"></figcaption>
+      </figure>
+
+      <section id="results" data-scene="provingGround" aria-label="Resultados dos ensaios">
         <div>
           <h2>Trenó de 800 kg</h2>
           <p class="figure"><output id="sled-speed">0</output><small>km/h</small></p>
@@ -33,6 +50,16 @@
       <dl id="stats" aria-label="Desempenho"></dl>
 
       <nav aria-label="Ensaios">
+        <div class="group" data-scene="interlagos">
+          <button id="play" class="primary" type="button">Pausar</button>
+          <div class="segmented" role="radiogroup" aria-label="Velocidade da volta em km/h">
+            <label><input type="radio" name="lap-speed" value="80" /><span>80</span></label>
+            <label><input type="radio" name="lap-speed" value="200" checked /><span>200</span></label>
+            <label><input type="radio" name="lap-speed" value="300" /><span>300</span></label>
+          </div>
+          <select id="section" aria-label="Ir para um trecho"></select>
+        </div>
+        <div class="group" data-scene="provingGround">
         <div class="launch">
           <button id="launch" class="primary" type="button">Disparar trenó</button>
           <div class="segmented" role="radiogroup" aria-label="Velocidade do trenó em km/h">
@@ -44,6 +71,7 @@
         <button id="wheels" type="button">Soltar rodas</button>
         <button id="reset" type="button">Reiniciar</button>
         <button id="slow" type="button" aria-pressed="false">Câmera lenta</button>
+        </div>
         <button id="camera" type="button">Câmera</button>
         <button id="open-settings" type="button">Ajustes</button>
       </nav>
@@ -54,8 +82,9 @@
         <h2 id="settings-title">Ajustes</h2>
         <label>Qualidade gráfica <select id="set-quality"></select></label>
         <label>Meta de quadros por segundo <select id="set-targetFps"></select></label>
-        <label>Câmera <select id="set-camera"></select></label>
+        <label>Cenário <select id="set-scene"></select></label>
         <label class="check"><input type="checkbox" id="set-showStats" /> Mostrar desempenho</label>
+        <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger.</p>
         <p id="save-note" class="note"></p>
         <div class="row">
           <button id="fullscreen" type="button">Tela cheia</button>

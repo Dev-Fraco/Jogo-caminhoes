@@ -9,7 +9,10 @@ export const SETTINGS_SCHEMA = Object.freeze({
   /** 'auto' escolhe pelo aparelho e continua se ajustando durante o jogo. */
   quality: oneOf('auto', ['auto', 'low', 'medium', 'high', 'ultra']),
   targetFps: oneOf(60, [30, 60]),
+  /** Cenário aberto ao iniciar. */
+  scene: oneOf('interlagos', ['interlagos', 'provingGround']),
   camera: oneOf('orbit', ['orbit', 'chase', 'trackside', 'ground']),
+  trackCamera: oneOf('driver', ['driver', 'above', 'helicopter', 'orbit']),
   showStats: bool(true),
 });
 

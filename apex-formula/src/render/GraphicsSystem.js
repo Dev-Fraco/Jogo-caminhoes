@@ -125,8 +125,8 @@ export class GraphicsSystem {
 
   #buildLights() {
     this.sun = new DirectionalLight(0xfff0d8, 5.2);
-    // O bias é uma fração do alcance (near..far): com 160 m, 0,00006 equivale a 1 cm. Mais que isso descola a sombra do objeto.
-    this.sun.shadow.bias = -0.00006;
+    // O bias é uma fração do alcance (near..far): com 220 m, 0,00005 equivale a 1 cm. Mais que isso descola a sombra do objeto.
+    this.sun.shadow.bias = -0.00005;
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     // Luz que o chão devolve: o céu capturado não tem solo.
@@ -156,7 +156,7 @@ export class GraphicsSystem {
       if (shadowMap > 0) {
         this.sun.shadow.mapSize.set(shadowMap, shadowMap);
         Object.assign(this.sun.shadow.camera, {
-          left: -shadowRange, right: shadowRange, top: shadowRange, bottom: -shadowRange, near: 1, far: 161,
+          left: -shadowRange, right: shadowRange, top: shadowRange, bottom: -shadowRange, near: 1, far: 220,
         });
         this.sun.shadow.camera.updateProjectionMatrix();
       }
@@ -185,7 +185,7 @@ export class GraphicsSystem {
     // A área de sombra anda em saltos do tamanho de um texel; sem isso as bordas cintilam com a câmera em movimento.
     const texel = (this.quality.shadowRange * 2) / this.quality.shadowMap;
     const snap = (v) => Math.round(v / (texel * 8)) * texel * 8;
-    this.sun.target.position.set(snap(this.focus.x), 0, snap(this.focus.z));
+    this.sun.target.position.set(snap(this.focus.x), snap(this.focus.y), snap(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN_DIRECTION, 90);
   }
 

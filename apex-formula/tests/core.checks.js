@@ -95,6 +95,17 @@ describe('Salvamento', () => {
     expect(b.get('targetFps')).toBe(30);
   });
 
+  it('quem ouve uma mudança já encontra a gravação agendada', async () => {
+    const storage = new Storage(createMemoryBackend());
+    const bus = new EventBus();
+    const store = new SettingsStore(storage, bus);
+    let saved;
+    bus.on('settings:changed', async () => { await store.pendingSave; saved = (await storage.load('settings', { version: 1 }))?.scene; });
+    store.set('scene', 'provingGround');
+    await new Promise((r) => setTimeout(r));
+    expect(saved).toBe('provingGround');
+  });
+
   it('migra versões antigas e recusa versões futuras', async () => {
     const storage = new Storage(createMemoryBackend());
     await storage.save('career', 1, { money: 5 });

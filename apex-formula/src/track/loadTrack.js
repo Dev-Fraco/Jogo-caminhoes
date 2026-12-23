@@ -1,0 +1,32 @@
+import { TrackData } from './TrackData.js';
+
+/** Baixa os arquivos de um circuito. `base` termina em barra, ex.: './tracks/interlagos/'. */
+export async function loadTrack(base) {
+  const get = async (file, read) => {
+    const response = await fetch(base + file);
+    if (!response.ok) throw new Error(`Não foi possível baixar ${file} (${response.status})`);
+    return read(response);
+  };
+  const image = (file) => get(file, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+  const [json, terrain, trees, photo, surface] = await Promise.all([
+    get('track.json', (r) => r.json()),
+    get('terrain.bin', async (r) => new Uint16Array(await r.arrayBuffer())),
+    get('trees.bin', async (r) => new Int16Array(await r.arrayBuffer())),
+    image('photo.webp'),
+    image('surface.png'),
+  ]);
+  return { data: new TrackData(json, terrain, trees), photo, surface: decodeSurface(surface) };
+}
+
+/** Converte a imagem de tipos de solo em um byte por célula (índice de SURFACE_KINDS). */
+function decodeSurface(bitmap) {
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0);
+  const rgba = g.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  const kinds = new Uint8Array(bitmap.width * bitmap.height);
+  for (let i = 0; i < kinds.length; i += 1) kinds[i] = Math.round(rgba[i * 4] / 60);
+  return { kinds, width: bitmap.width, height: bitmap.height };
+}

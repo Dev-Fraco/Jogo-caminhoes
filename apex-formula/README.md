@@ -7,8 +7,8 @@ Este projeto é independente do jogo que mora na raiz do repositório (Vida Real
 
 ## Situação
 
-**Etapa 1 (Fundação) concluída.** Ainda não existe carro nem Interlagos. O que roda hoje é um campo de provas com dois ensaios de física.
-O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
+**Etapa 2 (Interlagos) em andamento.** O jogo abre numa volta de inspeção por Interlagos, com traçado e relevo medidos por laser. Ainda não existe carro.
+O campo de provas da Etapa 1 está em Ajustes → Cenário. O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
 
 ## Rodar
 
@@ -21,6 +21,10 @@ npm run test:browser  # abre a versão compilada em 3 tamanhos de tela (precisa 
 npm run bench         # custo da física com 22 corpos numa pista de 4.309 m
 npm run build         # versão final em dist/
 ```
+
+## Controles de Interlagos
+
+Espaço pausa a volta, setas ← → pulam 50 m, C troca a câmera. Tocar no perfil de altitude leva àquele ponto.
 
 ## Controles do campo de provas
 
@@ -38,4 +42,5 @@ Na câmera livre: arrastar gira, pinça ou roda do mouse aproxima, dois dedos ou
 
 - [Arquitetura](docs/ARQUITETURA.md)
 - [Plano das etapas](docs/PLANO.md)
+- [Interlagos: origem e precisão dos dados](docs/INTERLAGOS.md)
 - [Parâmetros físicos e de configuração](docs/PARAMETROS.md)

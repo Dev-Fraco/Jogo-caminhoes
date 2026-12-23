@@ -29,10 +29,11 @@ export class SettingsStore {
     const next = sanitizeSettings({ ...this.values, [key]: value });
     if (next[key] === this.get(key)) return;
     this.values = next;
-    this.bus.emit('settings:changed', { key, value: next[key] });
     // Encadeado para as gravações nunca se cruzarem fora de ordem.
     this.pendingSave = this.pendingSave
       .then(() => this.storage.save(KEY, VERSION, this.values))
       .catch((error) => console.warn('Configurações não puderam ser salvas.', error));
+    // Só depois de agendar a gravação: quem ouve pode esperar `pendingSave` antes de recarregar a página.
+    this.bus.emit('settings:changed', { key, value: next[key] });
   }
 }

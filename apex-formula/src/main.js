@@ -11,7 +11,12 @@ import { SettingsStore } from './save/SettingsStore.js';
 import { Storage } from './save/Storage.js';
 import { BootScreen } from './ui/BootScreen.js';
 import { Hud } from './ui/Hud.js';
+import { ProvingGroundPanel } from './ui/panels/ProvingGroundPanel.js';
+import { TrackPanel } from './ui/panels/TrackPanel.js';
+import { TrackScene } from './world/interlagos/TrackScene.js';
+import { TRACK_CAMERA_LABELS, registerTrackCameras } from './world/interlagos/trackCameras.js';
 import { ProvingGround } from './world/provingGround/ProvingGround.js';
+import { PROVING_CAMERA_LABELS, registerProvingCameras } from './world/provingGround/cameras.js';
 
 const boot = new BootScreen();
 
@@ -19,6 +24,18 @@ function report(error) {
   console.error(error);
   boot.fail(`Algo deu errado e o simulador parou. Recarregue a página. Detalhe: ${error?.message ?? error}`);
 }
+
+/** Cada cenário entrega o mundo, as câmeras e o painel; o restante do jogo não sabe qual está aberto. */
+const SCENES = {
+  interlagos: ({ physics, graphics }) => {
+    const world = new TrackScene({ physics, graphics, base: `${import.meta.env.BASE_URL}tracks/interlagos/` });
+    return { world, registerModes: (rig) => registerTrackCameras(rig, world), cameraLabels: TRACK_CAMERA_LABELS, panel: new TrackPanel({ scene: world }) };
+  },
+  provingGround: ({ physics, graphics, clock }) => {
+    const world = new ProvingGround({ physics, graphics });
+    return { world, registerModes: (rig) => registerProvingCameras(rig, world), cameraLabels: PROVING_CAMERA_LABELS, panel: new ProvingGroundPanel({ ground: world, clock }) };
+  },
+};
 
 /** Único lugar que conhece todos os módulos: cria, conecta e inicia. */
 async function start() {
@@ -36,15 +53,15 @@ async function start() {
   const systems = new SystemManager();
   const physics = new PhysicsWorld({ bus });
   const graphics = new GraphicsSystem({ canvas, settings, bus });
-  const ground = new ProvingGround({ physics, graphics });
-  const cameras = new CameraRig({ graphics, settings, bus, canvas });
-  cameras.getTarget = () => ground.sledPosition;
+  const { world, registerModes, cameraLabels, panel } = SCENES[settings.get('scene')]({ physics, graphics, clock });
+  const cameraKey = world.cameraSetting;
+  const cameras = new CameraRig({ graphics, settings, bus, canvas, settingKey: cameraKey, registerModes });
   const loop = new GameLoop({ clock, systems, render: () => graphics.render(), onError: report });
-  const hud = new Hud({ settings, storage, bus, clock, loop, physics, graphics, ground });
+  const hud = new Hud({ settings, storage, bus, clock, loop, physics, graphics, panel, cameraKey, cameraLabels });
 
   // A ordem importa: física → mundo lê o resultado → câmera segue o mundo → interface.
   // Os gráficos vêm antes por criarem o renderizador, e a luz tolera um quadro de atraso em relação à câmera.
-  systems.add(physics).add(graphics).add(ground).add(cameras).add(hud);
+  systems.add(physics).add(graphics).add(world).add(cameras).add(hud);
   systems.add({ name: 'adaptiveQuality', update: () => graphics.sampleFrame(loop.stats.frameMs) });
   await systems.init({ bus, settings }, (...args) => boot.progress(...args));
 
@@ -54,7 +71,7 @@ async function start() {
 
   if (import.meta.hot) import.meta.hot.accept(() => location.reload());
   // Acesso pelo console e pelos testes de navegador.
-  window.__apex = { bus, clock, loop, settings, storage, physics, graphics, ground, cameras };
+  window.__apex = { bus, clock, loop, settings, storage, physics, graphics, world, cameras };
 }
 
 start().catch(report);

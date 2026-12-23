@@ -1,6 +1,7 @@
 const LABELS = {
   physics: 'Ligando o motor de física',
   graphics: 'Preparando os gráficos',
+  track: 'Baixando e montando Interlagos',
   provingGround: 'Montando o campo de provas',
   camera: 'Posicionando as câmeras',
   hud: 'Abrindo o painel',

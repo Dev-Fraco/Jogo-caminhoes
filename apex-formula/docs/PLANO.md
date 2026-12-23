@@ -6,26 +6,14 @@ Cada etapa só termina com testes passando e o jogo executando sem erros de cons
 
 Vite, Three.js, Rapier, arquitetura modular, relógio fixo, salvamento, qualidade adaptativa e campo de provas com ensaios.
 
-## Etapa 2 — Interlagos
+## Etapa 2 — Interlagos (em andamento)
 
-Traçado, relevo, zebras, áreas de escape, boxes, muros, arquibancadas e validação de escala.
+**Feito:** traçado, larguras, relevo, inclinação lateral, linhas, grid, zebras (posição medida), tipos de solo, árvores, colisão e volta de inspeção.
 
-**Fontes já localizadas e baixadas para verificação:**
+**Falta:** entrada, faixa e saída dos boxes com rota; prédio dos boxes, arquibancadas, passarelas; muros, grades e barreiras de pneus; publicidade fictícia; prédios do entorno.
+Os prédios e muros também aparecem no LiDAR (classe 6) e poderão ser medidos.
 
-| Dado | Fonte | O que foi conferido |
-| --- | --- | --- |
-| Eixo e larguras | TUMFTM `racetrack-database`, `SaoPaulo.csv` (origem: OpenStreetMap e imagens de satélite) | 862 pontos; extensão 4.304,6 m contra 4.309 m oficiais (0,1% menor); larguras de 8,9 a 17,9 m, contra 12 a 15 m oficiais |
-| Contorno do autódromo | OpenStreetMap, relação 2560355 | polígono disponível |
-| Relevo | Terrain Tiles (AWS), derivado de modelos públicos de elevação | cobre a área; tem valores espúrios |
-
-**O que será aproximação, e será marcado como tal nos dados:**
-
-- O relevo público tem resolução de dezenas de metros. Dá a forma geral das subidas e descidas, não a inclinação lateral nem ondulações. Será suavizado ao longo do eixo e comparado com o desnível oficial.
-- As larguras vêm de processamento de imagem e fogem da faixa oficial em alguns pontos; serão corrigidas e registradas.
-- Inclinação lateral, altura das zebras, muros e boxes: estimados a partir de referências visuais.
-
-Cada trecho terá campo de origem (`medido`, `derivado`, `estimado`), e a geometria poderá ser trocada sem mexer na corrida.
-Licenças a respeitar: ODbL (OpenStreetMap) e a da base TUMFTM, com créditos no jogo.
+Detalhes, precisão e licenças: [INTERLAGOS.md](INTERLAGOS.md).
 
 ## Etapa 3 — Primeiro carro
 

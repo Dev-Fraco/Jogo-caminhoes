@@ -25,7 +25,7 @@ h1, h2, p, dl, dd { margin: 0; }
 
 /* A interface cobre a tela, mas só os controles recebem toque: o resto continua girando a câmera. */
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
-#hud button, #hud label { pointer-events: auto; }
+#hud button, #hud label, #profile { pointer-events: auto; }
 
 #hud header { position: absolute; top: var(--safe-t); left: var(--safe-l); text-shadow: 0 1px 6px rgb(0 0 0 / 55%); }
 #hud h1 { font-size: 22px; line-height: 1.1; font-weight: 800; font-style: italic; letter-spacing: -0.01em; }
@@ -38,11 +38,24 @@ h1, h2, p, dl, dd { margin: 0; }
 .figure small { font-size: 14px; font-weight: 500; color: var(--muted); }
 .note { font-size: 13px; color: var(--muted); }
 
+#lap { position: absolute; top: calc(var(--safe-t) + 54px); left: var(--safe-l); width: 210px; padding: 10px 12px; border-radius: 8px; background: var(--panel); }
+#lap h2 { font-size: 19px; line-height: 1.2; }
+#lap dl { display: grid; grid-template-columns: auto auto; gap: 1px 10px; margin-top: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#lap dt { color: var(--muted); }
+#lap dd { text-align: right; }
+#map { display: block; width: 100%; max-height: 210px; margin-top: 8px; }
+#map-line { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+#map-dot, #profile-dot { fill: var(--accent); stroke: #14171a; stroke-width: 1.5; }
+#altimetry { position: absolute; right: var(--safe-r); bottom: calc(var(--safe-b) + 58px); width: 300px; margin: 0; padding: 8px 10px 6px; border-radius: 8px; background: var(--panel); }
+#profile { display: block; width: 100%; height: 50px; cursor: pointer; }
+#profile-area { fill: rgb(255 255 255 / 30%); stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+#altimetry figcaption { font-size: 13px; color: var(--muted); }
+
 #stats { position: absolute; top: var(--safe-t); right: var(--safe-r); display: grid; grid-template-columns: auto auto; gap: 1px 12px; padding: 8px 12px; border-radius: 8px; background: var(--panel); font-size: 13px; font-variant-numeric: tabular-nums; }
 #stats dt { color: var(--muted); }
 #stats dd { text-align: right; }
 
-#hud nav { position: absolute; right: var(--safe-r); bottom: var(--safe-b); left: var(--safe-l); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#hud nav { position: absolute; right: var(--safe-r); bottom: var(--safe-b); left: var(--safe-l); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--nav-gap); --nav-gap: 8px; }
 button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 button:hover { background: #2a3036; }
 button:active { transform: translateY(1px); }
@@ -52,6 +65,10 @@ button.primary { background: var(--accent); border-color: transparent; color: va
 button.primary:hover:enabled { background: #ff7443; }
 :is(button, select, input):focus-visible, .segmented input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
 
+.group { display: flex; flex-wrap: wrap; justify-content: center; gap: inherit; }
+#play { border-radius: 8px 0 0 8px; }
+#play + .segmented { margin-left: calc(-1 * var(--nav-gap)); }
+#section { pointer-events: auto; background: var(--panel); font-size: 15px; font-weight: 600; }
 .launch { display: flex; }
 .launch > button { border-radius: 8px 0 0 8px; }
 .segmented { display: flex; overflow: hidden; border-radius: 0 8px 8px 0; background: var(--panel); }
@@ -83,9 +100,15 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #results > div { padding: 6px 10px; }
   .figure { font-size: 22px; }
   .note { font-size: 13px; line-height: 1.25; }
-  #hud nav { gap: 6px; }
+  #hud nav { --nav-gap: 6px; }
   button { min-height: 40px; padding: 0 10px; font-size: 14px; }
   .segmented span { height: 40px; min-width: 38px; font-size: 14px; }
+  #section { min-height: 40px; font-size: 14px; }
+  #lap { top: calc(var(--safe-t) + 30px); display: grid; grid-template-columns: 178px 84px; width: auto; column-gap: 10px; padding: 8px 10px; }
+  #lap h2 { font-size: 16px; }
+  #map { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  #altimetry { width: 220px; bottom: calc(var(--safe-b) + 48px); }
+  #profile { height: 34px; }
 }
 
 /* Celular em pé */
@@ -95,6 +118,15 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #hud nav .launch { flex: 1 0 100%; }
   .launch > button { flex: 1; }
   #stats { top: auto; bottom: calc(var(--safe-b) + 160px); }
+  #lap { right: var(--safe-r); display: grid; grid-template-columns: minmax(0, 1fr) 92px; width: auto; column-gap: 14px; }
+  #map { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  #altimetry { left: var(--safe-l); width: auto; bottom: calc(var(--safe-b) + 108px); }
+  #altimetry ~ #stats { bottom: calc(var(--safe-b) + 208px); }
+  .group { width: 100%; }
+  .group:has(#section) { flex-wrap: nowrap; }
+  .segmented span { min-width: 44px; }
+  #play { flex: 1 0 auto; padding: 0 12px; }
+  #section { flex: 1 1 110px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
