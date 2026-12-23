@@ -37,11 +37,14 @@ src/
     vegetation.js      árvores instanciadas
   vehicle/             carro: Vehicle (passo completo), chassis (corpo e contornos), GroundProbe (chão sob cada roda), tyre, aero, Engine,
                        Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, estabilidade, câmbio automático), AutoDriver e pilotProfile
+  vehicle/systems/     TyreState (um pneu), EnergyStore (bateria), Cooling e BrakeState (temperaturas), Damage (peças): cada um só guarda o seu estado
+  weather/             Weather (céu, chuva, água na pista, temperaturas) e puddles (mapa de poças, o mesmo na física e no desenho)
   ai/                  RaceDriver: piloto adversário (faixa, ultrapassagem, defesa, espaço lado a lado, erros) só com volante e pedais
-  input/               DriverInput (junta tudo em volante e pedais), TouchControls, GyroSteering, GamepadInput (e assistente), shaping (curvas)
-  race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz, com adversários), Entrant (progresso e voltas de um inscrito), RaceWeekend (regras, sem tela nem física)
+  input/               DriverInput (junta tudo em volante e pedais), TouchControls, GyroSteering, GamepadInput (e assistente), shaping (curvas), DrivingAids (ajudas de freada, curva e direção: só mexem nos comandos do jogador)
+  race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz, com adversários), Entrant (progresso e voltas de um inscrito), RaceWeekend (regras, sem tela nem física), RaceControl (bandeiras, limites, punições), DrsControl, Wake (vácuo), strategy (pneu e combustível), reliability (quebras)
   render/carState.js   estado do carro num instante: única fonte de desenho, câmeras, volante e som, ao vivo ou no replay
   render/FieldView.js  adversários instanciados: carros de perto, rodas, inscrições e carros de longe em 4 chamadas de desenho
+  render/WeatherView, ParticleView, RacingLineView   céu e chuva; spray, fumaça e faíscas; traçado ideal
   render/cockpit/      CockpitView (volante, mãos, braços por cinemática inversa) e WheelDisplay (tela)
   audio/               synth (laços gerados por código), CarSound (um carro), AudioSystem (contexto, câmera, volume)
   geometry/car/        carroceria procedural por seções, volante e mãos
@@ -61,9 +64,8 @@ As pastas são criadas na etapa em que ganham código de verdade.
 | Sistema pedido | Pasta | Etapa |
 | --- | --- | --- |
 | Circuitos | `track/` + `public/tracks/<pista>/` (iniciado) | 2 |
-| Temperatura, energia, DRS, vácuo, danos, clima | `vehicle/`, `weather/` | 6 |
 | Boxes, engenheiro, carreira | `pit/`, `career/` | 7 |
-| Áudio | `audio/` (iniciado) | completo na 6 |
+| Áudio | `audio/` (rádio do engenheiro) | 7 |
 
 ## Um quadro
 
@@ -96,9 +98,13 @@ O carro só se move por essas forças. Velocidade e posição são escritas apen
 
 **Auxílios só mexem em pedais.** Controle de tração e ABS reduzem acelerador e pressão de freio. O controle de estabilidade corta o motor, alivia o freio traseiro e freia a roda dianteira de fora quando a traseira escorrega. Nada gira, segura ou empurra o carro por fora dos pneus.
 
+**Sistemas do carro como multiplicadores.** Pneu, freio, motor e aerodinâmica continuam com o mesmo modelo da Etapa 3; temperatura, desgaste, água e dano entram como fatores calculados uma vez por passo, fora dos subpassos. Jogador e adversários usam os mesmos sistemas, e os adversários ajustam o ritmo pela aderência que sentem.
+
+**Uma direção de prova só.** `RaceControl` recebe a posição de todos e publica eventos (`race:flag`, `race:penalty`, `race:notice`). A tela só escuta.
+
 **120 Hz.** `npm run bench` mede 22 corpos de 800 kg, com 4 raios de suspensão cada, sobre uma malha de 4.309 m. No contêiner de desenvolvimento o custo médio ficou perto de 0,3 ms por passo (cerca de 4% de um núcleo), quase igual entre 32 mil e 258 mil triângulos. Isso não inclui o modelo de pneus nem a IA, e **ainda não foi medido num celular**.
 
-**Céu fotografado num cubo.** O céu com nuvens volumétricas é calculado uma vez e vira fundo e reflexos. O clima só precisará refazer a foto.
+**Céu fotografado num cubo.** O céu com nuvens volumétricas é calculado uma vez e vira fundo e reflexos. Quando o tempo muda, a foto é refeita.
 
 **Reflexos conferidos no aparelho.** Num celular real tudo que olhava para o sol ficou preto: havia valores inválidos nos reflexos do céu. O brilho do sol foi limitado e, ao abrir, o jogo desenha uma esfera de prova; se alguma direção sair preta, usa luz ambiente simples.
 
@@ -111,5 +117,5 @@ O carro só se move por essas forças. Velocidade e posição são escritas apen
 ## Limitações conhecidas
 
 - O Rapier embutido no JavaScript tem 4,3 MB (1,7 MB compactado). Trocar pela versão com `.wasm` separado é tarefa da Etapa 8.
-- Corpos rígidos não deformam. A velocidade do impacto é confiável; a força de pico não representa um carro real. O modelo de danos (Etapa 6) usará energia dissipada.
+- Corpos rígidos não deformam. A velocidade do impacto é confiável; a força de pico não representa um carro real. O modelo de danos usa a variação de velocidade do carro no choque, não a força de pico.
 - O determinismo entre taxas de quadros foi testado na mesma máquina, não entre aparelhos diferentes.

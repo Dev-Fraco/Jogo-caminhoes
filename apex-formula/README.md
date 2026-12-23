@@ -7,7 +7,7 @@ Este projeto é independente do jogo que mora na raiz do repositório (Vida Real
 
 ## Situação
 
-**Etapa 5 (Corrida completa) concluída.** O botão Corrida monta uma prova contra até 21 adversários, com classificação Q1/Q2/Q3 opcional, largada por luzes, posições e resultado. Fora da corrida, o jogo abre no grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
+**Etapa 6 (Simulação avançada) concluída.** Pneus, combustível, bateria, DRS, vácuo, danos, clima, bandeiras e garagem de acertos. O botão Corrida monta uma prova contra até 21 adversários, com classificação Q1/Q2/Q3 opcional, largada por luzes, posições e resultado. Fora da corrida, o jogo abre no grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
 cockpit com volante funcional e mãos do piloto, nove câmeras, replay, giroscópio, volante USB e som.
 A volta de inspeção da pista e o campo de provas estão em Ajustes → Cenário. O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
 
@@ -37,13 +37,17 @@ npm run build         # versão final em dist/
 | Menu | M | Mais |
 | Replay | V | Mais |
 | Escolher seletor do volante e mudar o valor | T, depois , (menos) e . (mais) | Mais, ou tocar no volante na câmera Cockpit |
+| Garagem | J | Mais |
+| Telemetria | L | Mais (tocar no painel fecha) |
+| Modo da bateria | H | botão Bateria |
+| DRS manual | B | botão DRS, se "Abrir o DRS sozinho" estiver desligado |
 | Neutro e página da tela do volante | N e F | tocar no volante |
 
 **Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, a faixa de deslizar assume.
 **Volante ou controle USB:** conecte, aperte um botão dele e abra Ajustes → Direção → Configurar; o assistente pede um comando de cada vez.
 
 O câmbio começa automático. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.
-Ré: parado, reduza da 1ª até aparecer R. Os quadrados do painel mostram o uso de cada pneu: verde sobra, amarelo no limite, vermelho deslizando.
+Ré: parado, reduza da 1ª até aparecer R. Os quadrados do painel mostram o uso de cada pneu: verde sobra, amarelo no limite, vermelho deslizando. O contorno mostra a temperatura: azul frio, vermelho quente ou furado.
 
 ## Controles da volta de inspeção
 

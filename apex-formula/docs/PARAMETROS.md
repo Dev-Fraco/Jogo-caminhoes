@@ -68,7 +68,11 @@ Nunca alteram a física.
 
 | Ajuste | Efeito |
 | --- | --- |
-| `steerMode` | `buttons` ou `gyro` |
+| `steerMode` | `buttons`, `slide` ou `gyro` |
+| `racingLine` | traçado: `off`, `braking` (só onde frear) ou `full` |
+| `brakeAssist`, `cornerAssist`, `steerAssist`, `autoDrs` | ajudas, uma a uma |
+| `weather`, `tyreWear`, `tyreChoice`, `fuelUse`, `damage`, `raceRules` | condições da sessão |
+| `setup`, `setups` | acerto em uso e até 20 guardados; só o que difere do padrão é gravado |
 | `gyroSensitivity`, `gyroDeadzone`, `gyroResponse`, `gyroInvert`, `gyroCenter` | volante todo com 40° ÷ sensibilidade; zona morta em graus; expoente da curva; centro em graus |
 | `buttonSensitivity`, `buttonReturn` | rapidez para virar e para voltar ao centro |
 | `throttleSensitivity`, `brakeSensitivity` | curva do pedal: 0 e 100% não mudam, só o meio do curso |
@@ -106,7 +110,7 @@ Nenhuma equipe publica estes números. Os marcados como *estimativa* foram escol
 | `brakes.maxTorque` | 21.500 N·m | calibrado | trava qualquer roda em baixa |
 | `aero.*.lift`, `drag` | ver arquivo | calibrado | pressão aerodinâmica, arrasto e equilíbrio (43 a 44% na frente) |
 | `aero.groundEffect` | ver arquivo | estimativa | ganho ao abaixar e perda se encostar |
-| `engine.torque` | pico de 638 kW (868 cv) a 11.500 rpm | estimativa | só combustão; sem motor elétrico |
+| `engine.torque` | pico de 638 kW (868 cv) a 11.500 rpm | estimativa | só combustão; o elétrico soma até 120 kW |
 | `engine.limiter` | 12.500 rpm | estimativa | corte de giro |
 | `transmission` | trocas de 45 e 75 ms | estimativa | |
 | `gears` | 15,1 a 4,76 | calibrado | 8ª perto do limite na velocidade máxima |
@@ -148,7 +152,7 @@ Pelos testes automáticos, em plano com ar de 1,10 kg/m³ e em Interlagos com 1,
 | Aceleração lateral a 80, 160 e 250 km/h | 2,1 g, 2,9 g e 4,0 g |
 | Volta em Interlagos, piloto automático com margem | 1:15,1 |
 
-O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1 (5 a 6 g) e merece revisão quando houver temperatura de freio e de pneu.
+O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1 (5 a 6 g).
 
 ## Estabilidade e placas
 
@@ -173,3 +177,25 @@ As curvas e o lado das setas saem do perfil de velocidade da linha de corrida. O
 | Escolhas do jogador: `raceLaps`, `raceDifficulty`, `raceSession`, `raceStart`, `raceOpponents`, `raceSeat`, `launchAssist` | `src/config/settings.js` |
 
 O nível nunca muda o carro dos adversários, só quanto da aderência eles se permitem usar.
+
+## Sistemas da Etapa 6
+
+Nenhum destes números é público. Todos são *estimativas* calibradas para as voltas e temperaturas ficarem plausíveis; os marcados como *referência* seguem ordens de grandeza conhecidas dos regulamentos entre 2014 e 2025.
+
+| O quê | Onde | Valor | Confiança |
+| --- | --- | --- | --- |
+| Compostos: aderência, janela de temperatura, vida, tabela de água | `COMPOUNDS` em `src/config/tyres.js` | macio +1,8%, duro −1,8% | estimativa |
+| Calor, condução, resfriamento, pressão e desgaste | `TYRE_MODEL` | ver arquivo | calibrado: 87 a 108 °C em ritmo forte |
+| Pressão ideal com o pneu quente | `TYRE_MODEL.idealPressure` | 1,62 e 1,45 bar | estimativa |
+| Bateria e motor elétrico | `ENERGY` em `src/config/powertrain.js` | 4 MJ, 120 kW | referência |
+| Combustível | `FUEL` | até 110 kg; 1,62 kg por volta | referência; consumo medido na simulação |
+| Limites de temperatura | `COOLING`, `BRAKES` | motor 122 °C, câmbio 138, bateria 62, freio 1.000 | estimativa |
+| DRS: diferença e primeira volta | `DRS` em `src/config/rules.js` | 1 s, depois da 1ª volta | referência |
+| DRS: metros das zonas | `DRS.zones` | Reta Oposta e Reta dos Boxes | escolhidos pela curvatura da pista, não por documento oficial |
+| Vácuo | `src/race/Wake.js`, `aero.wake` em `car.js` | até 75 m | estimativa |
+| Danos | `src/config/damage.js` | choque em m/s que afeta e que destrói cada peça | estimativa |
+| Clima | `src/config/weather.js` | chuva de 3 e 16 mm/h; água até 2,6 mm | estimativa; molhar e secar levam cerca de 1/5 do tempo real |
+| Bandeiras e punições | `FLAGS` e `PENALTIES` em `rules.js` | 5 ou 10 s | referência simplificada |
+| Quebras de motor dos adversários | `src/race/reliability.js` | cerca de 3% por carro em 71 voltas, só com danos completos | estimativa |
+
+Os textos de ajuda da garagem e os acertos prontos ficam em `src/config/setupGuide.js`.
