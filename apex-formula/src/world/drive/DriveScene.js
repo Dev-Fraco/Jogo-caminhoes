@@ -1,8 +1,15 @@
 import { airDensityAt } from '../../config/physics.js';
 import { LIVERIES } from '../../config/teams.js';
+import { ADJUSTERS } from '../../config/wheelControls.js';
 import { DriverInput } from '../../input/DriverInput.js';
+import { GamepadInput } from '../../input/GamepadInput.js';
+import { GyroSteering } from '../../input/GyroSteering.js';
+import { allowMotion } from '../../input/hostPermission.js';
 import { LapTimer } from '../../race/LapTimer.js';
+import { LapTrace } from '../../race/LapTrace.js';
+import { ReplayRecorder } from '../../race/ReplayRecorder.js';
 import { CarView } from '../../render/CarView.js';
+import { createCarState, readVehicle } from '../../render/carState.js';
 import { RacingLine } from '../../track/racingLine.js';
 import { AutoDriver } from '../../vehicle/AutoDriver.js';
 import { pilotProfile } from '../../vehicle/pilotProfile.js';
@@ -17,12 +24,20 @@ export class DriveScene extends TrackScene {
   name = 'drive';
   cameraSetting = 'driveCamera';
 
-  constructor({ settings, bus, ...options }) {
+  constructor({ settings, bus, clock, ...options }) {
     super(options);
     this.settings = settings;
     this.bus = bus;
-    this.input = new DriverInput();
+    this.clock = clock;
+    this.gyro = new GyroSteering({ authorize: allowMotion, onState: (state) => bus.emit('gyro:state', { state }) });
+    this.retryGyro = () => this.settings.get('steerMode') === 'gyro' && this.gyro.enable();
+    this.gamepad = new GamepadInput({ maps: () => settings.get('gamepads') });
+    this.input = new DriverInput({ settings, gyro: this.gyro, gamepad: this.gamepad });
     this.autopilot = false;
+    /** O que se vê e se ouve: o carro ao vivo ou o replay. */
+    this.state = createCarState();
+    this.recorder = new ReplayRecorder();
+    this.replay = null;
   }
 
   async init() {
@@ -34,6 +49,7 @@ export class DriveScene extends TrackScene {
     this.line.speedProfile(pilotProfile(airDensity));
     this.driver = new AutoDriver(this.line);
     this.timer = new LapTimer(track.length);
+    this.trace = new LapTrace(track.length);
 
     // Os comandos são lidos antes de o carro calcular as forças do mesmo passo.
     this.offInput = physics.addForce((dt) => {
@@ -41,15 +57,20 @@ export class DriveScene extends TrackScene {
       else this.input.step(dt, this.vehicle);
     });
     this.vehicle = new Vehicle(physics, { airDensity, surfaceAt: (x, z) => track.surfaceAt(x, z) });
-    this.view = new CarView({ livery: LIVERIES.solara, quality: graphics.quality, detail: DETAIL[graphics.level] });
+    this.view = new CarView({ livery: LIVERIES.solara, quality: graphics.quality, detail: DETAIL[graphics.level], cockpit: true });
     graphics.scene.add(this.view.object);
-    this.offSettings = this.bus.on('settings:changed', () => this.#syncAssists());
-    this.#syncAssists();
+    this.offSettings = this.bus.on('settings:changed', () => this.#syncSettings());
+    this.#syncSettings();
     this.toGrid();
   }
 
-  #syncAssists() {
+  #syncSettings() {
     for (const id of ['traction', 'abs', 'automatic']) this.vehicle.assists[id] = this.settings.get(id);
+    if (this.settings.get('steerMode') !== 'gyro') this.gyro.disable();
+    else if (this.gyro.state === 'off') {
+      // Ao abrir o jogo ainda não houve toque; onde a permissão exige um, tenta de novo no primeiro.
+      this.gyro.enable().then((state) => { if (state === 'denied') addEventListener('click', this.retryGyro, { once: true }); });
+    }
   }
 
   /** Primeira posição do grid. */
@@ -78,26 +99,76 @@ export class DriveScene extends TrackScene {
     const k = 1 / Math.hypot(...n);
     this.vehicle.place({ x: f.px, y: track.roadHeight(s, lateral), z: f.pz, tx: f.tx, tz: f.tz, up: { x: n[0] * k, y: n[1] * k, z: n[2] * k } });
     this.driver.reset();
+    this.trace.restart(false);
+    this.trace.previous = s;
+    this.recorder.clear();
+    this.endReplay();
     this.bus.emit('drive:placed', {});
   }
 
+  /** Seletor do volante: muda a física na hora. @returns {string} valor para mostrar */
+  adjust(index, direction) {
+    const a = ADJUSTERS[index];
+    const { vehicle } = this;
+    const before = vehicle.setup[a.key];
+    const value = vehicle.adjust(a.key, Math.round((before + direction * a.step) / a.step) * a.step);
+    if (Math.abs(value - before) > 1e-9) this.view.cockpit.turnKnob(index, direction);
+    this.view.cockpit.display.selected = index;
+    this.view.cockpit.display.say(a.label.toUpperCase(), a.format(value));
+    return a.format(value);
+  }
+
+  /** Mostra o que foi gravado; a simulação fica parada até sair. */
+  startReplay() {
+    if (this.recorder.duration < 1) return false;
+    this.replay = { time: 0, playing: true, speed: 1 };
+    this.input.release();
+    this.clock.paused = true;
+    this.bus.emit('drive:replay', { active: true });
+    return true;
+  }
+
+  endReplay() {
+    if (!this.replay) return;
+    this.replay = null;
+    this.input.release();
+    this.clock.paused = false;
+    this.bus.emit('drive:replay', { active: false });
+  }
+
   fixedUpdate(dt) {
+    this.recorder.step(dt, this.vehicle);
     const p = this.vehicle.body.translation();
     const here = this.track.project(p.x, p.z);
     this.here = here;
     if (!here) return;
     this.lastS = here.s;
-    this.timer.step(dt, here.s, Math.abs(this.vehicle.telemetry.forward));
+    const speed = Math.abs(this.vehicle.telemetry.forward);
+    const lap = this.timer.step(dt, here.s, speed);
+    if (lap !== null) this.bus.emit('drive:lap', { time: lap, valid: true });
+    const sector = this.trace.step(here.s, this.timer.time, speed, lap, this.timer.valid !== false);
+    if (sector) this.bus.emit('drive:sector', sector);
   }
 
   update(dt, alpha) {
     super.update(dt, alpha);
-    this.view.sync(this.vehicle, alpha);
+    const { replay, state } = this;
+    if (replay) {
+      if (replay.playing) replay.time = Math.min(this.recorder.duration, replay.time + dt * replay.speed);
+      if (replay.time >= this.recorder.duration) replay.playing = false;
+      this.recorder.read(state, replay.time);
+      this.lastS = this.track.project(state.position.x, state.position.z)?.s ?? this.lastS;
+    } else readVehicle(state, this.vehicle, alpha);
+    this.view.sync(state);
+    const camera = this.settings.get(this.cameraSetting);
+    this.view.cockpit.update(dt, { state, setup: this.vehicle.setup, timer: this.timer, trace: this.trace }, camera === 'cockpit' || camera === 'helmet');
   }
 
   dispose() {
     this.offInput();
     this.offSettings();
+    removeEventListener('click', this.retryGyro);
+    this.gyro.disable();
     this.vehicle.dispose();
     this.graphics.scene.remove(this.view.object);
     this.view.dispose();

@@ -9,9 +9,10 @@ const OPTION_LABELS = {
   quality: { auto: 'Automática', ...Object.fromEntries(Object.entries(QUALITY).map(([k, q]) => [k, q.label])) },
   targetFps: { 30: '30 (economiza bateria)', 60: '60' },
   scene: { drive: 'Interlagos: dirigir', interlagos: 'Interlagos: volta de inspeção', provingGround: 'Campo de provas' },
+  steerMode: { buttons: 'Botões', gyro: 'Giroscópio (inclinar o celular)' },
 };
 
-const CHECKS = ['showStats', 'traction', 'abs', 'automatic'];
+const CHECKS = ['showStats', 'traction', 'abs', 'automatic', 'gyroInvert'];
 
 /** Interface comum a todos os cenários: ajustes, câmera, desempenho. O `panel` traz o que é próprio de cada um. */
 export class Hud {
@@ -36,11 +37,13 @@ export class Hud {
     this.#buildSettings();
     this.#cleanup.push(this.bus.on('settings:changed', async ({ key }) => {
       this.#syncSettings();
+      this.panel.syncSettings?.();
       if (key !== 'scene') return;
       // Trocar de cenário recarrega a página: libera toda a memória de vídeo, o que importa no celular.
       await this.settings.pendingSave;
       location.reload();
     }));
+    this.panel.syncSettings?.();
     this.#syncSettings();
     $('hud').hidden = false;
   }
@@ -101,7 +104,7 @@ export class Hud {
     this.#sums.sim += simMs;
     this.#sums.render += renderMs;
     this.#age += frameDt;
-    this.panel.frame?.();
+    this.panel.frame?.(frameDt);
     // Texto a 5 Hz: reescrever a página a cada quadro custa caro no celular e fica ilegível.
     if (this.#age < 0.2) return;
     this.panel.refresh();

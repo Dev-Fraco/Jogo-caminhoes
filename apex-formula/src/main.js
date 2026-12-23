@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { AudioSystem } from './audio/AudioSystem.js';
 import { PHYSICS } from './config/physics.js';
 import { EventBus } from './core/EventBus.js';
 import { FixedClock } from './core/FixedClock.js';
@@ -31,9 +32,9 @@ function report(error) {
 /** Cada cenário entrega o mundo, as câmeras e o painel; o restante do jogo não sabe qual está aberto. */
 const TRACK_BASE = `${import.meta.env.BASE_URL}tracks/interlagos/`;
 const SCENES = {
-  drive: ({ physics, graphics, settings, bus }) => {
-    const world = new DriveScene({ physics, graphics, settings, bus, base: TRACK_BASE });
-    return { world, registerModes: (rig) => registerDriveCameras(rig, world), cameraLabels: DRIVE_CAMERA_LABELS, panel: new DrivePanel({ scene: world }) };
+  drive: ({ physics, graphics, settings, bus, clock }) => {
+    const world = new DriveScene({ physics, graphics, settings, bus, clock, base: TRACK_BASE });
+    return { world, registerModes: (rig) => registerDriveCameras(rig, world), cameraLabels: DRIVE_CAMERA_LABELS, panel: new DrivePanel({ scene: world, settings, bus, graphics }) };
   },
   interlagos: ({ physics, graphics }) => {
     const world = new TrackScene({ physics, graphics, base: TRACK_BASE });
@@ -70,6 +71,8 @@ async function start() {
   // A ordem importa: física → mundo lê o resultado → câmera segue o mundo → interface.
   // Os gráficos vêm antes por criarem o renderizador, e a luz tolera um quadro de atraso em relação à câmera.
   systems.add(physics).add(graphics).add(world).add(cameras).add(hud);
+  const audio = new AudioSystem({ world, graphics, settings, bus });
+  systems.add(audio);
   systems.add({ name: 'adaptiveQuality', update: () => graphics.sampleFrame(loop.stats.frameMs) });
   await systems.init({ bus, settings }, (...args) => boot.progress(...args));
 
@@ -79,7 +82,7 @@ async function start() {
 
   if (import.meta.hot) import.meta.hot.accept(() => location.reload());
   // Acesso pelo console e pelos testes de navegador.
-  window.__apex = { bus, clock, loop, settings, storage, physics, graphics, world, cameras };
+  window.__apex = { bus, clock, loop, settings, storage, physics, graphics, world, cameras, audio };
 }
 
 start().catch(report);

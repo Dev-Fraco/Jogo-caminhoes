@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PHYSICS, airDensityAt } from '../src/config/physics.js';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld.js';
+import { LapTrace } from '../src/race/LapTrace.js';
 import { LapTimer, formatLap } from '../src/race/LapTimer.js';
 import { TrackPhysics } from '../src/track/TrackPhysics.js';
 import { RacingLine } from '../src/track/racingLine.js';
@@ -38,6 +39,8 @@ describe('volta em Interlagos', () => {
     const car = new Vehicle(physics, { airDensity, surfaceAt: (x, z) => track.surfaceAt(x, z) });
     const driver = new AutoDriver(line);
     const timer = new LapTimer(track.length);
+    const trace = new LapTrace(track.length);
+    trace.previous = 25;
     const f = track.point(25, -4);
     car.place({ x: f.px, y: track.roadHeight(25, -4), z: f.pz, tx: f.tx, tz: f.tz });
     const laps = [];
@@ -54,10 +57,13 @@ describe('volta em Interlagos', () => {
       top = Math.max(top, car.telemetry.forward * 3.6);
       lateral = Math.max(lateral, Math.abs(car.telemetry.accelLat) / 9.81);
       const lap = timer.step(PHYSICS.step, here.s, car.telemetry.forward);
+      trace.step(here.s, timer.time, car.telemetry.forward, lap, timer.valid);
       if (lap) laps.push(lap);
     }
     console.log(`voltas ${laps.map(formatLap).join(' e ')}; máxima ${top.toFixed(0)} km/h, lateral ${lateral.toFixed(1)} g, no ar ${(airborne / 120).toFixed(2)} s`);
     expect(laps).toHaveLength(2);
+    expect(trace.lastSectors.reduce((a, b) => a + b)).toBeCloseTo(laps[1], 1);
+    expect(trace.bestLap).toBeCloseTo(laps[1], 6);
     expect(off).toBe(0);
     expect(airborne).toBeLessThan(12);
     // Pole real de 2018: 1:07,3, com motor elétrico e piloto no limite.

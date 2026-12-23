@@ -167,7 +167,7 @@ export function tube(curve, segments, sides, radiusAt) {
       return [v.x, v.y, v.z];
     }));
   }
-  return skin(rings, { capStart: true, capEnd: true, flip: true });
+  return skin(rings, { capStart: true, capEnd: true });
 }
 
 /** Une vértices repetidos e recalcula as normais: some a emenda entre início e fim do anel. */

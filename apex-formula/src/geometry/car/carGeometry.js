@@ -169,19 +169,21 @@ export function buildCarGeometry({ detail = 1 } = {}) {
   }
   carbon.push(ringBox(0.12, 0.045, 0.09, 0, 1.005, -0.36), strut([0.0, 0.95, -0.36], [0.001, 0.99, -0.36], 0.05, 0.03));
 
-  // --- volante e corpo do piloto; o cockpit detalhado vem na Etapa 4
+  // --- corpo do piloto
   const driver = { helmet: helmet(n), suit: [], visor: null };
   driver.suit.push(skin([[-0.28, 0.17, 0.42, 0.6], [-0.1, 0.21, 0.34, 0.6], [0.12, 0.17, 0.32, 0.52]].map(([z, w, y0, y1]) => ring({ w, y0, y1, z, square: 2.4 }, 16)), { capStart: true, capEnd: true }));
+  // Braços e volante simples, para os carros vistos de longe; o do jogador usa CockpitView.
+  const arms = [];
   for (const side of [1, -1]) {
     const arm = new CatmullRomCurve3([[side * 0.19, 0.53, -0.08], [side * 0.215, 0.44, 0.12], [side * 0.13, 0.52, 0.32]].map((p) => new Vector3(...p)));
-    driver.suit.push(tube(arm, 10, 8, () => [0.042, 0.042]));
+    arms.push(tube(arm, 10, 8, () => [0.042, 0.042]));
   }
   const wheel = [ringBox(0.25, 0.13, 0.028, 0, 0, 0), ringBox(0.05, 0.05, 0.12, 0, 0, 0.07)];
 
   return {
     paint: merge(paint), carbon: merge(carbon), dark: merge(dark), metal: merge(metal), halo: merge(halo), light,
-    flap: merge([flap]), flapPivot: [0, 0.96, -2.36], helmet: merge([driver.helmet.shell]), visor: driver.helmet.visor, suit: merge(driver.suit),
-    steering: merge(wheel), steeringAt: [0, 0.555, 0.36],
+    flap: merge([flap]), flapPivot: [0, 0.96, -2.36], helmet: merge([driver.helmet.shell]), visor: driver.helmet.visor, suit: merge(driver.suit), arms: merge(arms),
+    steering: merge(wheel), steeringAt: [0, 0.585, 0.395],
   };
 }
 

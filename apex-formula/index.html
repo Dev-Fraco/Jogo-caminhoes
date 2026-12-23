@@ -25,17 +25,34 @@
           <dt>Volta</dt><dd id="lap-now"></dd>
           <dt>Última</dt><dd id="lap-last"></dd>
           <dt>Melhor</dt><dd id="lap-best"></dd>
+          <dt>Diferença</dt><dd id="lap-delta">–</dd>
         </dl>
         <svg viewBox="0 0 100 126" role="img" aria-label="Posição na pista"><polyline id="drive-map-line" /><circle id="drive-map-dot" r="4.5" /></svg>
+        <ol id="sectors" aria-label="Setores"><li></li><li></li><li></li></ol>
       </section>
       <section id="dash" data-scene="drive" aria-label="Painel do carro">
         <div id="lights" aria-hidden="true"></div>
         <output id="gear">1</output>
         <p><output id="speed">0</output><small>km/h</small></p>
         <dl><dd id="rpm"></dd><dd id="force"></dd></dl>
+        <div id="pedals" aria-hidden="true"><i></i><i></i></div>
         <div id="tyres" role="img" aria-label="Aderência em uso nos quatro pneus"><i></i><i></i><i></i><i></i></div>
       </section>
-      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span></p>
+      <div id="menu" hidden>
+        <button id="auto" type="button" aria-pressed="false">Piloto automático</button>
+        <button id="start-replay" type="button">Ver replay</button>
+        <button id="neutral" type="button">Neutro</button>
+        <button id="center-gyro" type="button">Centralizar direção</button>
+        <div id="tune" role="group" aria-label="Ajustes do volante"></div>
+      </div>
+      <div id="replay" hidden role="group" aria-label="Replay">
+        <button id="replay-play" type="button">Pausar</button>
+        <input id="replay-time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posição no replay" />
+        <button id="replay-speed" type="button">1×</button>
+        <button id="replay-exit" class="primary" type="button">Sair</button>
+      </div>
+      <p id="toast" role="status" hidden></p>
+      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
       <div id="touch" data-scene="drive">
         <div class="turn">
           <button type="button" data-hold="left" aria-label="Virar à esquerda"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg></button>
@@ -82,8 +99,8 @@
         <div class="group" data-scene="drive">
           <button id="gear-down" type="button" aria-label="Reduzir marcha">−</button>
           <button id="gear-up" type="button" aria-label="Subir marcha">+</button>
-          <button id="auto" type="button" aria-pressed="false">Piloto auto</button>
           <button id="recover" type="button">Voltar à pista</button>
+          <button id="more" type="button" aria-expanded="false" aria-controls="menu">Mais</button>
         </div>
         <button id="go-drive" class="primary" type="button" data-scene="interlagos">Dirigir</button>
         <div class="group" data-scene="interlagos">
@@ -117,16 +134,49 @@
     <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog">
         <h2 id="settings-title">Ajustes</h2>
-        <label>Qualidade gráfica <select id="set-quality"></select></label>
-        <label>Meta de quadros por segundo <select id="set-targetFps"></select></label>
-        <label>Cenário <select id="set-scene"></select></label>
-        <fieldset data-scene="drive">
-          <legend>Auxílios</legend>
+        <details open>
+          <summary>Imagem</summary>
+          <label>Qualidade gráfica <select id="set-quality"></select></label>
+          <label>Meta de quadros por segundo <select id="set-targetFps"></select></label>
+          <label>Cenário <select id="set-scene"></select></label>
+          <label class="check"><input type="checkbox" id="set-showStats" /> Mostrar desempenho</label>
+        </details>
+        <details data-scene="drive">
+          <summary>Direção</summary>
+          <label>Modo de virar <select id="set-steerMode"></select></label>
+          <div id="gyro-options">
+            <p id="gyro-note" class="note" role="status"></p>
+            <div class="row"><button id="gyro-enable" type="button">Ligar sensor</button><button id="gyro-center" type="button">Marcar centro</button></div>
+            <div class="slider" data-key="gyroSensitivity">Sensibilidade</div>
+            <div class="slider" data-key="gyroDeadzone">Zona morta</div>
+            <div class="slider" data-key="gyroResponse">Suavidade no centro</div>
+            <label class="check"><input type="checkbox" id="set-gyroInvert" /> Inverter</label>
+          </div>
+          <div id="button-options">
+            <div class="slider" data-key="buttonSensitivity">Rapidez para virar</div>
+            <div class="slider" data-key="buttonReturn">Rapidez para voltar ao centro</div>
+          </div>
+          <div class="slider" data-key="throttleSensitivity">Sensibilidade do acelerador</div>
+          <div class="slider" data-key="brakeSensitivity">Sensibilidade do freio</div>
+          <div class="slider" data-key="touchScale">Tamanho dos controles na tela</div>
+          <fieldset id="pad">
+            <legend>Volante ou controle USB</legend>
+            <p id="pad-note" class="note" role="status"></p>
+            <div class="row"><button id="pad-map" type="button">Configurar</button><button id="pad-skip" type="button" hidden>Pular</button></div>
+          </fieldset>
+        </details>
+        <details data-scene="drive">
+          <summary>Câmera e som</summary>
+          <div class="slider" data-key="fov">Campo de visão desta câmera</div>
+          <div class="slider" data-key="shake">Tremor da câmera</div>
+          <div class="slider" data-key="volume">Volume</div>
+        </details>
+        <details data-scene="drive">
+          <summary>Auxílios</summary>
           <label class="check"><input type="checkbox" id="set-traction" /> Controle de tração</label>
           <label class="check"><input type="checkbox" id="set-abs" /> ABS</label>
           <label class="check"><input type="checkbox" id="set-automatic" /> Câmbio automático</label>
-        </fieldset>
-        <label class="check"><input type="checkbox" id="set-showStats" /> Mostrar desempenho</label>
+        </details>
         <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger.</p>
         <p id="save-note" class="note"></p>
         <div class="row">

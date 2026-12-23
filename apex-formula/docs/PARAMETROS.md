@@ -66,6 +66,25 @@ Nunca alteram a física.
 
 `scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
 
+| Ajuste | Efeito |
+| --- | --- |
+| `steerMode` | `buttons` ou `gyro` |
+| `gyroSensitivity`, `gyroDeadzone`, `gyroResponse`, `gyroInvert`, `gyroCenter` | volante todo com 40° ÷ sensibilidade; zona morta em graus; expoente da curva; centro em graus |
+| `buttonSensitivity`, `buttonReturn` | rapidez para virar e para voltar ao centro |
+| `throttleSensitivity`, `brakeSensitivity` | curva do pedal: 0 e 100% não mudam, só o meio do curso |
+| `touchScale` | tamanho dos controles na tela |
+| `gamepads` | mapa de cada aparelho USB, gravado pelo assistente |
+| `cameraFov` | correção do campo de visão por câmera (−15° a +20°) |
+| `shake`, `volume` | tremor da câmera e volume geral |
+
+## Cockpit, câmeras e som
+
+- **Volante** — `src/config/wheelControls.js`: botões, seletores e passo de cada ajuste. Gira 170° para cada lado com as rodas no batente de 19° (`CAR.steering.wheelAngle`), sempre na proporção exata do esterço.
+- **Seletores que mudam a física na hora:** divisão do freio (0,5 ponto por clique), diferencial em aceleração (4 pontos), pressão de freio (2 pontos), dentro de `SETUP_LIMITS`.
+- **Câmeras** — `src/world/drive/driveCameras.js`: posição no carro, campo de visão, ganho com a velocidade, rolagem e tremor de cada uma. O tremor sai da velocidade medida da suspensão.
+- **Setores** — `LapTrace`: terços da pista. Aproximação, porque a posição oficial das linhas não estava disponível.
+- **Som** — `src/audio/synth.js`: V6 de quatro tempos, três explosões por volta (rotação ÷ 20 Hz). Laços em seis rotações, com e sem carga, misturados com potência constante.
+
 ## Carro — `src/config/car.js`
 
 Nenhuma equipe publica estes números. Os marcados como *estimativa* foram escolhidos na faixa plausível e calibrados pelo desempenho final, não medidos.

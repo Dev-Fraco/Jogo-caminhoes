@@ -3,17 +3,18 @@
  * Uso: npm run test:browser   (tudo), ou `node scripts/browser-smoke.mjs computador interlagos` para uma tela e um cenário.
  * (precisa do Playwright com Chromium; imagens vão para APEX_SHOTS, se definido)
  */
+import { CAR } from '../src/config/car.js';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['dirigir', 'interlagos', 'provas'];
+const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'interlagos', 'provas'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
-  const jobs = SCREENS.filter((name) => !only || name === only).flatMap((name) => PARTS.map((p) => [name, p]));
+  const jobs = SCREENS.filter((name) => !only || name === only).flatMap((name) => PARTS.filter((p) => p !== 'giroscopio' || name !== 'computador').map((p) => [name, p]));
   const codes = [];
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
@@ -40,7 +41,7 @@ try {
 }
 
 const shots = process.env.APEX_SHOTS;
-const port = 5199 + SCREENS.indexOf(only) * 3 + PARTS.indexOf(part);
+const port = 5199 + SCREENS.indexOf(only) * PARTS.length + PARTS.indexOf(part);
 const server = await preview({ preview: { port, strictPort: true }, logLevel: 'error' });
 const url = `http://localhost:${port}/`;
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -59,6 +60,7 @@ const screens = [
 for (const { name, options } of screens) {
   console.log(name, part);
   const context = await browser.newContext(options);
+  if (options.hasTouch) await context.grantPermissions(['accelerometer', 'gyroscope']);
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
@@ -94,14 +96,18 @@ for (const { name, options } of screens) {
     await page.waitForFunction((n) => window.__apex?.world.name === n && window.__apex.clock.tick > 10, name, { timeout: 60_000 });
     if (await page.evaluate(() => document.getElementById('settings').open)) await press('#settings button[value=close]');
   };
+  const cdp = options.hasTouch ? await context.newCDPSession(page) : null;
+  const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
+  const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
   if (part === 'dirigir') {
-    const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
-    const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
     await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals'] : [])]);
     if (name === 'celular-deitado') {
       // Tamanho que sobra dentro do aplicativo num celular real, com as barras do sistema.
       await page.setViewportSize({ width: 793, height: 271 });
       await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
+      await page.evaluate(() => window.__apex.settings.set('driveCamera', 'cockpit'));
+      await layout('cockpit em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
+      await page.evaluate(() => window.__apex.settings.set('driveCamera', 'chase'));
       await page.setViewportSize(options.viewport);
     }
     // Sem placa de vídeo a janela grande é lenta demais; o layout já foi conferido no tamanho real.
@@ -112,7 +118,6 @@ for (const { name, options } of screens) {
 
     // Acelera e vira com o comando de verdade: tecla no computador, dedo no celular.
     const fingers = [];
-    const cdp = options.hasTouch ? await context.newCDPSession(page) : null;
     const hold = async (kind) => {
       if (!options.hasTouch) {
         const key = { throttle: 'ArrowUp', left: 'ArrowLeft', brake: 'ArrowDown' }[kind];
@@ -146,15 +151,102 @@ for (const { name, options } of screens) {
     await press('#recover');
     await wait(() => { const w = window.__apex.world; return w.vehicle.telemetry.speed < 0.3 && w.here?.inside; });
     check('voltar à pista', true);
+    await press('#more');
     await press('#auto');
+    await press('#more');
     await wait(() => window.__apex.world.vehicle.telemetry.forward > 40);
     check('piloto automático acelera dentro da pista', await page.evaluate(() => window.__apex.world.here.inside));
-    for (const id of ['roll', 'helmet', 'trackside', 'chase']) {
+  } else if (part === 'cabine') {
+    // Sem placa de vídeo, janela pequena: aqui importa o funcionamento.
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 520 });
+    await press('#more');
+    await press('#auto');
+    await press('#more');
+    // Som: só existe depois de um gesto, e o motor precisa chegar à saída.
+    await wait(() => window.__apex.audio.car);
+    const loudness = await page.evaluate(async () => {
+      const { audio } = window.__apex;
+      const meter = audio.context.createAnalyser();
+      audio.master.connect(meter);
+      const data = new Float32Array(meter.fftSize);
+      let best = 0;
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((resolve) => { setTimeout(resolve, 100); });
+        meter.getFloatTimeDomainData(data);
+        best = Math.max(best, Math.hypot(...data) / Math.sqrt(data.length));
+      }
+      audio.master.disconnect(meter);
+      return best;
+    });
+    check('o motor faz som', loudness > 0.01 && loudness < 1, loudness.toFixed(3));
+
+    await page.evaluate(() => window.__apex.settings.set('driveCamera', 'cockpit'));
+    await page.waitForTimeout(800);
+    const match = await page.evaluate(() => {
+      const { state, view } = window.__apex.world;
+      return Math.abs(view.cockpit.wheel.rotation.z / state.steer);
+    });
+    check('o volante gira na proporção das rodas', Number.isNaN(match) || Math.abs(match - CAR.steering.wheelAngle / CAR.steering.maxAngle) < 0.01, match.toFixed(2));
+    // Aperta o botão "+" do próprio volante, na tela.
+    const before = await car('vehicle.setup.brakeBias');
+    const spot = await page.evaluate(() => {
+      const { world, graphics, clock } = window.__apex;
+      clock.paused = true;
+      const v = graphics.camera.position.clone().set(0.079, 0.042, 0.005).applyMatrix4(world.view.cockpit.wheel.matrixWorld).project(graphics.camera);
+      const box = graphics.canvas.getBoundingClientRect();
+      return [box.left + ((v.x + 1) / 2) * box.width, box.top + ((1 - v.y) / 2) * box.height];
+    });
+    if (options.hasTouch) await page.touchscreen.tap(...spot);
+    else await page.mouse.click(...spot);
+    check('botão + do volante muda a divisão do freio', (await car('vehicle.setup.brakeBias')) > before, `${before} para ${await car('vehicle.setup.brakeBias')}`);
+    await page.evaluate(() => { window.__apex.clock.paused = false; });
+    await page.evaluate(() => window.__apex.settings.set('driveCamera', 'chase'));
+
+    // Replay: a simulação para, a gravação anda e tudo volta ao sair.
+    await press('#more');
+    await layout('menu aberto', ['#menu', '#hud nav']);
+    await press('#start-replay');
+    const tick = await page.evaluate(() => window.__apex.clock.tick);
+    await wait(() => window.__apex.world.replay?.time > 0.5);
+    check('replay toca com a corrida parada', (await page.evaluate(() => window.__apex.clock.tick)) === tick);
+    await layout('replay', ['#replay', '#hud nav']);
+    await shot('3-replay');
+    await press('#replay-exit');
+    await wait((t) => window.__apex.clock.tick > t + 5, tick);
+    check('sair do replay retoma a corrida', (await page.evaluate(() => window.__apex.settings.get('driveCamera'))) === 'chase');
+  } else if (part === 'cameras') {
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
+    await press('#more');
+    await press('#auto');
+    await press('#more');
+    for (const id of ['cockpit', 'helmet', 'roll', 'nose', 'ground', 'rear', 'trackside', 'cinematic', 'chase']) {
       await press('#camera');
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(400);
       check(`câmera ${id}`, (await page.evaluate(() => window.__apex.settings.get('driveCamera'))) === id);
       await shot(`2-${id}`);
     }
+  } else if (part === 'giroscopio') {
+    // Inclinado para a direita é positivo; deitado, o sensor continua medindo no referencial do aparelho em pé.
+    const upright = (await page.evaluate(() => screen.orientation.angle)) === 0;
+    const tilt = (right) => cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, ...(upright ? { beta: 45, gamma: right } : { beta: right, gamma: -60 }) });
+    await page.evaluate(() => { window.__apex.world.autopilot = false; });
+    await tilt(0);
+    await press('#open-settings');
+    await page.click('#settings summary:text("Direção")');
+    await page.selectOption('#set-steerMode', 'gyro');
+    await tilt(1);
+    await wait(() => window.__apex.world.gyro.state === 'active');
+    await shot('4-ajustes');
+    await press('#gyro-center');
+    await press('#settings button[value=close]');
+    await wait(() => document.getElementById('hud').dataset.steer === 'gyro');
+    await tilt(25);
+    await wait(() => window.__apex.world.vehicle.steer < -0.02);
+    await tilt(-25);
+    await wait(() => window.__apex.world.vehicle.steer > 0.02);
+    check('inclinar o celular vira o carro para o mesmo lado', true);
+    await layout('giroscópio', ['#drive', '#dash', '#hud nav']);
+    await shot('4-giroscopio');
   } else if (part === 'interlagos') {
     await openScene('interlagos');
     await shot('0-interlagos');

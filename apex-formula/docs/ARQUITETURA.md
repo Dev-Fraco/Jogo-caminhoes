@@ -37,9 +37,12 @@ src/
     vegetation.js      árvores instanciadas
   vehicle/             carro: Vehicle (passo completo), chassis (corpo e contornos), GroundProbe (chão sob cada roda), tyre, aero, Engine,
                        Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, câmbio automático), AutoDriver e pilotProfile
-  input/               DriverInput (teclado e toque viram volante e pedais), TouchControls (botões e barras na tela)
-  race/                LapTimer
-  geometry/car/        carroceria procedural por seções
+  input/               DriverInput (junta tudo em volante e pedais), TouchControls, GyroSteering, GamepadInput (e assistente), shaping (curvas)
+  race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz)
+  render/carState.js   estado do carro num instante: única fonte de desenho, câmeras, volante e som, ao vivo ou no replay
+  render/cockpit/      CockpitView (volante, mãos, braços por cinemática inversa) e WheelDisplay (tela)
+  audio/               synth (laços gerados por código), CarSound (um carro), AudioSystem (contexto, câmera, volume)
+  geometry/car/        carroceria procedural por seções, volante e mãos
   world/drive/         cenário de pilotagem e câmeras do carro
   track/               circuito genérico: TrackData (consultas), geometry (malhas), PitLane e pitGeometry (boxes), walls (muros), structures (construções), TrackPhysics (colisão), loadTrack
   geometry/            malhas puras (zebra, roda)
@@ -56,12 +59,10 @@ As pastas são criadas na etapa em que ganham código de verdade.
 | Sistema pedido | Pasta | Etapa |
 | --- | --- | --- |
 | Circuitos | `track/` + `public/tracks/<pista>/` (iniciado) | 2 |
-| Giroscópio, volante USB e personalização dos controles | `input/` (iniciado) | 4 |
-| Cockpit e câmeras do carro | `cockpit/`, `render/` | 4 |
 | Corrida, classificação, IA | `race/` (iniciado), `ai/` | 5 |
 | Temperatura, energia, DRS, vácuo, danos, clima | `vehicle/`, `weather/` | 6 |
 | Boxes, engenheiro, carreira | `pit/`, `career/` | 7 |
-| Áudio | `audio/` | motor básico na 4, completo na 6 |
+| Áudio | `audio/` (iniciado) | completo na 6 |
 
 ## Um quadro
 

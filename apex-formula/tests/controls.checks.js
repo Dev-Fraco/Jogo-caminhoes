@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SETTINGS_SCHEMA, defaultSettings, sanitizeSettings } from '../src/config/settings.js';
 import { GamepadInput, GamepadWizard } from '../src/input/GamepadInput.js';
 import { GyroSteering, wheelTilt } from '../src/input/GyroSteering.js';
+import { allowMotion } from '../src/input/hostPermission.js';
 import { shapeAxis, shapePedal, steeringRange } from '../src/input/shaping.js';
 
 describe('giroscópio', () => {
@@ -29,6 +30,20 @@ describe('giroscópio', () => {
     target.f({ beta: 90, gamma: 0 });
     expect(gyro.state).toBe('active');
     gyro.disable();
+    // Hospedeiro que não oferece o sensor.
+    expect(await new GyroSteering({ target, authorize: async () => false }).enable()).toBe('silent');
+  });
+
+  it('pede o sensor ao claude.ai só quando está dentro dele', async () => {
+    const host = (state) => {
+      const asked = [];
+      return { asked, use: async () => ({ state: () => state, request: async (names) => { asked.push(...names); } }) };
+    };
+    expect(await allowMotion(undefined)).toBe(true);
+    const [app, web] = [host('unavailable'), host('prompt')];
+    expect([await allowMotion(app), app.asked]).toEqual([false, []]);
+    expect([await allowMotion(web), web.asked]).toEqual([true, ['motion']]);
+    expect(await allowMotion({ use: () => new Promise(() => {}) }, 5)).toBe(true);
   });
 });
 

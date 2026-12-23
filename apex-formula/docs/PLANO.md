@@ -19,11 +19,13 @@ Detalhes, precisão e licenças: [INTERLAGOS.md](INTERLAGOS.md).
 Chassi, suspensão por roda, pneus (deriva, escorregamento, carga), aerodinâmica, motor, câmbio de 8 marchas, diferencial, freios. Modelo 3D próprio.
 Pilotagem por teclado e toque básico, piloto automático que usa os mesmos comandos e cronômetro. Resultados medidos: [PARAMETROS.md](PARAMETROS.md#desempenho-medido).
 
-**Simplificações conhecidas:** sem temperatura, pressão, desgaste e compostos (Etapa 6); combustível não é consumido e não há motor elétrico (Etapa 6); sem torque de autoalinhamento no volante (Etapa 4, com o volante USB); centro de rolagem fixo no chão e massa das rodas somada ao chassi; carro não deforma; sem som, fumaça e marcas de pneu. O setup já altera a física, mas a tela para editá-lo chega na Etapa 6. Desempenho em celular real continua sem medição.
+**Simplificações conhecidas:** sem temperatura, pressão, desgaste e compostos (Etapa 6); combustível não é consumido e não há motor elétrico (Etapa 6); sem torque de autoalinhamento no volante; centro de rolagem fixo no chão e massa das rodas somada ao chassi; carro não deforma; sem fumaça e marcas de pneu. O setup já altera a física, mas a tela para editá-lo chega na Etapa 6. Desempenho em celular real continua sem medição.
 
-## Etapa 4 — Controles e cockpit
+## Etapa 4 — Controles e cockpit (concluída)
 
-Giroscópio, tamanho e posição dos botões, sensibilidade, volante USB, cockpit com volante funcional, câmeras, HUD, áudio do motor.
+Giroscópio com calibração, sensibilidades, tamanho dos controles, volante e controle USB com assistente, cockpit com volante funcional e braços articulados, nove câmeras, replay dos últimos 90 s, setores e diferença para a melhor volta, som sintetizado (motor, vento, rolagem, pneus, zebra, batida).
+
+**O que falta ou é aproximado:** giroscópio e volante USB foram testados com sensores simulados, não com aparelhos reais; o aplicativo do Claude não entrega o sensor de movimento às páginas (no navegador entrega, com permissão), e nesse caso o jogo avisa e mantém os botões; sem resposta de força no volante USB (o navegador não oferece); a posição dos botões na tela não é editável, só o tamanho; os retrovisores não refletem (Etapa 5, quando houver quem ver); DRS, bateria, rádio e box existem no volante mas avisam que chegam nas Etapas 6 e 7, e a tela não inventa números para eles; os setores são terços da pista, não as linhas oficiais; o som é sintético e só foi conferido por medição, não por ouvido; o replay não é salvo em disco.
 
 ## Etapa 5 — Corrida completa
 

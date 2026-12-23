@@ -58,7 +58,7 @@ export const CAR = Object.freeze({
     /** Esterço máximo das rodas dianteiras e velocidade máxima da cremalheira. */
     maxAngle: 19 * deg, maxRate: 95 * deg,
     /** Giro do volante para o esterço máximo (usado no cockpit, Etapa 4). */
-    wheelAngle: 200 * deg,
+    wheelAngle: 170 * deg,
     /** 1 = geometria de Ackermann completa; 0 = rodas paralelas. */
     ackermann: 0.35,
   },

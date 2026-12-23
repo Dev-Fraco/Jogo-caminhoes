@@ -23,7 +23,8 @@ export function wheelTilt(beta, gamma, screenAngle) {
 
 /** Sensor de orientação do celular. `state`: off, waiting, active, denied, unsupported ou silent. */
 export class GyroSteering {
-  constructor({ target = globalThis, onState = () => {} } = {}) {
+  constructor({ target = globalThis, onState = () => {}, authorize = null } = {}) {
+    this.authorize = authorize;
     this.target = target;
     this.onState = onState;
     this.state = 'off';
@@ -46,6 +47,11 @@ export class GyroSteering {
       return this.state;
     }
     this.#set('waiting');
+    if (this.authorize && !(await this.authorize())) {
+      this.#set('silent');
+      return this.state;
+    }
+    if (this.state !== 'waiting') return this.state; // desligado enquanto o jogador respondia
     if (typeof Sensor.requestPermission === 'function') {
       let answer = 'denied';
       try {

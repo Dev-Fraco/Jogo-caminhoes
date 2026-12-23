@@ -27,7 +27,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
   scene: oneOf('drive', ['drive', 'interlagos', 'provingGround']),
   camera: oneOf('orbit', ['orbit', 'chase', 'trackside', 'ground']),
   trackCamera: oneOf('driver', ['driver', 'above', 'helicopter', 'orbit']),
-  driveCamera: oneOf('chase', ['chase', 'roll', 'helmet', 'trackside']),
+  driveCamera: oneOf('chase', ['chase', 'cockpit', 'helmet', 'roll', 'nose', 'ground', 'rear', 'trackside', 'cinematic']),
   /** Auxílios de pilotagem. */
   traction: bool(true),
   abs: bool(true),

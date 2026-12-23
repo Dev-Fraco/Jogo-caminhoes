@@ -3,6 +3,7 @@ import { CAR } from '../config/car.js';
 import { SPONSORS } from '../config/sponsors.js';
 import { buildCarGeometry, buildSuspension, buildUpright } from '../geometry/car/carGeometry.js';
 import { WheelFactory } from '../geometry/wheelMesh.js';
+import { CockpitView } from './cockpit/CockpitView.js';
 import { makeDrawing } from './textures.js';
 
 /**
@@ -73,9 +74,9 @@ const text = (value, color, { italic = true } = {}) => makeDrawing(512, 160, (g,
   g.fillText(value, 0, h * 0.05);
 });
 
-/** Desenho do carro. Lê o estado do Vehicle e interpola entre passos; não altera nada na física. */
+/** Desenho do carro a partir de um estado (src/render/carState.js); não altera nada na física. */
 export class CarView {
-  constructor({ livery, quality, detail = 1 }) {
+  constructor({ livery, quality, detail = 1, cockpit = false }) {
     this.object = new Group();
     this.livery = livery;
     const g = buildCarGeometry({ detail });
@@ -101,9 +102,15 @@ export class CarView {
     const paint = add('paint');
     for (const name of ['carbon', 'dark', 'metal', 'halo', 'suit', 'light']) add(name);
     this.head = [add('helmet'), add('visor')];
-    this.steering = add('steering', g.steering, this.materials.carbon);
-    this.steering.position.set(...g.steeringAt);
-    this.steering.rotation.set(0.35, 0, 0);
+    if (cockpit) {
+      this.cockpit = new CockpitView({ at: g.steeringAt, livery });
+      this.object.add(this.cockpit.object);
+    } else {
+      add('arms', g.arms, this.materials.suit);
+      this.steering = add('steering', g.steering, this.materials.carbon);
+      this.steering.position.set(...g.steeringAt);
+      this.steering.rotation.set(0.35, 0, 0);
+    }
     this.flap = add('flap', g.flap.translate(...g.flapPivot.map((v) => -v)), this.materials.paint);
     this.flap.position.set(...g.flapPivot);
 
@@ -157,23 +164,22 @@ export class CarView {
     });
   }
 
-  /** @param {import('../vehicle/Vehicle.js').Vehicle} vehicle */
-  sync(vehicle, alpha) {
-    vehicle.track.interpolate(alpha, this.object.position, this.object.quaternion);
-    const mix = (a, b) => a + (b - a) * alpha;
-    vehicle.wheels.forEach((w, i) => {
+  /** @param {ReturnType<import('./carState.js').createCarState>} state */
+  sync(state) {
+    this.object.position.copy(state.position);
+    this.object.quaternion.copy(state.quaternion);
+    state.wheels.forEach((w, i) => {
       const c = this.corners[i];
-      const travel = mix(w.previous.travel, w.travel);
-      const y = w.restY + travel;
+      const y = w.restY + w.travel;
       c.upright.position.y = y;
-      c.upright.rotation.set(0, mix(w.previous.steer, w.steer), -w.camber, 'YXZ');
+      c.upright.rotation.set(0, w.steer, -w.camber, 'YXZ');
       // O giro acontece em torno do eixo da própria roda; na direita o eixo aponta para o outro lado.
-      c.wheel.rotation.y = c.side * mix(w.previous.angle, w.angle);
+      c.wheel.rotation.y = c.side * w.angle;
       c.arms.rotation.z = c.side * Math.asin(Math.max(-0.5, Math.min(0.5, (y - c.hubY) / c.reach)));
     });
-    this.steering.rotation.z = -(vehicle.steer / CAR.steering.maxAngle) * CAR.steering.wheelAngle;
-    this.flap.rotation.x = -vehicle.drs * 0.62;
-    this.materials.light.color.setHex(vehicle.transmission.shifting || vehicle.controls.brake > 0.05 ? 0xff2010 : 0x3a0505);
+    if (this.steering) this.steering.rotation.z = -(state.steer / CAR.steering.maxAngle) * CAR.steering.wheelAngle;
+    this.flap.rotation.x = -state.drs * 0.62;
+    this.materials.light.color.setHex(state.shift || state.brake > 0.05 ? 0xff2010 : 0x3a0505);
   }
 
   /** Na câmera do capacete, a cabeça do piloto não pode tapar a vista. */
@@ -182,6 +188,7 @@ export class CarView {
   }
 
   dispose() {
+    this.cockpit?.dispose();
     this.object.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); });
     for (const m of Object.values(this.materials)) m.dispose();
     this.factory.dispose();
