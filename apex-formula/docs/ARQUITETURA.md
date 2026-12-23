@@ -1,0 +1,87 @@
+# Arquitetura
+
+## Princípios
+
+1. **Simulação separada do desenho.** Tudo que decide o resultado da corrida roda sem navegador, e por isso pode ser testado no Node.
+2. **Passo fixo de 120 Hz.** O FPS nunca altera a física. O desenho interpola entre os dois últimos passos.
+3. **Um dono por responsabilidade.** Só `PhysicsWorld` avança o Rapier, só `GraphicsSystem` fala com o renderizador e só `Storage` grava dados.
+4. **Dados fora do código.** Pistas, carros, equipes e compostos serão arquivos de dados: uma pista nova não exige mexer no sistema de corrida.
+5. **Forças, não atalhos.** Nenhum sistema escreve velocidade ou posição num veículo durante a pilotagem; ele aplica forças via `physics.addForce()`.
+
+## O que existe hoje
+
+```
+src/
+  main.js              cria e conecta os sistemas (único arquivo que conhece todos)
+  core/
+    FixedClock.js      acumulador de passo fixo, pausa, câmera lenta, proteção contra travamento
+    GameLoop.js        requestAnimationFrame → simulação → sistemas → desenho, com medição de custo
+    SystemManager.js   ciclo de vida: init, fixedUpdate, update, dispose
+    EventBus.js        mensagens entre sistemas
+  config/
+    physics.js         passo, gravidade, ar, superfícies, camadas de colisão
+    quality.js         perfis gráficos
+    settings.js        ajustes do jogador e sua validação
+  physics/
+    PhysicsWorld.js    mundo Rapier, geradores de força, eventos de impacto
+    PoseTrack.js       pose anterior e atual de cada corpo, para interpolar
+    wheelInertia.js    massa e inércia de rodas
+  render/
+    GraphicsSystem.js  renderizador, céu, sol, sombras, perda de contexto
+    AdaptiveQuality.js decide resolução e perfil pelo tempo de quadro
+    CameraRig.js       modos de câmera registráveis
+    bodyViews.js       liga corpos físicos a objetos 3D (individuais ou instanciados)
+    textures.js        texturas procedurais
+  geometry/            malhas puras (zebra, roda)
+  world/provingGround/ campo de provas: medidas, simulação, visual
+  save/                armazenamento versionado e ajustes
+  ui/                  tela de carregamento e painel
+```
+
+## Para onde cresce
+
+As pastas são criadas na etapa em que ganham código de verdade.
+
+| Sistema pedido | Pasta | Etapa |
+| --- | --- | --- |
+| Circuitos | `track/` + `data/tracks/interlagos/` | 2 |
+| Física do veículo, pneus, aerodinâmica, câmbio | `vehicle/` (`Chassis`, `Suspension`, `Tyre`, `Aero`, `Engine`, `Gearbox`, `Differential`, `Brakes`) | 3 |
+| Controles (toque, giroscópio, teclado, volante) | `input/` | 4 |
+| Cockpit e câmeras do carro | `cockpit/`, `render/` | 4 |
+| Corrida, classificação, cronometragem, IA | `race/`, `ai/` | 5 |
+| Temperatura, energia, DRS, vácuo, danos, clima | `vehicle/`, `weather/` | 6 |
+| Boxes, engenheiro, carreira | `pit/`, `career/` | 7 |
+| Áudio | `audio/` | motor básico na 4, completo na 6 |
+
+## Um quadro
+
+```
+requestAnimationFrame
+ └─ FixedClock.advance(tempo real)
+     └─ 0 a 8 vezes: SystemManager.fixedUpdate(1/120)
+          física: guarda poses → aplica forças → Rapier → publica impactos
+          mundo:  lê os resultados
+ └─ SystemManager.update(tempo do quadro, alpha)
+      interpola objetos → câmera → painel → qualidade adaptativa
+ └─ render
+```
+
+## Decisões
+
+**Rapier para corpos e contatos; modelo próprio para carro e pneus.** O controlador de veículo do Rapier é simplificado demais para um simulador. Dele usaremos corpo rígido, colisões e raios contra a pista. Suspensão, pneus, transmissão e aerodinâmica serão nossos, aplicados como forças, com subpassos próprios se o pneu precisar.
+
+**120 Hz.** `npm run bench` mede 22 corpos de 800 kg, com 4 raios de suspensão cada, sobre uma malha de 4.309 m. No contêiner de desenvolvimento o custo médio ficou perto de 0,3 ms por passo (cerca de 4% de um núcleo), quase igual entre 32 mil e 258 mil triângulos. Isso não inclui o modelo de pneus nem a IA, e **ainda não foi medido num celular**.
+
+**Céu fotografado num cubo.** O céu com nuvens volumétricas é calculado uma vez e vira fundo e reflexos. O clima só precisará refazer a foto.
+
+**Qualidade adaptativa.** Primeiro cai a resolução, depois o perfil. Para cima, só a resolução sobe durante o jogo, com espera crescente, para não oscilar.
+
+**Salvamento.** IndexedDB, com localStorage e memória como reservas. Cada documento leva versão, e as migrações são encadeadas. Versão mais nova que o jogo é recusada em vez de mal interpretada.
+
+**Testes com extensão `.checks.js`.** Evita que o `npm test` da raiz do repositório tente executá-los.
+
+## Limitações conhecidas
+
+- O Rapier embutido no JavaScript tem 4,3 MB (1,7 MB compactado). Trocar pela versão com `.wasm` separado é tarefa da Etapa 8.
+- Corpos rígidos não deformam. A velocidade do impacto é confiável; a força de pico não representa um carro real. O modelo de danos (Etapa 6) usará energia dissipada.
+- O determinismo entre taxas de quadros foi testado na mesma máquina, não entre aparelhos diferentes.

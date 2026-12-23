@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Apex Formula — campo de provas</title>
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Cena 3D interativa do campo de provas: dispare um trenó de 800 kg contra uma barreira de pneus, solte rodas numa rampa e compare a física medida com a teoria." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#14171a" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Cena 3D do campo de provas"></canvas>
+
+    <div id="hud" hidden>
+      <header>
+        <h1>Apex Formula</h1>
+        <p>Campo de provas · Etapa 1</p>
+      </header>
+
+      <section id="results" aria-label="Resultados dos ensaios">
+        <div>
+          <h2>Trenó de 800 kg</h2>
+          <p class="figure"><output id="sled-speed">0</output><small>km/h</small></p>
+          <p id="sled-note" class="note"></p>
+        </div>
+        <div>
+          <h2>Rodas na rampa de 8°</h2>
+          <p class="figure"><output id="ramp-value">0,000</output><small>m/s²</small></p>
+          <p id="ramp-note" class="note"></p>
+        </div>
+      </section>
+
+      <dl id="stats" aria-label="Desempenho"></dl>
+
+      <nav aria-label="Ensaios">
+        <div class="launch">
+          <button id="launch" class="primary" type="button">Disparar trenó</button>
+          <div class="segmented" role="radiogroup" aria-label="Velocidade do trenó em km/h">
+            <label><input type="radio" name="speed" value="100" /><span>100</span></label>
+            <label><input type="radio" name="speed" value="200" checked /><span>200</span></label>
+            <label><input type="radio" name="speed" value="300" /><span>300</span></label>
+          </div>
+        </div>
+        <button id="wheels" type="button">Soltar rodas</button>
+        <button id="reset" type="button">Reiniciar</button>
+        <button id="slow" type="button" aria-pressed="false">Câmera lenta</button>
+        <button id="camera" type="button">Câmera</button>
+        <button id="open-settings" type="button">Ajustes</button>
+      </nav>
+    </div>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title">Ajustes</h2>
+        <label>Qualidade gráfica <select id="set-quality"></select></label>
+        <label>Meta de quadros por segundo <select id="set-targetFps"></select></label>
+        <label>Câmera <select id="set-camera"></select></label>
+        <label class="check"><input type="checkbox" id="set-showStats" /> Mostrar desempenho</label>
+        <p id="save-note" class="note"></p>
+        <div class="row">
+          <button id="fullscreen" type="button">Tela cheia</button>
+          <button class="primary" value="close">Fechar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="boot" role="status">
+      <strong>Apex Formula</strong>
+      <span id="boot-text">Carregando o simulador</span>
+      <progress id="boot-bar" max="1" value="0"></progress>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

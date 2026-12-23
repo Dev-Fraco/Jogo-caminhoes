@@ -1,0 +1,103 @@
+:root {
+  color-scheme: dark;
+  --ink: #f4f5f6;
+  --muted: #b9c0c7;
+  --panel: rgb(20 23 26 / 82%);
+  --panel-solid: #1b1f23;
+  --line: rgb(255 255 255 / 14%);
+  --accent: #ff5a1f;
+  --accent-ink: #160a04;
+  --gap: 12px;
+  --safe-t: max(var(--gap), env(safe-area-inset-top));
+  --safe-r: max(var(--gap), env(safe-area-inset-right));
+  --safe-b: max(var(--gap), env(safe-area-inset-bottom));
+  --safe-l: max(var(--gap), env(safe-area-inset-left));
+  font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: #14171a; color: var(--ink); overscroll-behavior: none; }
+h1, h2, p, dl, dd { margin: 0; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* A interface cobre a tela, mas só os controles recebem toque: o resto continua girando a câmera. */
+#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#hud button, #hud label { pointer-events: auto; }
+
+#hud header { position: absolute; top: var(--safe-t); left: var(--safe-l); text-shadow: 0 1px 6px rgb(0 0 0 / 55%); }
+#hud h1 { font-size: 22px; line-height: 1.1; font-weight: 800; font-style: italic; letter-spacing: -0.01em; }
+#hud header p { font-size: 13px; }
+
+#results { position: absolute; top: calc(var(--safe-t) + 54px); left: var(--safe-l); display: grid; gap: 8px; width: 232px; }
+#results > div { background: var(--panel); border-radius: 8px; padding: 9px 12px 10px; }
+#results h2 { font-size: 13px; font-weight: 600; color: var(--muted); }
+.figure { display: flex; align-items: baseline; gap: 6px; font-size: 30px; line-height: 1.1; font-weight: 750; font-variant-numeric: tabular-nums; }
+.figure small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+
+#stats { position: absolute; top: var(--safe-t); right: var(--safe-r); display: grid; grid-template-columns: auto auto; gap: 1px 12px; padding: 8px 12px; border-radius: 8px; background: var(--panel); font-size: 13px; font-variant-numeric: tabular-nums; }
+#stats dt { color: var(--muted); }
+#stats dd { text-align: right; }
+
+#hud nav { position: absolute; right: var(--safe-r); bottom: var(--safe-b); left: var(--safe-l); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+button:hover { background: #2a3036; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed='true'] { background: var(--ink); color: #14171a; }
+button.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+button.primary:hover:enabled { background: #ff7443; }
+:is(button, select, input):focus-visible, .segmented input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+
+.launch { display: flex; }
+.launch > button { border-radius: 8px 0 0 8px; }
+.segmented { display: flex; overflow: hidden; border-radius: 0 8px 8px 0; background: var(--panel); }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: grid; place-items: center; min-width: 48px; height: 44px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.segmented input:checked + span { background: var(--ink); color: #14171a; }
+
+dialog { width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); padding: 20px; overflow: auto; border: 0; border-radius: 12px; background: var(--panel-solid); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / 55%); }
+dialog form { display: grid; gap: 14px; }
+dialog h2 { font-size: 20px; }
+dialog label { display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
+dialog label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--ink); }
+dialog input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent); }
+select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #262b30; color: var(--ink); font: inherit; font-size: 16px; }
+.row { display: flex; justify-content: space-between; gap: 10px; }
+
+#boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; background: #14171a; text-align: center; transition: opacity 0.35s; }
+#boot.done { opacity: 0; pointer-events: none; }
+#boot strong { font-size: 34px; font-style: italic; font-weight: 800; }
+#boot progress { width: min(280px, 70vw); height: 6px; accent-color: var(--accent); }
+#boot.error progress { display: none; }
+#boot.error #boot-text { max-width: 60ch; }
+
+/* Celular deitado: pouca altura */
+@media (max-height: 480px) {
+  #hud header p { display: none; }
+  #results { top: calc(var(--safe-t) + 30px); width: 190px; gap: 6px; }
+  #results > div { padding: 6px 10px; }
+  .figure { font-size: 22px; }
+  .note { font-size: 13px; line-height: 1.25; }
+  #hud nav { gap: 6px; }
+  button { min-height: 40px; padding: 0 10px; font-size: 14px; }
+  .segmented span { height: 40px; min-width: 38px; font-size: 14px; }
+}
+
+/* Celular em pé */
+@media (max-width: 560px) {
+  #results { right: var(--safe-r); width: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .figure { font-size: 25px; }
+  #hud nav .launch { flex: 1 0 100%; }
+  .launch > button { flex: 1; }
+  #stats { top: auto; bottom: calc(var(--safe-b) + 160px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot { transition: none; }
+  button:active { transform: none; }
+}

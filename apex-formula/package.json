@@ -1,0 +1,23 @@
+{
+  "name": "apex-formula",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Simulador de monopostos para navegador (Android e computador)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "test:browser": "npm run build && node scripts/browser-smoke.mjs",
+    "bench": "node scripts/bench-physics.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
