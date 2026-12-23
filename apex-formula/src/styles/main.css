@@ -264,6 +264,97 @@ dialog details > * + * { margin-top: 10px; }
 #race-results thead th { position: sticky; top: 0; background: var(--panel-solid); }
 #race-results tr.me { background: rgb(255 255 255 / 16%); font-weight: 700; }
 
+#race-options { max-height: calc(100dvh - 150px); overflow: auto; }
+
+/* Sistemas do carro */
+#systems { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 5px; font-size: 13px; white-space: nowrap; }
+#systems small { font-size: 12px; }
+#drs { padding: 0 6px; border-radius: 4px; background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 45%); font-weight: 750; }
+#drs.near { color: #fff; }
+#drs.ready { background: #4d8dff; color: #05070a; }
+#drs.open { background: #37d15e; color: #05070a; }
+#battery { --level: 0; position: relative; width: 76px; height: 18px; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / 14%); text-align: center; line-height: 18px; }
+#battery i { position: absolute; inset: 0; transform: scaleX(var(--level)); transform-origin: left; background: #b98a12; }
+#battery[data-mode='recharge'] i { background: #1f8f43; }
+#battery[data-mode='attack'] i { background: #d9480f; }
+#battery b { position: relative; }
+#compound::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 5px; border: 3px solid var(--tone); border-radius: 50%; vertical-align: -1px; }
+#tyres i[data-heat='cold'] { box-shadow: 0 0 0 2px #4d8dff; }
+#tyres i[data-heat='hot'] { box-shadow: 0 0 0 2px #ff3b30; }
+#tyres i[data-heat='flat'] { background: #14171a; box-shadow: 0 0 0 2px #ff3b30; }
+#boost { position: absolute; right: var(--safe-r); bottom: calc(var(--safe-b) + 58px); display: flex; gap: 6px; }
+#boost button { min-width: 62px; padding: 0 6px; line-height: 1.15; }
+#boost small { display: block; font-size: 11px; font-weight: 500; }
+#energy[data-mode='recharge'] { background: #1f8f43; }
+#energy[data-mode='attack'] { background: #d9480f; }
+#drs-now.ready { background: #4d8dff; color: #05070a; }
+#drs-now.open { background: #37d15e; color: #05070a; }
+#hud[data-replay] :is(#boost, #telemetry, #flag) { display: none !important; }
+#flag { position: absolute; left: 50%; top: calc(var(--safe-t) + 100px); translate: -50% 0; padding: 3px 14px; border-radius: 6px; font-weight: 750; white-space: nowrap; }
+#flag.yellow { background: #ffd21f; color: #14171a; }
+#flag.vsc { background: #ff9a1f; color: #14171a; }
+#flag.blue { background: #2f6fed; }
+#flag.chequered { background: #fff; color: #14171a; }
+#telemetry { position: absolute; z-index: 2; left: 50%; top: calc(var(--safe-t) + 54px); translate: -50% 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--panel); pointer-events: auto; font-variant-numeric: tabular-nums; }
+#hud #telemetry header { position: static; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; text-shadow: none; }
+#telemetry header span { flex: 1; color: var(--muted); font-size: 14px; }
+#telemetry header button { min-height: 34px; padding: 0 12px; }
+#telemetry-tyres { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#telemetry-systems { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; margin-top: 5px; }
+#telemetry div > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 3px 8px; border-radius: 5px; background: rgb(255 255 255 / 8%); font-size: 13px; }
+#telemetry div > div span { color: var(--muted); }
+#telemetry div > div small { display: flex; flex-wrap: wrap; gap: 0 12px; width: 100%; font-size: 12px; }
+#telemetry .cold { background: rgb(47 111 237 / 45%); }
+#telemetry .warn { background: rgb(185 138 18 / 55%); }
+#telemetry .bad { background: rgb(196 22 28 / 65%); }
+
+/* Garagem */
+#garage { width: min(760px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 24px)); padding: 14px 16px; }
+#garage form { height: 100%; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 8px; }
+#garage form:has(#garage-locked[hidden]) { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.garage-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.garage-top h2 { margin-right: auto; }
+.garage-top label { grid-template-columns: auto auto; align-items: center; }
+#garage select, #garage input[type='text'] { min-height: 38px; }
+#garage-tabs { display: flex; gap: 6px; overflow-x: auto; }
+#garage-tabs button { flex: 1 0 auto; min-height: 38px; padding: 0 10px; font-size: 14px; }
+#garage-items { overflow: auto; display: grid; align-content: start; gap: 6px 18px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.tuner { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.tuner > span { grid-column: 1 / -1; grid-row: 1; }
+.tuner output { grid-column: 1 / -1; grid-row: 1; justify-self: end; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tuner.changed output { color: #ffb020; }
+.tuner button { min-height: 38px; padding: 0; font-size: 19px; }
+.tuner input { width: 100%; min-height: 36px; margin: 0; accent-color: var(--accent); }
+.tuner p { grid-column: 1 / -1; }
+#garage-aero { color: var(--ink); }
+#garage .row { flex-wrap: wrap; justify-content: flex-end; }
+#garage-name { flex: 1 1 130px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #262b30; color: var(--ink); font: inherit; font-size: 16px; }
+@media (pointer: coarse) {
+  /* Ao lado dos pedais, ao alcance do polegar direito. */
+  #boost { right: calc(var(--safe-r) + 152px * var(--touch, 1)); bottom: calc(var(--safe-b) + 6px); flex-direction: column; }
+  #boost button { min-width: 58px; min-height: 52px; background-color: rgb(20 23 26 / 55%); }
+  #hud[data-steer='gyro'] #boost { right: calc(var(--safe-r) + 90px * var(--touch, 1)); }
+}
+@media (max-height: 480px) {
+  #systems { margin-top: 3px; font-size: 12px; }
+  #telemetry { top: var(--safe-t); max-height: calc(100dvh - 24px); }
+  #garage { padding: 8px 12px; }
+  #garage form { gap: 5px; }
+  #garage-tabs button, #garage .row button, #garage select, #garage input[type='text'] { min-height: 34px; }
+  #hud:is([data-camera='cockpit'], [data-camera='helmet']) #dash > #systems { display: none; }
+}
+@media (max-height: 340px) {
+  #flag { left: calc(var(--safe-l) + 346px); top: calc(var(--safe-t) + 47px); translate: none; }
+  /* Entre os botões e o painel do carro: só o essencial e o que está com problema. */
+  #telemetry { left: calc(var(--safe-l) + 226px); right: calc(var(--safe-r) + 152px * var(--touch, 1)); top: calc(var(--safe-t) + 42px); width: auto; translate: none; padding: 5px; }
+  #hud #telemetry header { display: none; }
+  #telemetry-tyres { grid-template-columns: repeat(4, 1fr); }
+  #telemetry-systems { grid-template-columns: repeat(4, 1fr); margin-top: 4px; }
+  #telemetry div > div { padding: 2px 5px; font-size: 12px; line-height: 1.25; }
+  #telemetry div > div small { gap: 0 6px; font-size: 11px; }
+  #telemetry-systems > div:not(.warn, .bad, :nth-child(-n + 4)) { display: none; }
+}
+
 /* Celular deitado dentro de um aplicativo, com as barras do sistema: sobra menos de 330 px de altura */
 @media (max-height: 340px) {
   #hud[data-mode='drive'] nav { max-width: 62%; }

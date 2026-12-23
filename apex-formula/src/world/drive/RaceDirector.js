@@ -110,8 +110,8 @@ export class RaceDirector {
       const { controls } = e.vehicle;
       const held = weekend.holds(e);
       if (e.player) {
-        if (held && scene.settings.get('launchAssist')) Object.assign(scene.input.step(dt, e.vehicle), { throttle: 0, brake: 1 });
-        else if (!this.#guided(e)) scene.input.step(dt, e.vehicle);
+        if (held && scene.settings.get('launchAssist')) Object.assign(scene.playerStep(dt), { throttle: 0, brake: 1 });
+        else if (!this.#guided(e)) scene.playerStep(dt);
         else if (held) Object.assign(controls, { steer: 0, throttle: 0, brake: 1 });
         else this.#robot(dt, e, racing);
       } else if (held) Object.assign(controls, { steer: 0, throttle: 0, brake: 1 });
@@ -149,6 +149,7 @@ export class RaceDirector {
       this.control.step(dt, [solo]);
     }
     const { line } = scene;
+    if (this.me.drs) this.me.drs.automatic = scene.settings.get('autoDrs') || this.#guided(this.me);
     for (const e of this.active ? weekend.entrants : [solo]) {
       // O trilho seco tem cerca de 2,5 m de meia largura em torno da linha de corrida.
       if (!e.out && e.here) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - line.sample(line.offset, e.here.s)) - 1.2) / 2.3));

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Apex Formula — Interlagos</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Corra contra até 21 adversários, com classificação Q1, Q2 e Q3, largada por luzes e resultado, ou dirija sozinho um monoposto com física de pneus, suspensão, câmbio e aerodinâmica pelo circuito de Interlagos em escala real. Também dá para fazer a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Corra contra até 21 adversários, com classificação Q1, Q2 e Q3, largada por luzes e resultado, ou dirija sozinho um monoposto com física de pneus, suspensão, câmbio e aerodinâmica, bateria, DRS, vácuo, danos, chuva e garagem de acertos, pelo circuito de Interlagos em escala real. Também dá para fazer a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
@@ -41,11 +41,29 @@
         <p><output id="speed">0</output><small>km/h</small></p>
         <dl><dd id="rpm"></dd><dd id="force"></dd></dl>
         <div id="pedals" aria-hidden="true"><i></i><i></i></div>
-        <div id="tyres" role="img" aria-label="Aderência em uso nos quatro pneus"><i></i><i></i><i></i><i></i></div>
+        <div id="tyres" role="img" aria-label="Pneus: aderência em uso e temperatura"><i></i><i></i><i></i><i></i></div>
+        <div id="systems">
+          <span id="drs">DRS</span>
+          <span id="battery"><i></i><b id="battery-value"></b></span>
+          <span><small>Tanque</small> <b id="fuel"></b></span>
+          <span id="compound"></span>
+        </div>
+      </section>
+      <div id="boost" data-scene="drive">
+        <button id="drs-now" type="button">DRS</button>
+        <button id="energy" type="button" aria-label="Modo da bateria"></button>
+      </div>
+      <p id="flag" role="status" hidden></p>
+      <section id="telemetry" aria-label="Telemetria" hidden>
+        <header><strong>Telemetria</strong><span id="telemetry-sky"></span><button id="telemetry-close" type="button">Fechar</button></header>
+        <div id="telemetry-tyres"></div>
+        <div id="telemetry-systems"></div>
       </section>
       <ol id="board" data-scene="drive" aria-label="Posições"></ol>
       <div id="start-lights" hidden role="img" aria-label="Luzes de largada"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="menu" hidden>
+        <button id="open-garage" type="button">Garagem</button>
+        <button id="open-telemetry" type="button">Telemetria</button>
         <button id="auto" type="button" aria-pressed="false">Piloto automático</button>
         <button id="start-replay" type="button">Ver replay</button>
         <button id="neutral" type="button">Neutro</button>
@@ -59,7 +77,7 @@
         <button id="replay-exit" class="primary" type="button">Sair</button>
       </div>
       <p id="toast" role="status" hidden></p>
-      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
+      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu, H muda a bateria.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
       <div id="next-turn" hidden aria-hidden="true"><svg viewBox="0 0 34 24"><path d="M12 3 4 12l8 9M22 3l-8 9 8 9M32 3l-8 9 8 9" /></svg><output></output></div>
       <div id="touch" data-scene="drive">
         <div class="turn">
@@ -151,6 +169,12 @@
           <label>Quantidade <select id="set-raceOpponents"></select></label>
           <label id="race-start-row">Largar em <select id="set-raceStart"></select></label>
           <label>Seu carro <select id="set-raceSeat"></select></label>
+          <label>Tempo <select id="set-weather"></select></label>
+          <label>Pneu de largada <select id="set-raceTyre"></select></label>
+          <label>Desgaste dos pneus <select id="set-tyreWear"></select></label>
+          <label>Danos <select id="set-damage"></select></label>
+          <label class="check"><input type="checkbox" id="set-raceRules" /> Bandeiras, limites de pista e punições</label>
+          <label class="check"><input type="checkbox" id="set-fuelUse" /> Gastar combustível</label>
           <label class="check"><input type="checkbox" id="set-launchAssist" /> Segurar o carro no freio até as luzes apagarem</label>
         </div>
         <p id="race-running" class="note" hidden></p>
@@ -160,6 +184,27 @@
           <button id="race-quit" type="button" hidden>Abandonar</button>
           <button value="close">Fechar</button>
           <button id="race-go" class="primary" type="button">Largar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="garage" aria-labelledby="garage-title">
+      <form method="dialog">
+        <div class="garage-top">
+          <h2 id="garage-title">Garagem</h2>
+          <select id="garage-load" aria-label="Carregar acerto"></select>
+          <label>Pneus <select id="set-tyreChoice"></select></label>
+        </div>
+        <p id="garage-locked" class="note">Durante a corrida o acerto fica travado. Freio e diferencial mudam pelo volante ou em Mais.</p>
+        <div id="garage-tabs" role="group" aria-label="Grupos de ajuste"></div>
+        <div id="garage-items"></div>
+        <p id="garage-aero" class="note" role="status"></p>
+        <div class="row">
+          <input id="garage-name" type="text" maxlength="24" placeholder="Nome do acerto" aria-label="Nome do acerto" autocomplete="off" />
+          <button id="garage-save" type="button">Guardar</button>
+          <button id="garage-delete" type="button" hidden>Apagar</button>
+          <button value="close">Fechar</button>
+          <button id="garage-apply" class="primary" type="button">Aplicar</button>
         </div>
       </form>
     </dialog>
@@ -221,6 +266,11 @@
         </details>
         <details data-scene="drive">
           <summary>Auxílios</summary>
+          <label>Traçado ideal na pista <select id="set-racingLine"></select></label>
+          <label class="check"><input type="checkbox" id="set-brakeAssist" /> Ajuda na freada (freia o que faltar antes das curvas)</label>
+          <label class="check"><input type="checkbox" id="set-cornerAssist" /> Ajuda em curva (segura o acelerador)</label>
+          <label class="check"><input type="checkbox" id="set-steerAssist" /> Ajuda na direção (puxa o volante para o traçado)</label>
+          <label class="check"><input type="checkbox" id="set-autoDrs" /> Abrir o DRS sozinho</label>
           <label class="check"><input type="checkbox" id="set-traction" /> Controle de tração</label>
           <label class="check"><input type="checkbox" id="set-abs" /> ABS</label>
           <label class="check"><input type="checkbox" id="set-stability" /> Controle de estabilidade (segura o carro para não rodar)</label>

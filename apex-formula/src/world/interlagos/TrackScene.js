@@ -97,9 +97,26 @@ export class TrackScene {
     this.corners = corners;
     this.root.add(buildBoards(boards));
     this.root.add(...this.#pitLane(solid.pit, paint.material), structures.object);
-    this.root.add(this.terrain.object, splitRoad(toGeometry(solid.road, { uv: true }), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(), this.#horizon());
+    this.root.add(this.terrain.object, this.road = splitRoad(toGeometry(solid.road, { uv: true }), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(), this.#horizon());
     this.graphics.scene.add(this.root);
     this.graphics.scene.fog = new Fog(0xb4c4d2, 350, 2600);
+  }
+
+  /** Marca no asfalto o trilho por onde os carros passam: mais escuro de borracha e o primeiro a secar. */
+  markGroove(line) {
+    const { track } = this;
+    const columns = 15;
+    const values = new Float32Array(track.count * columns);
+    for (let i = 0; i < track.count; i += 1) {
+      const offset = line.sample(line.offset, i * track.step);
+      for (let j = 0; j < 9; j += 1) {
+        const u = (j - 4) / 4; // 1 = borda direita
+        const lateral = u <= 0 ? -u * track.left[i] : -u * track.right[i];
+        values[i * columns + 3 + j] = Math.min(1, Math.max(0, 1 - (Math.abs(lateral - offset) - 1.2) / 2.3));
+      }
+    }
+    const attribute = new BufferAttribute(values, 1);
+    for (const mesh of this.road.children) mesh.geometry.setAttribute('groove', attribute);
   }
 
   #pitLane(pit, white) {

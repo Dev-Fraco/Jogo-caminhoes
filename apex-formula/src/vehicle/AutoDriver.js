@@ -22,6 +22,7 @@ export class AutoDriver {
     const p = vehicle.body.translation();
     const q = vehicle.body.rotation();
     const here = track.project(p.x, p.z);
+    this.s = undefined;
     if (!here) return Object.assign(out, { steer: 0, throttle: 0, brake: 1 });
     this.s = here.s;
     const speed = Math.max(0, vehicle.telemetry.forward);
@@ -38,7 +39,7 @@ export class AutoDriver {
     const side = dx * fz - dz * fx; // positivo = alvo à esquerda
     const arc = (2 * side) / (dx * dx + dz * dz);
     const lateral = arc * speed * speed;
-    const limit = 9.81 * 1.7 + 0.0065 * speed * speed * 1.7;
+    const limit = (9.81 * 1.7 + 0.0065 * speed * speed * 1.7) * this.pace * this.pace;
     const slip = Math.max(-0.075, Math.min(0.075, (lateral / limit) * 0.055));
     // Segura a traseira: quando o carro gira mais do que o arco pede, desfaz volante.
     const spin = vehicle.telemetry.yawRate - arc * speed;
@@ -47,6 +48,7 @@ export class AutoDriver {
 
     // Pedais: olha um pouco à frente porque o freio e o pneu demoram a responder.
     const target = Math.min(line.sample(line.speed, here.s + speed * 0.05), line.sample(line.speed, here.s + speed * 0.12)) * this.pace;
+    this.target = target;
     const error = target - speed;
     if (error >= -0.4) {
       out.throttle = Math.max(0, Math.min(1, 0.35 + error * 0.45));

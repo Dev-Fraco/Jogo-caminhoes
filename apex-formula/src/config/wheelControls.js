@@ -11,11 +11,11 @@ export const ADJUSTERS = Object.freeze([
 export const WHEEL_BUTTONS = Object.freeze([
   { id: 'neutral', label: 'N', x: -0.079, y: 0.042, color: 0x2fae50 },
   { id: 'page', label: 'PÁG', x: -0.079, y: 0.014, color: 0xf0f0f0 },
-  { id: 'drs', label: 'DRS', x: -0.079, y: -0.014, color: 0x3d7dff, stage: 6 },
+  { id: 'drs', label: 'DRS', x: -0.079, y: -0.014, color: 0x3d7dff },
   { id: 'radio', label: 'RÁDIO', x: -0.066, y: -0.04, color: 0xffc42e, stage: 7 },
   { id: 'plus', label: '+', x: 0.079, y: 0.042, color: 0xf0f0f0 },
   { id: 'minus', label: '−', x: 0.079, y: 0.014, color: 0xf0f0f0 },
-  { id: 'energy', label: 'ENER', x: 0.079, y: -0.014, color: 0xff5a1f, stage: 6 },
+  { id: 'energy', label: 'ENER', x: 0.079, y: -0.014, color: 0xff5a1f },
   { id: 'box', label: 'BOX', x: 0.066, y: -0.04, color: 0xd9382c, stage: 7 },
 ]);
 export const WHEEL_KNOBS = Object.freeze([

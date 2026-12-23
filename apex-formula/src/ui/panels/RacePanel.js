@@ -1,4 +1,8 @@
 import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS, RACE } from '../../config/race.js';
+import { DAMAGE_LEVELS } from '../../config/damage.js';
+import { WEAR_OPTIONS } from '../../config/rules.js';
+import { COMPOUNDS } from '../../config/tyres.js';
+import { WEATHER_OPTIONS } from '../../config/weather.js';
 import { SETTINGS_SCHEMA } from '../../config/settings.js';
 import { TEAMS } from '../../config/teams.js';
 import { formatLap } from '../../race/LapTimer.js';
@@ -11,8 +15,15 @@ const OPTIONS = {
   raceDifficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.label])),
   raceOpponents: Object.fromEntries(OPPONENT_OPTIONS.map((n) => [n, String(n)])),
   raceStart: { first: 'Primeiro', middle: 'No meio', last: 'Último' },
+  weather: WEATHER_OPTIONS,
+  tyreWear: WEAR_OPTIONS,
+  damage: Object.fromEntries(Object.entries(DAMAGE_LEVELS).map(([k, d]) => [k, d.label])),
+  tyreChoice: { auto: 'Automático', ...Object.fromEntries(Object.entries(COMPOUNDS).map(([k, c]) => [k, c.label])) },
   raceSeat: Object.fromEntries(TEAMS.flatMap((t) => t.drivers.map((d, i) => [`${t.id}:${i}`, `${t.short}, nº ${d.number} (${d.name})`]))),
 };
+/** O pneu também é escolhido na garagem, com outro seletor para a mesma opção. */
+const selectOf = (key) => $(key === 'tyreChoice' ? 'set-raceTyre' : `set-${key}`);
+const CHECKS = ['launchAssist', 'raceRules', 'fuelUse'];
 const signed = (v) => `+${number(v, v < 10 ? 1 : 0)}`;
 
 /** Total de corrida: 1:23:45,678 ou 23:45,678. */
@@ -35,11 +46,11 @@ export class RacePanel {
 
   init(listen) {
     for (const [key, labels] of Object.entries(OPTIONS)) {
-      const select = $(`set-${key}`);
+      const select = selectOf(key);
       select.replaceChildren(...SETTINGS_SCHEMA[key].options.map((v) => new Option(labels[v], v)));
       listen(select, 'change', () => this.settings.set(key, SETTINGS_SCHEMA[key].options.find((v) => String(v) === select.value)));
     }
-    listen($('set-launchAssist'), 'change', (e) => this.settings.set('launchAssist', e.target.checked));
+    for (const key of CHECKS) listen($(`set-${key}`), 'change', (e) => this.settings.set(key, e.target.checked));
     listen($('race'), 'click', () => this.open());
     listen($('race-go'), 'click', () => this.start());
     listen($('race-skip'), 'click', () => { $('race-setup').close(); this.weekend.finishQualifying(); });
@@ -60,8 +71,8 @@ export class RacePanel {
   }
 
   sync() {
-    for (const key of Object.keys(OPTIONS)) $(`set-${key}`).value = String(this.settings.get(key));
-    $('set-launchAssist').checked = this.settings.get('launchAssist');
+    for (const key of Object.keys(OPTIONS)) selectOf(key).value = String(this.settings.get(key));
+    for (const key of CHECKS) $(`set-${key}`).checked = this.settings.get(key);
     $('race-start-row').hidden = this.settings.get('raceSession') === 'weekend';
   }
 
@@ -136,7 +147,7 @@ export class RacePanel {
     $('results-body').replaceChildren(...results.map((r) => {
       const { entrant: e } = r;
       let time = '';
-      if (r.retired) time = 'Abandonou';
+      if (r.retired) time = `Abandonou${e.retirement ? `: ${e.retirement}` : ''}`;
       else if (r.position === 1) time = formatRace(r.time);
       else if (r.gap !== null) time = `+${number(r.gap, 3)}`;
       else if (r.lapsDown > 0) time = `${r.lapsDown} volta${r.lapsDown > 1 ? 's' : ''} atrás`;

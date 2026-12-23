@@ -9,10 +9,11 @@ const OPTION_LABELS = {
   quality: { auto: 'Automática', ...Object.fromEntries(Object.entries(QUALITY).map(([k, q]) => [k, q.label])) },
   targetFps: { 30: '30 (economiza bateria)', 60: '60' },
   scene: { drive: 'Interlagos: dirigir', interlagos: 'Interlagos: volta de inspeção', provingGround: 'Campo de provas' },
+  racingLine: { off: 'Desligado', braking: 'Só onde frear', full: 'Inteiro' },
   steerMode: { buttons: 'Botões', slide: 'Deslizar o dedo', gyro: 'Giroscópio (inclinar o celular)' },
 };
 
-const CHECKS = ['showStats', 'traction', 'abs', 'stability', 'automatic', 'gyroInvert'];
+const CHECKS = ['showStats', 'traction', 'abs', 'stability', 'automatic', 'autoDrs', 'brakeAssist', 'cornerAssist', 'steerAssist', 'gyroInvert'];
 
 /** Interface comum a todos os cenários: ajustes, câmera, desempenho. O `panel` traz o que é próprio de cada um. */
 export class Hud {

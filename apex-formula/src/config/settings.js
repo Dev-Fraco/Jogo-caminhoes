@@ -1,5 +1,11 @@
 import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS } from './race.js';
+import { sanitizeSetup } from './car.js';
+import { DAMAGE_LEVELS } from './damage.js';
+import { WEAR_OPTIONS } from './rules.js';
+import { setupChanges } from './setupGuide.js';
 import { TEAMS } from './teams.js';
+import { COMPOUNDS } from './tyres.js';
+import { WEATHER_OPTIONS } from './weather.js';
 /**
  * Definição das configurações do jogador: valor padrão e regra de validação de cada uma.
  * Tudo que vem do armazenamento passa por `sanitizeSettings`, então um save antigo ou corrompido nunca quebra o jogo.
@@ -21,6 +27,11 @@ function cleanGamepads(source) {
     && ['up', 'down'].every((k) => map[k] === null || control(map[k]))).slice(0, 12));
 }
 
+/** Acerto guardado: só as diferenças do padrão, sempre dentro dos limites. */
+const cleanSetup = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? setupChanges(sanitizeSetup(v)) : {});
+const cleanSetups = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.name === 'string' && x.name.trim()).slice(0, 20)
+  .map((x) => ({ name: x.name.trim().slice(0, 24), setup: cleanSetup(x.setup) }));
+
 export const SETTINGS_SCHEMA = Object.freeze({
   /** 'auto' escolhe pelo aparelho e continua se ajustando durante o jogo. */
   quality: oneOf('auto', ['auto', 'low', 'medium', 'high', 'ultra']),
@@ -35,6 +46,25 @@ export const SETTINGS_SCHEMA = Object.freeze({
   abs: bool(true),
   stability: bool(true),
   automatic: bool(true),
+  /** Abre o DRS sozinho quando a regra permite. */
+  autoDrs: bool(true),
+  /** Traçado ideal pontilhado: nada, só onde frear, ou inteiro. */
+  racingLine: oneOf('off', ['off', 'braking', 'full']),
+  brakeAssist: bool(false),
+  cornerAssist: bool(false),
+  steerAssist: bool(false),
+
+  /** Condições: valem na pista livre e na corrida. */
+  weather: oneOf('sun', Object.keys(WEATHER_OPTIONS)),
+  tyreWear: oneOf(1, Object.keys(WEAR_OPTIONS).map(Number)),
+  tyreChoice: oneOf('auto', ['auto', ...Object.keys(COMPOUNDS)]),
+  fuelUse: bool(true),
+  damage: oneOf('light', Object.keys(DAMAGE_LEVELS)),
+  /** Bandeiras, limites de pista e punições. */
+  raceRules: bool(true),
+  /** Acerto em uso e os guardados pelo jogador. */
+  setup: { def: {}, clean: cleanSetup },
+  setups: { def: [], clean: cleanSetups },
   /** Última corrida escolhida. */
   raceLaps: oneOf(3, LAP_OPTIONS),
   raceDifficulty: oneOf('beginner', Object.keys(DIFFICULTY)),

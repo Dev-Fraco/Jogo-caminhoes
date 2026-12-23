@@ -116,7 +116,7 @@ export class GraphicsSystem {
 
   /**
    * Fotografa o céu num cubo e gera dele o fundo e os reflexos. As nuvens são volumétricas, caras demais para
-   * recalcular a cada quadro no celular; assim custam uma leitura de textura. O clima (Etapa 6) só precisará chamar isto de novo.
+   * recalcular a cada quadro no celular; assim custam uma leitura de textura. `setSky` chama isto quando o tempo muda.
    */
   bakeSky() {
     const target = new WebGLCubeRenderTarget(this.quality.skySize, { type: HalfFloatType });
@@ -142,7 +142,7 @@ export class GraphicsSystem {
       console.info('Reflexos do céu inválidos nesta placa de vídeo; usando luz ambiente simples.');
       this.scene.environment = null;
     }
-    this.ambient.intensity = this.environmentOk ? 0.45 : 2.2;
+    this.ambient.intensity = (this.environmentOk ? 0.45 : 2.2) * (this.daylight ?? 1);
   }
 
   /** Desenha uma esfera branca, fosca e depois brilhante, iluminada só pelos reflexos, e confere se nenhuma direção saiu preta.
@@ -170,6 +170,24 @@ export class GraphicsSystem {
     ball.material.dispose();
     target.dispose();
     return ok;
+  }
+
+  /** Nebulosidade de 0 a 1. Refotografa o céu, então chamar só quando a diferença aparece. */
+  setSky(cloud) {
+    const u = this.sky.material.uniforms;
+    const grey = Math.min(1, Math.max(0, (cloud - 0.1) / 0.9));
+    u.cloudCoverage.value = 0.32 + 0.68 * grey;
+    if (u.cloudDensity) u.cloudDensity.value = (this.cloudDensity ??= u.cloudDensity.value) + 0.5 * grey;
+    u.rayleigh.value = 1.3 - 0.9 * grey;
+    this.bakeSky();
+  }
+
+  /** Intensidade do sol, da luz do chão e dos reflexos, relativas a um dia claro. */
+  setDaylight({ sun, ambient, environment }) {
+    this.sun.intensity = 5.2 * sun;
+    this.daylight = ambient;
+    this.ambient.intensity = (this.environmentOk ? 0.45 : 2.2) * ambient;
+    this.scene.environmentIntensity = 0.2 * environment;
   }
 
   #buildLights() {

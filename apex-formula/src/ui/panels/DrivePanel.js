@@ -4,6 +4,8 @@ import { formatLap } from '../../race/LapTimer.js';
 import { number } from '../Hud.js';
 import { CAR } from '../../config/car.js';
 import { DriveSettings } from './DriveSettings.js';
+import { GaragePanel } from './GaragePanel.js';
+import { SystemsPanel } from './SystemsPanel.js';
 import { RacePanel } from './RacePanel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,13 @@ export class DrivePanel {
     Object.assign(this, { scene, settings, bus, graphics });
     this.options = new DriveSettings({ scene, settings, bus });
     this.race = new RacePanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
+    this.garage = new GaragePanel({ scene, settings, toast: (...args) => this.toast(...args) });
+    this.systems = new SystemsPanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
     this.keys = {
+      KeyH: () => this.press('energy'),
+      KeyB: () => this.press('drs'),
+      KeyJ: () => !scene.replay && this.garage.open(),
+      KeyL: () => this.systems.toggle(),
       KeyG: () => this.race.open(),
       KeyE: () => this.shift(1),
       KeyQ: () => this.shift(-1),
@@ -45,6 +53,8 @@ export class DrivePanel {
     this.options.onBlocked = () => this.toast('Este aplicativo não libera o sensor: deslize o dedo para virar', '', 5000);
     this.options.init(listen);
     this.race.init(listen);
+    this.garage.init(listen);
+    this.systems.init(listen);
     this.#buildTune(listen);
     this.#wireReplay(listen);
     // Tocar num botão do volante, na câmera do cockpit, aciona aquele botão.
@@ -81,14 +91,16 @@ export class DrivePanel {
     if (id === 'neutral') {
       if (scene.vehicle.neutral()) display.say('CÂMBIO', 'NEUTRO');
       if (scene.vehicle.assists.automatic) this.toast('Neutro: E ou + engata a primeira');
-    } else if (id === 'page') display.page = 1 - display.page;
+    } else if (id === 'page') display.page = (display.page + 1) % 3;
+    else if (id === 'energy') this.systems.energy();
+    else if (id === 'drs') this.systems.drs();
     else if (id === 'plus' || id === 'minus') this.adjust(this.selected, id === 'plus' ? 1 : -1);
     else if (id.startsWith('knob')) {
       display.selected = Number(id.slice(4));
       const a = ADJUSTERS[display.selected];
       display.say(a.label.toUpperCase(), a.format(scene.vehicle.setup[a.key]));
     } else {
-      const text = { drs: 'DRS chega na Etapa 6', energy: 'Bateria chega na Etapa 6', radio: 'Rádio chega na Etapa 7', box: 'Parada nos boxes chega na Etapa 7' }[id];
+      const text = { radio: 'Rádio chega na Etapa 7', box: 'Parada nos boxes chega na Etapa 7' }[id];
       this.toast(text);
     }
     this.#syncTune();
@@ -273,5 +285,6 @@ export class DrivePanel {
     $('drive-map-dot').setAttribute('cx', x);
     $('drive-map-dot').setAttribute('cy', y);
     this.race.refresh(this.toMap);
+    this.systems.refresh();
   }
 }
