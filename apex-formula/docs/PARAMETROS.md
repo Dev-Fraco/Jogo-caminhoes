@@ -11,13 +11,13 @@ Unidades SI. 1 unidade do mundo = 1 metro. Eixos: +X leste, +Y cima, +Z sul.
 | `step` | 1/120 s | escolha | menor = mais estável e mais caro |
 | `maxStepsPerFrame` | 8 | escolha | abaixo de 15 FPS o jogo desacelera em vez de travar |
 | `gravity` | 9,81 m/s² | referência | valor convencional; em São Paulo é cerca de 9,79 |
-| `airDensity` | 1,225 kg/m³ | referência | atmosfera padrão ao nível do mar. Interlagos fica a mais de 700 m, onde é cerca de 8% menor: será definido por circuito na Etapa 2 |
+| `airDensity` | 1,225 kg/m³ | referência | atmosfera padrão ao nível do mar. cada circuito calcula o seu com `airDensityAt(altitude, temperatura)`; em Interlagos dá cerca de 1,09 (765 m, 22 °C supostos) |
 | `solverIterations` | 6 | escolha | rigidez de contatos e pilhas |
 
 ## Superfícies — `SURFACES`
 
 Atrito de Coulomb e restituição **entre corpos rígidos** (objetos soltos, assoalho raspando). Todas são *estimativas*.
-Não é a aderência dos pneus do carro, que terá modelo próprio na Etapa 3. No contato, o Rapier usa a média dos dois materiais.
+Não é a aderência dos pneus do carro, que está em `TYRE_SURFACES`. No contato, o Rapier usa a média dos dois materiais.
 
 | Superfície | Atrito | Restituição |
 | --- | --- | --- |
@@ -64,4 +64,69 @@ Nunca alteram a física.
 
 ## Ajustes do jogador — `src/config/settings.js`
 
-`quality`, `targetFps`, `camera` e `showStats`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
+`scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
+
+## Carro — `src/config/car.js`
+
+Nenhuma equipe publica estes números. Os marcados como *estimativa* foram escolhidos na faixa plausível e calibrados pelo desempenho final, não medidos.
+
+| Parâmetro | Valor | Confiança | Efeito |
+| --- | --- | --- | --- |
+| `mass` | 830 kg | referência + estimativa | mínimo do regulamento perto de 800 kg, mais 30 kg de combustível |
+| `wheelbase`, bitolas | 3,40 m; 1,62 e 1,54 m | estimativa | transferência de peso e giro |
+| `frontWeight` | 45,5% | referência | faixa do regulamento é próxima disso |
+| `cgHeight` | 0,28 m | estimativa | transferência de peso |
+| `inertia` | 980 / 1080 / 140 kg·m² | estimativa | rapidez ao arfar, girar e rolar |
+| `tyre.grip` | 1,98 e 1,96 | estimativa | atrito máximo com 4.000 N |
+| `tyre.loadSensitivity` | 5,6 e 5,0 × 10⁻⁵ por N | estimativa | quanto o atrito cai com mais carga |
+| `tyre.peakAngle`, `peakSlip` | cerca de 6° e 10% | estimativa | onde está o limite |
+| `tyre.longitudinal` | 0,95 | calibrado | aceleração e frenagem |
+| `tyre.falloff` | 0,22 e 0,20 | estimativa | força perdida ao deslizar |
+| `suspension`, `plank` | ver arquivo | estimativa | batentes e assoalho raspando |
+| `steering.maxAngle` | 19° | estimativa | raio mínimo de curva |
+| `brakes.maxTorque` | 21.500 N·m | calibrado | trava qualquer roda em baixa |
+| `aero.*.lift`, `drag` | ver arquivo | calibrado | pressão aerodinâmica, arrasto e equilíbrio (43 a 44% na frente) |
+| `aero.groundEffect` | ver arquivo | estimativa | ganho ao abaixar e perda se encostar |
+| `engine.torque` | pico de 638 kW (868 cv) a 11.500 rpm | estimativa | só combustão; sem motor elétrico |
+| `engine.limiter` | 12.500 rpm | estimativa | corte de giro |
+| `transmission` | trocas de 45 e 75 ms | estimativa | |
+| `gears` | 15,1 a 4,76 | calibrado | 8ª perto do limite na velocidade máxima |
+
+## Setup — `DEFAULT_SETUP` e `SETUP_LIMITS`
+
+Todo item abaixo entra na conta das forças; `sanitizeSetup()` traz valores fora da faixa para a borda.
+
+| Item | Padrão | Faixa |
+| --- | --- | --- |
+| Asas dianteira e traseira | 25 e 25 | 0 a 50 |
+| Altura dianteira e traseira | 52 e 78 mm | 35–70 e 45–100 mm |
+| Molas | 300 e 250 N/mm | 180–420 e 150–380 |
+| Barras estabilizadoras | 70 e 60 N/mm | 0–260 e 0–200 |
+| Amortecedores, compressão | 7.500 e 7.000 N·s/m | 3.000–12.000 |
+| Amortecedores, retorno | 11.000 e 10.500 N·s/m | 4.000–14.000 |
+| Cambagem | −3,0° e −1,5° | −3,5 a 0 e −2,5 a 0 |
+| Convergência | −0,1° e 0,15° | −0,5 a 0,5 e −0,2 a 0,6 |
+| Freio na dianteira | 56,5% | 50–70% |
+| Pressão de freio | 100% | 70–100% |
+| Diferencial (pré-carga, tração, freada) | 80 N·m, 32%, 40% | 0–300, 0–100%, 0–100% |
+| Relação final | 1,00 | 0,88–1,12 |
+| 8 marchas | 15,1 a 4,76 | 3,5–18, decrescentes |
+
+## Pneus por piso — `TYRE_SURFACES`
+
+Relativo ao asfalto seco, *estimativas*: escape pintado 0,94; zebra 0,93; concreto 0,90; grama 0,40.
+
+## Desempenho medido
+
+Pelos testes automáticos, em plano com ar de 1,10 kg/m³ e em Interlagos com 1,09. Podem variar um pouco entre versões.
+
+| Medida | Resultado |
+| --- | --- |
+| 0–100, 0–200, 0–300 km/h | 2,38 s, 4,81 s, 11,1 s |
+| Velocidade máxima | 331 km/h (342 com asa 5; 315 com asa 45) |
+| 320–0 km/h | 104 m em 2,95 s; pico de 6,5 g |
+| 150–40 km/h com e sem ABS | 34,9 m e 37,8 m |
+| Aceleração lateral a 80, 160 e 250 km/h | 2,1 g, 2,9 g e 4,0 g |
+| Volta em Interlagos, piloto automático com margem | 1:15,1 |
+
+O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1 (5 a 6 g) e merece revisão quando houver temperatura de freio e de pneu.

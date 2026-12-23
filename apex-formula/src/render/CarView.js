@@ -1,0 +1,189 @@
+import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Raycaster, Vector3 } from 'three';
+import { CAR } from '../config/car.js';
+import { SPONSORS } from '../config/sponsors.js';
+import { buildCarGeometry, buildSuspension, buildUpright } from '../geometry/car/carGeometry.js';
+import { WheelFactory } from '../geometry/wheelMesh.js';
+import { makeDrawing } from './textures.js';
+
+/**
+ * Pintura calculada no próprio shader a partir da posição na carenagem: as divisas de cor ficam nítidas de qualquer
+ * distância e não ocupam textura.
+ */
+function paintMaterial(livery, glossy) {
+  const options = { color: livery.base, roughness: 0.34, metalness: 0.08, envMapIntensity: 1.5 };
+  const material = glossy ? new MeshPhysicalMaterial({ ...options, clearcoat: 1, clearcoatRoughness: 0.06 }) : new MeshStandardMaterial(options);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.accentColor = { value: new Color(livery.accent) };
+    shader.uniforms.darkColor = { value: new Color(livery.dark) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBody;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vBody;
+uniform vec3 accentColor, darkColor;
+float band(float d) { return smoothstep(-fwidth(d), fwidth(d), d); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 p = vBody;
+  float side = abs(p.x);
+  // Faixa clara que nasce no bico, sobe pela lateral e termina na tampa do motor.
+  float sweep = p.y - 0.36 - 0.2 * smoothstep(1.9, -1.4, p.z) - 0.05 * sin(p.z * 1.7);
+  float stripe = band(sweep) * band(0.075 - sweep) * band(2.2 - p.z);
+  float tail = band(-1.02 - p.z - (p.y - 0.4) * 0.9) * band(p.z + 1.9);
+  float nose = band(p.z - 2.36 - side * 0.5) * band(0.2 - side);
+  diffuseColor.rgb = mix(diffuseColor.rgb, accentColor, max(stripe, nose));
+  // Parte de baixo e traseira escuras.
+  float low = band(0.17 + 0.05 * smoothstep(0.6, -1.2, p.z) - p.y) * band(2.3 - p.z);
+  diffuseColor.rgb = mix(diffuseColor.rgb, darkColor, max(low, tail));
+}`);
+  };
+  return material;
+}
+
+/** Aplica um desenho sobre a carenagem, moldando uma grade de pontos à superfície por raios. */
+function decal(target, { center, width, height, axis, up, texture }) {
+  const geometry = new PlaneGeometry(width, height, 14, 5);
+  const position = geometry.getAttribute('position');
+  const out = new Vector3(...axis);
+  const vertical = new Vector3(...up);
+  const right = new Vector3().crossVectors(vertical, out).normalize();
+  const caster = new Raycaster();
+  const origin = new Vector3();
+  let depth = 0;
+  for (let i = 0; i < position.count; i += 1) {
+    origin.set(...center).addScaledVector(right, position.getX(i)).addScaledVector(vertical, position.getY(i)).addScaledVector(out, 1);
+    caster.set(origin, out.clone().negate());
+    const hit = caster.intersectObject(target, false)[0];
+    if (hit) depth = hit.distance;
+    origin.addScaledVector(out, 0.004 - depth);
+    position.setXYZ(i, origin.x, origin.y, origin.z);
+  }
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, new MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+}
+
+const text = (value, color, { italic = true } = {}) => makeDrawing(512, 160, (g, w, h) => {
+  g.fillStyle = color;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `${italic ? 'italic ' : ''}900 ${h * 0.82}px "Arial Black", Arial, sans-serif`;
+  const scale = Math.min(1, (w * 0.94) / g.measureText(value).width);
+  g.setTransform(scale, 0, 0, 1, w / 2, h / 2);
+  g.fillText(value, 0, h * 0.05);
+});
+
+/** Desenho do carro. Lê o estado do Vehicle e interpola entre passos; não altera nada na física. */
+export class CarView {
+  constructor({ livery, quality, detail = 1 }) {
+    this.object = new Group();
+    this.livery = livery;
+    const g = buildCarGeometry({ detail });
+    const glossy = quality.shadowMap >= 2048;
+    const std = (o) => new MeshStandardMaterial(o);
+    this.materials = {
+      paint: paintMaterial(livery, glossy),
+      carbon: std({ color: 0x1a1b1e, roughness: 0.42, metalness: 0.25, side: DoubleSide, envMapIntensity: 1.2 }),
+      dark: std({ color: 0x0c0c0e, roughness: 0.9, side: DoubleSide }),
+      metal: std({ color: 0xc8ccd0, roughness: 0.08, metalness: 1, envMapIntensity: 2 }),
+      halo: std({ color: livery.dark, roughness: 0.35, metalness: 0.3 }),
+      suit: std({ color: 0xe9e6de, roughness: 0.85 }),
+      helmet: std({ color: livery.helmet, roughness: 0.22, metalness: 0.1, envMapIntensity: 1.6 }),
+      visor: std({ color: 0x0b0d14, roughness: 0.05, metalness: 0.9, envMapIntensity: 2.4, side: DoubleSide }),
+      light: new MeshBasicMaterial({ color: 0x3a0505 }),
+    };
+    const add = (name, geometry = g[name], material = this.materials[name]) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.object.add(mesh);
+      return mesh;
+    };
+    const paint = add('paint');
+    for (const name of ['carbon', 'dark', 'metal', 'halo', 'suit', 'light']) add(name);
+    this.head = [add('helmet'), add('visor')];
+    this.steering = add('steering', g.steering, this.materials.carbon);
+    this.steering.position.set(...g.steeringAt);
+    this.steering.rotation.set(0.35, 0, 0);
+    this.flap = add('flap', g.flap.translate(...g.flapPivot.map((v) => -v)), this.materials.paint);
+    this.flap.position.set(...g.flapPivot);
+
+    this.#decals(paint);
+    this.#corners(detail);
+    this.object.traverse((o) => { o.frustumCulled = false; });
+  }
+
+  #decals(paint) {
+    const { livery } = this;
+    paint.updateMatrixWorld();
+    const brand = (i) => SPONSORS.find((x) => x.name === livery.sponsors[i])?.name ?? livery.sponsors[i];
+    const list = [
+      { center: [0, 0.3, 2.26], width: 0.15, height: 0.19, axis: [0, 1, 0], up: [0, 0, -1], texture: text(String(livery.number), livery.dark, { italic: false }) },
+    ];
+    for (const s of [1, -1]) {
+      list.push(
+        { center: [0, 0.4, 0.02], width: 0.62, height: 0.17, axis: [s, 0, 0], up: [0, 1, 0], texture: text(brand(0), livery.accent) },
+        { center: [0, 0.78, -0.82], width: 0.32, height: 0.13, axis: [s, 0, 0], up: [0, 1, 0], texture: text(String(livery.number), livery.accent, { italic: false }) },
+        { center: [0, 0.72, -2.17], width: 0.36, height: 0.12, axis: [s, 0, 0], up: [0, 1, 0], texture: text(brand(1), livery.accent) },
+      );
+    }
+    for (const spec of list) this.object.add(decal(paint, spec));
+  }
+
+  #corners(detail) {
+    this.factory = new WheelFactory({ accent: this.livery.rim, detail });
+    const b = CAR.wheelbase * CAR.frontWeight;
+    this.corners = [0, 1, 2, 3].map((i) => {
+      const front = i < 2;
+      const side = i % 2 === 0 ? 1 : -1;
+      const axle = front ? CAR.front : CAR.rear;
+      const z = front ? CAR.wheelbase - b : -b;
+      const hub = [(side * axle.track) / 2, axle.radius, z];
+      const inner = [side * (front ? 0.2 : 0.14), front ? 0.36 : 0.35, z];
+      const face = Math.abs(hub[0]) - axle.width / 2 + 0.02; // onde os braços encontram a roda
+      const arms = new Mesh(buildSuspension(front, side, { hub: [side * face], inner }), this.materials.carbon);
+      arms.position.set(...inner);
+      arms.castShadow = true;
+      // A roda é modelada com o eixo em +Y e a face externa para cima: gira para apontar para fora.
+      const upright = new Group();
+      upright.position.set(...hub);
+      const lay = new Group();
+      lay.rotation.z = (-side * Math.PI) / 2;
+      const wheel = this.factory.create({ radius: axle.radius, width: axle.width });
+      const drum = new Mesh(buildUpright(axle.width), this.materials.carbon);
+      lay.add(wheel, drum);
+      upright.add(lay);
+      this.object.add(arms, upright);
+      return { side, arms, upright, wheel, reach: face - Math.abs(inner[0]), hubY: axle.radius };
+    });
+  }
+
+  /** @param {import('../vehicle/Vehicle.js').Vehicle} vehicle */
+  sync(vehicle, alpha) {
+    vehicle.track.interpolate(alpha, this.object.position, this.object.quaternion);
+    const mix = (a, b) => a + (b - a) * alpha;
+    vehicle.wheels.forEach((w, i) => {
+      const c = this.corners[i];
+      const travel = mix(w.previous.travel, w.travel);
+      const y = w.restY + travel;
+      c.upright.position.y = y;
+      c.upright.rotation.set(0, mix(w.previous.steer, w.steer), -w.camber, 'YXZ');
+      // O giro acontece em torno do eixo da própria roda; na direita o eixo aponta para o outro lado.
+      c.wheel.rotation.y = c.side * mix(w.previous.angle, w.angle);
+      c.arms.rotation.z = c.side * Math.asin(Math.max(-0.5, Math.min(0.5, (y - c.hubY) / c.reach)));
+    });
+    this.steering.rotation.z = -(vehicle.steer / CAR.steering.maxAngle) * CAR.steering.wheelAngle;
+    this.flap.rotation.x = -vehicle.drs * 0.62;
+    this.materials.light.color.setHex(vehicle.transmission.shifting || vehicle.controls.brake > 0.05 ? 0xff2010 : 0x3a0505);
+  }
+
+  /** Na câmera do capacete, a cabeça do piloto não pode tapar a vista. */
+  setHelmetVisible(visible) {
+    for (const mesh of this.head) mesh.visible = visible;
+  }
+
+  dispose() {
+    this.object.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); });
+    for (const m of Object.values(this.materials)) m.dispose();
+    this.factory.dispose();
+  }
+}

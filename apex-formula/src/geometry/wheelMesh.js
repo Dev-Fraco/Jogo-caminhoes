@@ -17,7 +17,7 @@ import { makeDrawing } from '../render/textures.js';
 const RIM_RADIUS = 0.2286; // 18 polegadas de diâmetro
 
 /** Perfil do pneu liso, do talão interno ao externo, com ombro arredondado e leve barriga na lateral. */
-function tyreGeometry(radius, width) {
+function tyreGeometry(radius, width, segments) {
   const h = width / 2;
   const shoulder = 0.034;
   const points = [new Vector2(RIM_RADIUS - 0.012, -h + 0.03), new Vector2(RIM_RADIUS + 0.004, -h + 0.012)];
@@ -27,11 +27,11 @@ function tyreGeometry(radius, width) {
     points.push(new Vector2(radius - shoulder + Math.sin(a) * shoulder, -h + shoulder - Math.cos(a) * shoulder));
   }
   const mirrored = points.map((p) => new Vector2(p.x, -p.y)).reverse();
-  return new LatheGeometry([...points, ...mirrored], 72);
+  return new LatheGeometry([...points, ...mirrored], segments);
 }
 
 /** Aro: garganta, flanges e cubo num único perfil torneado. */
-function barrelGeometry(width) {
+function barrelGeometry(width, segments) {
   const h = width / 2;
   const r = RIM_RADIUS;
   const profile = [
@@ -39,11 +39,11 @@ function barrelGeometry(width) {
     [r - 0.022, -h + 0.04], [r - 0.03, 0], [r - 0.022, h - 0.04],
     [r - 0.004, h - 0.006], [r + 0.012, h - 0.008], [r + 0.012, h - 0.018], [r - 0.006, h - 0.03],
   ].map(([x, y]) => new Vector2(x, y));
-  return new LatheGeometry(profile, 64);
+  return new LatheGeometry(profile, segments);
 }
 
 /** Raios em "Y": 8 hastes que se abrem perto do aro, com chanfro para pegar luz. */
-function spokesGeometry(faceY) {
+function spokesGeometry(faceY, bevelled) {
   const outer = RIM_RADIUS - 0.018;
   const shape = new Shape();
   shape.moveTo(-0.017, 0.045);
@@ -58,7 +58,7 @@ function spokesGeometry(faceY) {
   shape.closePath();
   const parts = [];
   for (let i = 0; i < 8; i += 1) {
-    const g = new ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 2 });
+    const g = new ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: bevelled, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 2 });
     g.rotateX(-Math.PI / 2); // o desenho está em XY; o eixo da roda é Y
     g.rotateY((i / 8) * Math.PI * 2);
     g.translate(0, faceY, 0);
@@ -99,7 +99,9 @@ function mergeSolid(parts) {
  * Materiais e inscrição são compartilhados entre todas as rodas criadas pela mesma fábrica.
  */
 export class WheelFactory {
-  constructor({ accent = '#ffd200' } = {}) {
+  constructor({ accent = '#ffd200', detail = 1 } = {}) {
+    this.segments = Math.round(32 + 40 * detail);
+    this.bevelled = detail > 0.4;
     this.rubber = new MeshStandardMaterial({ color: 0x131313, roughness: 0.82, metalness: 0 });
     this.metal = new MeshStandardMaterial({ color: 0x34363a, roughness: 0.32, metalness: 0.9, envMapIntensity: 1.6 });
     this.nut = new MeshStandardMaterial({ color: 0xc4391d, roughness: 0.3, metalness: 0.75 });
@@ -138,8 +140,8 @@ export class WheelFactory {
         new CylinderGeometry(0.02, 0.02, 0.05, 20).translate(0, h - 0.018, 0),
       ]);
       this.cache.set(key, {
-        tyre: tyreGeometry(radius, width),
-        metal: mergeSolid([barrelGeometry(width), spokesGeometry(h - 0.07), hub]),
+        tyre: tyreGeometry(radius, width, this.segments),
+        metal: mergeSolid([barrelGeometry(width, Math.round(this.segments * 0.85)), spokesGeometry(h - 0.07, this.bevelled), hub]),
         rings: mergeGeometries([outerRing, innerRing]),
         nut,
       });

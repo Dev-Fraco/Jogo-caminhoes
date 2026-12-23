@@ -21,7 +21,7 @@ export function groundHeight(track, x, z) {
 
 /** Reamostra a linha medida em trechos iguais de ~4 m, com a normal média em cada ponto. */
 export function layoutWalls(track) {
-  return track.scene.walls.map(({ kind, height, fence, points }) => {
+  return track.scene.walls.map(({ kind, height, fence, points }, index) => {
     const pts = [];
     for (let i = 0; i < points.length; i += 2) pts.push([points[i], points[i + 1]]);
     const d = [0];
@@ -35,7 +35,15 @@ export function layoutWalls(track) {
       const u = (t - d[k]) / (d[k + 1] - d[k]);
       const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u;
       const z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u;
-      line.push({ x, z, y: groundHeight(track, x, z) });
+      const y = groundHeight(track, x, z);
+      line.push({ x, z, y, base: y - 0.6 });
+      const s = track.project(x, z)?.s;
+      if (index > 1 || s === undefined || track.divide.face(s) === null) continue;
+      // Muros entre a reta e os boxes: o primeiro é o arrimo (vai do piso mais baixo ao mais alto); o segundo fica no piso dos boxes.
+      const { road, pit } = track.divide.levels(s);
+      const p = line[line.length - 1];
+      p.y = index === 0 ? Math.max(road, pit) : pit;
+      p.base = Math.min(road, pit) - 0.1;
     }
     line.forEach((p, i) => {
       const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(n, i + 1)]];
@@ -59,8 +67,8 @@ export function wallColliders(walls) {
     const top = Math.max(w.height, w.fence);
     // Quatro cantos por seção: esquerda-baixo, esquerda-cima, direita-cima, direita-baixo.
     for (const p of w.line) {
-      for (const [side, y] of [[1, -0.6], [1, top], [-1, top], [-1, -0.6]]) {
-        positions.push(p.x + p.nx * side * (w.thickness / 2), p.y + y, p.z + p.nz * side * (w.thickness / 2));
+      for (const [side, y] of [[1, p.base], [1, p.y + top], [-1, p.y + top], [-1, p.base]]) {
+        positions.push(p.x + p.nx * side * (w.thickness / 2), y, p.z + p.nz * side * (w.thickness / 2));
       }
     }
     const n = w.line.length;
@@ -95,8 +103,11 @@ export function buildWalls(walls, rows) {
       const [v0, v1] = [1 - (row + 0.98) / rows, 1 - (row + 0.02) / rows];
       const uv = (from, to) => (w.kind === 'tyre' ? [from, 0, to, 1] : [from, v0, to, v1]);
       // Face esquerda: quem olha para ela vê a linha correr da direita para a esquerda; a direita, o contrário. Assim o texto nunca sai espelhado.
-      buffer.quad(side(b, 1, -0.4), side(a, 1, -0.4), side(a, 1, 0), side(b, 1, 0), { uv: [0, v0, 0.01, v0], color: [0.6, 0.6, 0.6] });
-      buffer.quad(side(a, -1, -0.4), side(b, -1, -0.4), side(b, -1, 0), side(a, -1, 0), { uv: [0, v0, 0.01, v0], color: [0.6, 0.6, 0.6] });
+      const [da, db] = [a.base - a.y, b.base - b.y];
+      const plain = { uv: [0, 1 - 0.98 / rows, 1, 1 - 0.02 / rows], color: [0.8, 0.8, 0.8] };
+      const foot = w.kind === 'tyre' ? { uv: [0, 0, 0.01, 0], color: [0.6, 0.6, 0.6] } : plain;
+      buffer.quad(side(b, 1, db), side(a, 1, da), side(a, 1, 0), side(b, 1, 0), foot);
+      buffer.quad(side(a, -1, da), side(b, -1, db), side(b, -1, 0), side(a, -1, 0), foot);
       buffer.quad(side(b, 1, 0), side(a, 1, 0), side(a, 1, w.height), side(b, 1, w.height), { uv: uv(0.5 - half, 1 - half) });
       buffer.quad(side(a, -1, 0), side(b, -1, 0), side(b, -1, w.height), side(a, -1, w.height), { uv: uv(half, half + 0.5) });
       const top = w.height;

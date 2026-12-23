@@ -47,10 +47,15 @@ python build.py PASTA_DE_TRABALHO ../../public/tracks/interlagos
 | Passarela (8,3 a 11,4 m do asfalto) e pórtico (s = 66 m) | posição e altura medidas; desenho nosso |
 | Linhas do limite de velocidade dos boxes | lidas na imagem aérea |
 | Altura e perfil das zebras (5 cm) | **estimado** |
-| Ondulações finas do asfalto | **não medidas**: o ruído do laser impede separar o que tem menos de poucos centímetros. As alturas são suavizadas em cerca de 4 m |
+| Ondulações finas do asfalto | **não medidas**: o ruído do laser impede separar o que tem menos de poucos centímetros. As alturas são suavizadas em cerca de 12 m ao longo da pista |
 | Posição do nome "Pinheirinho" | colocada pela ordem das curvas |
 
 O levantamento é de 2017: obras, zebras e áreas de escape posteriores não aparecem.
+
+**Correção feita na Etapa 3.** A primeira versão somava as faixas de voo do laser com um viés que criava degraus falsos de até 20 cm no asfalto; o carro os revelou. O cálculo foi refeito e agora coincide com a mediana dos pontos brutos dentro de cerca de 2 cm.
+
+**Reta e boxes.** Os dois pisos ficam até 2,5 m um acima do outro, com cerca de 1,5 m entre eles. O terreno de 2 em 2 m não representa esse degrau, então entre os dois pisos medidos há um muro de arrimo vertical na linha medida do primeiro muro (`src/track/pitDivide.js`). A forma do arrimo é **estimada**.
+
 Ficaram de fora duas tendas de evento encostadas na pista no dia do voo (s ≈ 1.780–1.850 e 3.070–3.125 m, lado direito).
 O chão sob os muros é preenchido a partir dos vizinhos, para não virar lombada.
 
@@ -80,6 +85,6 @@ O nome do autódromo e as marcas do GP têm donos; o jogo não usa logotipos nem
 ## Limitação conhecida
 
 Um raio lançado exatamente sobre a aresta entre dois triângulos pode passar direto no Rapier (casos isolados em cerca de 100 mil raios; também ocorre no piso dos boxes).
-A suspensão da Etapa 3 deve recorrer a `track.roadHeight()`, `track.pit.height()` ou `track.terrainHeight()` quando isso ocorrer.
+A suspensão usa dois raios por roda, o que cobre esses casos. Outros sistemas podem recorrer a `track.roadHeight()`, `track.pit.height()` ou `track.terrainHeight()` quando isso ocorrer.
 
 As malhas de piso usam `FIX_INTERNAL_EDGES`. Sem isso, um corpo deslizando a 250 km/h batia nas arestas entre triângulos e perdia 60% da velocidade em asfalto liso.

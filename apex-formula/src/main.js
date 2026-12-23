@@ -12,7 +12,10 @@ import { Storage } from './save/Storage.js';
 import { BootScreen } from './ui/BootScreen.js';
 import { Hud } from './ui/Hud.js';
 import { ProvingGroundPanel } from './ui/panels/ProvingGroundPanel.js';
+import { DrivePanel } from './ui/panels/DrivePanel.js';
 import { TrackPanel } from './ui/panels/TrackPanel.js';
+import { DriveScene } from './world/drive/DriveScene.js';
+import { DRIVE_CAMERA_LABELS, registerDriveCameras } from './world/drive/driveCameras.js';
 import { TrackScene } from './world/interlagos/TrackScene.js';
 import { TRACK_CAMERA_LABELS, registerTrackCameras } from './world/interlagos/trackCameras.js';
 import { ProvingGround } from './world/provingGround/ProvingGround.js';
@@ -26,9 +29,14 @@ function report(error) {
 }
 
 /** Cada cenário entrega o mundo, as câmeras e o painel; o restante do jogo não sabe qual está aberto. */
+const TRACK_BASE = `${import.meta.env.BASE_URL}tracks/interlagos/`;
 const SCENES = {
+  drive: ({ physics, graphics, settings, bus }) => {
+    const world = new DriveScene({ physics, graphics, settings, bus, base: TRACK_BASE });
+    return { world, registerModes: (rig) => registerDriveCameras(rig, world), cameraLabels: DRIVE_CAMERA_LABELS, panel: new DrivePanel({ scene: world }) };
+  },
   interlagos: ({ physics, graphics }) => {
-    const world = new TrackScene({ physics, graphics, base: `${import.meta.env.BASE_URL}tracks/interlagos/` });
+    const world = new TrackScene({ physics, graphics, base: TRACK_BASE });
     return { world, registerModes: (rig) => registerTrackCameras(rig, world), cameraLabels: TRACK_CAMERA_LABELS, panel: new TrackPanel({ scene: world }) };
   },
   provingGround: ({ physics, graphics, clock }) => {
@@ -53,7 +61,7 @@ async function start() {
   const systems = new SystemManager();
   const physics = new PhysicsWorld({ bus });
   const graphics = new GraphicsSystem({ canvas, settings, bus });
-  const { world, registerModes, cameraLabels, panel } = SCENES[settings.get('scene')]({ physics, graphics, clock });
+  const { world, registerModes, cameraLabels, panel } = SCENES[settings.get('scene')]({ physics, graphics, clock, settings, bus });
   const cameraKey = world.cameraSetting;
   const cameras = new CameraRig({ graphics, settings, bus, canvas, settingKey: cameraKey, registerModes });
   const loop = new GameLoop({ clock, systems, render: () => graphics.render(), onError: report });

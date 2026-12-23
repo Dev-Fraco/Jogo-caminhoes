@@ -80,6 +80,8 @@ button.primary:hover:enabled { background: #ff7443; }
 dialog { width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); padding: 20px; overflow: auto; border: 0; border-radius: 12px; background: var(--panel-solid); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
 dialog form { display: grid; gap: 14px; }
+fieldset { margin: 0; padding: 0; border: 0; }
+legend { padding: 0; font-size: 14px; color: var(--muted); }
 dialog h2 { font-size: 20px; }
 dialog label { display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
 dialog label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--ink); }
@@ -93,6 +95,57 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
 #boot progress { width: min(280px, 70vw); height: 6px; accent-color: var(--accent); }
 #boot.error progress { display: none; }
 #boot.error #boot-text { max-width: 60ch; }
+
+/* Pilotagem */
+#drive { position: absolute; top: calc(var(--safe-t) + 54px); left: var(--safe-l); display: grid; grid-template-columns: auto 74px; column-gap: 12px; padding: 9px 12px; border-radius: 8px; background: var(--panel); }
+#drive h2 { font-size: 16px; line-height: 1.25; width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#drive dl { display: grid; grid-template-columns: auto auto; gap: 1px 10px; font-size: 14px; font-variant-numeric: tabular-nums; align-content: start; }
+#drive dt { color: var(--muted); }
+#drive dd { text-align: right; }
+#drive svg { grid-column: 2; grid-row: 1 / 3; width: 74px; }
+#drive-map-line { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
+#drive-map-dot { fill: var(--accent); stroke: #14171a; }
+#dash { position: absolute; left: 50%; bottom: calc(var(--safe-b) + 58px); translate: -50% 0; display: grid; grid-template-columns: 58px 104px 74px 34px; align-items: center; column-gap: 10px; padding: 9px 14px; border-radius: 10px; background: var(--panel); font-variant-numeric: tabular-nums; }
+#lights { grid-column: 1 / -1; display: flex; gap: 4px; margin-bottom: 6px; }
+#lights i { flex: 1; height: 7px; border-radius: 2px; background: rgb(255 255 255 / 14%); }
+#lights i.on { background: #37d15e; }
+#lights i.on:nth-child(n + 5) { background: #ff3b30; }
+#lights i.on:nth-child(n + 9) { background: #4d8dff; }
+#lights.full i { background: #fff; }
+#gear { font-size: 50px; line-height: 1; font-weight: 800; text-align: center; }
+#dash p { display: grid; line-height: 1; }
+#speed { font-size: 36px; font-weight: 750; }
+#dash small { font-size: 13px; color: var(--muted); }
+#dash dl { font-size: 13px; white-space: nowrap; }
+#tyres { display: grid; grid-template-columns: 11px 11px; justify-content: space-between; row-gap: 6px; }
+#tyres i { height: 18px; border-radius: 3px; background: #37d15e; }
+#tyres i.edge { background: #ffc42e; }
+#tyres i.slide { background: #ff3b30; }
+#tyres i.air { background: rgb(255 255 255 / 25%); }
+#drive-hint { position: absolute; left: 50%; top: 32%; translate: -50% 0; width: max-content; max-width: min(520px, 70vw); padding: 8px 14px; border-radius: 8px; background: var(--panel); text-align: center; }
+#drive-hint .coarse, #touch { display: none; }
+#gear-down, #gear-up { min-width: 48px; font-size: 20px; }
+#touch button, .pedal { pointer-events: auto; touch-action: none; }
+.turn, .pedals { position: absolute; bottom: calc(var(--safe-b) + 8px); display: flex; gap: 10px; }
+.turn { left: var(--safe-l); }
+.pedals { right: var(--safe-r); }
+.turn button { width: 92px; height: 92px; padding: 0; border-radius: 14px; background: rgb(20 23 26 / 55%); }
+.turn button.on { background: rgb(255 255 255 / 80%); color: #14171a; }
+.turn svg { width: 46px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pedal { --level: 0; position: relative; width: 74px; height: 190px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgb(20 23 26 / 55%); }
+.pedal::before { content: ''; position: absolute; inset: 0; transform: scaleY(var(--level)); transform-origin: bottom; background: var(--fill); }
+.pedal span { position: absolute; inset: auto 0 10px; text-align: center; font-size: 14px; font-weight: 650; }
+.pedal.gas { --fill: #2fae50; }
+.pedal.brake { --fill: #d9382c; }
+@media (pointer: coarse) {
+  #touch { display: block; }
+  #drive-hint .coarse { display: inline; }
+  #drive-hint .fine { display: none; }
+  /* Com os polegares embaixo, os botões sobem para o canto e o painel vai para o topo. */
+  #hud[data-mode='drive'] nav { left: auto; bottom: auto; top: var(--safe-t); justify-content: flex-end; max-width: 47%; }
+  #dash { bottom: calc(var(--safe-b) + 8px); }
+  #hud[data-mode='drive'] #stats { top: calc(var(--safe-t) + 100px); }
+}
 
 /* Celular deitado: pouca altura */
 @media (max-height: 480px) {
@@ -110,6 +163,12 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #map { grid-column: 2; grid-row: 1 / 3; margin: 0; }
   #altimetry { width: 220px; bottom: calc(var(--safe-b) + 48px); }
   #profile { height: 34px; }
+  #drive { top: calc(var(--safe-t) + 30px); padding: 6px 10px; grid-template-columns: auto 58px; }
+  #drive svg { width: 58px; }
+  #drive dl { font-size: 13px; }
+  .pedal { height: 170px; width: 70px; }
+  /* Sobre os pedais só cabem quadros por segundo e tempos de física e desenho. */
+  #hud[data-mode='drive'] #stats > :nth-child(n + 7) { display: none; }
 }
 
 /* Celular em pé */
@@ -124,6 +183,9 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #altimetry { left: var(--safe-l); width: auto; bottom: calc(var(--safe-b) + 108px); }
   #altimetry ~ #stats { bottom: calc(var(--safe-b) + 208px); }
   .group { width: 100%; }
+  #go-drive { order: 1; flex: 1 0 auto; }
+  #hud[data-mode='interlagos'] nav > button { padding: 0 9px; font-size: 14px; }
+  #go-drive ~ #camera, #go-drive ~ #open-settings { order: 2; }
   .group:has(#section) { flex-wrap: nowrap; }
   .group:has(#section) .segmented { flex: none; }
   .group:has(#section) .segmented span { min-width: 38px; }
@@ -131,6 +193,20 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   .segmented span { min-width: 44px; }
   #play { flex: 1 0 auto; }
   #section { flex: 1 1 90px; min-width: 0; padding: 0 6px; }
+  #hud[data-mode='drive'] nav { left: var(--safe-l); right: var(--safe-r); top: calc(var(--safe-t) + 34px); max-width: none; justify-content: stretch; --nav-gap: 6px; }
+  #hud[data-mode='drive'] nav .group { flex-wrap: nowrap; }
+  #hud[data-mode='drive'] nav button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; }
+  #hud[data-mode='drive'] nav #gear-down, #hud[data-mode='drive'] nav #gear-up { flex: 0 0 44px; min-width: 44px; }
+  #hud[data-mode='drive'] #stats { top: calc(var(--safe-t) + 138px); bottom: auto; }
+  #drive { top: calc(var(--safe-t) + 138px); grid-template-columns: auto; }
+  #drive svg { grid-column: 1; grid-row: auto; margin-top: 6px; }
+  #hud[data-mode='drive'] header p { display: none; }
+  /* Marcha e velocidade ficam sobre os botões de virar, ao lado dos pedais, sem cobrir o carro. */
+  #dash { left: var(--safe-l); translate: none; bottom: calc(var(--safe-b) + 122px); grid-template-columns: 40px 82px 32px; column-gap: 8px; padding: 7px 10px; }
+  #dash dl { display: none; }
+  #gear { font-size: 40px; }
+  .turn button { width: 84px; height: 104px; }
+  #drive-hint { max-width: 90vw; top: 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

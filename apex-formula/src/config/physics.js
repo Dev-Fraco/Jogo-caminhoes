@@ -14,9 +14,15 @@ export const PHYSICS = Object.freeze({
   solverIterations: 6,
 });
 
+/** Massa específica do ar (kg/m³) pela altitude (m) e temperatura (°C), atmosfera padrão. */
+export function airDensityAt(altitude, celsius) {
+  const pressure = 101325 * (1 - 2.25577e-5 * altitude) ** 5.25588;
+  return pressure / (287.05 * (celsius + 273.15));
+}
+
 /**
  * Superfícies. `friction` é o coeficiente de atrito de Coulomb usado entre corpos rígidos
- * (objetos soltos, carenagem raspando no chão). NÃO é a aderência dos pneus dos carros, que terá modelo próprio na Etapa 3.
+ * (objetos soltos, carenagem raspando no chão). NÃO é a aderência dos pneus dos carros, que está em `TYRE_SURFACES` (config/car.js).
  */
 export const SURFACES = Object.freeze({
   asphalt: { label: 'Asfalto', friction: 0.8, restitution: 0.1 },

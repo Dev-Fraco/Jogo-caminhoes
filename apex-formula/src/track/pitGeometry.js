@@ -28,6 +28,20 @@ export function buildPitLane(track) {
       let y = paved ? pit.heights[i * 9 + j - SHOULDER.length] : track.terrainHeight(p.px, p.pz) - (j === 0 || j === columns - 1 ? 0.04 : 0);
       // Por dentro de curva fechada o acostamento alcançaria outro trecho do piso: ali ele passa por baixo.
       if (!paved && pit.project(p.px, p.pz)?.outside < 0.6) y -= 0.3;
+      if (!paved) {
+        // Do lado dos boxes, o piso segue plano até o muro de arrimo e para nele.
+        const at = track.divide.locate(p.px, p.pz);
+        if (at) {
+          y = pit.heights[i * 9 + (j < SHOULDER.length ? 0 : 8)] - 0.01;
+          if (at.side === 'road') {
+            const q = track.point(at.s, at.face + 0.18);
+            [p.px, p.pz] = [q.px, q.pz];
+          }
+          positions.set([p.px, y, p.pz], k);
+          k += 3;
+          return;
+        }
+      }
       positions.set(snapToRoad(track, p.px, p.pz) ?? [p.px, y, p.pz], k);
       k += 3;
     });

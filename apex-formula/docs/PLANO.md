@@ -14,14 +14,16 @@ Traçado, larguras, relevo, inclinação lateral, linhas, grid, zebras, tipos de
 
 Detalhes, precisão e licenças: [INTERLAGOS.md](INTERLAGOS.md).
 
-## Etapa 3 — Primeiro carro
+## Etapa 3 — Primeiro carro (concluída)
 
 Chassi, suspensão por roda, pneus (deriva, escorregamento, carga), aerodinâmica, motor, câmbio de 8 marchas, diferencial, freios. Modelo 3D próprio.
-Validação: 0–100–200 km/h, frenagem, velocidade máxima, aceleração lateral por velocidade e volta completa em Interlagos.
+Pilotagem por teclado e toque básico, piloto automático que usa os mesmos comandos e cronômetro. Resultados medidos: [PARAMETROS.md](PARAMETROS.md#desempenho-medido).
+
+**Simplificações conhecidas:** sem temperatura, pressão, desgaste e compostos (Etapa 6); combustível não é consumido e não há motor elétrico (Etapa 6); sem torque de autoalinhamento no volante (Etapa 4, com o volante USB); centro de rolagem fixo no chão e massa das rodas somada ao chassi; carro não deforma; sem som, fumaça e marcas de pneu. O setup já altera a física, mas a tela para editá-lo chega na Etapa 6. Desempenho em celular real continua sem medição.
 
 ## Etapa 4 — Controles e cockpit
 
-Giroscópio, botões, barras de acelerador e freio, teclado e volante USB, cockpit com volante funcional, câmeras, HUD, áudio do motor.
+Giroscópio, tamanho e posição dos botões, sensibilidade, volante USB, cockpit com volante funcional, câmeras, HUD, áudio do motor.
 
 ## Etapa 5 — Corrida completa
 

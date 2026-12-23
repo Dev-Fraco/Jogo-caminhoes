@@ -10,9 +10,14 @@ export const SETTINGS_SCHEMA = Object.freeze({
   quality: oneOf('auto', ['auto', 'low', 'medium', 'high', 'ultra']),
   targetFps: oneOf(60, [30, 60]),
   /** Cenário aberto ao iniciar. */
-  scene: oneOf('interlagos', ['interlagos', 'provingGround']),
+  scene: oneOf('drive', ['drive', 'interlagos', 'provingGround']),
   camera: oneOf('orbit', ['orbit', 'chase', 'trackside', 'ground']),
   trackCamera: oneOf('driver', ['driver', 'above', 'helicopter', 'orbit']),
+  driveCamera: oneOf('chase', ['chase', 'roll', 'helmet', 'trackside']),
+  /** Auxílios de pilotagem. */
+  traction: bool(true),
+  abs: bool(true),
+  automatic: bool(true),
   showStats: bool(true),
 });
 

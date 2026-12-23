@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['interlagos', 'provas'];
+const PARTS = ['dirigir', 'interlagos', 'provas'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
@@ -40,7 +40,7 @@ try {
 }
 
 const shots = process.env.APEX_SHOTS;
-const port = 5199 + SCREENS.indexOf(only) * 2 + PARTS.indexOf(part);
+const port = 5199 + SCREENS.indexOf(only) * 3 + PARTS.indexOf(part);
 const server = await preview({ preview: { port, strictPort: true }, logLevel: 'error' });
 const url = `http://localhost:${port}/`;
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -85,9 +85,72 @@ for (const { name, options } of screens) {
 
   await page.goto(url);
   await ready();
-  if (part === 'interlagos') await shot('0-interlagos');
+  if (part === 'dirigir') await shot('0-grid');
   await page.evaluate(() => window.__apex.settings.set('quality', 'low'));
-  if (part === 'interlagos') {
+  const openScene = async (id) => {
+    await press('#open-settings');
+    await page.selectOption('#set-scene', id);
+    const name = id === 'interlagos' ? 'track' : id;
+    await page.waitForFunction((n) => window.__apex?.world.name === n && window.__apex.clock.tick > 10, name, { timeout: 60_000 });
+    if (await page.evaluate(() => document.getElementById('settings').open)) await press('#settings button[value=close]');
+  };
+  if (part === 'dirigir') {
+    const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
+    const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
+    await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals'] : [])]);
+    // Sem placa de vídeo a janela grande é lenta demais; o layout já foi conferido no tamanho real.
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
+    await wait(() => window.__apex.clock.tick > 150);
+    check('carro parado no grid, que é uma subida', Math.abs(await car('vehicle.telemetry.forward')) < 0.05);
+
+    // Acelera e vira com o comando de verdade: tecla no computador, dedo no celular.
+    const fingers = [];
+    const cdp = options.hasTouch ? await context.newCDPSession(page) : null;
+    const hold = async (kind) => {
+      if (!options.hasTouch) {
+        const key = { throttle: 'ArrowUp', left: 'ArrowLeft', brake: 'ArrowDown' }[kind];
+        await page.keyboard.down(key);
+        return () => page.keyboard.up(key);
+      }
+      const box = await page.locator({ throttle: '[data-pedal=throttle]', brake: '[data-pedal=brake]', left: '[data-hold=left]' }[kind]).boundingBox();
+      const point = { id: kind.length, x: box.x + box.width / 2, y: box.y + box.height * 0.1 };
+      fingers.push(point);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers });
+      return () => {
+        fingers.splice(fingers.indexOf(point), 1);
+        return cdp.send('Input.dispatchTouchEvent', { type: fingers.length ? 'touchMove' : 'touchEnd', touchPoints: fingers });
+      };
+    };
+    let release = await hold('throttle');
+    await wait(() => window.__apex.world.vehicle.telemetry.forward > 14);
+    const heading = await car('vehicle.telemetry.yawRate');
+    const straighten = await hold('left');
+    await wait(() => window.__apex.world.vehicle.telemetry.yawRate > 0.05);
+    check('acelera e vira para o lado pedido', true, heading.toFixed(2));
+    await shot('1-acelerando');
+    await straighten();
+    await release();
+    await wait(() => window.__apex.world.vehicle.controls.throttle === 0);
+    release = await hold('brake');
+    await wait(() => window.__apex.world.vehicle.telemetry.forward < 1);
+    await release();
+    check('soltar o acelerador corta a força e o freio para o carro', true);
+
+    await press('#recover');
+    await wait(() => { const w = window.__apex.world; return w.vehicle.telemetry.speed < 0.3 && w.here?.inside; });
+    check('voltar à pista', true);
+    await press('#auto');
+    await wait(() => window.__apex.world.vehicle.telemetry.forward > 40);
+    check('piloto automático acelera dentro da pista', await page.evaluate(() => window.__apex.world.here.inside));
+    for (const id of ['roll', 'helmet', 'trackside', 'chase']) {
+      await press('#camera');
+      await page.waitForTimeout(500);
+      check(`câmera ${id}`, (await page.evaluate(() => window.__apex.settings.get('driveCamera'))) === id);
+      await shot(`2-${id}`);
+    }
+  } else if (part === 'interlagos') {
+    await openScene('interlagos');
+    await shot('0-interlagos');
     await layout('Interlagos', ['#hud header', '#lap', '#stats', '#altimetry', '#hud nav']);
     const s0 = await page.evaluate(() => window.__apex.world.inspector.s);
     await page.waitForTimeout(1500);
@@ -107,9 +170,7 @@ for (const { name, options } of screens) {
       await shot(`0-${id}`);
     }
   } else {
-    await press('#open-settings');
-    await page.selectOption('#set-scene', 'provingGround');
-    await page.waitForFunction(() => window.__apex?.world.name === 'provingGround' && window.__apex.clock.tick > 10, null, { timeout: 60_000 });
+    await openScene('provingGround');
     check('troca de cenário', true);
     // Sem GPU o quadro é lento; a qualidade baixa mantém o teste rápido sem mudar a física.
     await shot('1-inicio');

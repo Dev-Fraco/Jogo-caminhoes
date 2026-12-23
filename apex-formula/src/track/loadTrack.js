@@ -16,7 +16,9 @@ export async function loadTrack(base) {
     image('surface.png'),
     get('scene.json', (r) => r.json()),
   ]);
-  return { data: new TrackData(json, terrain, trees, scene), photo, surface: decodeSurface(surface) };
+  const data = new TrackData(json, terrain, trees, scene);
+  data.setSurface(decodeSurface(surface));
+  return { data, photo, surface: data.surface };
 }
 
 /** Converte a imagem de tipos de solo em um byte por célula (índice de SURFACE_KINDS). */

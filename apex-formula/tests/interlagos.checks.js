@@ -1,23 +1,19 @@
-import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { LAYER, collisionGroups } from '../src/config/physics.js';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld.js';
-import { TrackData } from '../src/track/TrackData.js';
 import { TrackPhysics } from '../src/track/TrackPhysics.js';
 import { buildPitPaint } from '../src/track/pitGeometry.js';
 import { buildWalls, wallColliders } from '../src/track/walls.js';
+import { readTrack } from './support/readTrack.js';
 import { buildWhitePaint } from '../src/track/geometry.js';
 
-const file = (name) => readFileSync(new URL(`../public/tracks/interlagos/${name}`, import.meta.url));
-const buffer = (name) => { const b = file(name); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-
-/** @type {TrackData} */ let track;
+/** @type {import('../src/track/TrackData.js').TrackData} */ let track;
 /** @type {PhysicsWorld} */ let physics;
 let solid;
 
 beforeAll(async () => {
-  track = new TrackData(JSON.parse(file('track.json')), new Uint16Array(buffer('terrain.bin')), new Int16Array(buffer('trees.bin')), JSON.parse(file('scene.json')));
+  track = readTrack();
   physics = new PhysicsWorld();
   await physics.init();
   solid = new TrackPhysics(physics, track);
@@ -110,7 +106,9 @@ describe('Interlagos: colisão', () => {
       const f = track.at(s);
       for (const sign of [1, -1]) {
         let previous = null;
-        for (let d = -1; d < 8; d += 0.25) {
+        // Entre a reta e os boxes há um muro de arrimo: ali o piso só é contínuo até ele.
+        const wall = sign > 0 ? track.divide.face(s) : null;
+        for (let d = -1; d < (wall === null ? 8 : wall - f.left - 0.1); d += 0.25) {
           const p = track.point(s, sign * ((sign > 0 ? f.left : f.right) + d));
           const hit = cast(p.px, p.pz);
           if (!hit) {
@@ -127,7 +125,23 @@ describe('Interlagos: colisão', () => {
     }
     console.log('maior degrau em 25 cm:', worst.map((v) => v.toFixed(2)).join(' '));
     expect(misses).toBeLessThan(5);
-    expect(worst[0]).toBeLessThan(0.45); // restos do muro dos boxes no terreno medido
+    expect(worst[0]).toBeLessThan(0.45);
+  });
+
+  it('o muro de arrimo dos boxes separa dois pisos planos', () => {
+    let highest = 0;
+    for (const s of [4240, 4280, 10, 60, 120, 180, 240, 270]) {
+      const f = track.at(s);
+      const wall = track.divide.face(s);
+      const { road, pit } = track.divide.levels(s);
+      highest = Math.max(highest, Math.abs(road - pit));
+      const near = track.point(s, (f.left + wall) / 2);
+      expect(Math.abs(cast(near.px, near.pz).y - road), `lado da pista s=${s}`).toBeLessThan(0.06);
+      const far = track.point(s, wall + 1);
+      expect(Math.abs(cast(far.px, far.pz).y - pit), `lado dos boxes s=${s}`).toBeLessThan(0.15);
+    }
+    console.log(`maior desnível entre pista e boxes: ${highest.toFixed(2)} m`);
+    expect(highest).toBeGreaterThan(1.5);
   });
 
   it('o campo de alturas está na orientação certa', () => {

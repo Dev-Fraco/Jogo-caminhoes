@@ -3,20 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <title>Apex Formula — Interlagos</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Volta de inspeção em 3D pelo circuito de Interlagos em escala real, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Dirija um monoposto com física de pneus, suspensão, câmbio e aerodinâmica pelo circuito de Interlagos em escala real, ou faça a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <canvas id="view" aria-label="Cena 3D do campo de provas"></canvas>
+    <canvas id="view" aria-label="Cena 3D"></canvas>
 
     <div id="hud" hidden>
       <header>
         <h1>Apex Formula</h1>
+        <p data-scene="drive">Interlagos</p>
         <p data-scene="interlagos">Interlagos · volta de inspeção</p>
         <p data-scene="provingGround">Campo de provas</p>
       </header>
+
+      <section id="drive" data-scene="drive" aria-label="Volta">
+        <h2 id="drive-place"></h2>
+        <dl>
+          <dt>Volta</dt><dd id="lap-now"></dd>
+          <dt>Última</dt><dd id="lap-last"></dd>
+          <dt>Melhor</dt><dd id="lap-best"></dd>
+        </dl>
+        <svg viewBox="0 0 100 126" role="img" aria-label="Posição na pista"><polyline id="drive-map-line" /><circle id="drive-map-dot" r="4.5" /></svg>
+      </section>
+      <section id="dash" data-scene="drive" aria-label="Painel do carro">
+        <div id="lights" aria-hidden="true"></div>
+        <output id="gear">1</output>
+        <p><output id="speed">0</output><small>km/h</small></p>
+        <dl><dd id="rpm"></dd><dd id="force"></dd></dl>
+        <div id="tyres" role="img" aria-label="Aderência em uso nos quatro pneus"><i></i><i></i><i></i><i></i></div>
+      </section>
+      <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span></p>
+      <div id="touch" data-scene="drive">
+        <div class="turn">
+          <button type="button" data-hold="left" aria-label="Virar à esquerda"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg></button>
+          <button type="button" data-hold="right" aria-label="Virar à direita"><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8" /></svg></button>
+        </div>
+        <div class="pedals">
+          <div class="pedal brake" data-pedal="brake" role="slider" aria-label="Freio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Freio</span></div>
+          <div class="pedal gas" data-pedal="throttle" role="slider" aria-label="Acelerador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Acel.</span></div>
+        </div>
+      </div>
 
       <section id="lap" data-scene="interlagos" aria-label="Ponto atual da pista">
         <h2 id="place"></h2>
@@ -49,9 +78,16 @@
 
       <dl id="stats" aria-label="Desempenho"></dl>
 
-      <nav aria-label="Ensaios">
+      <nav aria-label="Comandos">
+        <div class="group" data-scene="drive">
+          <button id="gear-down" type="button" aria-label="Reduzir marcha">−</button>
+          <button id="gear-up" type="button" aria-label="Subir marcha">+</button>
+          <button id="auto" type="button" aria-pressed="false">Piloto auto</button>
+          <button id="recover" type="button">Voltar à pista</button>
+        </div>
+        <button id="go-drive" class="primary" type="button" data-scene="interlagos">Dirigir</button>
         <div class="group" data-scene="interlagos">
-          <button id="play" class="primary" type="button">Pausar</button>
+          <button id="play" type="button">Pausar</button>
           <div class="segmented" role="radiogroup" aria-label="Velocidade da volta em km/h">
             <label><input type="radio" name="lap-speed" value="80" /><span>80</span></label>
             <label><input type="radio" name="lap-speed" value="200" checked /><span>200</span></label>
@@ -84,6 +120,12 @@
         <label>Qualidade gráfica <select id="set-quality"></select></label>
         <label>Meta de quadros por segundo <select id="set-targetFps"></select></label>
         <label>Cenário <select id="set-scene"></select></label>
+        <fieldset data-scene="drive">
+          <legend>Auxílios</legend>
+          <label class="check"><input type="checkbox" id="set-traction" /> Controle de tração</label>
+          <label class="check"><input type="checkbox" id="set-abs" /> ABS</label>
+          <label class="check"><input type="checkbox" id="set-automatic" /> Câmbio automático</label>
+        </fieldset>
         <label class="check"><input type="checkbox" id="set-showStats" /> Mostrar desempenho</label>
         <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger.</p>
         <p id="save-note" class="note"></p>

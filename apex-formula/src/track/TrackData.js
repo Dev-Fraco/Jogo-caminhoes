@@ -1,3 +1,4 @@
+import { PitDivide } from './pitDivide.js';
 import { PitLane } from './PitLane.js';
 
 /**
@@ -40,6 +41,7 @@ export class TrackData {
     this.#buildIndex();
     this.scene = scene;
     this.pit = scene && new PitLane(scene.pit, this);
+    this.divide = scene && new PitDivide(this);
   }
 
   /** Tangente unitária em cada estação, por diferença central. */
@@ -159,6 +161,19 @@ export class TrackData {
     const top = grid[o] + (grid[o + 1] - grid[o]) * fu;
     const bottom = grid[o + this.columns] + (grid[o + this.columns + 1] - grid[o + this.columns]) * fu;
     return top + (bottom - top) * fv;
+  }
+
+  /** Liga o mapa de tipos de solo (um byte por célula de `photoStep` metros, índice de SURFACE_KINDS). */
+  setSurface({ kinds, width, height }) {
+    this.surface = { kinds, width, height };
+  }
+
+  /** Tipo de solo em (x, z); fora do mapa é grama. */
+  surfaceAt(x, z) {
+    const { kinds, width, height } = this.surface;
+    const c = Math.floor((x + this.sizeX / 2) / this.photoStep);
+    const r = Math.floor((z + this.sizeZ / 2) / this.photoStep);
+    return c < 0 || r < 0 || c >= width || r >= height ? 'grass' : SURFACE_KINDS[kinds[r * width + c]];
   }
 
   /** Trecho nomeado mais próximo de `s`. */

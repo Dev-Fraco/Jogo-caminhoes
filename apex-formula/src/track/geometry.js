@@ -42,6 +42,13 @@ export function carveTerrain(track) {
       const p = pit.project((o % columns) * d - track.sizeX / 2, Math.floor(o / columns) * d - track.sizeZ / 2);
       if (p && p.a < pit.end && p.outside < LOWER_MARGIN) out[o] -= UNDER_ROAD;
     }
+    for (const o of near) {
+      // Junto do muro de arrimo o terreno some por baixo dos dois pisos.
+      const at = track.divide.locate((o % columns) * d - track.sizeX / 2, Math.floor(o / columns) * d - track.sizeZ / 2);
+      if (!at) continue;
+      const { road, pit: lane } = track.divide.levels(at.s);
+      out[o] = Math.min(out[o], Math.min(road, lane) - UNDER_ROAD);
+    }
   }
   return out;
 }
@@ -75,7 +82,15 @@ export function buildRoad(track) {
       ...Array.from({ length: 9 }, (_, j) => (j < 4 ? l * (1 - j / 4) : -r * (j / 4 - 1))),
       ...SHOULDER.map((d) => -r - d),
     ];
+    const wall = track.divide?.face(i * track.step) ?? null;
     laterals.forEach((lateral, j) => {
+      if (wall !== null && j < SHOULDER.length) {
+        // Piso plano da beira do asfalto até o muro dos boxes; a coluna de fora entra por baixo do muro.
+        const at = [wall + 0.12, wall, (l + wall) / 2][j];
+        positions.set([track.x[i] + track.tz[i] * at, track.heights[i * 9] - (j === 0 ? 0.02 : 0), track.z[i] - track.tx[i] * at], k);
+        k += 3;
+        return;
+      }
       const x = track.x[i] + track.tz[i] * lateral;
       const z = track.z[i] - track.tx[i] * lateral;
       const onRoad = j >= SHOULDER.length && j < SHOULDER.length + 9;

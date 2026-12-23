@@ -101,11 +101,25 @@ def measure(xyz, col, cl, front):
     fill = nd.distance_transform_edt(np.isnan(low), return_distances=False, return_indices=True)
     low = nd.median_filter(low[tuple(fill)], (9, 5), mode='nearest')
     keep = np.abs(P[i][:, 2] - low.ravel()[c]) < .25
-    blur = lambda v: nd.gaussian_filter(np.bincount(c[keep], v, N * nb).reshape(N, nb), (4, 1.6), mode='nearest')
-    ww = blur(np.ones(keep.sum()))
-    h = np.where(ww > .05, blur(P[i][keep][:, 2]) / np.maximum(ww, 1e-6), np.nan)
-    h = h[tuple(nd.distance_transform_edt(np.isnan(h), return_distances=False, return_indices=True))]
+    h = level(c[keep], P[i][keep][:, 2], (N, nb), (4, 1.6), 'nearest')
     return dict(C=C, D=D, left=left, right=right, paved=paved, h=h, seen=(seen_l, seen_r))
+
+
+def level(cell, z, shape, sigma, mode):
+    """Superficie suave que passa pelos pontos, em grade.
+
+    A media ponderada simples puxa a altura para o lado onde ha mais pontos: numa rampa de 10%, a borda de uma faixa de
+    voo sobreposta virava um degrau de 20 cm. Repetir a media sobre o que sobrou (residuo) elimina esse desvio.
+    """
+    blur = lambda v: nd.gaussian_filter(np.bincount(cell, v, shape[0] * shape[1]).reshape(shape), sigma, mode=mode)
+    weight = blur(np.ones(len(cell)))
+    h = np.zeros(shape)
+    for _ in range(4):
+        step = blur(z - h.ravel()[cell]) / np.maximum(weight, 1e-6)
+        step[weight < .05] = np.nan
+        h += step[tuple(nd.distance_transform_edt(np.isnan(step), return_distances=False, return_indices=True))]
+    # repetir a media estreita o filtro; ondas mais curtas que ~12 m ficam abaixo do ruido do laser e saem aqui
+    return nd.gaussian_filter1d(h, 5, axis=0, mode=mode[0] if isinstance(mode, tuple) else mode)
 
 
 def height(pit, s, la):

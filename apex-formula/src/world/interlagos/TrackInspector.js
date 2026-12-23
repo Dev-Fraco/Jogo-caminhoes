@@ -7,7 +7,7 @@ const smooth = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3
 
 /**
  * Volta de inspeção: um ponto que percorre o eixo em velocidade constante, para conferir traçado e relevo.
- * NÃO é um veículo e não usa física; o carro chega na Etapa 3.
+ * NÃO é um veículo e não usa física; para pilotar existe o cenário `drive`.
  */
 export class TrackInspector {
   constructor(track) {

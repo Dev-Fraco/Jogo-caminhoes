@@ -169,15 +169,13 @@ cell = k[q] * nb + b[q]
 cnt = np.maximum(np.bincount(cell, minlength=N * nb), 1)
 low = np.full(N * nb, 1e9)
 np.minimum.at(low, cell, h[q])
-low = nd.median_filter(np.where(low > 1e8, np.nan, low).reshape(N, nb), (5, 3), mode='nearest').ravel()
+low = np.where(low > 1e8, np.nan, low).reshape(N, nb)
+low = low[tuple(nd.distance_transform_edt(np.isnan(low), return_distances=False, return_indices=True))]
+low = nd.median_filter(low, (5, 3), mode='nearest')
+low = nd.grey_opening(low, size=(15, 11), mode='nearest').ravel()   # tira coberturas pequenas (posto de fiscais, tendas)
 keep = np.abs(h[q] - low[cell]) < .45
 cell, hh = cell[keep], h[q][keep]
-blur = lambda v: nd.gaussian_filter(np.bincount(cell, v, N * nb).reshape(N, nb), (4.0, 1.6), mode=('wrap', 'nearest'))
-strip_w = blur(np.ones(len(cell)))
-strip_h = blur(hh) / np.maximum(strip_w, 1e-6)
-strip_h[strip_w < .05] = np.nan
-fill = nd.distance_transform_edt(np.isnan(strip_h), return_distances=False, return_indices=True)
-strip_h = strip_h[tuple(fill)]
+strip_h = pitlane.level(cell, hh, (N, nb), (5.0, 1.6), ('wrap', 'nearest'))
 residual = hh - strip_h.ravel()[cell]
 
 

@@ -35,6 +35,12 @@ src/
     groundMaterial.js  solo: foto aérea + detalhe procedural
     TerrainMesh.js     terreno em blocos com 3 níveis de detalhe
     vegetation.js      árvores instanciadas
+  vehicle/             carro: Vehicle (passo completo), chassis (corpo e contornos), GroundProbe (chão sob cada roda), tyre, aero, Engine,
+                       Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, câmbio automático), AutoDriver e pilotProfile
+  input/               DriverInput (teclado e toque viram volante e pedais), TouchControls (botões e barras na tela)
+  race/                LapTimer
+  geometry/car/        carroceria procedural por seções
+  world/drive/         cenário de pilotagem e câmeras do carro
   track/               circuito genérico: TrackData (consultas), geometry (malhas), PitLane e pitGeometry (boxes), walls (muros), structures (construções), TrackPhysics (colisão), loadTrack
   geometry/            malhas puras (zebra, roda)
   world/interlagos/    cenário da pista, volta de inspeção e câmeras
@@ -50,10 +56,9 @@ As pastas são criadas na etapa em que ganham código de verdade.
 | Sistema pedido | Pasta | Etapa |
 | --- | --- | --- |
 | Circuitos | `track/` + `public/tracks/<pista>/` (iniciado) | 2 |
-| Física do veículo, pneus, aerodinâmica, câmbio | `vehicle/` (`Chassis`, `Suspension`, `Tyre`, `Aero`, `Engine`, `Gearbox`, `Differential`, `Brakes`) | 3 |
-| Controles (toque, giroscópio, teclado, volante) | `input/` | 4 |
+| Giroscópio, volante USB e personalização dos controles | `input/` (iniciado) | 4 |
 | Cockpit e câmeras do carro | `cockpit/`, `render/` | 4 |
-| Corrida, classificação, cronometragem, IA | `race/`, `ai/` | 5 |
+| Corrida, classificação, IA | `race/` (iniciado), `ai/` | 5 |
 | Temperatura, energia, DRS, vácuo, danos, clima | `vehicle/`, `weather/` | 6 |
 | Boxes, engenheiro, carreira | `pit/`, `career/` | 7 |
 | Áudio | `audio/` | motor básico na 4, completo na 6 |
@@ -71,9 +76,23 @@ requestAnimationFrame
  └─ render
 ```
 
+## Um passo do carro
+
+```
+volante e pedais → 2 raios por roda → 8 subpassos de 1/960 s → força e torque médios → Rapier
+  subpasso: suspensão e barras → carga em cada roda → motor, embreagem, câmbio, diferencial, freio
+            → rotação da roda → escorregamento → força do pneu → chassi previsto
+```
+
+O carro só se move por essas forças. Velocidade e posição são escritas apenas ao colocá-lo no grid ou devolvê-lo à pista, com ele parado.
+
 ## Decisões
 
-**Rapier para corpos e contatos; modelo próprio para carro e pneus.** O controlador de veículo do Rapier é simplificado demais para um simulador. Dele usaremos corpo rígido, colisões e raios contra a pista. Suspensão, pneus, transmissão e aerodinâmica serão nossos, aplicados como forças, com subpassos próprios se o pneu precisar.
+**Rapier para corpos e contatos; modelo próprio para carro e pneus.** O controlador de veículo do Rapier é simplificado demais para um simulador. Dele usamos corpo rígido, colisões e raios contra a pista. Suspensão, pneus, transmissão e aerodinâmica são nossos, aplicados como forças, com 8 subpassos por passo. Um carro custa cerca de 0,4 ms por passo no contêiner; com 22 carros isso precisará cair (Etapa 5).
+
+**Atrito seco resolvido, não aproximado.** Embreagem, diferencial e freio calculam o torque que igualaria as rotações e o limitam à capacidade da peça. Por isso o carro fica realmente parado, sem tremer.
+
+**Auxílios só mexem em pedais.** Controle de tração e ABS reduzem acelerador e pressão de freio. Nada gira, segura ou empurra o carro.
 
 **120 Hz.** `npm run bench` mede 22 corpos de 800 kg, com 4 raios de suspensão cada, sobre uma malha de 4.309 m. No contêiner de desenvolvimento o custo médio ficou perto de 0,3 ms por passo (cerca de 4% de um núcleo), quase igual entre 32 mil e 258 mil triângulos. Isso não inclui o modelo de pneus nem a IA, e **ainda não foi medido num celular**.
 

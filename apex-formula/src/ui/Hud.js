@@ -8,8 +8,10 @@ export const number = (value, digits = 0) =>
 const OPTION_LABELS = {
   quality: { auto: 'Automática', ...Object.fromEntries(Object.entries(QUALITY).map(([k, q]) => [k, q.label])) },
   targetFps: { 30: '30 (economiza bateria)', 60: '60' },
-  scene: { interlagos: 'Interlagos', provingGround: 'Campo de provas' },
+  scene: { drive: 'Interlagos: dirigir', interlagos: 'Interlagos: volta de inspeção', provingGround: 'Campo de provas' },
 };
+
+const CHECKS = ['showStats', 'traction', 'abs', 'automatic'];
 
 /** Interface comum a todos os cenários: ajustes, câmera, desempenho. O `panel` traz o que é próprio de cada um. */
 export class Hud {
@@ -25,7 +27,8 @@ export class Hud {
 
   init() {
     this.panel.init((...args) => this.#listen(...args));
-    for (const element of document.querySelectorAll('[data-scene]')) element.hidden = element.dataset.scene !== this.settings.get('scene');
+    for (const element of document.querySelectorAll('[data-scene]')) element.hidden = !element.dataset.scene.split(' ').includes(this.settings.get('scene'));
+    $('hud').dataset.mode = this.settings.get('scene');
     this.#listen($('camera'), 'click', () => this.nextCamera());
     this.#listen($('open-settings'), 'click', () => $('settings').showModal());
     this.#listen($('fullscreen'), 'click', () => this.#toggleFullscreen());
@@ -77,7 +80,8 @@ export class Hud {
         this.settings.set(key, SETTINGS_SCHEMA[key].options.find((v) => String(v) === select.value));
       });
     }
-    this.#listen($('set-showStats'), 'change', (e) => this.settings.set('showStats', e.target.checked));
+    for (const key of CHECKS) this.#listen($(`set-${key}`), 'change', (e) => this.settings.set(key, e.target.checked));
+    this.#listen($('go-drive'), 'click', () => this.settings.set('scene', 'drive'));
     $('save-note').textContent = this.storage.persistent
       ? 'Os ajustes ficam salvos neste aparelho.'
       : 'O navegador bloqueou o armazenamento: os ajustes valem só até fechar.';
@@ -85,7 +89,7 @@ export class Hud {
 
   #syncSettings() {
     for (const key of Object.keys(OPTION_LABELS)) $(`set-${key}`).value = String(this.settings.get(key));
-    $('set-showStats').checked = this.settings.get('showStats');
+    for (const key of CHECKS) $(`set-${key}`).checked = this.settings.get(key);
     $('stats').hidden = !this.settings.get('showStats');
     $('camera').textContent = `Câmera: ${this.cameraLabels[this.settings.get(this.cameraKey)]}`;
   }
@@ -97,6 +101,7 @@ export class Hud {
     this.#sums.sim += simMs;
     this.#sums.render += renderMs;
     this.#age += frameDt;
+    this.panel.frame?.();
     // Texto a 5 Hz: reescrever a página a cada quadro custa caro no celular e fica ilegível.
     if (this.#age < 0.2) return;
     this.panel.refresh();
