@@ -4,7 +4,9 @@ import { TerrainMesh } from '../../render/TerrainMesh.js';
 import { buildForest } from '../../render/vegetation.js';
 import { TrackPhysics } from '../../track/TrackPhysics.js';
 import { buildWhitePaint } from '../../track/geometry.js';
+import { buildPitPaint } from '../../track/pitGeometry.js';
 import { loadTrack } from '../../track/loadTrack.js';
+import { StructuresView } from './StructuresView.js';
 import { TrackInspector } from './TrackInspector.js';
 
 const METERS_PER_TILE = 1.6;
@@ -88,9 +90,22 @@ export class TrackScene {
       new MeshStandardMaterial({ color: 0xd6d6d0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
     );
     paint.receiveShadow = true;
+    const structures = new StructuresView({ walls: solid.walls, structures: solid.structures, quality: this.graphics.quality });
+    this.root.add(...this.#pitLane(solid.pit, paint.material), structures.object);
     this.root.add(this.terrain.object, splitRoad(toGeometry(solid.road, { uv: true }), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(), this.#horizon());
     this.graphics.scene.add(this.root);
     this.graphics.scene.fog = new Fog(0xb4c4d2, 350, 2600);
+  }
+
+  #pitLane(pit, white) {
+    const g = toGeometry(pit, { uv: true });
+    g.addGroup(0, pit.pavedCount, 0);
+    g.addGroup(pit.pavedCount, pit.indices.length - pit.pavedCount, 1);
+    const paint = buildPitPaint(this.track);
+    const concrete = new MeshStandardMaterial({ color: 0x8f8e89, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const meshes = [new Mesh(g, [this.materials.road, this.materials.shoulder]), new Mesh(toGeometry(paint.concrete), concrete), new Mesh(toGeometry(paint.white), white)];
+    for (const mesh of meshes) mesh.receiveShadow = true;
+    return meshes;
   }
 
   #kerbs(kerbs) {

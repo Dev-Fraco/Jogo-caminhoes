@@ -1,3 +1,5 @@
+import { PitLane } from './PitLane.js';
+
 /**
  * Dados de um circuito, prontos para consulta. Não depende de navegador nem de Three.js.
  *
@@ -12,8 +14,9 @@ export class TrackData {
    * @param {object} json conteúdo de track.json
    * @param {Uint16Array} terrain alturas em centímetros + 100 m, linhas de norte para sul
    * @param {Int16Array} trees x, z, y, altura em decímetros
+   * @param {object} [scene] conteúdo de scene.json: faixa de boxes, muros e construções
    */
-  constructor(json, terrain, trees) {
+  constructor(json, terrain, trees, scene = null) {
     Object.assign(this, {
       id: json.id, name: json.name, place: json.place, officialLength: json.officialLength, length: json.length,
       baseAltitude: json.baseAltitude, kerbs: json.kerbs, sections: json.sections, provenance: json.provenance,
@@ -35,6 +38,8 @@ export class TrackData {
     this.trees = trees;
     this.#computeFrames();
     this.#buildIndex();
+    this.scene = scene;
+    this.pit = scene && new PitLane(scene.pit, this);
   }
 
   /** Tangente unitária em cada estação, por diferença central. */

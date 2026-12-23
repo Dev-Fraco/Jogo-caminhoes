@@ -94,6 +94,12 @@ for (const { name, options } of screens) {
     check('a volta de inspeção anda', (await page.evaluate(() => window.__apex.world.inspector.s)) !== s0);
     await page.selectOption('#section', { label: 'Pinheirinho' });
     await page.waitForFunction(() => document.getElementById('place').textContent !== 'Reta dos Boxes');
+    await press('#pit');
+    await page.waitForFunction(() => document.getElementById('place').textContent === 'Boxes', null, { timeout: 30_000 });
+    check('a volta entra na faixa de boxes', await page.evaluate(() => window.__apex.world.inspector.inPit));
+    await page.evaluate(() => { const i = window.__apex.world.inspector; i.pitAt = i.previousPit = 1150; });
+    await page.waitForFunction(() => !window.__apex.world.inspector.inPit, null, { timeout: 30_000 });
+    check('e volta à pista depois da saída', await page.evaluate(() => { const { s } = window.__apex.world.inspector; return s > 850 && s < 1400; }));
     for (const id of ['above', 'helicopter', 'orbit']) {
       await press('#camera');
       await page.waitForTimeout(500);

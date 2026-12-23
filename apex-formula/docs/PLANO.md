@@ -6,12 +6,11 @@ Cada etapa só termina com testes passando e o jogo executando sem erros de cons
 
 Vite, Three.js, Rapier, arquitetura modular, relógio fixo, salvamento, qualidade adaptativa e campo de provas com ensaios.
 
-## Etapa 2 — Interlagos (em andamento)
+## Etapa 2 — Interlagos (concluída)
 
-**Feito:** traçado, larguras, relevo, inclinação lateral, linhas, grid, zebras (posição medida), tipos de solo, árvores, colisão e volta de inspeção.
+Traçado, larguras, relevo, inclinação lateral, linhas, grid, zebras, tipos de solo, árvores; faixa de boxes com entrada, vagas e saída; muros, grades e barreiras de pneus com colisão; prédio dos boxes, arquibancadas, passarela, pórtico, prédios do entorno e publicidade fictícia; volta de inspeção pela pista e pelos boxes.
 
-**Falta:** entrada, faixa e saída dos boxes com rota; prédio dos boxes, arquibancadas, passarelas; muros, grades e barreiras de pneus; publicidade fictícia; prédios do entorno.
-Os prédios e muros também aparecem no LiDAR (classe 6) e poderão ser medidos.
+**Pendências conhecidas:** desempenho não medido em celular real; muros só junto da pista (faltam cercas internas do terreno); garagens sem equipamentos (Etapa 7); luzes de largada apagadas (Etapa 5).
 
 Detalhes, precisão e licenças: [INTERLAGOS.md](INTERLAGOS.md).
 

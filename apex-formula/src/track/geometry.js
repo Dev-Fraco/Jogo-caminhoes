@@ -7,7 +7,7 @@
 const UNDER_ROAD = 0.35;
 /** O rebaixo vai até 3 m além da borda e a célula de transição tem até 2,83 m: o acostamento precisa cobrir 6 m. */
 const LOWER_MARGIN = 3;
-const SHOULDER = [1.5, 3.2, 6];
+export const SHOULDER = [1.5, 3.2, 6];
 
 /** Cópia do terreno com a faixa sob a pista rebaixada. */
 export function carveTerrain(track) {
@@ -28,10 +28,25 @@ export function carveTerrain(track) {
     const p = track.project((o % columns) * d - track.sizeX / 2, Math.floor(o / columns) * d - track.sizeZ / 2);
     if (p && p.lateral < track.left[p.station] + LOWER_MARGIN && -p.lateral < track.right[p.station] + LOWER_MARGIN) out[o] -= UNDER_ROAD;
   }
+  if (track.pit) {
+    // A faixa de boxes tem malha própria: o terreno sob ela também desce, sem descer duas vezes.
+    const { pit } = track;
+    const near = new Set();
+    for (let i = 0; i < pit.count; i += 1) {
+      for (let r = Math.ceil((pit.z[i] - 20 + track.sizeZ / 2) / d); r * d - track.sizeZ / 2 <= pit.z[i] + 20; r += 1) {
+        for (let c = Math.ceil((pit.x[i] - 20 + track.sizeX / 2) / d); c * d - track.sizeX / 2 <= pit.x[i] + 20; c += 1) near.add(r * columns + c);
+      }
+    }
+    for (const o of near) {
+      if (out[o] !== track.terrain[o]) continue;
+      const p = pit.project((o % columns) * d - track.sizeX / 2, Math.floor(o / columns) * d - track.sizeZ / 2);
+      if (p && p.a < pit.end && p.outside < LOWER_MARGIN) out[o] -= UNDER_ROAD;
+    }
+  }
   return out;
 }
 
-function stitch(rows, columns, closed) {
+export function stitch(rows, columns, closed) {
   const quads = (closed ? rows : rows - 1) * (columns - 1);
   const indices = new Uint32Array(quads * 6);
   let k = 0;
@@ -65,7 +80,10 @@ export function buildRoad(track) {
       const z = track.z[i] - track.tx[i] * lateral;
       const onRoad = j >= SHOULDER.length && j < SHOULDER.length + 9;
       const y = onRoad ? track.heights[i * 9 + j - SHOULDER.length] : track.terrainHeight(x, z) - (j === 0 || j === columns - 1 ? 0.04 : 0);
-      positions.set([x, y, z], k);
+      // Perto dos boxes o acostamento da pista cede lugar ao da faixa de boxes, que encosta na borda do asfalto.
+      const q = !onRoad && j < SHOULDER.length ? track.pit?.project(x, z) : null;
+      const covered = q && q.a < track.pit.end && q.outside < SHOULDER[SHOULDER.length - 1];
+      positions.set([x, covered ? y - UNDER_ROAD : y, z], k);
       k += 3;
     });
   }

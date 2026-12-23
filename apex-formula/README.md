@@ -7,7 +7,7 @@ Este projeto é independente do jogo que mora na raiz do repositório (Vida Real
 
 ## Situação
 
-**Etapa 2 (Interlagos) em andamento.** O jogo abre numa volta de inspeção por Interlagos, com traçado e relevo medidos por laser. Ainda não existe carro.
+**Etapa 2 (Interlagos) concluída.** O jogo abre numa volta de inspeção por Interlagos, com traçado, relevo, boxes, muros e arquibancadas posicionados por medição a laser. Ainda não existe carro.
 O campo de provas da Etapa 1 está em Ajustes → Cenário. O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
 
 ## Rodar
@@ -24,7 +24,7 @@ npm run build         # versão final em dist/
 
 ## Controles de Interlagos
 
-Espaço pausa a volta, setas ← → pulam 50 m, C troca a câmera. Tocar no perfil de altitude leva àquele ponto.
+Espaço pausa a volta, setas ← → pulam 50 m, B liga a passagem pelos boxes, C troca a câmera. Tocar no perfil de altitude leva àquele ponto.
 
 ## Controles do campo de provas
 

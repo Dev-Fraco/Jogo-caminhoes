@@ -45,6 +45,7 @@ h1, h2, p, dl, dd { margin: 0; }
 #lap dd { text-align: right; }
 #map { display: block; width: 100%; max-height: 210px; margin-top: 8px; }
 #map-line { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+#map-pit { fill: none; stroke: #9fb2bd; stroke-width: 1.4; }
 #map-dot, #profile-dot { fill: var(--accent); stroke: #14171a; stroke-width: 1.5; }
 #altimetry { position: absolute; right: var(--safe-r); bottom: calc(var(--safe-b) + 58px); width: 300px; margin: 0; padding: 8px 10px 6px; border-radius: 8px; background: var(--panel); }
 #profile { display: block; width: 100%; height: 50px; cursor: pointer; }
@@ -124,9 +125,12 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
   #altimetry ~ #stats { bottom: calc(var(--safe-b) + 208px); }
   .group { width: 100%; }
   .group:has(#section) { flex-wrap: nowrap; }
+  .group:has(#section) .segmented { flex: none; }
+  .group:has(#section) .segmented span { min-width: 38px; }
+  #play, #pit { padding: 0 10px; }
   .segmented span { min-width: 44px; }
-  #play { flex: 1 0 auto; padding: 0 12px; }
-  #section { flex: 1 1 110px; }
+  #play { flex: 1 0 auto; }
+  #section { flex: 1 1 90px; min-width: 0; padding: 0 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

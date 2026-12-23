@@ -8,6 +8,7 @@ export class TrackPanel {
     this.scene = scene;
     this.keys = {
       Space: () => this.togglePlay(),
+      KeyB: () => this.togglePit(),
       ArrowRight: () => this.scene.inspector.jump(this.scene.inspector.s + 50),
       ArrowLeft: () => this.scene.inspector.jump(this.scene.inspector.s - 50),
     };
@@ -16,6 +17,7 @@ export class TrackPanel {
   init(listen) {
     const { track, inspector } = this.scene;
     listen($('play'), 'click', () => this.togglePlay());
+    listen($('pit'), 'click', () => this.togglePit());
     for (const input of document.querySelectorAll('input[name=lap-speed]')) {
       listen(input, 'change', () => { inspector.speed = Number(input.value) / 3.6; });
     }
@@ -40,6 +42,14 @@ export class TrackPanel {
     $('play').textContent = inspector.playing ? 'Pausar' : 'Continuar';
   }
 
+  /** Liga a passagem pelos boxes e já leva o ponto para antes da entrada, para não esperar a volta. */
+  togglePit() {
+    const { inspector, track } = this.scene;
+    inspector.usePit = !inspector.usePit;
+    $('pit').setAttribute('aria-pressed', String(inspector.usePit));
+    if (inspector.usePit && !inspector.inPit) inspector.jump(track.pit.entryS - 90);
+  }
+
   /** Mapa e perfil são desenhados uma vez; depois só o marcador se move. */
   #drawBase() {
     const { track } = this.scene;
@@ -52,6 +62,11 @@ export class TrackPanel {
     const path = [];
     for (let i = 0; i < n; i += 4) path.push(this.toMap(track.x[i], track.z[i]).map((v) => v.toFixed(1)).join());
     $('map-line').setAttribute('points', `${path.join(' ')} ${path[0]}`);
+
+    const { pit } = track;
+    const lane = [];
+    for (let i = 0; i * pit.step < pit.end; i += 4) lane.push(this.toMap(pit.x[i], pit.z[i]).map((v) => v.toFixed(1)).join());
+    $('map-pit').setAttribute('points', lane.join(' '));
 
     let [lo, hi] = [Infinity, -Infinity];
     for (let i = 0; i < n; i += 1) {
@@ -69,7 +84,7 @@ export class TrackPanel {
   refresh() {
     const { track, inspector } = this.scene;
     const f = inspector.frame;
-    $('place').textContent = track.sectionAt(inspector.shown).name;
+    $('place').textContent = inspector.inPit ? 'Boxes' : track.sectionAt(inspector.shown).name;
     $('distance').textContent = `${number(inspector.shown)} m`;
     $('altitude').textContent = `${number(track.baseAltitude + f.y, 1)} m`;
     $('slope').textContent = `${number(f.slope * 100, 1)}%`;

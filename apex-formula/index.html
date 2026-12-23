@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Apex Formula — Interlagos</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Volta de inspeção em 3D pelo circuito de Interlagos em escala real, com traçado, relevo e inclinação das curvas medidos por laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Volta de inspeção em 3D pelo circuito de Interlagos em escala real, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
@@ -27,7 +27,7 @@
           <dt>Inclinação</dt><dd id="camber"></dd>
           <dt>Largura</dt><dd id="width"></dd>
         </dl>
-        <svg id="map" viewBox="0 0 150 190" role="img" aria-label="Mapa da pista"><polyline id="map-line" /><circle id="map-dot" r="5" /></svg>
+        <svg id="map" viewBox="0 0 150 190" role="img" aria-label="Mapa da pista"><polyline id="map-line" /><polyline id="map-pit" /><circle id="map-dot" r="5" /></svg>
       </section>
       <figure id="altimetry" data-scene="interlagos">
         <svg id="profile" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="Perfil de altitude; toque para ir a um ponto"><polygon id="profile-area" /><circle id="profile-dot" r="4" /></svg>
@@ -57,6 +57,7 @@
             <label><input type="radio" name="lap-speed" value="200" checked /><span>200</span></label>
             <label><input type="radio" name="lap-speed" value="300" /><span>300</span></label>
           </div>
+          <button id="pit" type="button" aria-pressed="false">Boxes</button>
           <select id="section" aria-label="Ir para um trecho"></select>
         </div>
         <div class="group" data-scene="provingGround">

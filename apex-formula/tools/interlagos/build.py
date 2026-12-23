@@ -13,6 +13,9 @@ from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 from scipy.spatial import cKDTree
 
+import buildings
+import pitlane
+import walls
 from fetch_lidar import E0, E1, N0, N1
 from guides import LEFT, RIGHT, guide
 
@@ -26,7 +29,7 @@ FINISH_S = 4263.0                # linha de chegada na faixa rastreada (lida na 
 GROUND, LOW, LOW2, TREE = 2, 20, 19, 5
 
 pts = np.load(f'{WORK}/points.npz')
-XYZ, COL, CL = pts['xyz'].astype(float), pts['col'] / 256.0, pts['cl']
+XYZ, COL, CL = pts['xyz'].astype(float), (pts['col'][:, :3] / 256.0).astype('f4'), pts['cl']
 near_ground = np.isin(CL, (GROUND, LOW, LOW2))
 to_utm = Transformer.from_crs(4326, 31983, always_xy=True)
 
@@ -147,11 +150,11 @@ wl, wr = edge_offset(edgeL), -edge_offset(edgeR)
 
 # Saida dos boxes: a linha pintada divide um asfalto continuo e deixaria a pista com 5 m. A borda vira a de 12 m (minimo oficial)
 # e a linha medida fica guardada a parte, para ser pintada.
-PIT = (800, 1014)
+PIT = (838, 1014)                                                  # antes disso ha um muro entre a pista e os boxes
 in_pit = (np.arange(N) >= PIT[0]) & (np.arange(N) < PIT[1])
 pit_line = wl[PIT[0]:PIT[1]].copy()
 wl = np.where(in_pit, np.maximum(wl, 12 - wr), wl)
-wl = np.where(nd.binary_dilation(in_pit, iterations=12), nd.gaussian_filter1d(wl, 5, mode='wrap'), wl)
+wl = np.where(nd.binary_dilation(in_pit, iterations=12) & (np.arange(N) >= PIT[0]), nd.gaussian_filter1d(wl, 5, mode='wrap'), wl)
 
 # --- 3. alturas da pista -----------------------------------------------------------------------------------------------
 HL = 14
@@ -214,6 +217,39 @@ def fill_pyramid(a, valid):
 
 valid = ~np.isnan(dtm)
 dtm = fill_pyramid(np.nan_to_num(dtm), valid)
+bare = nd.gaussian_filter(nd.grey_opening(dtm, size=(9, 9)), .8)   # chao sem nada fino, so para detectar muros
+
+# --- 4b. faixa de boxes e muros ----------------------------------------------------------------------------------------
+roof, roof_rgb = buildings.raster(XYZ, COL, CL, (SX, SY))
+FRONT = ((165.0, 1250 - 744.0), (241.5, 1250 - 1028.0))            # fachada das garagens, refinada abaixo
+a, b = np.array(FRONT)
+u = (b - a) / np.linalg.norm(b - a)
+v = np.array([-u[1], u[0]])                                        # aponta para dentro do predio
+r6 = XYZ[CL == 6]
+rel = r6[:, :2] - a
+al, ac = rel @ u, rel @ v
+m = (al > 0) & (al < np.linalg.norm(b - a)) & (ac > -4) & (ac < 32) & (r6[:, 2] - nd.map_coordinates(bare, [r6[:, 1], r6[:, 0]], order=1) > 4)
+al, ac, az = al[m], ac[m], r6[m, 2]
+bins = (al / 5).astype(int)
+near = np.array([np.percentile(ac[bins == i], 2) if (bins == i).sum() > 30 else np.nan for i in range(bins.max() + 1)])
+q = ~np.isnan(near)
+x_ = np.arange(len(near)) * 5 + 2.5
+fit = np.polyfit(x_[q], near[q], 1)
+for _ in range(3): 
+    res = np.abs(np.where(q, near - np.polyval(fit, x_), 9))
+    fit = np.polyfit(x_[res < 1.2], near[res < 1.2], 1)
+span = np.linalg.norm(b - a)
+FRONT = (a + v * np.polyval(fit, 0), b + v * np.polyval(fit, span))
+print('fachada', np.round(FRONT, 1).tolist(), 'afastamentos', np.round(near, 1).tolist())
+pit = pitlane.measure(XYZ, COL, CL, FRONT)
+print('boxes: linhas vistas', np.round(pit['seen'], 2), 'largura', np.percentile(pit['left'] - pit['right'], [5, 50, 95]).round(1))
+low_, high_ = walls.rasters(XYZ, CL, bare, (SX, SY))
+barriers = [w_ for w_ in walls.find_walls(low_, high_, (C, D), (pit['C'], pit['D'])) if w_['seen'] > .3]
+for w_ in barriers: print(w_['kind'], np.round(w_['points'][0], 0), 'visto', round(w_['seen'], 2), 'altura', round(w_['height'], 2), 'grade', round(w_['fence'], 1))
+under = walls.cover(barriers, low_.shape)
+idx = (np.round(np.mgrid[0:H, 0:W] / walls.R).astype(int))
+under = under[idx[0].clip(0, under.shape[0] - 1), idx[1].clip(0, under.shape[1] - 1)]
+dtm = fill_pyramid(np.where(under, 0, dtm), ~under)
 dtm = nd.gaussian_filter(nd.grey_opening(dtm, size=(5, 5)), .8)   # tira muros finos e carros
 gy_, gx_ = np.mgrid[0:H, 0:W]
 grid = np.c_[gx_.ravel(), gy_.ravel()].astype(float)
@@ -222,6 +258,25 @@ edge = np.where(la > 0, wl[np.round(s).astype(int) % N], wr[np.round(s).astype(i
 fade = np.clip((edge + 5 - np.abs(la)) / 3, 0, 1)                 # junto da pista vale a superficie medida da faixa
 flat = dtm.ravel()
 flat[np.where(ok)[0]] = flat[ok] * (1 - fade) + height_at(s % N, la) * fade
+# faixa de boxes, fora da pista
+i, ps, pl = pitlane.local(pit['C'], pit['D'], grid, 15)
+k = np.round(ps).astype(int).clip(0, len(pit['C']) - 1)
+out_ = np.maximum(pl - pit['paved'][k], pit['right'][k] - pl)
+fade = np.clip((5 - out_) / 3, 0, 1)
+on_track = np.zeros(len(grid))
+on_track[np.where(ok)[0]] = np.clip((edge + 3 - np.abs(la)) / 3, 0, 1)
+fade *= 1 - on_track[i]
+flat[i] = flat[i] * (1 - fade) + pitlane.height(pit, ps, pl) * fade
+# sob o predio dos boxes nao ha medida do chao: fica logo abaixo do piso das garagens
+fr = np.array(FRONT)
+fu = (fr[1] - fr[0]) / np.linalg.norm(fr[1] - fr[0])
+rel = grid - fr[0]
+al_, ac_ = rel @ fu, rel @ np.array([-fu[1], fu[0]])
+m = (al_ > -1) & (al_ < span + 1) & (ac_ > -.5) & (ac_ < 24)
+edge_pts = fr[0] + np.arange(0, span)[:, None] * fu
+_, es, el = pitlane.local(pit['C'], pit['D'], edge_pts, 15)
+sill = pitlane.height(pit, es, el)
+flat[m] = np.interp(al_[m], np.linspace(0, span, len(sill)), sill) - .2
 dtm = flat.reshape(H, W)
 
 # --- 5. foto aerea (0,5 m) e tipos de solo ------------------------------------------------------------------------------
@@ -245,6 +300,9 @@ ok, s, la = project(C, D, grid, 14)
 si = np.round(s).astype(int) % N
 on = (la < wl[si]) & (la > -wr[si])
 kind.ravel()[np.where(ok)[0][on]] = 1
+i, ps, pl = pitlane.local(pit['C'], pit['D'], grid, 15)
+k = np.round(ps).astype(int).clip(0, len(pit['C']) - 1)
+kind.ravel()[i[(pl < pit['paved'][k]) & (pl > pit['right'][k])]] = 1
 
 # --- 6. zebras ----------------------------------------------------------------------------------------------------------
 im = color_strip(C, D)
@@ -280,6 +338,90 @@ peak = (canopy == nd.maximum_filter(canopy, 7)) & (canopy > 2.5)
 ty, tx = np.where(peak)
 trees = np.c_[tx - SX / 2, SY / 2 - ty, dtm[ty, tx] - BASE, canopy[ty, tx]]
 
+# --- 7b. construcoes ----------------------------------------------------------------------------------------------------
+gz9 = lambda p: nd.map_coordinates(dtm, [p[:, 1], p[:, 0]], order=1, mode='nearest')
+yy, xx = np.mgrid[0:H, 0:W]
+cells = np.c_[xx.ravel(), yy.ravel()].astype(float)
+ok, cs_, cl_ = project(C, D, cells, 62)
+S_, L_ = np.full(W * H, -1.0), np.full(W * H, 999.0)
+S_[ok], L_[ok] = cs_ % N, cl_
+S_, L_ = S_.reshape(H, W), L_.reshape(H, W)
+blocked = (np.abs(L_) < 16)
+covered = []
+for lo, hi in ((4236, 4400), (62, 116), (122, 300)):              # arquibancadas cobertas da reta, lado direito
+    s2 = np.where(S_ < 1000, S_ + N, S_) if hi > N else S_
+    zone = (s2 > lo) & (s2 < (N + 40 if lo > 4000 else hi)) & (L_ < -9) & (L_ > -50) & ~np.isnan(roof)
+    h_ = np.where(zone, roof - dtm, 0)
+    lab, n_ = nd.label(h_ > 10)
+    k = np.bincount(lab.ravel())[1:].argmax() + 1
+    m = lab == k
+    c0, u0, hl, hw = buildings.rectangle(np.argwhere(m)[:, ::-1].astype(float))
+    if (u0 @ D[int((lo + 30) % N)]) < 0: u0 = -u0
+    p = np.argwhere(m)[:, ::-1].astype(float)
+    t_ = (p - c0) @ u0
+    f = np.polyfit(t_, roof[m], 1)
+    covered.append(dict(center=c0, along=u0, half=(hl, hw), roof=(np.polyval(f, -hl), np.polyval(f, hl))))
+    blocked |= nd.binary_dilation(m, iterations=4)
+    print('arquibancada coberta', np.round(c0), round(2 * hl, 1), 'x', round(2 * hw, 1), 'teto', np.round(covered[-1]['roof'], 1))
+
+# arquibancada descoberta: frente, fundo e alturas a cada 4 m
+bleacher = []
+high6 = XYZ[(CL == 6) | (CL == LOW2)]
+ok, hs_, hl_ = project(C, D, high6[:, :2], 42)
+hz = high6[ok, 2]
+for s0 in range(3700, 4226, 4):
+    m = (np.abs(hs_ - s0) < 2) & (hl_ < -11.5) & (hl_ > -40)
+    o_, z_ = -hl_[m], hz[m] - height_at([s0], [0])
+    if m.sum() < 40: continue
+    prof = np.array([np.median(z_[(o_ >= d) & (o_ < d + 1)]) if ((o_ >= d) & (o_ < d + 1)).sum() > 3 else np.nan for d in range(11, 40)])
+    d = np.arange(11, 40) + .5
+    good = ~np.isnan(prof) & (prof > .8) & (prof < 10.5)
+    if good.sum() < 6: continue
+    f = np.polyfit(d[good], prof[good], 1)
+    good &= np.abs(prof - np.polyval(f, d)) < 1.2
+    if good.sum() < 6: continue
+    f = np.polyfit(d[good], prof[good], 1)
+    bleacher.append((s0, d[good].min() - .5, d[good].max() + .5, *f))
+bleacher = np.array(bleacher)
+for j in range(1, 3): bleacher[:, j] = nd.gaussian_filter1d(nd.median_filter(bleacher[:, j], 9, mode='nearest'), 2, mode='nearest')
+rise = nd.gaussian_filter1d(nd.median_filter(bleacher[:, 3], 11, mode='nearest'), 3, mode='nearest')
+mid_ = nd.gaussian_filter1d(nd.median_filter(bleacher[:, 3] * 22 + bleacher[:, 4], 9, mode='nearest'), 2, mode='nearest')   # altura a 22 m do eixo
+bleacher[:, 3], bleacher[:, 4] = rise, mid_ - rise * 22
+print('arquibancada descoberta'); print(bleacher[::12].round(2))
+zone = (S_ > 3690) & (S_ < 4235) & (L_ < -10) & (L_ > -42)
+blocked |= zone
+
+# predio dos boxes: comprimento da fachada, profundidade e topo por trecho
+deep = np.array([np.percentile(ac[bins == i], 97) for i in range(bins.max() + 1) if (bins == i).sum() > 30])
+tops = [(float(i * 20 + 10), float(np.median(az[(al // 20 == i) & (ac > 3) & (ac < 18)]))) for i in range(int(span // 20))]
+front = np.array(FRONT)
+fu = (front[1] - front[0]) / span
+fv = np.array([-fu[1], fu[0]])
+rel = cells - front[0]
+blocked |= ((rel @ fu > -6) & (rel @ fu < span + 6) & (rel @ fv > -8) & (rel @ fv < np.median(deep) + 2)).reshape(H, W)
+print('predio dos boxes', round(span, 1), 'x', np.round(deep, 1).tolist(), tops)
+# passarela sobre a reta (s ~ 292)
+bm = (np.abs(L_) < 34) & (S_ > 284) & (S_ < 304)
+blocked |= bm
+ok, bs, bl_ = project(C, D, high6[:, :2], 30)
+b6 = high6[ok]
+m = (bs > 284) & (bs < 304) & (np.abs(bl_) < 9) & (b6[:, 2] - height_at([292], [0]) > 4)
+c0, u0, hl, hw = buildings.rectangle(b6[m][:, :2])
+if (u0 @ np.array([-D[292, 1], D[292, 0]])) < 0: u0 = -u0              # aponta para a esquerda
+bridge = dict(center=c0, along=u0, halfWidth=hw, y=np.percentile(b6[m][:, 2], [2, 98]))
+print('passarela', np.round(c0, 1), 'meia-largura', round(hw, 1), 'acima do asfalto', np.round(bridge['y'] - height_at([292], [0]), 1), len(b6[m]))
+# portico da largada
+a6 = XYZ[(CL == LOW2) | (CL == 6) | (CL == LOW)]
+ok, gs, gl = project(C, D, a6[:, :2], 9)
+a6 = a6[ok]
+m = (gs > 40) & (gs < 100) & (np.abs(gl) < 6) & (a6[:, 2] - height_at(np.clip(gs, 0, N - 1), np.zeros(len(gs))) > 3)
+gantry = dict(at=float(np.median(gs[m])), y=np.percentile(a6[m][:, 2] - height_at([66], [0]), [5, 95]), n=int(m.sum())) if m.sum() > 5 else None
+print('portico', gantry)
+# estruturas de evento encostadas na pista (s 1780-1850 e 3070-3125, lado direito) sao temporarias: ficam de fora
+blocked |= ((S_ > 1730) & (S_ < 1860) | (S_ > 3060) & (S_ < 3135)) & (L_ < 0) & (L_ > -60)
+houses = buildings.outlines(roof, roof_rgb, dtm, blocked)
+print('construcoes', len(houses), 'vertices', sum(len(b['points']) for b in houses))
+
 # --- 8. nomes dos trechos -----------------------------------------------------------------------------------------------
 names = []
 for name, line in json.load(open('osm-names.json')).items():
@@ -313,6 +455,27 @@ track = dict(
     left=np.round(l_, 3).tolist(), right=np.round(r_, 3).tolist(),
     heights=np.round(hs, 3).ravel().tolist(), kerbs=kerbs, sections=names,
     pitExitLine=dict(start=PIT[0], offsets=np.round(pit_line[::5], 2).tolist(), step=5))
+to_x = lambda p: np.round(np.asarray(p)[..., 0] - SX / 2, 2)
+to_z = lambda p: np.round(SY / 2 - np.asarray(p)[..., 1], 2)
+flat_xz = lambda p: np.stack([to_x(p), to_z(p)], -1).ravel().tolist()
+vec = lambda u: [round(float(u[0]), 5), round(float(-u[1]), 5)]
+np_ = len(pit['C'])
+pi = np.arange(0, np_ - 1e-6, 1.5)
+pk = lambda v: np.interp(pi, np.arange(np_), v)
+paved, right = pk(pit['paved']), pk(pit['right'])
+lat = paved[:, None] + (right - paved)[:, None] * np.linspace(0, 1, 9)[None]
+ph = pitlane.height(pit, np.repeat(pi, 9), lat.ravel()) - BASE
+scene = dict(
+    pit=dict(step=1.5, boxes=list(pitlane.BOXES), x=to_x(np.c_[pk(pit['C'][:, 0]), pk(pit['C'][:, 1])]).tolist(), z=to_z(np.c_[pk(pit['C'][:, 0]), pk(pit['C'][:, 1])]).tolist(),
+             paved=np.round(paved, 2).tolist(), left=np.round(pk(pit['left']), 2).tolist(), right=np.round(right, 2).tolist(), heights=np.round(ph, 3).tolist()),
+    walls=[dict(kind=w_['kind'], height=round(w_['height'], 2), fence=round(w_['fence'], 1), seen=round(w_['seen'], 2), points=flat_xz(walls.simplify(w_['points']))) for w_ in barriers],
+    covered=[dict(center=flat_xz(c['center']), along=vec(c['along']), half=np.round(c['half'], 2).tolist(), roof=np.round(np.array(c['roof']) - BASE, 2).tolist()) for c in covered],
+    bridge=dict(center=flat_xz(bridge['center']), along=vec(bridge['along']), halfWidth=round(bridge['halfWidth'], 2), y=np.round(bridge['y'] - BASE, 2).tolist()),
+    gantry=gantry and dict(at=round(gantry['at'], 1), above=np.round(gantry['y'], 1).tolist()),
+    bleacher=np.round(bleacher, 3).tolist(),
+    garages=dict(front=flat_xz(front), depth=round(float(np.median(deep)), 1), tops=[[t0, round(z0 - BASE, 2)] for t0, z0 in tops]),
+    buildings=[dict(p=flat_xz(b['points']), y=[round(b['base'] - BASE, 1), round(b['top'] - BASE, 1)], c='%02x%02x%02x' % tuple(int(v) for v in np.clip(b['color'], 0, 255))) for b in houses])
+json.dump(scene, open(f'{OUT}/scene.json', 'w'), separators=(',', ':'))
 json.dump(track, open(f'{OUT}/track.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 np.round((dtm[::-1][::2, ::2] - BASE + 100) * 100).clip(0, 65535).astype('<u2').tofile(f'{OUT}/terrain.bin')
 Image.fromarray(photo.clip(0, 255).astype('u1')).save(f'{OUT}/photo.webp', quality=82, method=6)

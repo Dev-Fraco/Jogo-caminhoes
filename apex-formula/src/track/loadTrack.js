@@ -8,14 +8,15 @@ export async function loadTrack(base) {
     return read(response);
   };
   const image = (file) => get(file, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
-  const [json, terrain, trees, photo, surface] = await Promise.all([
+  const [json, terrain, trees, photo, surface, scene] = await Promise.all([
     get('track.json', (r) => r.json()),
     get('terrain.bin', async (r) => new Uint16Array(await r.arrayBuffer())),
     get('trees.bin', async (r) => new Int16Array(await r.arrayBuffer())),
     image('photo.webp'),
     image('surface.png'),
+    get('scene.json', (r) => r.json()),
   ]);
-  return { data: new TrackData(json, terrain, trees), photo, surface: decodeSurface(surface) };
+  return { data: new TrackData(json, terrain, trees, scene), photo, surface: decodeSurface(surface) };
 }
 
 /** Converte a imagem de tipos de solo em um byte por célula (índice de SURFACE_KINDS). */

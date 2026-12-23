@@ -3,3 +3,4 @@ scipy
 pillow
 pyproj
 laspy[lazrs]
+opencv-python-headless

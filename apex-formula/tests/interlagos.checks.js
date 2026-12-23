@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { LAYER, collisionGroups } from '../src/config/physics.js';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld.js';
 import { TrackData } from '../src/track/TrackData.js';
 import { TrackPhysics } from '../src/track/TrackPhysics.js';
+import { buildPitPaint } from '../src/track/pitGeometry.js';
+import { buildWalls } from '../src/track/walls.js';
 import { buildWhitePaint } from '../src/track/geometry.js';
 
 const file = (name) => readFileSync(new URL(`../public/tracks/interlagos/${name}`, import.meta.url));
@@ -14,7 +17,7 @@ const buffer = (name) => { const b = file(name); return b.buffer.slice(b.byteOff
 let solid;
 
 beforeAll(async () => {
-  track = new TrackData(JSON.parse(file('track.json')), new Uint16Array(buffer('terrain.bin')), new Int16Array(buffer('trees.bin')));
+  track = new TrackData(JSON.parse(file('track.json')), new Uint16Array(buffer('terrain.bin')), new Int16Array(buffer('trees.bin')), JSON.parse(file('scene.json')));
   physics = new PhysicsWorld();
   await physics.init();
   solid = new TrackPhysics(physics, track);
@@ -22,9 +25,11 @@ beforeAll(async () => {
   physics.fixedUpdate(1 / 120, 0); // monta a árvore de busca dos raios
 });
 
+/** Raio vertical só contra o piso; muros, passarela e telhados ficam em outra camada. */
+const FLOOR = collisionGroups(0xffff, LAYER.TRACK);
 const cast = (x, z) => {
   const ray = new RAPIER.Ray({ x, y: 200, z }, { x: 0, y: -1, z: 0 });
-  const hit = physics.world.castRayAndGetNormal(ray, 400, true);
+  const hit = physics.world.castRayAndGetNormal(ray, 400, true, undefined, FLOOR);
   return hit && { y: 200 - hit.timeOfImpact, normal: hit.normal, surface: physics.infoOf(hit.collider.handle).surface };
 };
 
@@ -151,5 +156,118 @@ describe('Interlagos: colisão', () => {
     const { positions, indices } = buildWhitePaint(track);
     expect(positions.every(Number.isFinite)).toBe(true);
     expect(indices.reduce((a, b) => Math.max(a, b), 0)).toBe(positions.length / 3 - 1);
+  });
+});
+
+describe('Interlagos: boxes, muros e construções', () => {
+  it('a faixa de boxes sai e volta à pista na ordem certa', () => {
+    const { pit } = track;
+    console.log(`boxes: entrada s=${pit.entryS.toFixed(0)}, saída s=${pit.exitS.toFixed(0)}, ${pit.end} m`);
+    expect(pit.entryS).toBeGreaterThan(3850);
+    expect(pit.entryS).toBeLessThan(3960);
+    expect(pit.exitS).toBeGreaterThan(850);
+    expect(pit.exitS).toBeLessThan(1014);
+  });
+
+  it('dá para percorrer os boxes: piso contínuo, sem buraco nem degrau', () => {
+    const { pit } = track;
+    let worst = [0];
+    for (const u of [0.15, 0.5, 0.85]) {
+      let previous = null;
+      for (let a = 1.013; a < pit.end; a += 0.5) { // fora das emendas exatas (a = múltiplo de 1,5 m), onde o raio pode passar
+        const f = pit.at(a);
+        const p = pit.point(a, f.right + f.width * u);
+        const hit = cast(p.px, p.pz);
+        expect(hit?.surface, `a=${a} u=${u}`).toBe('asphalt');
+        if (previous !== null && Math.abs(hit.y - previous) > worst[0]) worst = [Math.abs(hit.y - previous), a, u];
+        previous = hit.y;
+      }
+    }
+    console.log('maior degrau em 50 cm nos boxes:', worst.map((v) => v.toFixed(3)).join(' '));
+    expect(worst[0]).toBeLessThan(0.09);
+  });
+
+  it('nenhum muro nem construção invade a pista ou a faixa de boxes', () => {
+    const { pit } = track;
+    const box = new RAPIER.Cuboid(1, 0.45, 1);
+    const groups = collisionGroups(0xffff, LAYER.BARRIER);
+    const q = { x: 0, y: 0, z: 0, w: 1 };
+    const blocked = [];
+    const probe = (x, y, z, label) => { if (physics.world.intersectionWithShape({ x, y: y + 1, z }, q, box, undefined, groups)) blocked.push(label); };
+    for (let s = 0; s < track.length; s += 1) {
+      const f = track.at(s);
+      for (const lateral of [f.left - 1, 0, 1 - f.right]) { const p = track.point(s, lateral); probe(p.px, track.roadHeight(s, lateral), p.pz, `pista s=${s} lat=${lateral.toFixed(1)}`); }
+    }
+    for (let a = 1; a < pit.end; a += 1) {
+      const f = pit.at(a);
+      for (const lateral of [f.left - 1.1, f.mid, f.right + 1.1]) { const p = pit.point(a, lateral); probe(p.px, pit.height(a, lateral), p.pz, `boxes a=${a} lat=${lateral.toFixed(1)}`); }
+    }
+    expect(blocked).toEqual([]);
+  });
+
+  it('um corpo de 800 kg a 250 km/h não atravessa o muro da reta', () => {
+    const f = track.at(120);
+    const p = track.point(120, 0);
+    // Direção 20° para a direita: (tz, -tx) aponta para a esquerda.
+    const [c, s] = [Math.cos(0.35), Math.sin(0.35)];
+    const v = { x: (f.tx * c - f.tz * s) * 69.4, y: 0, z: (f.tz * c + f.tx * s) * 69.4 };
+    const { body } = physics.createBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(p.px, f.y + 0.6, p.pz).setLinvel(v.x, v.y, v.z).setCcdEnabled(true),
+      [RAPIER.ColliderDesc.cuboid(0.9, 0.4, 0.9).setMass(800)],
+    );
+    let lowest = 0;
+    for (let i = 0; i < 240; i += 1) {
+      physics.fixedUpdate(1 / 120, 0);
+      const t = body.translation();
+      const q = track.project(t.x, t.z);
+      if (q) lowest = Math.min(lowest, q.lateral);
+    }
+    physics.removeBody(body);
+    console.log(`corpo parou a ${lowest.toFixed(2)} m do eixo; muro a -9,7 m`);
+    expect(lowest).toBeGreaterThan(-9.8);
+    expect(lowest).toBeLessThan(-7);
+  });
+
+  it('as faces das construções apontam para fora', () => {
+    // Visto de cima tem de haver telhado; vistas da pista, garagem e arquibancada têm de aparecer de frente.
+    const { solid: mesh, glass, crowd } = solid.structures;
+    const facing = ({ positions: q, indices }, o, d) => {
+      let best = [Infinity, 0];
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3).map((k) => [q[k], q[k + 1], q[k + 2]]);
+        const sub = (u, v) => u.map((x, k) => x - v[k]);
+        const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        const [e, f] = [sub(b, a), sub(c, a)];
+        const n = cross(e, f);
+        const t = dot(sub(a, o), n) / dot(d, n);
+        if (!(t > 0) || t > best[0]) continue;
+        const p = sub(o.map((x, k) => x + d[k] * t), a);
+        const [ee, ef, ff, pe, pf] = [dot(e, e), dot(e, f), dot(f, f), dot(p, e), dot(p, f)];
+        const det = ee * ff - ef * ef;
+        const [u, v] = [(ff * pe - ef * pf) / det, (ee * pf - ef * pe) / det];
+        if (u >= 0 && v >= 0 && u + v <= 1) best = [t, dot(d, n) < 0 ? 1 : -1];
+      }
+      return best[1];
+    };
+    for (const { center: [x, z] } of track.scene.covered) expect(facing(mesh, [x, 200, z], [0, -1, 0]), 'telhado').toBe(1);
+    for (const s of [30, 160, 200]) {
+      const f = track.at(s);
+      const roof = track.scene.garages.tops.at(-1)[1];
+      expect(facing(glass, [f.x, roof - 4, f.z], [f.tz, 0, -f.tx]), `boxes s=${s}`).toBe(1);
+      expect(facing(mesh, [f.x, f.y + 5, f.z], [-f.tz, 0, f.tx]), `arquibancada s=${s}`).toBe(1);
+    }
+    expect(crowd.indices.length).toBeGreaterThan(0);
+  });
+
+  it('malhas válidas e leves', () => {
+    const parts = { ...buildWalls(solid.walls, 8), ...solid.structures, ...buildPitPaint(track) };
+    let triangles = 0;
+    for (const [name, part] of Object.entries(parts)) {
+      expect(part.positions.every(Number.isFinite), name).toBe(true);
+      triangles += part.indices.length / 3;
+    }
+    console.log(`${solid.walls.length} muros, ${triangles} triângulos`);
+    expect(triangles).toBeLessThan(120000);
   });
 });

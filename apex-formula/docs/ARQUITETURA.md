@@ -35,7 +35,7 @@ src/
     groundMaterial.js  solo: foto aérea + detalhe procedural
     TerrainMesh.js     terreno em blocos com 3 níveis de detalhe
     vegetation.js      árvores instanciadas
-  track/               circuito genérico: TrackData (consultas), geometry (malhas), TrackPhysics (colisão), loadTrack
+  track/               circuito genérico: TrackData (consultas), geometry (malhas), PitLane e pitGeometry (boxes), walls (muros), structures (construções), TrackPhysics (colisão), loadTrack
   geometry/            malhas puras (zebra, roda)
   world/interlagos/    cenário da pista, volta de inspeção e câmeras
   world/provingGround/ campo de provas: medidas, simulação, visual, câmeras
