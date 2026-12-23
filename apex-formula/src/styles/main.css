@@ -120,7 +120,7 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
 #tyres { display: grid; grid-template-columns: 11px 11px; justify-content: space-between; row-gap: 6px; }
 #tyres i { height: 18px; border-radius: 3px; background: #37d15e; }
 #tyres i.edge { background: #ffc42e; }
-#tyres i.slide { background: #ff3b30; }
+#tyres i.loose { background: #ff3b30; }
 #tyres i.air { background: rgb(255 255 255 / 25%); }
 #drive-hint { position: absolute; left: 50%; top: 32%; translate: -50% 0; width: max-content; max-width: min(520px, 70vw); padding: 8px 14px; border-radius: 8px; background: var(--panel); text-align: center; }
 #drive-hint .coarse, #touch { display: none; }
@@ -449,3 +449,25 @@ dialog details > * + * { margin-top: 10px; }
   /* No cockpit o mostrador compacto ocupa esse lugar. */
   #hud:is([data-camera='cockpit'], [data-camera='helmet']) #next-turn { top: calc(var(--safe-t) + 100px); }
 }
+
+@media (max-width: 560px) {
+  #boost, #hud[data-steer='gyro'] #boost { right: var(--safe-r); bottom: calc(var(--safe-b) + 208px); flex-direction: row; }
+  #systems { gap: 6px; }
+  #systems #battery { width: 52px; }
+  #systems span:has(#fuel) { display: none; }
+  #next-turn { top: calc(var(--safe-t) + 392px); }
+  #telemetry { z-index: 3; }
+}
+@media (max-height: 480px) {
+  #menu { grid-template-columns: repeat(3, 1fr); width: min(560px, calc(100vw - 24px)); }
+  #menu > button { min-height: 38px; font-size: 14px; }
+}
+
+/* Celular estreito deitado: o painel perde rotação e força g para caber entre as setas e os pedais. */
+@media (max-height: 480px) and (max-width: 780px) {
+  #dash dl, #systems span:has(#fuel) { display: none; }
+  #dash { grid-template-columns: 40px 74px 32px; left: calc(var(--safe-l) + 184px * var(--touch, 1)); translate: none; column-gap: 8px; padding-inline: 10px; }
+  #systems { gap: 6px; }
+  #systems #battery { width: 46px; }
+}
+@media (max-height: 480px) { #drive-hint { top: 104px; } }

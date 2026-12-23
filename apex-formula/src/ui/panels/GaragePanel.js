@@ -47,6 +47,8 @@ export class GaragePanel {
     $('set-tyreChoice').value = this.settings.get('tyreChoice');
     this.#list();
     this.#items();
+    $('menu').hidden = true;
+    $('more').setAttribute('aria-expanded', 'false');
     $('garage').showModal();
   }
 

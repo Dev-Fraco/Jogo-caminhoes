@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas'];
+const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas', 'garagem', 'sistemas'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
@@ -100,11 +100,17 @@ for (const { name, options } of screens) {
   const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
   const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
   if (part === 'dirigir') {
-    await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals'] : [])]);
+    await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.turn', '.pedals', '#boost'] : [])]);
     if (name === 'celular-deitado') {
       // Tamanho que sobra dentro do aplicativo num celular real, com as barras do sistema.
       await page.setViewportSize({ width: 793, height: 271 });
-      await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
+      await layout('dirigir em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await page.evaluate(() => window.__apex.settings.set('autoDrs', false));
+      await page.setViewportSize({ width: 667, height: 331 });
+      await layout('celular pequeno', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await page.setViewportSize({ width: 793, height: 271 });
+      await layout('com botão de DRS', ['#drive', '#dash', '#hud nav', '.turn', '.pedals', '#boost']);
+      await page.evaluate(() => window.__apex.settings.set('autoDrs', true));
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'cockpit'));
       await layout('cockpit em tela baixa', ['#drive', '#dash', '#hud nav', '.turn', '.pedals']);
       await page.evaluate(() => window.__apex.settings.set('driveCamera', 'chase'));
@@ -316,6 +322,51 @@ for (const { name, options } of screens) {
       await press('#race-quit');
       check('abandonar volta ao treino', (await race('weekend.phase')) === 'idle');
     }
+  } else if (part === 'garagem') {
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
+    await press('#more');
+    await press('#open-garage');
+    await shot('6-garagem');
+    const wing = await car('vehicle.setup.rearWing');
+    const drag = await page.locator('#garage-aero').textContent();
+    for (let i = 0; i < 4; i += 1) await press('#garage-items .tuner:nth-child(2) button:last-of-type');
+    check('a garagem recalcula a aerodinâmica', (await page.locator('#garage-aero').textContent()) !== drag);
+    await page.fill('#garage-name', 'Teste <b>');
+    await press('#garage-save');
+    check('acerto guardado com nome', (await page.locator('#garage-load option:checked').textContent()) === 'Teste <b>');
+    for (const id of ['suspension', 'brakes', 'gears', 'tyres']) await press(`#garage-tabs [data-group=${id}]`);
+    check('quatro pressões independentes', (await page.locator('#garage-items').textContent()).match(/pneu|bar/gi)?.length >= 4);
+    check('Aplicar cabe na tela', await page.evaluate(() => { const b = document.getElementById('garage-apply').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; }));
+    await press('#garage-apply');
+    check('o acerto chega à física', (await car('vehicle.setup.rearWing')) > wing);
+    await press('#more');
+    await press('#open-garage');
+    await page.selectOption('#garage-load', { label: 'Teste <b>' });
+    await press('#garage-delete');
+    check('acerto apagado', (await page.evaluate(() => window.__apex.settings.get('setups').length)) === 0);
+    await press('#garage button[value=close]');
+  } else if (part === 'sistemas') {
+    // Sem placa de vídeo, janela pequena: a chuva pinta a tela inteira várias vezes.
+    await page.setViewportSize(options.hasTouch && options.viewport.width < 500 ? { width: 390, height: 700 } : { width: 700, height: 340 });
+    const mode = await car('vehicle.energy.mode');
+    await press('#energy');
+    check('botão muda o modo da bateria', (await car('vehicle.energy.mode')) !== mode);
+    await press('#race');
+    await page.selectOption('#set-weather', 'heavy');
+    await press('#race-setup button[value=close]');
+    await wait(() => window.__apex.world.weather.wet && window.__apex.world.vehicle.compound === 'wet');
+    check('temporal molha a pista e troca o pneu automático', true);
+    await press('#more');
+    await press('#open-telemetry');
+    await wait(() => document.querySelectorAll('#telemetry-tyres > div').length === 4);
+    await shot('6-telemetria');
+    check('telemetria mostra os quatro pneus', (await page.locator('#telemetry-tyres').textContent()).includes('bar'));
+    await press('#telemetry');
+    check('tocar fecha a telemetria', await page.locator('#telemetry').isHidden());
+    await page.evaluate(() => { const w = window.__apex.world; w.vehicle.tyres[0].puncture(); w.autopilot = true; window.__apex.settings.set('racingLine', 'full'); });
+    await wait(() => document.querySelector('#tyres i').dataset.heat === 'flat' && window.__apex.world.vehicle.telemetry.forward > 8);
+    check('anda na chuva com pneu furado, com traçado desenhado', true);
+    await shot('6-chuva');
   } else if (part === 'interlagos') {
     await openScene('interlagos');
     await shot('0-interlagos');

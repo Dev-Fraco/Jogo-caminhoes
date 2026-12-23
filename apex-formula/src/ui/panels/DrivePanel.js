@@ -277,7 +277,7 @@ export class DrivePanel {
     $('force').textContent = `${number(Math.abs(state.accelLat) / 9.81, 1)} g`;
     state.wheels.forEach((w, i) => {
       // Verde: sobra aderência. Amarelo: no limite. Vermelho: deslizando.
-      const state = w.use > 1.25 ? 'slide' : w.use > 0.85 ? 'edge' : '';
+      const state = w.use > 1.25 ? 'loose' : w.use > 0.85 ? 'edge' : '';
       if (this.tyres[i].className !== state) this.tyres[i].className = state;
     });
     const p = state.position;

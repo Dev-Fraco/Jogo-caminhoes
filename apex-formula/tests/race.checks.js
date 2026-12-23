@@ -135,7 +135,7 @@ it('as opções de corrida têm valores válidos', () => {
 });
 
 it('doze carros com a física completa largam, fazem o S do Senna sem acidente e continuam correndo', async () => {
-  const r = await fullField({ format: { difficulty: 'professional' }, cars: 12 });
+  const r = await fullField({ format: { difficulty: 'professional', laps: 1 }, cars: 12 });
   let contacts = 0;
   r.bus.on('physics:impact', ({ a, b }) => { if (a?.car && b?.car) contacts += 1; });
   r.weekend.begin(r.entrants, { laps: 1, difficulty: 'professional', qualifying: false, start: 'last' });

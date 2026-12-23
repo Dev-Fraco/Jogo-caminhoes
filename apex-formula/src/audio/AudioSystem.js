@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { ONBOARD } from '../world/drive/driveCameras.js';
 import { CarSound } from './CarSound.js';
-import { prepareSounds } from './synth.js';
+import { SOUND_RATE, prepareSounds } from './synth.js';
 
 const SOUND_SPEED = 343;
 
@@ -50,6 +50,36 @@ class Voice {
     const pan = onboard ? 0 : (this.away.x * e[0] + this.away.y * e[1] + this.away.z * e[2]) / Math.max(4, distance);
     this.panner.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), now, 0.04);
     this.sound.update(state, { onboard, doppler, muted });
+  }
+}
+
+/** Chuva: chiado das gotas e, com o carro andando, a água jogada pelos pneus. */
+class RainSound {
+  constructor(context, output, noise, rate) {
+    this.context = context;
+    const source = context.createBufferSource();
+    source.buffer = context.createBuffer(1, noise.length, rate);
+    source.buffer.copyToChannel(noise, 0);
+    source.loop = true;
+    this.drops = this.#band(source, 'highpass', 2600, output);
+    this.spray = this.#band(source, 'bandpass', 1300, output);
+    source.start();
+  }
+
+  #band(source, type, frequency, output) {
+    const filter = this.context.createBiquadFilter();
+    Object.assign(filter, { type });
+    filter.frequency.value = frequency;
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(output);
+    return gain.gain;
+  }
+
+  update({ rain, water }, speed, muted) {
+    const now = this.context.currentTime;
+    this.drops.setTargetAtTime(muted ? 0 : 0.16 * Math.sqrt(Math.min(1, rain / 16)), now, 0.3);
+    this.spray.setTargetAtTime(muted ? 0 : 0.3 * Math.min(1, water) * Math.min(1, speed / 60) ** 1.5, now, 0.1);
   }
 }
 
@@ -122,6 +152,11 @@ export class AudioSystem {
     const muted = Boolean(replay && !replay.playing);
     this.car.update(dt, state, camera, { onboard, muted });
     this.#rivals(dt, camera, muted);
+    const { weather } = this.world;
+    if (weather?.water > 0 || weather?.rain > 0 || this.rain) {
+      this.rain ??= new RainSound(this.context, this.master, this.loaded.road, SOUND_RATE);
+      this.rain.update(weather, Math.abs(state.telemetry?.speed ?? 0), muted);
+    }
   }
 
   /** Só os dois adversários mais próximos têm som próprio: os outros ficam encobertos e custariam bateria. */
