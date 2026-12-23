@@ -1,4 +1,4 @@
-import { CAR, sanitizeSetup } from '../config/car.js';
+import { CAR, SETUP_LIMITS, sanitizeSetup } from '../config/car.js';
 import { PHYSICS } from '../config/physics.js';
 import { Aero } from './aero.js';
 import { AntiLock, TractionControl, automaticGear } from './assists.js';
@@ -9,6 +9,8 @@ import { Transmission } from './Transmission.js';
 import { prepareTyre, tyreForce, tyreGrip } from './tyre.js';
 
 /** Subdivisões do passo de 1/120 s: rodas, molas e pneus respondem rápido demais para um passo só. */
+/** Ajustes que o piloto muda pelo volante com o carro andando. */
+export const LIVE_SETUP = Object.freeze(['brakeBias', 'brakePressure', 'diffPreload', 'diffPower', 'diffCoast']);
 const SUBSTEPS = 8;
 
 /**
@@ -107,6 +109,19 @@ export class Vehicle {
     let gear = t.gear + direction;
     if (gear === 0) gear = this.assists.automatic ? direction : 0; // no automático o neutro não serve para nada
     return t.request(gear, speed);
+  }
+
+  /** Engata o neutro. */
+  neutral() {
+    return this.transmission.request(0, (this.wheels[2].spin + this.wheels[3].spin) / 2);
+  }
+
+  /** Ajuste feito no volante, com o carro andando. Vale já no próximo passo. Devolve o valor aceito. */
+  adjust(key, value) {
+    if (!LIVE_SETUP.includes(key)) throw new Error(`"${key}" não pode mudar com o carro andando`);
+    const [min, max] = SETUP_LIMITS[key];
+    this.setup[key] = clamp(value, min, max);
+    return this.setup[key];
   }
 
   get rpm() {

@@ -3,7 +3,21 @@
  * Tudo que vem do armazenamento passa por `sanitizeSettings`, então um save antigo ou corrompido nunca quebra o jogo.
  */
 const oneOf = (def, options) => ({ def, options, clean: (v) => (options.includes(v) ? v : def) });
+const range = (def, min, max, step = 0.05) => ({ def, min, max, step, clean: (v) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def) });
 const bool = (def) => ({ def, clean: (v) => (typeof v === 'boolean' ? v : def) });
+
+function numbers(source, min, max) {
+  if (!source || typeof source !== 'object') return {};
+  return Object.fromEntries(Object.entries(source).filter(([, v]) => Number.isFinite(v)).slice(0, 40).map(([k, v]) => [k, Math.min(max, Math.max(min, v))]));
+}
+
+function cleanGamepads(source) {
+  if (!source || typeof source !== 'object') return {};
+  const index = (v) => Number.isInteger(v) && v >= 0 && v < 64;
+  const control = (c) => c && ((index(c.axis) && Number.isFinite(c.rest) && Number.isFinite(c.full) && Math.abs(c.full - c.rest) > 0.1) || index(c.button));
+  return Object.fromEntries(Object.entries(source).filter(([, map]) => map && ['left', 'throttle', 'brake'].every((k) => control(map[k]))
+    && ['up', 'down'].every((k) => map[k] === null || control(map[k]))).slice(0, 12));
+}
 
 export const SETTINGS_SCHEMA = Object.freeze({
   /** 'auto' escolhe pelo aparelho e continua se ajustando durante o jogo. */
@@ -19,6 +33,34 @@ export const SETTINGS_SCHEMA = Object.freeze({
   abs: bool(true),
   automatic: bool(true),
   showStats: bool(true),
+
+  /** Direção no celular. Teclado, volante e controle USB funcionam em qualquer modo. */
+  steerMode: oneOf('buttons', ['buttons', 'gyro']),
+  /** 1 = volante todo com 40° de inclinação; 2 = com 20°. */
+  gyroSensitivity: range(1, 0.5, 2.5),
+  /** Graus em torno do centro sem efeito. */
+  gyroDeadzone: range(1.5, 0, 8, 0.5),
+  /** Expoente da resposta: acima de 1 é suave perto do centro; 1 é proporcional. */
+  gyroResponse: range(1.2, 0.6, 2.2),
+  gyroInvert: bool(false),
+  /** Ângulo (graus) em que o jogador segura o aparelho reto. */
+  gyroCenter: range(0, -180, 180, 0.1),
+  /** Rapidez para virar e para voltar ao centro, com botões e teclado. */
+  buttonSensitivity: range(1, 0.5, 2),
+  buttonReturn: range(1, 0.5, 2),
+  /** Acima de 1 o pedal responde mais no começo do curso; 0 e 100% não mudam. */
+  throttleSensitivity: range(1, 0.5, 2),
+  brakeSensitivity: range(1, 0.5, 2),
+  /** Tamanho dos controles de toque. */
+  touchScale: range(1, 0.8, 1.25),
+  /** Eixos e botões de cada volante ou controle USB, pelo nome do aparelho. */
+  gamepads: { def: {}, clean: cleanGamepads },
+
+  /** Correção do campo de visão (graus) de cada câmera. */
+  cameraFov: { def: {}, clean: (v) => numbers(v, -15, 20) },
+  /** Tremor da câmera, de 0 a 1. Vem da suspensão; 0 desliga. */
+  shake: range(0.6, 0, 1),
+  volume: range(0.7, 0, 1),
 });
 
 export function defaultSettings() {
