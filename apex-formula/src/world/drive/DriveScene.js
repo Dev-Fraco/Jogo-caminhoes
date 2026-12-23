@@ -1,5 +1,5 @@
 import { airDensityAt } from '../../config/physics.js';
-import { LIVERIES } from '../../config/teams.js';
+import { liveryOf, TEAMS } from '../../config/teams.js';
 import { ADJUSTERS } from '../../config/wheelControls.js';
 import { DriverInput } from '../../input/DriverInput.js';
 import { GamepadInput } from '../../input/GamepadInput.js';
@@ -57,7 +57,7 @@ export class DriveScene extends TrackScene {
       else this.input.step(dt, this.vehicle);
     });
     this.vehicle = new Vehicle(physics, { airDensity, surfaceAt: (x, z) => track.surfaceAt(x, z) });
-    this.view = new CarView({ livery: LIVERIES.solara, quality: graphics.quality, detail: DETAIL[graphics.level], cockpit: true });
+    this.view = new CarView({ livery: liveryOf(TEAMS[0], TEAMS[0].drivers[1]), quality: graphics.quality, detail: DETAIL[graphics.level], cockpit: true });
     graphics.scene.add(this.view.object);
     this.offSettings = this.bus.on('settings:changed', () => this.#syncSettings());
     this.#syncSettings();
@@ -65,7 +65,7 @@ export class DriveScene extends TrackScene {
   }
 
   #syncSettings() {
-    for (const id of ['traction', 'abs', 'automatic']) this.vehicle.assists[id] = this.settings.get(id);
+    for (const id of ['traction', 'abs', 'stability', 'automatic']) this.vehicle.assists[id] = this.settings.get(id);
     if (this.settings.get('steerMode') !== 'gyro') this.gyro.disable();
     else if (this.gyro.state === 'off') {
       // Ao abrir o jogo ainda não houve toque; onde a permissão exige um, tenta de novo no primeiro.

@@ -23,6 +23,29 @@ export class TractionControl {
   }
 }
 
+/**
+ * Controle de estabilidade. Mede quanto a traseira escorrega de lado (média da deriva dos pneus traseiros) e, antes de o
+ * carro rodar, tira motor, alivia o freio de trás e freia a roda dianteira do lado de fora, que puxa o bico de volta.
+ */
+export class StabilityControl {
+  /** 0 = sem agir, 1 = agindo ao máximo. */
+  level = 0;
+  side = 0;
+
+  update(dt, enabled, wheels, forward) {
+    const angle = (wheels[2].slipAngle + wheels[3].slipAngle) / 2;
+    // A velocidade com que a traseira está saindo antecipa a resposta.
+    const rate = (angle - (this.previous ?? angle)) / dt;
+    this.previous = angle;
+    this.trend = (this.trend ?? 0) + (rate - (this.trend ?? 0)) * Math.min(1, dt / 0.03);
+    const growing = Math.max(0, this.trend * Math.sign(angle)) * 0.06;
+    const want = enabled && forward > 7 ? Math.min(1, Math.max(0, (Math.abs(angle) + growing - 0.075) / 0.05)) : 0;
+    this.level += (want - this.level) * Math.min(1, dt / (want > this.level ? 0.015 : 0.12));
+    this.side = Math.sign(angle); // 1: a traseira sai para a direita, o carro gira para a esquerda
+    return this.level;
+  }
+}
+
 /** ABS: limita a pressão de cada roda ao que a carga nela aguenta, corrigindo pelo escorregamento medido. */
 export class AntiLock {
   factor = [1, 1, 1, 1];

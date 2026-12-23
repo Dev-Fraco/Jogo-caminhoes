@@ -1,15 +1,16 @@
 /** Sustentação negativa e arrasto por parte do carro. Devolve forças no referencial do carro. */
 export class Aero {
-  constructor(car, setup) {
+  constructor(car, setup, efficiency = 1) {
     this.spec = car.aero;
     this.car = car;
     // Cada clique de asa muda 1,1% da sustentação; o arrasto da asa cresce com o quadrado dela.
     const wing = (spec, clicks) => {
       const f = 1 + 0.011 * (clicks - 25);
-      return { lift: spec.lift * f, drag: spec.drag * f * f, z: spec.z };
+      return { lift: spec.lift * f * efficiency, drag: spec.drag * f * f, z: spec.z };
     };
     this.front = wing(this.spec.frontWing, setup.frontWing);
     this.rear = wing(this.spec.rearWing, setup.rearWing);
+    this.floorLift = this.spec.floor.lift * efficiency;
     this.height = 0.06;
     this.downforce = 0;
     this.drag = 0;
@@ -41,7 +42,7 @@ export class Aero {
     const work = q * facing * facing;
     const fw = this.front.lift * work;
     const rw = this.rear.lift * (1 - spec.drs.lift * drs) * work;
-    const floor = spec.floor.lift * this.floorFactor(this.height) * work;
+    const floor = this.floorLift * this.floorFactor(this.height) * work;
     const wingDrag = this.front.drag + this.rear.drag * (1 - spec.drs.drag * drs);
     // Parte do arrasto é o preço da sustentação do assoalho; de lado, a área exposta é maior.
     this.drag = q * (spec.bodyDrag + wingDrag + (1 - facing) * 1.4);

@@ -41,7 +41,7 @@ npm run build         # versão final em dist/
 **Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, os botões de virar continuam na tela.
 **Volante ou controle USB:** conecte, aperte um botão dele e abra Ajustes → Direção → Configurar; o assistente pede um comando de cada vez.
 
-O câmbio começa automático. Câmbio, controle de tração e ABS são desligados em Ajustes → Auxílios.
+O câmbio começa automático. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.
 Ré: parado, reduza da 1ª até aparecer R. Os quadrados do painel mostram o uso de cada pneu: verde sobra, amarelo no limite, vermelho deslizando.
 
 ## Controles da volta de inspeção

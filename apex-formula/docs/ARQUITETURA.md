@@ -36,7 +36,7 @@ src/
     TerrainMesh.js     terreno em blocos com 3 níveis de detalhe
     vegetation.js      árvores instanciadas
   vehicle/             carro: Vehicle (passo completo), chassis (corpo e contornos), GroundProbe (chão sob cada roda), tyre, aero, Engine,
-                       Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, câmbio automático), AutoDriver e pilotProfile
+                       Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, estabilidade, câmbio automático), AutoDriver e pilotProfile
   input/               DriverInput (junta tudo em volante e pedais), TouchControls, GyroSteering, GamepadInput (e assistente), shaping (curvas)
   race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz)
   render/carState.js   estado do carro num instante: única fonte de desenho, câmeras, volante e som, ao vivo ou no replay
@@ -93,7 +93,7 @@ O carro só se move por essas forças. Velocidade e posição são escritas apen
 
 **Atrito seco resolvido, não aproximado.** Embreagem, diferencial e freio calculam o torque que igualaria as rotações e o limitam à capacidade da peça. Por isso o carro fica realmente parado, sem tremer.
 
-**Auxílios só mexem em pedais.** Controle de tração e ABS reduzem acelerador e pressão de freio. Nada gira, segura ou empurra o carro.
+**Auxílios só mexem em pedais.** Controle de tração e ABS reduzem acelerador e pressão de freio. O controle de estabilidade corta o motor, alivia o freio traseiro e freia a roda dianteira de fora quando a traseira escorrega. Nada gira, segura ou empurra o carro por fora dos pneus.
 
 **120 Hz.** `npm run bench` mede 22 corpos de 800 kg, com 4 raios de suspensão cada, sobre uma malha de 4.309 m. No contêiner de desenvolvimento o custo médio ficou perto de 0,3 ms por passo (cerca de 4% de um núcleo), quase igual entre 32 mil e 258 mil triângulos. Isso não inclui o modelo de pneus nem a IA, e **ainda não foi medido num celular**.
 

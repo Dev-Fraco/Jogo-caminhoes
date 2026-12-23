@@ -66,6 +66,8 @@ export const CAR = Object.freeze({
   brakes: {
     /** Torque somado das quatro rodas com o pedal no fundo (N·m). */
     maxTorque: 21500,
+    /** Torque máximo que o controle de estabilidade põe na roda dianteira de fora (N·m). */
+    stability: 3200,
   },
 
   aero: {

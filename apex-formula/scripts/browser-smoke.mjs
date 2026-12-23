@@ -247,6 +247,21 @@ for (const { name, options } of screens) {
     check('inclinar o celular vira o carro para o mesmo lado', true);
     await layout('giroscópio', ['#drive', '#dash', '#hud nav']);
     await shot('4-giroscopio');
+    // Sensor bloqueado, como no aplicativo do Claude: a faixa de deslizar assume.
+    await page.evaluate(() => { const { world } = window.__apex; world.gyro.disable(); window.__apex.settings.set('steerMode', 'slide'); });
+    await wait(() => document.getElementById('hud').dataset.steer === 'slide');
+    const band = await page.locator('.slide').boundingBox();
+    const finger = (type, dx) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: band.x + band.width / 2 + dx, y: band.y + band.height / 2 }] });
+    await finger('touchStart', 0);
+    await finger('touchMove', 60);
+    await wait(() => window.__apex.world.vehicle.steer < -0.02);
+    await finger('touchMove', -60);
+    await wait(() => window.__apex.world.vehicle.steer > 0.02);
+    await finger('touchEnd', 0);
+    await wait(() => window.__apex.world.input.touch.wheel === null);
+    check('deslizar o dedo vira o carro para o mesmo lado e soltar devolve o centro', true);
+    await layout('faixa de deslizar', ['#drive', '#dash', '#hud nav', '.slide']);
+    await shot('4-deslizar');
   } else if (part === 'interlagos') {
     await openScene('interlagos');
     await shot('0-interlagos');

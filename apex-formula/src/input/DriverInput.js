@@ -7,7 +7,7 @@ const KEYS = {
   ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake', KeyS: 'brake',
 };
 /** Deriva máxima que tecla e botão pedem do pneu dianteiro: um pouco além do pico, para ainda dar para errar. */
-const DIGITAL_SLIP = 0.125;
+const DIGITAL_SLIP = 0.112;
 
 const approach = (value, target, step) => value + Math.min(step, Math.max(-step, target - value));
 
@@ -15,7 +15,7 @@ const approach = (value, target, step) => value + Math.min(step, Math.max(-step,
 const FULL_TILT = 40;
 
 /**
- * Junta teclado, toque, giroscópio e volante ou controle USB num único comando de volante e pedais.
+ * Junta teclado, toque (botões ou faixa de deslizar), giroscópio e volante ou controle USB num único comando de volante e pedais.
  *
  * Botão só tem "tudo ou nada". Para o carro continuar pilotável, o comando digital vira um ângulo de volante que cresce
  * aos poucos e para quando o pneu dianteiro chega perto do limite. O que sai daqui é só posição de volante e de pedal.
@@ -31,7 +31,7 @@ export class DriverInput {
     this.gamepad = gamepad;
     this.padActive = false;
     this.held = { left: false, right: false, throttle: false, brake: false };
-    this.touch = { left: false, right: false, throttle: 0, brake: 0 };
+    this.touch = { left: false, right: false, wheel: null, throttle: 0, brake: 0 };
     this.release();
   }
 
@@ -53,9 +53,10 @@ export class DriverInput {
 
   release() {
     for (const k of Object.keys(this.held)) this.held[k] = false;
-    Object.assign(this.touch, { left: false, right: false, throttle: 0, brake: 0 });
+    Object.assign(this.touch, { left: false, right: false, wheel: null, throttle: 0, brake: 0 });
     this.releases = (this.releases ?? 0) + 1;
     this.direction = 0;
+    this.loose = 0;
     this.pedal = { throttle: 0, brake: 0 };
   }
 
@@ -74,15 +75,24 @@ export class DriverInput {
     const heading = forward > 3 ? Math.atan(Math.tan(slide) + (arm * yawRate) / speed) : 0;
     const max = CAR.steering.maxAngle;
     const ease = Math.min(1, Math.max(0, (speed - 5) / 8)); // em manobra lenta o esterço todo fica disponível
-    const span = max + (DIGITAL_SLIP - max) * ease;
-    const angle = this.direction > 0 ? Math.max(0, heading * ease + span) : Math.min(0, heading * ease - span);
-    out.steer = Math.min(1, Math.max(-1, (Math.abs(this.direction) * angle) / max));
-
+    // Freando, o pneu dianteiro já gasta aderência: pedir a curva toda junto é o que fazia o carro balançar e rodar.
+    const slip = DIGITAL_SLIP * (vehicle.assists.stability ? 1 - 0.45 * Math.min(1, out.brake * 1.5) : 1);
+    const span = max + (slip - max) * ease;
     // Botão ou tecla apertados mandam; soltos e já no centro, vale o comando analógico em uso.
-    if (want === 0 && Math.abs(this.direction) < 0.01) {
-      const analog = this.#analog(dt, pad, speed);
-      if (analog !== null) out.steer = analog;
-    }
+    const analog = want === 0 && Math.abs(this.direction) < 0.01 ? this.#analog(dt, pad, speed) : null;
+    const turn = Math.sign(want || this.direction || analog || 0);
+
+    // Com o auxílio ligado, o comando para de pedir curva quando a traseira começa a sair, e chega a desfazer volante.
+    const rear = vehicle.assists.stability ? (turn * (vehicle.wheels[2].slipAngle + vehicle.wheels[3].slipAngle)) / 2 : 0;
+    const aim = Math.min(1, Math.max(0, (rear - 0.05) / 0.09)) * ease;
+    this.loose += (aim - this.loose) * Math.min(1, dt / 0.03);
+    const { loose } = this;
+    // Esterço máximo para o lado pedido; negativo é contraesterço.
+    const angle = Math.max(loose > 0 ? -max : 0, turn * heading * ease + span * (1 - loose));
+    if (analog === null) out.steer = turn * Math.min(1, (Math.abs(this.direction) * angle) / max);
+    // O volante USB tem curso e retorno de verdade: quem segura o carro é o jogador.
+    else out.steer = vehicle.assists.stability && !this.padActive ? turn * Math.min(Math.abs(analog), angle / max) : analog;
+    out.steer = Math.min(1, Math.max(-1, out.steer));
 
     // Tecla é tudo ou nada, então o pedal sobe em rampa; a barra de toque já é progressiva.
     for (const [id, up] of [['throttle', 3.5], ['brake', 5]]) {
@@ -112,7 +122,8 @@ export class DriverInput {
 
   #analog(dt, pad, speed) {
     if (pad && this.padActive) return pad.stick ? pad.steer * steeringRange(speed) : pad.steer;
-    const { gyro, setting } = this;
+    const { gyro, setting, touch } = this;
+    if (touch.wheel !== null) return shapeAxis(touch.wheel, 0.04, 1.35) * steeringRange(speed);
     if (setting('steerMode') !== 'gyro' || gyro?.state !== 'active') return null;
     const full = FULL_TILT / setting('gyroSensitivity');
     const tilt = gyro.read(dt, setting('gyroCenter')) * (setting('gyroInvert') ? -1 : 1);

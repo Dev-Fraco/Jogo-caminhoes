@@ -14,9 +14,9 @@ const GYRO_TEXT = {
   off: 'O sensor está desligado.',
   waiting: 'Procurando o sensor.',
   active: 'Sensor funcionando. Segure o celular como vai jogar e toque em Marcar centro.',
-  denied: 'O acesso ao sensor foi negado. Toque em Ligar sensor e permita, ou use os botões.',
-  unsupported: 'Este aparelho não tem sensor de orientação. Os botões continuam na tela.',
-  silent: 'O sensor não respondeu. Alguns aplicativos bloqueiam o sensor em páginas abertas dentro deles: abra o link do jogo no Chrome, fora do aplicativo. Os botões continuam na tela.',
+  denied: 'O acesso ao sensor foi negado. Toque em Ligar sensor e permita, ou deslize o dedo na faixa à esquerda.',
+  unsupported: 'Este aparelho não tem sensor de orientação. Deslize o dedo na faixa à esquerda.',
+  silent: 'O aplicativo onde o jogo está aberto não libera o sensor de movimento, e o jogo não consegue contornar isso. Aqui, deslize o dedo na faixa à esquerda. Para inclinar o celular, abra o link do jogo no Chrome e permita o sensor.',
 };
 
 /** Dentro de outro aplicativo (página embutida) não adianta tentar permitir: o bloqueio é dele. */
@@ -54,7 +54,10 @@ export class DriveSettings {
     listen($('pad-map'), 'click', () => this.#startWizard());
     listen($('pad-skip'), 'click', () => { this.wizard?.skip(); this.#wizardText(); });
     listen($('settings'), 'close', () => { this.wizard = null; });
-    this.off = this.bus.on('gyro:state', () => this.sync());
+    this.off = this.bus.on('gyro:state', ({ state }) => {
+      this.sync();
+      if (state === 'silent') this.onBlocked?.();
+    });
   }
 
   /** Marca a posição atual do celular como volante reto. */
@@ -76,13 +79,13 @@ export class DriveSettings {
     }
     const gyro = settings.get('steerMode') === 'gyro';
     $('gyro-options').hidden = !gyro;
-    $('button-options').hidden = gyro;
+    $('button-options').hidden = settings.get('steerMode') !== 'buttons';
     $('gyro-note').textContent = gyroText(scene.gyro.state);
     $('gyro-enable').hidden = ['active', 'waiting'].includes(scene.gyro.state);
     $('gyro-center').hidden = scene.gyro.state !== 'active';
-    // Os botões de virar só somem quando o sensor está mesmo respondendo.
+    // A tela só fica sem controle de virar quando o sensor está mesmo respondendo.
     const tilting = gyro && scene.gyro.state === 'active';
-    $('hud').dataset.steer = tilting ? 'gyro' : 'buttons';
+    $('hud').dataset.steer = tilting ? 'gyro' : settings.get('steerMode') === 'buttons' ? 'buttons' : 'slide';
     $('center-gyro').hidden = !tilting;
     $('hud').style.setProperty('--touch', settings.get('touchScale'));
     $('hud').dataset.camera = settings.get('driveCamera');

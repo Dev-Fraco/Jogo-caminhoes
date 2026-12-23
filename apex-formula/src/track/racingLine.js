@@ -5,12 +5,16 @@
  * Velocidade: em cada ponto, a maior que os pneus sustentam na curva (contando pressão aerodinâmica, rampa e
  * inclinação), depois limitada pelo que dá para frear antes e acelerar depois.
  */
+/** Largura (m) da faixa das linhas laterais. */
+const STRIP = 2.4;
+
 export class RacingLine {
   /**
    * @param {import('./TrackData.js').TrackData} track
-   * @param {{ margin?: number, spacing?: number }} [options] margin: distância do eixo do carro até a borda (m)
+   * @param {{ margin?: number, spacing?: number, strip?: 'left' | 'right' }} [options] margin: distância do eixo do carro até a borda (m);
+   *   strip: usa só uma faixa junto a uma das bordas, para disputar posição lado a lado
    */
-  constructor(track, { margin = 1.15, spacing = 4 } = {}) {
+  constructor(track, { margin = 1.15, spacing = 4, strip = null } = {}) {
     this.track = track;
     this.count = Math.round(track.length / spacing);
     this.step = track.length / this.count;
@@ -34,6 +38,11 @@ export class RacingLine {
       this.min[i] = -Math.min(f.right, 9) + margin;
     }
     this.#limitToPitExit(margin);
+    for (let i = 0; i < n; i += 1) {
+      const width = Math.min(STRIP, (this.max[i] - this.min[i]) * 0.45);
+      if (strip === 'left') this.min[i] = this.max[i] - width;
+      if (strip === 'right') this.max[i] = this.min[i] + width;
+    }
     for (const stride of [32, 16, 8, 4, 2, 1]) this.#relax(stride, stride === 1 ? 300 : 400);
     this.#measure();
   }
@@ -133,7 +142,7 @@ export class RacingLine {
       v[b] = Math.min(v[b], Math.sqrt(Math.max(25, v[a] ** 2 + 2 * accel * this.segment[a])));
     }
     this.speed = v;
-    return v;
+    return v; // vetor novo a cada chamada: cada piloto pode guardar o seu
   }
 
   /** Curvatura vertical: positiva em depressões (aperta o carro no chão), negativa em lombadas. */

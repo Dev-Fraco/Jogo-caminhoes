@@ -6,6 +6,8 @@ import { TrackPhysics } from '../../track/TrackPhysics.js';
 import { buildWhitePaint } from '../../track/geometry.js';
 import { buildPitPaint } from '../../track/pitGeometry.js';
 import { loadTrack } from '../../track/loadTrack.js';
+import { brakeBoardsOf } from '../../track/brakeBoards.js';
+import { buildBoards } from './boardsView.js';
 import { StructuresView } from './StructuresView.js';
 import { TrackInspector } from './TrackInspector.js';
 
@@ -91,6 +93,9 @@ export class TrackScene {
     );
     paint.receiveShadow = true;
     const structures = new StructuresView({ walls: solid.walls, structures: solid.structures, quality: this.graphics.quality });
+    const { corners, boards } = brakeBoardsOf(data, solid.walls);
+    this.corners = corners;
+    this.root.add(buildBoards(boards));
     this.root.add(...this.#pitLane(solid.pit, paint.material), structures.object);
     this.root.add(this.terrain.object, splitRoad(toGeometry(solid.road, { uv: true }), this.materials, 24), paint, this.#kerbs(solid.kerbs), this.#trees(), this.#horizon());
     this.graphics.scene.add(this.root);

@@ -39,6 +39,7 @@ export class DrivePanel {
     listen($('neutral'), 'click', () => this.press('neutral'));
     listen($('center-gyro'), 'click', () => this.options.center() && this.toast('Centro marcado'));
     listen($('start-replay'), 'click', () => this.startReplay());
+    this.options.onBlocked = () => this.toast('Este aplicativo não libera o sensor: deslize o dedo para virar', '', 5000);
     this.options.init(listen);
     this.#buildTune(listen);
     this.#wireReplay(listen);
@@ -96,13 +97,13 @@ export class DrivePanel {
     if (!['cockpit', 'helmet'].includes(this.settings.get('driveCamera')) && $('menu').hidden) this.toast(`${ADJUSTERS[index].label}: ${text}`);
   }
 
-  toast(text, state = '') {
+  toast(text, state = '', time = 2200) {
     const element = $('toast');
     element.textContent = text;
     element.className = state;
     element.hidden = false;
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => { element.hidden = true; }, 2200);
+    this.toastTimer = setTimeout(() => { element.hidden = true; }, time);
   }
 
   toggleMenu(open = $('menu').hidden) {
@@ -197,6 +198,19 @@ export class DrivePanel {
     $('drive-map-line').setAttribute('points', `${path.join(' ')} ${path[0]}`);
   }
 
+  /** Seta e distância da próxima freada: na tela pequena do celular as placas só ficam legíveis já perto. */
+  #nextTurn() {
+    const { track, corners, here, state, replay } = this.scene;
+    const ahead = (c) => track.wrap(c.at - here.s);
+    const next = here && !replay && state.forward > 5 ? corners.reduce((a, b) => (ahead(a) < ahead(b) ? a : b)) : null;
+    const distance = next ? ahead(next) : Infinity;
+    const element = $('next-turn');
+    element.hidden = distance > 300;
+    if (element.hidden) return;
+    element.className = next.side < 0 ? 'right' : '';
+    element.lastElementChild.textContent = `${Math.ceil(distance / 10) * 10} m`;
+  }
+
   /** A cada quadro: só o que precisa parecer instantâneo. */
   frame(dt) {
     this.options.frame(dt);
@@ -221,6 +235,7 @@ export class DrivePanel {
     if (gear !== this.gear) $('gear').textContent = this.gear = gear;
     const speed = Math.round(Math.abs(state.forward) * 3.6);
     if (speed !== this.speed) $('speed').textContent = this.speed = speed;
+    this.#nextTurn();
     if (input.used && !$('drive-hint').hidden) $('drive-hint').hidden = true;
   }
 

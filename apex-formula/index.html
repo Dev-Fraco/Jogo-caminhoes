@@ -53,11 +53,13 @@
       </div>
       <p id="toast" role="status" hidden></p>
       <p id="drive-hint" data-scene="drive"><span class="fine">Setas ou WASD dirigem. Q e E trocam marcha, R volta à pista, C muda a câmera, M abre o menu.</span><span class="coarse">Vire à esquerda, pedais à direita: deslize para cima para acelerar ou frear.</span><span class="tilting">Incline o celular para virar. Freio à esquerda, acelerador à direita: deslize para cima.</span></p>
+      <div id="next-turn" hidden aria-hidden="true"><svg viewBox="0 0 34 24"><path d="M12 3 4 12l8 9M22 3l-8 9 8 9M32 3l-8 9 8 9" /></svg><output></output></div>
       <div id="touch" data-scene="drive">
         <div class="turn">
           <button type="button" data-hold="left" aria-label="Virar à esquerda"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg></button>
           <button type="button" data-hold="right" aria-label="Virar à direita"><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8" /></svg></button>
         </div>
+        <div class="slide" data-wheel role="slider" aria-label="Volante: deslize o dedo para os lados" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i><span>Deslize para virar</span></div>
         <div class="pedals">
           <div class="pedal brake" data-pedal="brake" role="slider" aria-label="Freio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Freio</span></div>
           <div class="pedal gas" data-pedal="throttle" role="slider" aria-label="Acelerador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Acel.</span></div>
@@ -175,6 +177,7 @@
           <summary>Auxílios</summary>
           <label class="check"><input type="checkbox" id="set-traction" /> Controle de tração</label>
           <label class="check"><input type="checkbox" id="set-abs" /> ABS</label>
+          <label class="check"><input type="checkbox" id="set-stability" /> Controle de estabilidade (segura o carro para não rodar)</label>
           <label class="check"><input type="checkbox" id="set-automatic" /> Câmbio automático</label>
         </details>
         <p class="note">Interlagos: traçado, relevo e cores derivados do LiDAR da Prefeitura de São Paulo (pmsp-lidar). Nomes dos trechos: © colaboradores do OpenStreetMap. Traçado inicial: f1-circuits, de Tomislav Bacinger.</p>

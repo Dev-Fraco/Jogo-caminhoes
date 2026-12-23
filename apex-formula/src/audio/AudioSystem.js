@@ -29,7 +29,9 @@ export class AudioSystem {
     document.addEventListener('visibilitychange', this.hide);
     this.off = [
       this.bus.on('settings:changed', ({ key }) => key === 'volume' && this.#volume()),
-      this.bus.on('physics:impact', ({ force }) => { 
+      this.bus.on('physics:impact', ({ a, b, force }) => {
+        // Só o que acontece com o carro do jogador; os outros estão longe ou serão ouvidos pelo contato com ele.
+        if (![a?.car, b?.car].includes(this.world.vehicle)) return; 
         const now = this.context?.currentTime ?? 0;
         if (!this.car || now - (this.lastHit ?? -1) < 0.12) return;
         this.lastHit = now;

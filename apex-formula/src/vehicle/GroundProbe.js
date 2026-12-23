@@ -5,11 +5,12 @@ const FLOOR = collisionGroups(0xffff, LAYER.TRACK);
 const REACH = 1.7;
 
 /**
- * Mede o chão sob um pneu com dois raios, um de cada lado da banda. O plano resultante vale por um passo inteiro.
+ * Mede o chão sob um pneu com dois raios, um de cada lado da banda (um só, no meio, nos adversários). O plano resultante vale por um passo inteiro.
  * Dois raios também evitam que a borda fina de uma zebra apareça como um degrau instantâneo.
  */
 export class GroundProbe {
-  constructor(physics, surfaceAt = null) {
+  constructor(physics, surfaceAt = null, rays = 2) {
+    this.spots = rays === 1 ? [0] : [-0.5, 0.5];
     this.physics = physics;
     this.surfaceAt = surfaceAt;
     this.ray = new physics.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
@@ -24,7 +25,7 @@ export class GroundProbe {
     let count = 0;
     out.distance = 0;
     out.nx = out.ny = out.nz = out.grip = out.rolling = 0;
-    for (const s of [-0.5, 0.5]) {
+    for (const s of this.spots) {
       const k = s * halfWidth * 2 * 0.7;
       const hit = this.#cast(ox + ax * k, oy + ay * k, oz + az * k, ux, uy, uz)
         // Um raio exatamente sobre a emenda entre triângulos pode escapar: tenta de novo 1 cm ao lado.

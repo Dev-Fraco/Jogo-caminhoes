@@ -31,11 +31,12 @@ export const SETTINGS_SCHEMA = Object.freeze({
   /** Auxílios de pilotagem. */
   traction: bool(true),
   abs: bool(true),
+  stability: bool(true),
   automatic: bool(true),
   showStats: bool(true),
 
   /** Direção no celular. Teclado, volante e controle USB funcionam em qualquer modo. */
-  steerMode: oneOf('buttons', ['buttons', 'gyro']),
+  steerMode: oneOf('buttons', ['buttons', 'slide', 'gyro']),
   /** 1 = volante todo com 40° de inclinação; 2 = com 20°. */
   gyroSensitivity: range(1, 0.5, 2.5),
   /** Graus em torno do centro sem efeito. */

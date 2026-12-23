@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SETTINGS_SCHEMA, defaultSettings, sanitizeSettings } from '../src/config/settings.js';
+import { DriverInput } from '../src/input/DriverInput.js';
+import { flatRun } from './support/flatRun.js';
 import { GamepadInput, GamepadWizard } from '../src/input/GamepadInput.js';
 import { GyroSteering, wheelTilt } from '../src/input/GyroSteering.js';
 import { allowMotion } from '../src/input/hostPermission.js';
@@ -97,4 +99,42 @@ it('ajustes inválidos voltam ao padrão ou ao limite', () => {
   expect(s.shake).toBe(defaultSettings().shake);
   expect(s.gamepads).toEqual({});
   expect(s.cameraFov).toEqual({ chase: 20 });
+});
+
+describe('direção segura no celular', () => {
+  // Botão de virar cravado, com o que mais faz rodar: acelerar tudo, frear no meio da curva, trocar de lado.
+  const run = async (kmh, plan, options) => {
+    const r = await flatRun(options);
+    const input = new DriverInput();
+    r.rolling(kmh, Math.max(1, Math.min(8, Math.round(kmh / 42))));
+    const from = r.time;
+    let worst = 0;
+    r.for(4, () => {
+      Object.assign(input.touch, plan(r.time - from));
+      input.step(1 / 120, r.car);
+      if (r.kmh > 25) worst = Math.max(worst, Math.abs(r.car.telemetry.slide) * 57.3);
+    });
+    return { worst, kmh: r.kmh };
+  };
+  const plans = {
+    'acelerando tudo': () => ({ left: true, throttle: 1 }),
+    'freando no meio': (t) => ({ left: true, throttle: t < 1.2 ? 1 : 0, brake: t < 1.2 ? 0 : 0.8 }),
+    'trocando de lado': (t) => ({ left: t < 1.3, right: t >= 1.3, throttle: 1 }),
+    'deslizando o dedo': (t) => ({ wheel: t < 2 ? 1 : -1, throttle: 1 }),
+  };
+  for (const [name, plan] of Object.entries(plans)) {
+    it(`não roda ${name}`, async () => {
+      for (const kmh of [80, 130, 180, 250]) expect((await run(kmh, plan)).worst, `${kmh} km/h`).toBeLessThan(20);
+    });
+  }
+});
+
+it('a faixa de deslizar vira para o lado do dedo e solta no centro', async () => {
+  const r = await flatRun();
+  const input = new DriverInput();
+  r.rolling(60, 2);
+  input.touch.wheel = 0.6;
+  expect(input.step(1 / 120, r.car).steer).toBeGreaterThan(0.1);
+  input.touch.wheel = null;
+  expect(input.step(1 / 120, r.car).steer).toBe(0);
 });

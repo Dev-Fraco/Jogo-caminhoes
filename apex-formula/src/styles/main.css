@@ -164,7 +164,15 @@ select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); borde
 /* O volante do cockpit já mostra marcha, velocidade e giro; em tela baixa ele fica pequeno e o painel continua. */
 @media (min-height: 500px) { #hud[data-camera='cockpit'] #dash { display: none; } }
 /* Com o giroscópio, cada polegar fica com um pedal. */
-#hud[data-steer='gyro'] .turn { display: none; }
+#hud:not([data-steer='buttons']) .turn, #hud:not([data-steer='slide']) .slide { display: none; }
+.slide { position: absolute; pointer-events: auto; left: var(--safe-l); bottom: calc(var(--safe-b) + 8px); width: 210px; height: 96px; zoom: var(--touch, 1); border-radius: 14px; background: rgb(20 23 26 / 45%); touch-action: none; overflow: hidden; }
+.slide i { position: absolute; top: 14px; bottom: 26px; left: calc(50% - 22px); width: 44px; border-radius: 10px; background: rgb(255 255 255 / 35%); transform: translateX(calc(var(--turn, 0) * -88px)); }
+#next-turn { position: absolute; top: calc(var(--safe-t, 0px) + 62px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 3px 12px; border-radius: 8px; background: rgb(196 22 28 / 88%); color: #fff; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#next-turn[hidden] { display: none; }
+#next-turn svg { width: 34px; height: 24px; fill: none; stroke: currentColor; stroke-width: 4; }
+#next-turn.right svg { transform: scaleX(-1); }
+.slide.on i { background: rgb(255 255 255 / 85%); }
+.slide span { position: absolute; inset: auto 0 5px; text-align: center; font-size: 12px; color: rgb(255 255 255 / 80%); pointer-events: none; }
 #drive-hint .tilting { display: none; }
 #hud[data-steer='gyro'] #drive-hint .coarse { display: none; }
 #hud[data-steer='gyro'] #drive-hint .tilting { display: inline; }
@@ -288,4 +296,12 @@ dialog details > * + * { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) {
   #boot { transition: none; }
   button:active { transform: none; }
+}
+
+/* Tela baixa: o aviso da próxima freada sai da frente da pista. */
+@media (max-height: 480px) {
+  #next-turn { left: calc(var(--safe-l) + 226px); top: calc(var(--safe-t) + 46px); transform: none; font-size: 18px; padding: 2px 8px; }
+  #next-turn svg { width: 26px; height: 18px; }
+  /* No cockpit o mostrador compacto ocupa esse lugar. */
+  #hud:is([data-camera='cockpit'], [data-camera='helmet']) #next-turn { top: calc(var(--safe-t) + 100px); }
 }

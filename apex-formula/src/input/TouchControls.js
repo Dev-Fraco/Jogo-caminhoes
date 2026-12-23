@@ -1,5 +1,5 @@
 /**
- * Controles na tela: botões de virar e barras de acelerador e freio. Cada dedo é acompanhado pelo próprio `pointerId`,
+ * Controles na tela: botões de virar, faixa de deslizar e barras de acelerador e freio. Cada dedo é acompanhado pelo próprio `pointerId`,
  * e qualquer fim de toque (soltar, cancelar, perder a captura) devolve o comando a zero.
  */
 export class TouchControls {
@@ -13,6 +13,23 @@ export class TouchControls {
       this.#hold(listen, element, {
         move: () => { this.input.touch[element.dataset.hold] = true; element.classList.add('on'); },
         end: () => { this.input.touch[element.dataset.hold] = false; element.classList.remove('on'); },
+      });
+    }
+    // Faixa de deslizar: o centro é onde o dedo encostou, então não é preciso olhar para ela.
+    for (const element of this.root.querySelectorAll('[data-wheel]')) {
+      let start = null;
+      const set = (value) => {
+        this.input.touch.wheel = value;
+        element.style.setProperty('--turn', (value ?? 0).toFixed(3));
+        element.classList.toggle('on', value !== null);
+      };
+      this.#hold(listen, element, {
+        move: (e) => {
+          start ??= e.clientX;
+          const reach = element.getBoundingClientRect().width * 0.42;
+          set(Math.min(1, Math.max(-1, (start - e.clientX) / reach)));
+        },
+        end: () => { start = null; set(null); },
       });
     }
     for (const element of this.root.querySelectorAll('[data-pedal]')) {

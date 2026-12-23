@@ -1,17 +1,19 @@
 import { CAR, SETUP_LIMITS, sanitizeSetup } from '../config/car.js';
 import { PHYSICS } from '../config/physics.js';
 import { Aero } from './aero.js';
-import { AntiLock, TractionControl, automaticGear } from './assists.js';
+import { AntiLock, StabilityControl, TractionControl, automaticGear } from './assists.js';
 import { createChassis } from './chassis.js';
 import { Engine } from './Engine.js';
 import { GroundProbe } from './GroundProbe.js';
 import { Transmission } from './Transmission.js';
 import { prepareTyre, tyreForce, tyreGrip } from './tyre.js';
 
-/** Subdivisões do passo de 1/120 s: rodas, molas e pneus respondem rápido demais para um passo só. */
 /** Ajustes que o piloto muda pelo volante com o carro andando. */
 export const LIVE_SETUP = Object.freeze(['brakeBias', 'brakePressure', 'diffPreload', 'diffPower', 'diffCoast']);
+/** Subdivisões do passo de 1/120 s: rodas, molas e pneus respondem rápido demais para um passo só. */
 const SUBSTEPS = 8;
+/** Cantos mais baixos da carroceria [x, y, z], para saber quando ela está para tocar o chão. */
+const CORNERS = [[0.94, 0.09, 2.95], [-0.94, 0.09, 2.95], [0.5, 0.45, -2.35], [-0.5, 0.45, -2.35]];
 
 /**
  * Um monoposto completo. O Rapier cuida do corpo rígido e das batidas; aqui se calculam as forças que os pneus,
@@ -25,21 +27,34 @@ const SUBSTEPS = 8;
 export class Vehicle {
   /**
    * @param {import('../physics/PhysicsWorld.js').PhysicsWorld} physics
-   * @param {{ setup?: object, airDensity?: number, surfaceAt?: (x: number, z: number) => string }} [options]
+   * @param {{ setup?: object, airDensity?: number, surfaceAt?: (x: number, z: number) => string,
+   *   power?: number, downforce?: number, rays?: 1 | 2 }} [options] power e downforce: diferença entre equipes, 1 = referência
    */
-  constructor(physics, { setup, airDensity = PHYSICS.airDensity, surfaceAt } = {}) {
+  constructor(physics, { setup, airDensity = PHYSICS.airDensity, surfaceAt, power = 1, downforce = 1, rays = 2 } = {}) {
+    this.power = power;
+    this.downforce = downforce;
+    this.active = true;
     this.physics = physics;
     this.airDensity = airDensity;
     /** Comandos do piloto. Só isto é escrito de fora: esterço -1 (direita) a 1 (esquerda), pedais 0 a 1. */
     this.controls = { steer: 0, throttle: 0, brake: 0 };
-    this.assists = { traction: true, abs: true, automatic: true };
+    this.assists = { traction: true, abs: true, stability: true, automatic: true };
     this.drs = 0;
-    this.probe = new GroundProbe(physics, surfaceAt);
-    const { body, track } = createChassis(physics, CAR);
+    this.probe = new GroundProbe(physics, surfaceAt, rays);
+    const { body, track, touchGround, info } = createChassis(physics, CAR);
+    /** Quem é este carro nos eventos de batida. */
+    info.car = this;
+    this.touchGround = touchGround;
     this.body = body;
     this.track = track;
     this.applySetup(setup);
-    this.off = physics.addForce((dt) => this.#step(dt));
+    this.off = physics.addForce((dt) => this.active && this.#step(dt));
+  }
+
+  /** Tira o carro do mundo (garagem, abandono) ou devolve. Fora, não custa nem colide. */
+  setActive(active) {
+    this.active = active;
+    this.body.setEnabled(active);
   }
 
   /** Troca o acerto do carro. Pode ser chamado a qualquer momento com o carro parado. */
@@ -48,11 +63,12 @@ export class Vehicle {
     this.setup = setup;
     const g = PHYSICS.gravity;
     const b = CAR.wheelbase * CAR.frontWeight;
-    this.aero = new Aero(CAR, setup);
+    this.aero = new Aero(CAR, setup, this.downforce);
     this.engine = new Engine(CAR.engine);
     this.transmission = new Transmission(CAR, setup);
     this.tc = new TractionControl();
     this.abs = new AntiLock();
+    this.esc = new StabilityControl();
     this.wheels = [0, 1, 2, 3].map((i) => {
       const front = i < 2;
       const side = i % 2 === 0 ? 1 : -1; // +1 esquerda
@@ -135,8 +151,29 @@ export class Vehicle {
   /** Acelerador que levaria os pneus traseiros ao limite em asfalto seco, estimado pela carga medida neles. */
   #gripThrottle() {
     const { engine, transmission, wheels } = this;
-    const full = Math.abs(transmission.ratio) * engine.fullTorque(engine.speed) * CAR.transmission.efficiency;
+    const full = Math.abs(transmission.ratio) * engine.fullTorque(engine.speed) * this.power * CAR.transmission.efficiency;
     return full > 0 ? ((wheels[2].load * tyreGrip(CAR.rear.tyre, wheels[2].load) + wheels[3].load * tyreGrip(CAR.rear.tyre, wheels[3].load)) * CAR.rear.radius) / full : 1;
+  }
+
+  /** Parte da aderência traseira que sobra para acelerar: o pneu que segura a curva não empurra com tudo. */
+  #straightness() {
+    const { wheels } = this;
+    const lateral = Math.min(1, Math.abs(wheels[2].slipAngle + wheels[3].slipAngle) / (2 * CAR.rear.tyre.peakAngle));
+    return Math.sqrt(1 - 0.92 * lateral * lateral);
+  }
+
+  /** Liga o contato carroceria–chão quando algum canto está para atravessar o plano das rodas, ou quando uma roda não acha chão. */
+  #guardBody() {
+    const [a, b, c, d] = this.wheels;
+    let near = !(a.ground.hit && b.ground.hit && c.ground.hit && d.ground.hit) || this.body.rotation().x ** 2 + this.body.rotation().z ** 2 > 0.12;
+    for (let i = 0; i < 4 && !near; i += 1) {
+      const [x, y, z] = CORNERS[i];
+      const along = (z - c.z) / CAR.wheelbase;
+      const across = 0.5 - x / CAR.front.track;
+      const ground = (a.groundY * (1 - across) + b.groundY * across) * along + (c.groundY * (1 - across) + d.groundY * across) * (1 - along);
+      near = ground > y - 0.004;
+    }
+    this.touchGround(near);
   }
 
   #step(dt) {
@@ -193,6 +230,7 @@ export class Vehicle {
 
     const rideFront = CAR.floorY - (wheels[0].groundY + wheels[1].groundY) / 2;
     const rideRear = CAR.floorY - (wheels[2].groundY + wheels[3].groundY) / 2;
+    this.#guardBody();
     const air = this.aero.compute(dt, vx, vz, this.airDensity, clamp((rideFront + rideRear) / 2, 0, 0.3), this.drs);
 
     const rearSpeed = (wheels[2].spin + wheels[3].spin) / 2;
@@ -205,12 +243,19 @@ export class Vehicle {
       if (next !== transmission.gear) transmission.request(next, rearSpeed);
     }
     const brake = clamp(controls.brake, 0, 1) * CAR.brakes.maxTorque * setup.brakePressure;
+    const loose = this.esc.update(dt, this.assists.stability, wheels, forward);
     const rearUse = Math.max(wheels[2].use * (wheels[2].slip > 0.02 ? 1 : 0), wheels[3].use * (wheels[3].slip > 0.02 ? 1 : 0));
-    const throttle = clamp(controls.throttle, 0, 1) * this.tc.update(dt, this.assists.traction, controls.throttle, rearUse, this.#gripThrottle());
+    const throttle = clamp(controls.throttle, 0, 1) * this.tc.update(dt, this.assists.traction, controls.throttle, rearUse, this.#gripThrottle() * this.#straightness()) * (1 - loose);
     for (let i = 0; i < 4; i += 1) {
       const w = wheels[i];
       const share = (w.front ? setup.brakeBias : 1 - setup.brakeBias) / 2;
-      w.brakeTorque = this.abs.update(dt, this.assists.abs, i, w, brake * share, Math.abs(forward));
+      let torque = brake * share;
+      if (loose > 0) {
+        if (!w.front) torque *= 1 - 0.85 * loose;
+        else if (w.side === -this.esc.side) torque += CAR.brakes.stability * loose;
+        else torque *= 1 - 0.6 * loose;
+      }
+      w.brakeTorque = this.abs.update(dt, this.assists.abs || loose > 0, i, w, torque, Math.abs(forward));
     }
 
     const invMass = 1 / CAR.mass;
@@ -221,7 +266,7 @@ export class Vehicle {
 
     for (let step = 0; step < SUBSTEPS; step += 1) {
       const demand = transmission.shiftThrottle(h, throttle, engine, (wheels[2].spin + wheels[3].spin) / 2);
-      const engineTorque = engine.update(h, demand);
+      const engineTorque = engine.update(h, demand) * this.power;
       transmission.solve(h, driveOut, engine, engineTorque, wheels[2].spin, wheels[3].spin);
 
       // Diferença entre as rodas do eixo no início do subpasso, para os dois lados receberem forças iguais e opostas.

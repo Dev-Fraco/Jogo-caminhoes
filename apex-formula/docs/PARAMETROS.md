@@ -64,7 +64,7 @@ Nunca alteram a física.
 
 ## Ajustes do jogador — `src/config/settings.js`
 
-`scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
+`scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs`, `stability` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
 
 | Ajuste | Efeito |
 | --- | --- |
@@ -149,3 +149,15 @@ Pelos testes automáticos, em plano com ar de 1,10 kg/m³ e em Interlagos com 1,
 | Volta em Interlagos, piloto automático com margem | 1:15,1 |
 
 O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1 (5 a 6 g) e merece revisão quando houver temperatura de freio e de pneu.
+
+## Estabilidade e placas
+
+| O quê | Onde | Valor |
+|---|---|---|
+| Deriva traseira em que a estabilidade começa a agir | `StabilityControl` em `src/vehicle/assists.js` | 0,075 rad, total em 0,125 rad |
+| Torque na roda dianteira de fora | `brakes.stability` em `src/config/car.js` | 3 200 N·m |
+| Deriva pedida pelos botões | `DIGITAL_SLIP` em `src/input/DriverInput.js` | 0,112 rad, menos 45% freando |
+| Distâncias das placas | `BOARD_DISTANCES` em `src/track/brakeBoards.js` | 150, 100 e 50 m |
+| Curvas que ganham placa | `DROP` no mesmo arquivo | freada de mais de 11 m/s |
+
+As curvas e o lado das setas saem do perfil de velocidade da linha de corrida. O desenho e o lugar das placas são do jogo, não um levantamento das placas reais do autódromo.
