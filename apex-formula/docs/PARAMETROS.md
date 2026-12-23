@@ -64,7 +64,7 @@ Nunca alteram a física.
 
 ## Ajustes do jogador — `src/config/settings.js`
 
-`scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs`, `stability` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
+`scene`, `quality`, `targetFps`, `camera`, `trackCamera`, `driveCamera`, `showStats` e os auxílios `traction`, `abs`, `stability`, `antiSpin` e `automatic`. Para criar um ajuste, acrescente a entrada em `SETTINGS_SCHEMA` com padrão e validação; o salvamento o inclui sozinho.
 
 | Ajuste | Efeito |
 | --- | --- |
@@ -159,6 +159,7 @@ O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1
 | O quê | Onde | Valor |
 |---|---|---|
 | Deriva traseira em que a estabilidade começa a agir | `StabilityControl` em `src/vehicle/assists.js` | 0,075 rad, total em 0,125 rad |
+| Anti-giro (auxílio de jogo): deriva livre, antecipação, força, limite | `ANTI_SPIN` em `src/config/assists.js` | 5°, 0,16 s, 70 1/s², 24 rad/s² |
 | Torque na roda dianteira de fora | `brakes.stability` em `src/config/car.js` | 3 200 N·m |
 | Deriva pedida pelos botões | `DIGITAL_SLIP` em `src/input/DriverInput.js` | 0,112 rad, menos 45% freando |
 | Distâncias das placas | `BOARD_DISTANCES` em `src/track/brakeBoards.js` | 150, 100 e 50 m |

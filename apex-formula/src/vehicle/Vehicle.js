@@ -5,7 +5,7 @@ import { FUEL } from '../config/powertrain.js';
 import { TYRE_MODEL } from '../config/tyres.js';
 import { DRY } from '../weather/Weather.js';
 import { Aero } from './aero.js';
-import { AntiLock, StabilityControl, TractionControl, automaticGear } from './assists.js';
+import { AntiLock, AntiSpin, StabilityControl, TractionControl, automaticGear } from './assists.js';
 import { createChassis } from './chassis.js';
 import { Engine } from './Engine.js';
 import { GroundProbe } from './GroundProbe.js';
@@ -48,7 +48,7 @@ export class Vehicle {
     this.airDensity = airDensity;
     /** Comandos do piloto. Só isto é escrito de fora: esterço -1 (direita) a 1 (esquerda), pedais 0 a 1. */
     this.controls = { steer: 0, throttle: 0, brake: 0 };
-    this.assists = { traction: true, abs: true, stability: true, automatic: true };
+    this.assists = { traction: true, abs: true, stability: true, antiSpin: false, automatic: true };
     /** Flap traseiro: `drs` é a abertura (0 a 1) e `drsOpen`, o pedido. Quem decide se pode é a corrida. */
     this.drs = 0;
     this.drsOpen = false;
@@ -98,6 +98,7 @@ export class Vehicle {
     this.tc = new TractionControl();
     this.abs = new AntiLock();
     this.esc = new StabilityControl();
+    this.antiSpin = new AntiSpin();
     this.wheels = [0, 1, 2, 3].map((i) => {
       const front = i < 2;
       const side = i % 2 === 0 ? 1 : -1; // +1 esquerda
@@ -344,9 +345,10 @@ export class Vehicle {
       if (next !== transmission.gear) transmission.request(next, rearSpeed);
     }
     const brake = clamp(controls.brake, 0, 1) * CAR.brakes.maxTorque * setup.brakePressure;
+    const spinPush = this.antiSpin.update(dt, this.assists.antiSpin, vx, vz, wy, telemetry.accelLat ?? 0);
     const loose = this.esc.update(dt, this.assists.stability, wheels, forward);
     const rearUse = Math.max(wheels[2].use * (wheels[2].slip > 0.02 ? 1 : 0), wheels[3].use * (wheels[3].slip > 0.02 ? 1 : 0));
-    const throttle = clamp(controls.throttle, 0, 1) * this.tc.update(dt, this.assists.traction, controls.throttle, rearUse, this.#gripThrottle() * this.#straightness()) * (1 - loose);
+    const throttle = clamp(controls.throttle, 0, 1) * this.tc.update(dt, this.assists.traction, controls.throttle, rearUse, this.#gripThrottle() * this.#straightness()) * (1 - Math.max(loose, 0.8 * this.antiSpin.level));
     for (let i = 0; i < 4; i += 1) {
       const w = wheels[i];
       const share = ((w.front ? setup.brakeBias : 1 - setup.brakeBias) / 2) * this.discs[i].friction;
@@ -481,7 +483,7 @@ export class Vehicle {
     }
 
     const k = 1 / SUBSTEPS;
-    const [X, Y, Z, MX, MY, MZ] = [sumX * k, sumY * k, sumZ * k, sumMx * k, sumMy * k, sumMz * k];
+    const [X, Y, Z, MX, MY, MZ] = [sumX * k, sumY * k, sumZ * k, sumMx * k, sumMy * k + spinPush * CAR.inertia.y, sumMz * k];
     body.resetForces(true);
     body.resetTorques(true);
     body.addForce({ x: X * lx + Y * ux + Z * fx, y: X * ly + Y * uy + Z * fy, z: X * lz + Y * uz + Z * fz }, true);

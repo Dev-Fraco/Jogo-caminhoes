@@ -137,7 +137,7 @@ export class DriveScene extends TrackScene {
   }
 
   #syncSettings() {
-    for (const id of ['traction', 'abs', 'stability', 'automatic']) this.vehicle.assists[id] = this.settings.get(id);
+    for (const id of ['traction', 'abs', 'stability', 'antiSpin', 'automatic']) this.vehicle.assists[id] = this.settings.get(id);
     this.race.control.enabled = this.settings.get('raceRules');
     if (this.settings.get('steerMode') !== 'gyro') this.gyro.disable();
     else if (this.gyro.state === 'off') {

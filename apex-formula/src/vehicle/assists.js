@@ -1,6 +1,7 @@
+import { ANTI_SPIN } from '../config/assists.js';
 import { tyreGrip } from './tyre.js';
 
-/** Auxílios eletrônicos. Só regulam pedal e pressão de freio; nunca empurram nem giram o carro. */
+/** Auxílios eletrônicos. Só regulam pedal e pressão de freio; a exceção é o AntiSpin, que gira o carro de volta. */
 
 /**
  * Controle de tração. Parte do acelerador que a carga nos pneus traseiros aguenta em asfalto seco e corrige pelo
@@ -43,6 +44,38 @@ export class StabilityControl {
     this.level += (want - this.level) * Math.min(1, dt / (want > this.level ? 0.015 : 0.12));
     this.side = Math.sign(angle); // 1: a traseira sai para a direita, o carro gira para a esquerda
     return this.level;
+  }
+}
+
+/**
+ * Anti-giro: auxílio de jogo, sem equivalente num carro real. Quando o bico se afasta demais do sentido em que o carro anda,
+ * aplica um torque que o traz de volta. Não depende de pneu no chão, então vale em salto de zebra, na grama e depois de um
+ * toque, onde o controle de estabilidade não tem o que frear. Dentro do limite de deriva de uma curva normal não faz nada.
+ */
+export class AntiSpin {
+  /** 0 = sem agir, 1 = agindo ao máximo. */
+  level = 0;
+
+  /**
+   * @param {number} vx velocidade para a esquerda do carro @param {number} vz para a frente (m/s)
+   * @param {number} yawRate giro para a esquerda (rad/s) @param {number} accelLat aceleração para a esquerda (m/s²)
+   * @returns {number} aceleração de giro a somar (rad/s²)
+   */
+  update(dt, enabled, vx, vz, yawRate, accelLat) {
+    const speed = Math.hypot(vx, vz);
+    const drift = Math.atan2(vx, vz); // positivo: o carro anda para a esquerda de onde o bico aponta
+    let push = 0;
+    // De ré, ou já virado para trás, o carro fica com o piloto.
+    if (enabled && speed > ANTI_SPIN.from && Math.abs(drift) < ANTI_SPIN.lost) {
+      // Giro além do que a própria curva pede; antecipa onde a deriva vai estar.
+      const pathRate = Math.min(3, Math.max(-3, accelLat / speed));
+      const ahead = drift - (yawRate - pathRate) * ANTI_SPIN.preview;
+      const over = Math.sign(ahead) * Math.max(0, Math.abs(ahead) - ANTI_SPIN.free);
+      const fade = Math.min(1, (speed - ANTI_SPIN.from) / 4);
+      push = Math.min(ANTI_SPIN.max, Math.max(-ANTI_SPIN.max, over * ANTI_SPIN.gain)) * fade;
+    }
+    this.level += (Math.min(1, Math.abs(push) / 8) - this.level) * Math.min(1, dt / 0.05);
+    return push;
   }
 }
 

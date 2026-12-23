@@ -13,7 +13,7 @@ const OPTION_LABELS = {
   steerMode: { slide: 'Barra: deslizar para os lados', buttons: 'Botões ‹ e ›', gyro: 'Giroscópio (inclinar o celular)' },
 };
 
-const CHECKS = ['showStats', 'traction', 'abs', 'stability', 'automatic', 'autoDrs', 'brakeAssist', 'cornerAssist', 'steerAssist', 'gyroInvert'];
+const CHECKS = ['showStats', 'traction', 'abs', 'stability', 'antiSpin', 'automatic', 'autoDrs', 'brakeAssist', 'cornerAssist', 'steerAssist', 'gyroInvert'];
 
 /** Interface comum a todos os cenários: ajustes, câmera, desempenho. O `panel` traz o que é próprio de cada um. */
 export class Hud {

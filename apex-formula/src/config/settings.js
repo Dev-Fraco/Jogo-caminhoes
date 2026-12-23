@@ -46,6 +46,8 @@ export const SETTINGS_SCHEMA = Object.freeze({
   traction: bool(true),
   abs: bool(true),
   stability: bool(true),
+  /** Gira o carro de volta quando ele vai rodar; não existe num carro real. */
+  antiSpin: bool(true),
   automatic: bool(true),
   /** Abre o DRS sozinho quando a regra permite. */
   autoDrs: bool(true),

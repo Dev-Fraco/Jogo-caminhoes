@@ -48,7 +48,7 @@ npm run build         # versão final em dist/
 **Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, a faixa de deslizar assume.
 **Volante ou controle USB:** conecte, aperte um botão dele e abra Ajustes → Direção → Configurar; o assistente pede um comando de cada vez.
 
-O câmbio começa automático. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.
+O câmbio começa automático. O anti-giro (ligado de fábrica, em Ajustes → Auxílios) traz o bico de volta quando o carro vai rodar; os adversários não o usam. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.
 Botões de volume: o Chrome e os aplicativos que abrem páginas no Android não entregam essas teclas ao jogo. O código já as aceita para o futuro aplicativo próprio (Etapa 8), só no câmbio manual.
 Ré: parado, reduza da 1ª até aparecer R. Os quadrados do painel mostram o uso de cada pneu: verde sobra, amarelo no limite, vermelho deslizando. O contorno mostra a temperatura: azul frio, vermelho quente ou furado.
 

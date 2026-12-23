@@ -7,6 +7,7 @@ import { TrackPhysics } from '../src/track/TrackPhysics.js';
 import { AutoDriver } from '../src/vehicle/AutoDriver.js';
 import { pilotProfile } from '../src/vehicle/pilotProfile.js';
 import { Vehicle } from '../src/vehicle/Vehicle.js';
+import { flatRun } from './support/flatRun.js';
 import { readTrack } from './support/readTrack.js';
 
 let [track, physics, line] = [];
@@ -62,5 +63,41 @@ describe('auxílios de pilotagem', () => {
     const [alone, helped] = [[], ['steerAssist']].map((extra) => flatOut(['brakeAssist', 'cornerAssist', ...extra], { seconds: 45, weak: 0.6 }));
     expect(helped.off).toBeLessThanOrEqual(alone.off);
     expect(helped.travelled).toBeGreaterThan(1500);
+  });
+});
+
+describe('anti-giro', () => {
+  /** Uma pancada que joga o carro de lado a 160 km/h, como tocar o muro ou cair torto de uma zebra. */
+  const hit = async (antiSpin, spin, surface) => {
+    const r = await flatRun({ surface, assists: { antiSpin } });
+    r.for(0.5).rolling(160, 4);
+    r.car.body.setAngvel({ x: 0, y: spin, z: 0 }, true);
+    let worst = 0;
+    r.for(2.5, () => {
+      r.car.controls.throttle = 1;
+      const v = r.car.body.linvel();
+      const q = r.car.body.rotation();
+      const heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
+      const off = Math.atan2(v.x, v.z) - heading;
+      if (Math.hypot(v.x, v.z) > 5) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(off), Math.cos(off))));
+    });
+    r.dispose();
+    return (worst * 180) / Math.PI;
+  };
+
+  it.each([['asphalt', 5], ['asphalt', -5], ['grass', 5]])('segura uma pancada em %s (%i rad/s)', async (surface, spin) => {
+    const [alone, helped] = [await hit(false, spin, surface), await hit(true, spin, surface)];
+    expect(alone).toBeGreaterThan(40);
+    expect(helped).toBeLessThan(30);
+  });
+
+  it('não mexe na ré nem no carro reto', async () => {
+    const r = await flatRun({ assists: { antiSpin: true } });
+    r.for(0.5).rolling(200, 5).for(1, () => { r.car.controls.throttle = 1; });
+    expect(r.car.antiSpin.level).toBeLessThan(0.01);
+    r.car.body.setLinvel({ x: 0, y: 0, z: -10 }, true);
+    r.step();
+    expect(r.car.antiSpin.update(1 / 120, true, 0.5, -10, 0.2, 0)).toBe(0);
+    r.dispose();
   });
 });
