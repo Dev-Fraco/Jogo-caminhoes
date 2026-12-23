@@ -10,7 +10,7 @@ Vite, Three.js, Rapier, arquitetura modular, relógio fixo, salvamento, qualidad
 
 Traçado, larguras, relevo, inclinação lateral, linhas, grid, zebras, tipos de solo, árvores; faixa de boxes com entrada, vagas e saída; muros, grades e barreiras de pneus com colisão; prédio dos boxes, arquibancadas, passarela, pórtico, prédios do entorno e publicidade fictícia; volta de inspeção pela pista e pelos boxes.
 
-**Pendências conhecidas:** desempenho não medido em celular real; muros só junto da pista (faltam cercas internas do terreno); garagens sem equipamentos (Etapa 7); luzes de largada apagadas (Etapa 5).
+**Pendências conhecidas:** desempenho não medido em celular real; muros só junto da pista (faltam cercas internas do terreno); garagens sem equipamentos (Etapa 7); o semáforo sobre a pista fica apagado, a sequência aparece na tela.
 
 Detalhes, precisão e licenças: [INTERLAGOS.md](INTERLAGOS.md).
 
@@ -25,11 +25,17 @@ Pilotagem por teclado e toque básico, piloto automático que usa os mesmos coma
 
 Giroscópio com calibração, sensibilidades, tamanho dos controles, volante e controle USB com assistente, cockpit com volante funcional e braços articulados, nove câmeras, replay dos últimos 90 s, setores e diferença para a melhor volta, som sintetizado (motor, vento, rolagem, pneus, zebra, batida).
 
-**O que falta ou é aproximado:** giroscópio e volante USB foram testados com sensores simulados, não com aparelhos reais; o aplicativo do Claude não entrega o sensor de movimento às páginas (no navegador entrega, com permissão), e nesse caso o jogo avisa e mantém os botões; sem resposta de força no volante USB (o navegador não oferece); a posição dos botões na tela não é editável, só o tamanho; os retrovisores não refletem (Etapa 5, quando houver quem ver); DRS, bateria, rádio e box existem no volante mas avisam que chegam nas Etapas 6 e 7, e a tela não inventa números para eles; os setores são terços da pista, não as linhas oficiais; o som é sintético e só foi conferido por medição, não por ouvido; o replay não é salvo em disco.
+**O que falta ou é aproximado:** giroscópio e volante USB foram testados com sensores simulados, não com aparelhos reais; o aplicativo do Claude não entrega o sensor de movimento às páginas (no navegador entrega, com permissão), e nesse caso o jogo avisa e mantém os botões; sem resposta de força no volante USB (o navegador não oferece); a posição dos botões na tela não é editável, só o tamanho; os retrovisores não refletem (exigem desenhar a pista outra vez; decisão na Etapa 8, medindo no celular); DRS, bateria, rádio e box existem no volante mas avisam que chegam nas Etapas 6 e 7, e a tela não inventa números para eles; os setores são terços da pista, não as linhas oficiais; o som é sintético e só foi conferido por medição, não por ouvido; o replay não é salvo em disco.
 
-## Etapa 5 — Corrida completa
+## Etapa 5 — Corrida completa ✔
 
-21 adversários com IA que pilota pela mesma física, grid, largada, cronometragem, Q1/Q2/Q3, resultado.
+Até 21 adversários com IA que pilota pela mesma física do jogador, grid, cinco luzes, cronometragem, Q1/Q2/Q3, resultado com pontos. Onze equipes e 22 pilotos fictícios, com pequenas diferenças de motor, aerodinâmica e habilidade. O jogador escolhe carro, voltas, nível, quantidade e posição de largada.
+
+Junto vieram três correções pedidas pelo jogador: placas de 150, 100 e 50 m com setas nas curvas (e aviso na tela), controle de estabilidade e direção por deslize do dedo.
+
+**Medido:** física de 22 carros em cerca de 3 ms por passo no contêiner (antes, 7 a 9); corridas de 2 voltas com 22 carros terminadas por todos, sem abandono; volta de corrida do líder em 1:15,6 no nível Elite e 1:28,9 no Iniciante.
+
+**O que falta ou é aproximado:** sem vácuo, DRS, danos, bandeiras, desgaste e combustível (Etapa 6), nem paradas (Etapa 7); a única punição é queimar a largada (5 s); quem fica parado é recolocado na pista duas vezes e na terceira abandona; encerrar uma parte da classificação antes da hora dá tempo estimado aos adversários que ainda não marcaram, e a tela avisa; depois da bandeirada os adversários somem quando estão longe do jogador; de longe os carros usam malha simples; só os dois adversários mais próximos têm som; desempenho com 22 carros não medido em celular real.
 
 ## Etapa 6 — Simulação avançada
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Apex Formula — Interlagos</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Dirija um monoposto com física de pneus, suspensão, câmbio e aerodinâmica pelo circuito de Interlagos em escala real, ou faça a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Corra contra até 21 adversários, com classificação Q1, Q2 e Q3, largada por luzes e resultado, ou dirija sozinho um monoposto com física de pneus, suspensão, câmbio e aerodinâmica pelo circuito de Interlagos em escala real. Também dá para fazer a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
@@ -21,13 +21,18 @@
 
       <section id="drive" data-scene="drive" aria-label="Volta">
         <h2 id="drive-place"></h2>
+        <div id="race-info" hidden>
+          <p><strong id="race-place"></strong> <span id="race-count"></span></p>
+          <p id="race-lap"></p>
+          <dl><dt>À frente</dt><dd id="gap-ahead"></dd><dt>Atrás</dt><dd id="gap-behind"></dd></dl>
+        </div>
         <dl>
           <dt>Volta</dt><dd id="lap-now"></dd>
           <dt>Última</dt><dd id="lap-last"></dd>
           <dt>Melhor</dt><dd id="lap-best"></dd>
           <dt>Diferença</dt><dd id="lap-delta">–</dd>
         </dl>
-        <svg viewBox="0 0 100 126" role="img" aria-label="Posição na pista"><polyline id="drive-map-line" /><circle id="drive-map-dot" r="4.5" /></svg>
+        <svg viewBox="0 0 100 126" role="img" aria-label="Posição na pista"><polyline id="drive-map-line" /><g id="rival-dots"></g><circle id="drive-map-dot" r="4.5" /></svg>
         <ol id="sectors" aria-label="Setores"><li></li><li></li><li></li></ol>
       </section>
       <section id="dash" data-scene="drive" aria-label="Painel do carro">
@@ -38,6 +43,8 @@
         <div id="pedals" aria-hidden="true"><i></i><i></i></div>
         <div id="tyres" role="img" aria-label="Aderência em uso nos quatro pneus"><i></i><i></i><i></i><i></i></div>
       </section>
+      <ol id="board" data-scene="drive" aria-label="Posições"></ol>
+      <div id="start-lights" hidden role="img" aria-label="Luzes de largada"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="menu" hidden>
         <button id="auto" type="button" aria-pressed="false">Piloto automático</button>
         <button id="start-replay" type="button">Ver replay</button>
@@ -99,6 +106,7 @@
 
       <nav aria-label="Comandos">
         <div class="group" data-scene="drive">
+          <button id="race" class="primary" type="button">Corrida</button>
           <button id="gear-down" type="button" aria-label="Reduzir marcha">−</button>
           <button id="gear-up" type="button" aria-label="Subir marcha">+</button>
           <button id="recover" type="button">Voltar à pista</button>
@@ -132,6 +140,44 @@
         <button id="open-settings" type="button">Ajustes</button>
       </nav>
     </div>
+
+    <dialog id="race-setup" aria-labelledby="race-title">
+      <form method="dialog">
+        <h2 id="race-title">Corrida em Interlagos</h2>
+        <div id="race-options">
+          <label>Formato <select id="set-raceSession"></select></label>
+          <label>Voltas <select id="set-raceLaps"></select></label>
+          <label>Adversários <select id="set-raceDifficulty"></select></label>
+          <label>Quantidade <select id="set-raceOpponents"></select></label>
+          <label id="race-start-row">Largar em <select id="set-raceStart"></select></label>
+          <label>Seu carro <select id="set-raceSeat"></select></label>
+          <label class="check"><input type="checkbox" id="set-launchAssist" /> Segurar o carro no freio até as luzes apagarem</label>
+        </div>
+        <p id="race-running" class="note" hidden></p>
+        <div class="row">
+          <button id="race-skip" type="button" hidden>Encerrar agora</button>
+          <button id="race-end" type="button" hidden>Ver resultado agora</button>
+          <button id="race-quit" type="button" hidden>Abandonar</button>
+          <button value="close">Fechar</button>
+          <button id="race-go" class="primary" type="button">Largar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="race-results" aria-labelledby="results-title">
+      <h2 id="results-title"></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Pos.</th><th>Piloto</th><th>Equipe</th><th>Grid</th><th>Tempo</th><th>Melhor volta</th><th>Pontos</th></tr></thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+      <form method="dialog" class="row">
+        <button value="close">Continuar vendo</button>
+        <button id="leave" type="button">Sair da corrida</button>
+        <button id="again" class="primary" type="button">Correr de novo</button>
+      </form>
+    </dialog>
 
     <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog">

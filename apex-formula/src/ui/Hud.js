@@ -59,7 +59,7 @@ export class Hud {
   }
 
   #onKey(e) {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('settings').open) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const actions = { KeyC: () => this.nextCamera(), ...this.panel.keys };
     if (!actions[e.code]) return;
     e.preventDefault();

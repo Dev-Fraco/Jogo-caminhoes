@@ -7,7 +7,7 @@ Este projeto é independente do jogo que mora na raiz do repositório (Vida Real
 
 ## Situação
 
-**Etapa 4 (Controles e cockpit) concluída.** O jogo abre no grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
+**Etapa 5 (Corrida completa) concluída.** O botão Corrida monta uma prova contra até 21 adversários, com classificação Q1/Q2/Q3 opcional, largada por luzes, posições e resultado. Fora da corrida, o jogo abre no grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
 cockpit com volante funcional e mãos do piloto, nove câmeras, replay, giroscópio, volante USB e som.
 A volta de inspeção da pista e o campo de provas estão em Ajustes → Cenário. O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
 
@@ -27,9 +27,10 @@ npm run build         # versão final em dist/
 
 | Ação | Teclado | Toque |
 | --- | --- | --- |
-| Virar | ← → ou A D | botões à esquerda |
+| Virar | ← → ou A D | botões ou faixa de deslizar à esquerda (Ajustes → Direção) |
 | Acelerar e frear | ↑ ↓ ou W S | barras à direita: quanto mais alto o dedo, mais pedal |
 | Trocar marcha | E sobe, Q reduz | + e − |
+| Montar corrida, encerrar classificação, abandonar | G | botão Corrida |
 | Voltar à pista | R | botão |
 | Piloto automático | P | Mais |
 | Câmera | C | botão |
@@ -38,7 +39,7 @@ npm run build         # versão final em dist/
 | Escolher seletor do volante e mudar o valor | T, depois , (menos) e . (mais) | Mais, ou tocar no volante na câmera Cockpit |
 | Neutro e página da tela do volante | N e F | tocar no volante |
 
-**Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, os botões de virar continuam na tela.
+**Giroscópio:** Ajustes → Direção → Giroscópio. Segure o celular como vai jogar e toque em Marcar centro. O freio passa para o polegar esquerdo e o acelerador fica no direito. Se o sensor não responder, a faixa de deslizar assume.
 **Volante ou controle USB:** conecte, aperte um botão dele e abra Ajustes → Direção → Configurar; o assistente pede um comando de cada vez.
 
 O câmbio começa automático. Câmbio, controle de tração, ABS e controle de estabilidade são desligados em Ajustes → Auxílios. Para virar há botões, faixa de deslizar o dedo e giroscópio; o aplicativo do Claude não libera o sensor de movimento, então o giroscópio só funciona com a página aberta no navegador.

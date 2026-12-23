@@ -233,6 +233,37 @@ dialog details > * + * { margin-top: 10px; }
   #hud:is([data-camera='cockpit'], [data-camera='helmet']) #dash :is(#gear, #speed) { font-size: 26px; }
 }
 
+/* Corrida */
+#rival-dots circle { stroke: #14171a; stroke-width: 0.6; }
+#race-info { font-size: 14px; font-variant-numeric: tabular-nums; }
+#race-info[hidden] { display: none; }
+#race-info strong { font-size: 28px; line-height: 1.05; }
+#race-info span, #race-info dt { color: var(--muted); }
+#race-lap { font-weight: 650; }
+/* Na corrida as posições tomam o lugar dos tempos da volta. */
+#hud[data-race]:not([data-race='idle']) #drive > :is(h2, dl, #sectors) { display: none; }
+#hud[data-race]:not([data-race='idle']) #drive { min-width: 210px; }
+#board { position: absolute; top: calc(var(--safe-t) + 206px); left: var(--safe-l); width: 210px; margin: 0; padding: 6px 0; list-style: none; border-radius: 8px; background: var(--panel); font-size: 14px; font-variant-numeric: tabular-nums; }
+#board:empty { display: none; }
+#board li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; padding: 2px 12px 2px 8px; border-left: 4px solid var(--team); }
+#board li.me { background: rgb(255 255 255 / 20%); font-weight: 750; }
+#board li.out { opacity: 0.55; }
+#start-lights { position: absolute; z-index: 1; left: 50%; top: calc(var(--safe-t) + 52px); translate: -50% 0; display: flex; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #0b0c0e; }
+#start-lights[hidden] { display: none; }
+#start-lights i { width: 30px; height: 30px; border-radius: 50%; background: #2b1210; }
+#start-lights i.on { background: #ff2413; box-shadow: 0 0 14px #ff2413; }
+#race-setup { width: min(720px, calc(100vw - 24px)); }
+#race-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; }
+#race-setup .row, #race-results .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#race-options[hidden], #race-start-row[hidden] { display: none; }
+#race-options .check { grid-column: 1 / -1; }
+#race-results { width: min(760px, calc(100vw - 24px)); }
+#race-results .scroll { overflow: auto; max-height: calc(100dvh - 170px); }
+#race-results table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+#race-results :is(th, td) { padding: 4px 8px; text-align: left; white-space: nowrap; }
+#race-results thead th { position: sticky; top: 0; background: var(--panel-solid); }
+#race-results tr.me { background: rgb(255 255 255 / 16%); font-weight: 700; }
+
 /* Celular deitado dentro de um aplicativo, com as barras do sistema: sobra menos de 330 px de altura */
 @media (max-height: 340px) {
   #hud[data-mode='drive'] nav { max-width: 62%; }
@@ -296,6 +327,28 @@ dialog details > * + * { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) {
   #boot { transition: none; }
   button:active { transform: none; }
+}
+
+@media (max-height: 560px), (max-width: 560px) { #board { display: none; } }
+
+@media (max-width: 900px) and (min-height: 341px) { #start-lights { top: calc(var(--safe-t) + 104px); } }
+@media (max-width: 560px) { #start-lights { top: 50%; } }
+
+@media (max-height: 340px) {
+  /* Com câmbio automático os botões de marcha só ocupariam espaço. */
+  #hud[data-gears='automatic'] :is(#gear-down, #gear-up) { display: none; }
+  #hud[data-mode='drive'] nav button { white-space: nowrap; }
+  #race-setup { padding: 8px 16px; }
+  #race-setup form { gap: 5px; }
+  #race-setup h2 { font-size: 16px; }
+  #race-setup .row button { min-height: 38px; }
+  #race-options { gap: 4px 16px; }
+  #race-options label { gap: 2px; }
+  #race-setup select { min-height: 36px; }
+  #race-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #race-options label.check { min-height: 32px; }
+  #race-results { padding: 10px 14px; }
+  #race-results .scroll { max-height: calc(100dvh - 120px); }
 }
 
 /* Tela baixa: o aviso da próxima freada sai da frente da pista. */

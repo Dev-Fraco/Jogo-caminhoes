@@ -40,7 +40,7 @@ export async function fullField({ format, cars = 22, seed = 3 } = {}) {
         if (e.out) continue;
         if (weekend.holds(e)) Object.assign(e.vehicle.controls, { steer: 0, throttle: 0, brake: 1 });
         else {
-          e.ai.think(dt, e, entrants, weekend.phase === 'race');
+          e.ai.think(dt, e, entrants, weekend.phase === 'race', weekend.caution);
           e.ai.drive(dt, e.vehicle, e.here);
         }
       }

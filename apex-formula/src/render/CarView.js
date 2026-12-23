@@ -6,6 +6,24 @@ import { WheelFactory } from '../geometry/wheelMesh.js';
 import { CockpitView } from './cockpit/CockpitView.js';
 import { makeDrawing } from './textures.js';
 
+/** Divisas da pintura: função de cor pela posição na carenagem (`vBody`). */
+export const LIVERY_GLSL = /* glsl */ `
+float band(float d) { return smoothstep(-fwidth(d), fwidth(d), d); }
+vec3 livery(vec3 base, vec3 accent, vec3 dark) {
+  vec3 p = vBody;
+  float side = abs(p.x);
+  // Faixa clara que nasce no bico, sobe pela lateral e termina na tampa do motor.
+  float sweep = p.y - 0.36 - 0.2 * smoothstep(1.9, -1.4, p.z) - 0.05 * sin(p.z * 1.7);
+  float stripe = band(sweep) * band(0.075 - sweep) * band(2.2 - p.z);
+  float tail = band(-1.02 - p.z - (p.y - 0.4) * 0.9) * band(p.z + 1.9);
+  float nose = band(p.z - 2.36 - side * 0.5) * band(0.2 - side);
+  base = mix(base, accent, max(stripe, nose));
+  // Parte de baixo e traseira escuras.
+  float low = band(0.17 + 0.05 * smoothstep(0.6, -1.2, p.z) - p.y) * band(2.3 - p.z);
+  base = mix(base, dark, max(low, tail));
+  return base;
+}`;
+
 /**
  * Pintura calculada no próprio shader a partir da posição na carenagem: as divisas de cor ficam nítidas de qualquer
  * distância e não ocupam textura.
@@ -23,27 +41,17 @@ function paintMaterial(livery, glossy) {
       .replace('#include <common>', `#include <common>
 varying vec3 vBody;
 uniform vec3 accentColor, darkColor;
-float band(float d) { return smoothstep(-fwidth(d), fwidth(d), d); }`)
+${LIVERY_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
-  vec3 p = vBody;
-  float side = abs(p.x);
-  // Faixa clara que nasce no bico, sobe pela lateral e termina na tampa do motor.
-  float sweep = p.y - 0.36 - 0.2 * smoothstep(1.9, -1.4, p.z) - 0.05 * sin(p.z * 1.7);
-  float stripe = band(sweep) * band(0.075 - sweep) * band(2.2 - p.z);
-  float tail = band(-1.02 - p.z - (p.y - 0.4) * 0.9) * band(p.z + 1.9);
-  float nose = band(p.z - 2.36 - side * 0.5) * band(0.2 - side);
-  diffuseColor.rgb = mix(diffuseColor.rgb, accentColor, max(stripe, nose));
-  // Parte de baixo e traseira escuras.
-  float low = band(0.17 + 0.05 * smoothstep(0.6, -1.2, p.z) - p.y) * band(2.3 - p.z);
-  diffuseColor.rgb = mix(diffuseColor.rgb, darkColor, max(low, tail));
+  diffuseColor.rgb = livery(diffuseColor.rgb, accentColor, darkColor);
 }`);
   };
   return material;
 }
 
 /** Aplica um desenho sobre a carenagem, moldando uma grade de pontos à superfície por raios. */
-function decal(target, { center, width, height, axis, up, texture }) {
+export function decalGeometry(target, { center, width, height, axis, up }) {
   const geometry = new PlaneGeometry(width, height, 14, 5);
   const position = geometry.getAttribute('position');
   const out = new Vector3(...axis);
@@ -61,7 +69,21 @@ function decal(target, { center, width, height, axis, up, texture }) {
     position.setXYZ(i, origin.x, origin.y, origin.z);
   }
   geometry.computeVertexNormals();
-  return new Mesh(geometry, new MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  return geometry;
+}
+
+/** Lugar de cada desenho na carenagem; `what`: number, dark (número escuro no bico), brand0 ou brand1. */
+export const DECALS = [
+  { what: 'dark', center: [0, 0.3, 2.26], width: 0.15, height: 0.19, axis: [0, 1, 0], up: [0, 0, -1] },
+  ...[1, -1].flatMap((s) => [
+    { what: 'brand0', center: [0, 0.4, 0.02], width: 0.62, height: 0.17, axis: [s, 0, 0], up: [0, 1, 0] },
+    { what: 'number', center: [0, 0.78, -0.82], width: 0.32, height: 0.13, axis: [s, 0, 0], up: [0, 1, 0] },
+    { what: 'brand1', center: [0, 0.72, -2.17], width: 0.36, height: 0.12, axis: [s, 0, 0], up: [0, 1, 0] },
+  ]),
+];
+
+function decal(target, spec, texture) {
+  return new Mesh(decalGeometry(target, spec), new MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 }
 
 const text = (value, color, { italic = true } = {}) => makeDrawing(512, 160, (g, w, h) => {
@@ -73,6 +95,18 @@ const text = (value, color, { italic = true } = {}) => makeDrawing(512, 160, (g,
   g.setTransform(scale, 0, 0, 1, w / 2, h / 2);
   g.fillText(value, 0, h * 0.05);
 });
+
+/** Medidas de cada canto do carro: cubo da roda, raiz dos braços e onde eles encontram a roda (`face`). */
+export function cornerLayout(i) {
+  const b = CAR.wheelbase * CAR.frontWeight;
+  const front = i < 2;
+  const side = i % 2 === 0 ? 1 : -1;
+  const axle = front ? CAR.front : CAR.rear;
+  const z = front ? CAR.wheelbase - b : -b;
+  const hub = [(side * axle.track) / 2, axle.radius, z];
+  const inner = [side * (front ? 0.2 : 0.14), front ? 0.36 : 0.35, z];
+  return { front, side, axle, hub, inner, face: Math.abs(hub[0]) - axle.width / 2 + 0.02 };
+}
 
 /** Desenho do carro a partir de um estado (src/render/carState.js); não altera nada na física. */
 export class CarView {
@@ -123,30 +157,19 @@ export class CarView {
     const { livery } = this;
     paint.updateMatrixWorld();
     const brand = (i) => SPONSORS.find((x) => x.name === livery.sponsors[i])?.name ?? livery.sponsors[i];
-    const list = [
-      { center: [0, 0.3, 2.26], width: 0.15, height: 0.19, axis: [0, 1, 0], up: [0, 0, -1], texture: text(String(livery.number), livery.dark, { italic: false }) },
-    ];
-    for (const s of [1, -1]) {
-      list.push(
-        { center: [0, 0.4, 0.02], width: 0.62, height: 0.17, axis: [s, 0, 0], up: [0, 1, 0], texture: text(brand(0), livery.accent) },
-        { center: [0, 0.78, -0.82], width: 0.32, height: 0.13, axis: [s, 0, 0], up: [0, 1, 0], texture: text(String(livery.number), livery.accent, { italic: false }) },
-        { center: [0, 0.72, -2.17], width: 0.36, height: 0.12, axis: [s, 0, 0], up: [0, 1, 0], texture: text(brand(1), livery.accent) },
-      );
-    }
-    for (const spec of list) this.object.add(decal(paint, spec));
+    const draw = {
+      dark: () => text(String(livery.number), livery.dark, { italic: false }),
+      number: () => text(String(livery.number), livery.accent, { italic: false }),
+      brand0: () => text(brand(0), livery.accent),
+      brand1: () => text(brand(1), livery.accent),
+    };
+    for (const spec of DECALS) this.object.add(decal(paint, spec, draw[spec.what]()));
   }
 
   #corners(detail) {
     this.factory = new WheelFactory({ accent: this.livery.rim, detail });
-    const b = CAR.wheelbase * CAR.frontWeight;
     this.corners = [0, 1, 2, 3].map((i) => {
-      const front = i < 2;
-      const side = i % 2 === 0 ? 1 : -1;
-      const axle = front ? CAR.front : CAR.rear;
-      const z = front ? CAR.wheelbase - b : -b;
-      const hub = [(side * axle.track) / 2, axle.radius, z];
-      const inner = [side * (front ? 0.2 : 0.14), front ? 0.36 : 0.35, z];
-      const face = Math.abs(hub[0]) - axle.width / 2 + 0.02; // onde os braços encontram a roda
+      const { front, side, axle, hub, inner, face } = cornerLayout(i);
       const arms = new Mesh(buildSuspension(front, side, { hub: [side * face], inner }), this.materials.carbon);
       arms.position.set(...inner);
       arms.castShadow = true;

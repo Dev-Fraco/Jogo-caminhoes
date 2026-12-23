@@ -1,3 +1,5 @@
+import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS } from './race.js';
+import { TEAMS } from './teams.js';
 /**
  * Definição das configurações do jogador: valor padrão e regra de validação de cada uma.
  * Tudo que vem do armazenamento passa por `sanitizeSettings`, então um save antigo ou corrompido nunca quebra o jogo.
@@ -33,6 +35,15 @@ export const SETTINGS_SCHEMA = Object.freeze({
   abs: bool(true),
   stability: bool(true),
   automatic: bool(true),
+  /** Última corrida escolhida. */
+  raceLaps: oneOf(3, LAP_OPTIONS),
+  raceDifficulty: oneOf('beginner', Object.keys(DIFFICULTY)),
+  raceSession: oneOf('race', ['race', 'weekend']),
+  raceStart: oneOf('middle', ['first', 'middle', 'last']),
+  raceOpponents: oneOf(21, OPPONENT_OPTIONS),
+  raceSeat: oneOf('solara:1', TEAMS.flatMap((t) => t.drivers.map((_, i) => `${t.id}:${i}`))),
+  /** Segura o carro no freio até as luzes apagarem. */
+  launchAssist: bool(true),
   showStats: bool(true),
 
   /** Direção no celular. Teclado, volante e controle USB funcionam em qualquer modo. */

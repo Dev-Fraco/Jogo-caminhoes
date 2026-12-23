@@ -1,5 +1,5 @@
 import { airDensityAt } from '../../config/physics.js';
-import { liveryOf, TEAMS } from '../../config/teams.js';
+import { liveryOf } from '../../config/teams.js';
 import { ADJUSTERS } from '../../config/wheelControls.js';
 import { DriverInput } from '../../input/DriverInput.js';
 import { GamepadInput } from '../../input/GamepadInput.js';
@@ -11,9 +11,11 @@ import { ReplayRecorder } from '../../race/ReplayRecorder.js';
 import { CarView } from '../../render/CarView.js';
 import { createCarState, readVehicle } from '../../render/carState.js';
 import { RacingLine } from '../../track/racingLine.js';
+import { placeOnTrack } from '../../track/placeOnTrack.js';
 import { AutoDriver } from '../../vehicle/AutoDriver.js';
 import { pilotProfile } from '../../vehicle/pilotProfile.js';
 import { Vehicle } from '../../vehicle/Vehicle.js';
+import { RaceDirector, pickSeat } from './RaceDirector.js';
 import { TrackScene } from '../interlagos/TrackScene.js';
 
 const AIR_TEMPERATURE = 22; // °C; o clima passa a mandar nisto na Etapa 6
@@ -44,7 +46,7 @@ export class DriveScene extends TrackScene {
     await super.init();
     this.inspector.playing = false;
     const { track, physics, graphics } = this;
-    const airDensity = airDensityAt(track.baseAltitude + 35, AIR_TEMPERATURE);
+    const airDensity = this.airDensity = airDensityAt(track.baseAltitude + 35, AIR_TEMPERATURE);
     this.line = new RacingLine(track);
     this.line.speedProfile(pilotProfile(airDensity));
     this.driver = new AutoDriver(this.line);
@@ -53,12 +55,13 @@ export class DriveScene extends TrackScene {
 
     // Os comandos são lidos antes de o carro calcular as forças do mesmo passo.
     this.offInput = physics.addForce((dt) => {
-      if (this.autopilot) this.driver.drive(dt, this.vehicle);
+      if (this.race.active) this.race.drive(dt);
+      else if (this.autopilot) this.driver.drive(dt, this.vehicle);
       else this.input.step(dt, this.vehicle);
     });
     this.vehicle = new Vehicle(physics, { airDensity, surfaceAt: (x, z) => track.surfaceAt(x, z) });
-    this.view = new CarView({ livery: liveryOf(TEAMS[0], TEAMS[0].drivers[1]), quality: graphics.quality, detail: DETAIL[graphics.level], cockpit: true });
-    graphics.scene.add(this.view.object);
+    this.race = new RaceDirector(this);
+    this.setSeat(pickSeat(this.settings.get('raceSeat')));
     this.offSettings = this.bus.on('settings:changed', () => this.#syncSettings());
     this.#syncSettings();
     this.toGrid();
@@ -73,6 +76,23 @@ export class DriveScene extends TrackScene {
     }
   }
 
+  /** Equipe e piloto do jogador: pintura do carro e a pequena diferença de motor e aerodinâmica da equipe. */
+  setSeat(seat) {
+    const { team, driver } = seat;
+    this.vehicle.power = team.power;
+    this.vehicle.downforce = team.downforce;
+    this.vehicle.applySetup(this.vehicle.setup);
+    if (this.seat?.driver === driver) return;
+    this.seat = seat;
+    if (this.view) {
+      this.graphics.scene.remove(this.view.object);
+      this.view.dispose();
+    }
+    const { graphics } = this;
+    this.view = new CarView({ livery: liveryOf(team, driver), quality: graphics.quality, detail: DETAIL[graphics.level], cockpit: true });
+    graphics.scene.add(this.view.object);
+  }
+
   /** Primeira posição do grid. */
   toGrid() {
     this.timer.reset();
@@ -82,22 +102,17 @@ export class DriveScene extends TrackScene {
 
   /** Recoloca o carro parado na pista, no ponto mais próximo de onde está. */
   recover() {
+    if (['grid', 'lights'].includes(this.race.weekend.phase)) return;
     const p = this.vehicle.body.translation();
     const here = this.track.project(p.x, p.z);
     this.timer.void();
+    this.race.recovered(here?.s ?? this.lastS ?? 0);
     if (here) this.placeAt(here.s, this.line.sample(this.line.offset, here.s) * 0.6);
     else this.placeAt(this.lastS ?? 0, 0);
   }
 
   placeAt(s, lateral) {
-    const { track } = this;
-    const f = track.point(s, lateral);
-    const across = (track.roadHeight(s, lateral + 0.8) - track.roadHeight(s, lateral - 0.8)) / 1.6;
-    const along = (track.roadHeight(s + 1.7, lateral) - track.roadHeight(s - 1.7, lateral)) / 3.4;
-    // Normal do piso: perpendicular às direções "frente" e "esquerda" (tz, -tx).
-    const n = [-(f.tx * along + f.tz * across), 1, -(f.tz * along - f.tx * across)];
-    const k = 1 / Math.hypot(...n);
-    this.vehicle.place({ x: f.px, y: track.roadHeight(s, lateral), z: f.pz, tx: f.tx, tz: f.tz, up: { x: n[0] * k, y: n[1] * k, z: n[2] * k } });
+    placeOnTrack(this.vehicle, this.track, s, lateral);
     this.driver.reset();
     this.trace.restart(false);
     this.trace.previous = s;
@@ -137,7 +152,8 @@ export class DriveScene extends TrackScene {
   }
 
   fixedUpdate(dt) {
-    this.recorder.step(dt, this.vehicle);
+    this.recorder.step(dt, this.vehicle, this.race.cars);
+    this.race.step(dt);
     const p = this.vehicle.body.translation();
     const here = this.track.project(p.x, p.z);
     this.here = here;
@@ -156,10 +172,14 @@ export class DriveScene extends TrackScene {
     if (replay) {
       if (replay.playing) replay.time = Math.min(this.recorder.duration, replay.time + dt * replay.speed);
       if (replay.time >= this.recorder.duration) replay.playing = false;
-      this.recorder.read(state, replay.time);
+      this.recorder.read(state, replay.time, this.race.cars);
       this.lastS = this.track.project(state.position.x, state.position.z)?.s ?? this.lastS;
-    } else readVehicle(state, this.vehicle, alpha);
+    } else {
+      readVehicle(state, this.vehicle, alpha);
+      this.race.read(alpha);
+    }
     this.view.sync(state);
+    this.race.sync();
     const camera = this.settings.get(this.cameraSetting);
     this.view.cockpit.update(dt, { state, setup: this.vehicle.setup, timer: this.timer, trace: this.trace }, camera === 'cockpit' || camera === 'helmet');
   }
@@ -169,6 +189,7 @@ export class DriveScene extends TrackScene {
     this.offSettings();
     removeEventListener('click', this.retryGyro);
     this.gyro.disable();
+    this.race.dispose();
     this.vehicle.dispose();
     this.graphics.scene.remove(this.view.object);
     this.view.dispose();

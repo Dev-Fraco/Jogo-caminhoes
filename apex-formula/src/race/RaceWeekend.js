@@ -186,7 +186,7 @@ export class RaceWeekend {
       if (e.out) continue;
       const lap = e.observe(dt, this.track, this.clock);
       if (lap !== null) this.#lap(e, lap);
-      if (!e.player && ['race', 'qualifying'].includes(this.phase)) this.#watch(dt, e);
+      if (!e.player && ['race', 'qualifying', 'over'].includes(this.phase)) this.#watch(dt, e);
     }
     this[{ qualifying: 'stepQualifying', grid: 'stepGrid', lights: 'stepLights', race: 'stepRace', over: 'stepOver' }[this.phase]]();
   }
@@ -278,7 +278,7 @@ export class RaceWeekend {
     this.results = this.order.map((e, i) => ({
       entrant: e, position: i + 1, grid: e.gridSlot, laps: Math.max(0, e.laps), bestLap: e.bestLap,
       time: e.finished ? e.time : null, gap: e.finished && e.laps === winner.laps ? e.time - winner.time : null,
-      lapsDown: winner.laps - Math.max(0, e.laps), retired: e.out, points: !e.out && i < RACE.points.length ? RACE.points[i] : 0, penalty: e.penalty,
+      lapsDown: winner.laps - Math.max(0, e.laps), retired: e.out && !e.finished, points: (e.finished || !e.out) && i < RACE.points.length ? RACE.points[i] : 0, penalty: e.penalty,
     }));
     this.#enter('over');
   }
@@ -298,8 +298,12 @@ export class RaceWeekend {
 
   /** Adversário parado: os fiscais o recolocam na pista quando ela está livre; na terceira vez ele abandona. */
   #watch(dt, e) {
-    if (e.finished && this.phase === 'race' && e.progress > (e.laps + 0.12) * this.track.length) {
-      this.#remove(e); // completou a volta de desaceleração
+    if (e.finished || this.phase === 'over') {
+      // Recolhe aos boxes depois da bandeirada, quando ninguém está vendo.
+      const { player } = this;
+      const half = this.track.length / 2;
+      const gap = player?.s == null ? half : Math.abs(this.track.wrap(e.s - player.s + half) - half);
+      if (e.progress > (e.laps + 0.12) * this.track.length && gap > 300) this.#remove(e);
       return;
     }
     const moving = e.speed > 2.5 && e.here;
@@ -325,6 +329,11 @@ export class RaceWeekend {
     this.place(e, s, lateral);
     e.replaced(s, track);
     e.ai.reset();
+  }
+
+  /** Cautela (0 a 1) do pelotão nas primeiras curvas depois da largada. */
+  get caution() {
+    return this.phase === 'race' ? Math.max(0, Math.min(1, (34 - this.clock) / 12)) : 0;
   }
 
   /** O que o piloto virtual deve fazer agora: null = dirigir; caso contrário, segurar o carro. */

@@ -99,6 +99,11 @@ function mergeSolid(parts) {
  * Materiais e inscrição são compartilhados entre todas as rodas criadas pela mesma fábrica.
  */
 export class WheelFactory {
+  /** Partes de uma roda, para quem junta tudo numa malha só. */
+  geometries(spec) {
+    return this.#geometries(spec);
+  }
+
   constructor({ accent = '#ffd200', detail = 1 } = {}) {
     this.segments = Math.round(32 + 40 * detail);
     this.bevelled = detail > 0.4;

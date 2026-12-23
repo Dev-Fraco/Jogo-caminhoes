@@ -31,7 +31,8 @@ export class LapTimer {
     if (!this.running) {
       if (speed < 0.5) return null;
       this.running = true;
-      this.valid = true;
+      // Quem parte do meio do circuito ou de trás da linha só marca tempo a partir dela.
+      this.valid = s < this.length / this.gates;
     }
     this.time += dt;
     const gate = Math.floor((s / this.length) * this.gates) % this.gates;

@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'interlagos', 'provas'];
+const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
@@ -262,6 +262,60 @@ for (const { name, options } of screens) {
     check('deslizar o dedo vira o carro para o mesmo lado e soltar devolve o centro', true);
     await layout('faixa de deslizar', ['#drive', '#dash', '#hud nav', '.slide']);
     await shot('4-deslizar');
+  } else if (part === 'corrida' || part === 'classificacao') {
+    const race = (path) => page.evaluate((p) => p.split('.').reduce((o, k) => o[k], window.__apex.world.race), path);
+    // Adianta a simulação sem desenhar cada quadro; a física e as regras são as mesmas.
+    const skip = (seconds, until) => page.evaluate(([n, source]) => {
+      const { physics, world } = window.__apex;
+      const done = new Function('race', `return ${source}`);
+      for (let i = 0; i < n * 120 && !done(world.race); i += 1) { physics.fixedUpdate(1 / 120, 0); world.fixedUpdate(1 / 120); }
+    }, [seconds, until]);
+    if (part === 'corrida') {
+      await press('#race');
+      await shot('5-montagem');
+      check('botão Largar visível sem rolar', await page.evaluate(() => { const b = document.getElementById('race-go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }));
+      await page.selectOption('#set-raceLaps', '1');
+      await page.selectOption('#set-raceOpponents', '5');
+      await page.selectOption('#set-raceStart', 'last');
+      await press('#race-go');
+      check('cinco adversários e o jogador em último no grid', (await race('rivals.length')) === 5 && (await race('player.gridSlot')) === 6);
+      await skip(20, 'race.weekend.lights >= 3');
+      await wait(() => !document.getElementById('start-lights').hidden);
+      await layout('largada', ['#drive', '#dash', '#hud nav', '#start-lights']);
+      await shot('5-luzes');
+      await skip(20, "race.weekend.phase === 'race' && race.weekend.clock > 6");
+      check('adversários largam sozinhos', (await race('rivals.0.speed')) > 20);
+      await wait(() => window.__apex.world.race.view.near.count + window.__apex.world.race.view.far.count > 0);
+      await shot('5-corrida');
+      await press('#more');
+      await press('#start-replay');
+      await wait(() => window.__apex.world.replay?.time > 0.2 && window.__apex.world.race.cars.some((c) => !c.hidden && c.state.position.length() > 1));
+      await shot('5-replay');
+      await press('#replay-exit');
+      // O carro do jogador termina no piloto automático.
+      await page.evaluate(() => { window.__apex.world.autopilot = true; });
+      await skip(130, "race.weekend.phase === 'over'");
+      await wait(() => document.getElementById('race-results').open);
+      check('resultado com os seis carros e pontos', (await page.locator('#results-body tr').count()) === 6 && (await race('weekend.results.0.points')) === 25);
+      check('todos receberam a bandeirada', (await page.evaluate(() => window.__apex.world.race.weekend.results.every((r) => !r.retired && r.laps === 1))));
+      await shot('5-resultado');
+      await press('#leave');
+      check('sair remove os adversários', (await race('rivals.length')) === 0 && (await page.evaluate(() => window.__apex.physics.bodyCount)) === 1);
+    } else {
+      await press('#race');
+      await page.selectOption('#set-raceSession', 'weekend');
+      await page.selectOption('#set-raceOpponents', '21');
+      await press('#race-go');
+      await skip(3, 'false');
+      await wait(() => document.getElementById('race').textContent === 'Q1');
+      await shot('5-classificacao');
+      await press('#race');
+      await press('#race-skip');
+      check('encerrar o Q1 leva ao grid', (await race('weekend.phase')) === 'grid');
+      await press('#race');
+      await press('#race-quit');
+      check('abandonar volta ao treino', (await race('weekend.phase')) === 'idle');
+    }
   } else if (part === 'interlagos') {
     await openScene('interlagos');
     await shot('0-interlagos');

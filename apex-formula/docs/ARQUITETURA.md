@@ -37,13 +37,15 @@ src/
     vegetation.js      árvores instanciadas
   vehicle/             carro: Vehicle (passo completo), chassis (corpo e contornos), GroundProbe (chão sob cada roda), tyre, aero, Engine,
                        Transmission (embreagem, câmbio, diferencial), assists (tração, ABS, estabilidade, câmbio automático), AutoDriver e pilotProfile
+  ai/                  RaceDriver: piloto adversário (faixa, ultrapassagem, defesa, espaço lado a lado, erros) só com volante e pedais
   input/               DriverInput (junta tudo em volante e pedais), TouchControls, GyroSteering, GamepadInput (e assistente), shaping (curvas)
-  race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz)
+  race/                LapTimer, LapTrace (setores e diferença), ReplayRecorder (últimos 90 s a 30 Hz, com adversários), Entrant (progresso e voltas de um inscrito), RaceWeekend (regras, sem tela nem física)
   render/carState.js   estado do carro num instante: única fonte de desenho, câmeras, volante e som, ao vivo ou no replay
+  render/FieldView.js  adversários instanciados: carros de perto, rodas, inscrições e carros de longe em 4 chamadas de desenho
   render/cockpit/      CockpitView (volante, mãos, braços por cinemática inversa) e WheelDisplay (tela)
   audio/               synth (laços gerados por código), CarSound (um carro), AudioSystem (contexto, câmera, volume)
   geometry/car/        carroceria procedural por seções, volante e mãos
-  world/drive/         cenário de pilotagem e câmeras do carro
+  world/drive/         cenário de pilotagem, câmeras do carro e RaceDirector (liga regras, pilotos, física e desenho)
   track/               circuito genérico: TrackData (consultas), geometry (malhas), PitLane e pitGeometry (boxes), walls (muros), structures (construções), TrackPhysics (colisão), loadTrack
   geometry/            malhas puras (zebra, roda)
   world/interlagos/    cenário da pista, volta de inspeção e câmeras
@@ -59,7 +61,6 @@ As pastas são criadas na etapa em que ganham código de verdade.
 | Sistema pedido | Pasta | Etapa |
 | --- | --- | --- |
 | Circuitos | `track/` + `public/tracks/<pista>/` (iniciado) | 2 |
-| Corrida, classificação, IA | `race/` (iniciado), `ai/` | 5 |
 | Temperatura, energia, DRS, vácuo, danos, clima | `vehicle/`, `weather/` | 6 |
 | Boxes, engenheiro, carreira | `pit/`, `career/` | 7 |
 | Áudio | `audio/` (iniciado) | completo na 6 |
@@ -89,7 +90,7 @@ O carro só se move por essas forças. Velocidade e posição são escritas apen
 
 ## Decisões
 
-**Rapier para corpos e contatos; modelo próprio para carro e pneus.** O controlador de veículo do Rapier é simplificado demais para um simulador. Dele usamos corpo rígido, colisões e raios contra a pista. Suspensão, pneus, transmissão e aerodinâmica são nossos, aplicados como forças, com 8 subpassos por passo. Um carro custa cerca de 0,4 ms por passo no contêiner; com 22 carros isso precisará cair (Etapa 5).
+**Rapier para corpos e contatos; modelo próprio para carro e pneus.** O controlador de veículo do Rapier é simplificado demais para um simulador. Dele usamos corpo rígido, colisões e raios contra a pista. Suspensão, pneus, transmissão e aerodinâmica são nossos, aplicados como forças, com 8 subpassos por passo. Um carro custa cerca de 0,3 ms por passo no contêiner e 22 custam cerca de 3 ms: as rodas colidem como prismas de 12 lados, a carroceria só é testada contra o chão quando algum canto está para tocar nele, e os adversários usam um raio por roda em vez de dois.
 
 **Atrito seco resolvido, não aproximado.** Embreagem, diferencial e freio calculam o torque que igualaria as rotações e o limitam à capacidade da peça. Por isso o carro fica realmente parado, sem tremer.
 

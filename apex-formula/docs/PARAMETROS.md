@@ -161,3 +161,15 @@ O pico de frenagem está no alto da faixa que se costuma citar para a Fórmula 1
 | Curvas que ganham placa | `DROP` no mesmo arquivo | freada de mais de 11 m/s |
 
 As curvas e o lado das setas saem do perfil de velocidade da linha de corrida. O desenho e o lugar das placas são do jogo, não um levantamento das placas reais do autódromo.
+
+## Corrida
+
+| O quê | Onde |
+|---|---|
+| Equipes, pilotos, pinturas, `power`, `downforce`, `skill` | `src/config/teams.js` |
+| Pontos, cortes do Q1 e Q2, tempo de pista, luzes, pena por queimar a largada | `RACE` em `src/config/race.js` |
+| Níveis: `grip` é a fração da aderência que os adversários usam, `lapses` a frequência de erros | `DIFFICULTY` no mesmo arquivo |
+| Espaço entre carros lado a lado (2,6 m) e outras medidas de pilotagem | topo de `src/ai/RaceDriver.js` |
+| Escolhas do jogador: `raceLaps`, `raceDifficulty`, `raceSession`, `raceStart`, `raceOpponents`, `raceSeat`, `launchAssist` | `src/config/settings.js` |
+
+O nível nunca muda o carro dos adversários, só quanto da aderência eles se permitem usar.

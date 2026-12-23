@@ -4,6 +4,7 @@ import { formatLap } from '../../race/LapTimer.js';
 import { number } from '../Hud.js';
 import { CAR } from '../../config/car.js';
 import { DriveSettings } from './DriveSettings.js';
+import { RacePanel } from './RacePanel.js';
 
 const $ = (id) => document.getElementById(id);
 const LIGHTS = 12;
@@ -13,7 +14,9 @@ export class DrivePanel {
   constructor({ scene, settings, bus, graphics }) {
     Object.assign(this, { scene, settings, bus, graphics });
     this.options = new DriveSettings({ scene, settings, bus });
+    this.race = new RacePanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
     this.keys = {
+      KeyG: () => this.race.open(),
       KeyE: () => this.shift(1),
       KeyQ: () => this.shift(-1),
       KeyR: () => this.scene.recover(),
@@ -41,6 +44,7 @@ export class DrivePanel {
     listen($('start-replay'), 'click', () => this.startReplay());
     this.options.onBlocked = () => this.toast('Este aplicativo não libera o sensor: deslize o dedo para virar', '', 5000);
     this.options.init(listen);
+    this.race.init(listen);
     this.#buildTune(listen);
     this.#wireReplay(listen);
     // Tocar num botão do volante, na câmera do cockpit, aciona aquele botão.
@@ -52,8 +56,8 @@ export class DrivePanel {
     });
     this.off = [
       this.bus.on('drive:replay', ({ active }) => this.#showReplay(active)),
-      this.bus.on('drive:lap', ({ time, valid }) => this.toast(`Volta: ${formatLap(time)}${valid ? '' : ' (anulada)'}`)),
-      this.bus.on('drive:sector', ({ sector, time, state }) => sector < 2 && this.toast(`Setor ${sector + 1}: ${number(time, 3)}`, state)),
+      this.bus.on('drive:lap', ({ time, valid }) => !scene.race.active && this.toast(`Volta: ${formatLap(time)}${valid ? '' : ' (anulada)'}`)),
+      this.bus.on('drive:sector', ({ sector, time, state }) => sector < 2 && !scene.race.active && this.toast(`Setor ${sector + 1}: ${number(time, 3)}`, state)),
     ];
     listen($('gear-up'), 'click', () => this.shift(1));
     listen($('gear-down'), 'click', () => this.shift(-1));
@@ -167,6 +171,7 @@ export class DrivePanel {
 
   syncSettings() {
     this.options.sync();
+    this.race.sync();
   }
 
   shift(direction) {
@@ -267,5 +272,6 @@ export class DrivePanel {
     const [x, y] = this.toMap(p.x, p.z);
     $('drive-map-dot').setAttribute('cx', x);
     $('drive-map-dot').setAttribute('cy', y);
+    this.race.refresh(this.toMap);
   }
 }
