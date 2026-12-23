@@ -6,7 +6,7 @@ async function download(url, read) {
   return read(response);
 }
 
-const downloadImage = (url) => download(url, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+export const downloadImage = (url) => download(url, async (r) => createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
 
 /** Texturas de natureza e de piso, comuns a qualquer circuito. */
 export async function loadTextures(base = './textures/') {

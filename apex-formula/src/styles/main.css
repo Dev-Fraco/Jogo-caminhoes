@@ -542,3 +542,4 @@ dialog details > * + * { margin-top: 10px; }
   #hud[data-gears='manual']:not([data-camera='cockpit'], [data-camera='helmet']) #dash { width: 128px; grid-template-columns: 26px 1fr; }
   #hud[data-gears='manual'] #dash #systems { display: none !important; }
 }
+@media (max-height: 340px) { #toast { top: calc(var(--safe-t) + 80px); padding: 4px 12px; font-size: 14px; } }

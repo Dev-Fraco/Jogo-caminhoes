@@ -279,11 +279,11 @@ export function buildSledMesh(m) {
 }
 
 /** Mata em volta da área, para dar horizonte e noção de distância. */
-export function buildTrees() {
+export function buildTrees({ image, anisotropy }) {
   const random = seededRandom(9);
   return buildForest(Array.from({ length: 690 }, () => {
     const angle = random() * Math.PI * 2;
     const dist = 115 + random() ** 1.4 * 130;
     return { x: Math.cos(angle) * dist, y: -0.2, z: -20 + Math.sin(angle) * dist, height: 7 + random() * 9 };
-  }));
+  }), { image, anisotropy });
 }

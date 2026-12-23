@@ -6,6 +6,7 @@ import { WHEELS } from './layout.js';
 import {
   buildGround, buildKerbMesh, buildMarkings, buildMaterials, buildRamp, buildRoadTyres, buildSledMesh, buildTrees, buildWall,
 } from './visuals.js';
+import { downloadImage } from '../../track/loadTrack.js';
 
 /** Sistema da cena da Etapa 1: junta os ensaios físicos (ProvingGroundSim) ao que é desenhado. */
 export class ProvingGround {
@@ -20,13 +21,14 @@ export class ProvingGround {
     this.sledPosition = new Vector3();
   }
 
-  init() {
+  async init() {
+    const image = await downloadImage('./textures/trees.webp');
     this.sim = new ProvingGroundSim(this.physics);
     this.sim.build();
 
     const m = buildMaterials(this.graphics.quality);
     this.wheelFactory = new WheelFactory();
-    this.root.add(buildGround(m), buildMarkings(m), buildKerbMesh(m), buildRamp(m), buildWall(m), buildTrees());
+    this.root.add(buildGround(m), buildMarkings(m), buildKerbMesh(m), buildRamp(m), buildWall(m), buildTrees({ image, anisotropy: this.graphics.quality.anisotropy }));
 
     const tyres = buildRoadTyres(m, this.sim.tyres.length);
     this.views.push(new InstancedBodyView(this.sim.tyres.map((t) => t.track), tyres));
