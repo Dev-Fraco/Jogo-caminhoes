@@ -1,0 +1,12 @@
+<!DOCTYPE html><body style="margin:0"><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const W=800,H=460,Q=new URLSearchParams(location.search),r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W*2,H*3);document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;r.setScissorTest(true);
+const s=new T.Scene();s.background=new T.Color(0x8fa3b5);s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;const L=new T.DirectionalLight(0xffffff,1.6);L.position.set(4,8,6);s.add(L);const ch=new T.Mesh(new T.CircleGeometry(9,40).rotateX(-1.5708),new T.MeshStandardMaterial({color:0x4a4c4e,roughness:.95}));s.add(ch);
+const g=await new GLTFLoader().loadAsync('/m/'+Q.get('m')+'.glb'),car=g.scene.getObjectByName(Q.get('l')?'longe':'carro'),w=g.scene.getObjectByName(Q.get('l')?'rodaL':'roda'),o=new T.Group();s.add(o);o.add(car);
+car.traverse(m=>{const M=m.material;if(!M)return;if(M.name=='lataria'){m.material=new T.MeshPhysicalMaterial({color:Q.get('c')||'#c9ccd0',roughness:.35,metalness:.25,clearcoat:.8,side:T.DoubleSide})}else M.side=T.DoubleSide;if(M.name=='vidroC'&&!Q.get('l')){M.transparent=true;M.opacity=.42;M.depthWrite=false}});const u=(car.userData.rodas?car:g.scene.getObjectByName('carro')).userData;
+const wt=g.scene.getObjectByName('rodaT');for(const [i,[x,h,y]] of u.rodas.entries()){const k=(u.moto&&i?wt:w).clone();k.position.set(x,h,-y);o.add(k)}const v=g.scene.getObjectByName('volante');if(v&&u.volante){v.position.set(...u.volante);v.rotation.x=-1.12;o.add(v)}const gd=g.scene.getObjectByName('guidao');if(gd)o.add(gd);const pi=g.scene.getObjectByName('piloto');if(pi&&Q.get('p'))o.add(pi);
+const c=new T.PerspectiveCamera(19,W/H,.02,200),D=(u.comp[1]-u.comp[0])*1.02;const A=[[D*1.15,D*.42,D*1.5,0,.6,0],[-D*1.1,D*.45,-D*1.6,0,.6,0],[D*2.05,.75,0,0,.72,0],[0,.8,D*1.5,0,.7,0],[0,.8,-D*1.5,0,.7,0]];
+A.forEach((a,i)=>{const X=(i%2)*W,Y=(2-(i>>1))*H;r.setViewport(X,Y,W,H);r.setScissor(X,Y,W,H);c.position.set(a[0],a[1],a[2]);c.lookAt(a[3],a[4],a[5]);r.render(s,c)});
+{const c=new T.PerspectiveCamera(72,W/H,.02,200);r.setViewport(W,0,W,H);r.setScissor(W,0,W,H);if(u.olho){c.position.set(...u.olho);c.lookAt(u.olho[0]-.05,u.olho[1]-.25,u.olho[2]+2);r.render(s,c)}}
+document.title='ok';
+</script>

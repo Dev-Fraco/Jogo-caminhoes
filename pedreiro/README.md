@@ -17,7 +17,10 @@ npm run build    # gera a pasta dist
 - Assentamento: pegar massa, espalhar, colocar o tijolo e nivelar. A qualidade muda o pagamento.
 - Zé, o servente: faz a massa, traz no carrinho, leva tijolo, molha e limpa. A massa endurece se demorar.
 - Cidade com 14 por 16 quarteirões, relevo, trânsito com semáforos, pedestres, dia, noite e chuva.
-- Concessionária, posto, oficina, depósito, lanchonetes, padarias, mercados, farmácias, banco e UPA.
+- Todas as lojas abrem: lanchonetes, padarias, mercados, farmácias, bancos, barbearias, açougues, academias, óticas, pet shops, supermercados, hotel, escola, UPA e igrejas, com móveis, produtos e atendente.
+- Concessionária e oficina com 37 veículos usados: Amarok, Ranger, Saveiro, Onix, Gol quadrado, Gol bolinha, Uno, Kombi, Fan 160, Bros 160, CG 150 e outros. Cada um tem ano, km, defeitos e desgaste visível.
+- Vistoria, test drive e negociação com o vendedor: oferta, desconto por defeito, troca e financiamento.
+- As marcas aparecem só pelo nome e com emblema genérico. Verifique o uso das marcas antes de vender o jogo.
 
 ## Pastas
 

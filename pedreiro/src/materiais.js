@@ -13,6 +13,12 @@ std('barro', { ...par('barro', .7) });
 std('liso', { roughness: .55 }); std('metal', { roughness: .4, metalness: .6 }); std('fosco', { roughness: .95 });
 std('fachada', { map: tex('fachada_d.png', true, false), roughnessMap: tex('fachada_r.jpg', false, false), roughness: 1, emissiveMap: tex('fachada_e.jpg', true, false), emissive: 0xffffff, emissiveIntensity: 0, alphaTest: .5, side: T.DoubleSide, envMapIntensity: 1.3 });
 std('vidro', { color: 0x9fb4bd, roughness: .05, metalness: .1, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false });
+// revestimentos de dentro das lojas, desenhados aqui
+const azul = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = 512; f(c.getContext('2d')); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, sorte = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+std('ceram', { roughness: .3, map: azul('ceram', g => { for (let i = 0; i < 4; i++) { const X = i % 2 * 256, Y = (i >> 1) * 256, l = 226 + sorte() * 10; g.fillStyle = `rgb(${l},${l - 3},${l - 10})`; g.fillRect(X, Y, 256, 256); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${sorte() < .5 ? '120,110,95' : '255,255,255'},${sorte() * .12})`; g.fillRect(X + sorte() * 256, Y + sorte() * 256, 1 + sorte() * 5, 1 + sorte() * 3); } g.strokeStyle = '#a39d92'; g.lineWidth = 3; g.strokeRect(X, Y, 256, 256); } }) });
+std('azulejo', { roughness: .18, map: azul('azulejo', g => { for (let i = 0; i < 64; i++) { const X = i % 8 * 64, Y = (i >> 3) * 64, l = 240 + sorte() * 12; g.fillStyle = `rgb(${l},${l},${l - 3})`; g.fillRect(X, Y, 64, 64); g.strokeStyle = '#b9b9b4'; g.lineWidth = 2; g.strokeRect(X, Y, 64, 64); } }) });
+std('mdf', { roughness: .5, map: azul('mdf', g => { g.fillStyle = '#efe4d2'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(110,75,40,${.04 + sorte() * .12})`; g.lineWidth = .5 + sorte() * 2; const y = sorte() * 512, a = sorte() * 14; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(170, y + a, 340, y - a, 512, y); g.stroke(); } }) });
+std('lampada', { emissive: 0xfff4e0, emissiveIntensity: 1.6, roughness: .5 });
 std('luz', { emissive: 0xffd9a0, emissiveIntensity: 0, roughness: .5 });
 std('tinta', { roughness: .7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 std('agua', { color: 0x4c7a80, roughness: .04, metalness: .2 });
@@ -20,7 +26,7 @@ std('folha', { map: tex('folha.png', true, false), alphaTest: .45, side: T.Doubl
 std('ipe', { map: tex('ipe.png', true, false), alphaTest: .45, side: T.DoubleSide, roughness: .85 });
 std('palma', { map: tex('palma.png', true, false), alphaTest: .45, side: T.DoubleSide, roughness: .8 });
 std('capim', { map: tex('capim.png', true, false), alphaTest: .4, side: T.DoubleSide, roughness: .95 });
-export const ESC = { reboco: .9, tijolo: 1 / 1.212, telha: 1 / 1.2, concreto: .4, asfalto: .3, calcada: .4, terra: .22, grama: .16, madeira: .7, pedra: .5, piso: .5, areia: .5, massa: 1 };
+export const ESC = { reboco: .9, tijolo: 1 / 1.212, telha: 1 / 1.2, concreto: .4, asfalto: .3, calcada: .4, terra: .22, grama: .16, madeira: .7, pedra: .5, piso: .5, areia: .5, massa: 1, ceram: .833, azulejo: .833, mdf: .8 };
 // textura presa ao mundo: para peças da obra com tamanhos variados
 export function mundoUV(m, esc) {
   const c = m.clone(); c.vertexColors = false; c.color.set(0xffffff);

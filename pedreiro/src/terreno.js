@@ -24,7 +24,7 @@ export function H(x, z) {
   return s > 0 ? (y * livre + sy) / (livre + s) : y;
 }
 // retângulos exatamente nivelados dentro dos lotes
-const plat = new Map(), CP = 64;
+const plat = new Map(), CP = 24;
 export function plataforma(p) { const r = Math.hypot(p.hx, p.hz) + p.b; for (let i = Math.floor((p.x - r) / CP); i <= Math.floor((p.x + r) / CP); i++) for (let j = Math.floor((p.z - r) / CP); j <= Math.floor((p.z + r) / CP); j++) { const k = i + ',' + j; plat.has(k) ? plat.get(k).push(p) : plat.set(k, [p]); } }
 export const CALC = .14;
 export function naRua(u, v) {
