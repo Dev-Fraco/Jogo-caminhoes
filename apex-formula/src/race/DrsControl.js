@@ -35,7 +35,7 @@ export class DrsControl {
       const at = zones.findIndex((z) => this.#inside(z, e.s));
       drs.zone = at < 0 ? null : zones[at];
       drs.next = zones.some((z, i) => drs.armed[i] || !race);
-      drs.allowed = enabled && at >= 0 && (!race || drs.armed[at]);
+      drs.allowed = enabled && e.pit == null && at >= 0 && (!race || drs.armed[at]);
       const { controls } = e.vehicle;
       if (!drs.allowed) drs.wanted = false;
       const asked = drs.automatic !== false || drs.wanted;

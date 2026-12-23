@@ -1,4 +1,4 @@
-import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS } from './race.js';
+import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS, QUALIFYING } from './race.js';
 import { cleanHud } from './hud.js';
 import { sanitizeSetup } from './car.js';
 import { DAMAGE_LEVELS } from './damage.js';
@@ -71,7 +71,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
   /** Última corrida escolhida. */
   raceLaps: oneOf(3, LAP_OPTIONS),
   raceDifficulty: oneOf('beginner', Object.keys(DIFFICULTY)),
-  raceSession: oneOf('race', ['race', 'weekend']),
+  qualifying: oneOf('short', Object.keys(QUALIFYING)),
   raceStart: oneOf('middle', ['first', 'middle', 'last']),
   raceOpponents: oneOf(21, OPPONENT_OPTIONS),
   raceSeat: oneOf('solara:1', TEAMS.flatMap((t) => t.drivers.map((_, i) => `${t.id}:${i}`))),

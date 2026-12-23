@@ -45,9 +45,15 @@ Pneus com cinco compostos, temperatura de banda e carcaça, pressão, desgaste e
 
 **O que falta ou é aproximado:** safety car na pista, bandeira vermelha, drive-through, stop-and-go, troca de pneus e conserto dependem dos boxes (Etapa 7); até lá, quem começa com pneu errado para o tempo variável fica com ele até o fim. A chuva molha e seca cerca de cinco vezes mais rápido que na vida real. Peça danificada muda o comportamento, mas ainda não muda o desenho do carro. Desempenho em celular real com chuva não medido.
 
-## Etapa 7 — Boxes e carreira
+## Etapa 7 — Boxes e carreira (em andamento)
 
-Paradas, engenheiro, estratégia, carreira, contratos, temporadas.
+**Pronto:** menu inicial com o carro em 3D; escolha de voltas; classificação que começa com todos nos boxes, sai pela faixa com limite de 80 km/h, aquece, faz a volta e recolhe; salto de 1 minuto; pilotos que usam vácuo e DRS, mergulham na freada, defendem uma vez por reta, cedem em bandeira azul e respeitam os limites de pista.
+
+**Medido (sem tela):** com 3% a mais de aderência o perseguidor passou em cerca de 100 s, e com 5% em 33 a 79 s; 8 pares em 8, com um toque. Seis corridas de 14 carros com o grid invertido, de cerca de 3 minutos cada: de 0 a 24 ultrapassagens e um raspão no total. No nível Profissional passam pouco (0 a 2).
+
+**O que falta ou é aproximado:** as três partes da classificação saem estimadas quando o jogador é eliminado antes; os carros dos boxes não têm mecânicos.
+
+**A fazer:** parada na corrida com troca de pneus e conserto, safety car na pista, bandeira vermelha, drive-through, engenheiro, estratégia, carreira, contratos, temporadas.
 
 ## Etapa 8 — Otimização e acabamento
 

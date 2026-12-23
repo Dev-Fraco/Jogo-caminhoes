@@ -16,7 +16,7 @@ import { CarView } from '../../render/CarView.js';
 import { createCarState, readVehicle } from '../../render/carState.js';
 import { RacingLine } from '../../track/racingLine.js';
 import { chooseCompound } from '../../race/strategy.js';
-import { placeOnTrack } from '../../track/placeOnTrack.js';
+import { garageOf, parkInPits, placeOnTrack } from '../../track/placeOnTrack.js';
 import { AutoDriver } from '../../vehicle/AutoDriver.js';
 import { pilotProfile } from '../../vehicle/pilotProfile.js';
 import { Vehicle } from '../../vehicle/Vehicle.js';
@@ -127,10 +127,15 @@ export class DriveScene extends TrackScene {
     vehicle.service({ compound: choice === 'auto' ? chooseCompound({ laps: 5, wear: vehicle.wearRate, weather, random: () => 0.9 }) : choice, charge: 1 });
   }
 
-  /** Acerto novo da garagem. Fora de corrida o carro volta ao ponto em que está, parado, com o serviço feito. */
+  /** Acerto novo da garagem. Só fora de corrida ou parado nos boxes da classificação; na pista livre o carro volta ao ponto em que está, parado, com o serviço feito. */
   applySetup(setup) {
-    if (this.race.active) return false;
+    const { weekend } = this.race;
+    if (this.race.active && !weekend.inBox) return false;
     this.vehicle.applySetup(setup);
+    if (weekend.inBox) {
+      weekend.backToBox();
+      return true;
+    }
     this.service();
     this.recover();
     return true;
@@ -172,7 +177,12 @@ export class DriveScene extends TrackScene {
 
   /** Recoloca o carro parado na pista, no ponto mais próximo de onde está. */
   recover() {
-    if (['grid', 'lights'].includes(this.race.weekend.phase)) return;
+    const { weekend, me } = this.race;
+    if (['grid', 'lights'].includes(weekend.phase)) return;
+    if (weekend.phase === 'qualifying' && (weekend.inBox || me.pit !== null)) {
+      weekend.backToBox();
+      return;
+    }
     const p = this.vehicle.body.translation();
     const here = this.track.project(p.x, p.z);
     this.timer.void();
@@ -185,6 +195,18 @@ export class DriveScene extends TrackScene {
 
   placeAt(s, lateral) {
     placeOnTrack(this.vehicle, this.track, s, lateral);
+    this.#replaced(s);
+  }
+
+  /** Diante da garagem, na diagonal. */
+  park(slot) {
+    const { pit } = this.track;
+    parkInPits(this.vehicle, pit, slot);
+    this.timer.void();
+    this.#replaced(pit.trackS(garageOf(pit, slot).at));
+  }
+
+  #replaced(s) {
     this.driver.reset();
     this.trace.restart(false);
     this.trace.previous = s;
@@ -227,13 +249,12 @@ export class DriveScene extends TrackScene {
     this.weather.step(dt);
     this.recorder.step(dt, this.vehicle, this.race.cars);
     this.race.step(dt);
-    const p = this.vehicle.body.translation();
-    const here = this.track.project(p.x, p.z);
+    const { here, pit, lapVoid } = this.race.me;
     this.here = here;
     if (!here) return;
     this.lastS = here.s;
     const speed = Math.abs(this.vehicle.telemetry.forward);
-    if (this.race.me.lapVoid && this.timer.valid !== false) this.timer.void();
+    if ((lapVoid || pit !== null) && this.timer.valid !== false) this.timer.void();
     const lap = this.timer.step(dt, here.s, speed);
     if (here.s < 30 && !this.race.active) this.race.solo.lapVoid = false;
     if (lap !== null) this.bus.emit('drive:lap', { time: lap, valid: true });

@@ -9,6 +9,7 @@ import { HudEditor } from './HudEditor.js';
 import { GaragePanel } from './GaragePanel.js';
 import { SystemsPanel } from './SystemsPanel.js';
 import { RacePanel } from './RacePanel.js';
+import { MenuPanel } from './MenuPanel.js';
 
 const $ = (id) => document.getElementById(id);
 const LIGHTS = 12;
@@ -20,6 +21,7 @@ export class DrivePanel {
     this.options = new DriveSettings({ scene, settings, bus });
     this.race = new RacePanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
     this.garage = new GaragePanel({ scene, settings, toast: (...args) => this.toast(...args) });
+    this.start = new MenuPanel({ scene, settings, graphics, race: this.race, garage: this.garage });
     this.systems = new SystemsPanel({ scene, settings, bus, toast: (...args) => this.toast(...args) });
     this.hudLayout = new HudLayout(settings);
     this.hudEditor = new HudEditor({ scene, settings, layout: this.hudLayout, toast: (...args) => this.toast(...args) });
@@ -59,6 +61,10 @@ export class DrivePanel {
     this.options.init(listen);
     this.race.init(listen);
     this.garage.init(listen);
+    this.start.init(listen);
+    this.race.onLeave = () => this.start.open();
+    this.race.onStart = () => this.start.close();
+    this.race.garage = this.garage;
     this.hudLayout.init(listen);
     this.hudEditor.init(listen);
     this.systems.init(listen);
@@ -66,7 +72,7 @@ export class DrivePanel {
     this.#wireReplay(listen);
     // Tocar num botão do volante, na câmera do cockpit, aciona aquele botão.
     listen(this.graphics.canvas, 'pointerdown', (e) => {
-      if (!['cockpit', 'helmet'].includes(this.settings.get('driveCamera')) || scene.replay) return;
+      if (!['cockpit', 'helmet'].includes(this.settings.get('driveCamera')) || scene.replay || scene.resting) return;
       const box = e.target.getBoundingClientRect();
       const item = scene.view.cockpit.pick(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2, this.graphics.camera, { x: box.width, y: box.height });
       if (item) this.press(item.id);
@@ -143,7 +149,7 @@ export class DrivePanel {
    */
   #volumeKey(e) {
     const direction = { AudioVolumeUp: 1, VolumeUp: 1, AudioVolumeDown: -1, VolumeDown: -1 }[e.key];
-    if (!direction || this.settings.get('automatic') || this.scene.replay || document.querySelector('dialog[open]')) return;
+    if (!direction || this.settings.get('automatic') || this.scene.replay || this.scene.resting || document.querySelector('dialog[open]')) return;
     if (!matchMedia('(pointer: coarse)').matches) return;
     e.preventDefault();
     if (!e.repeat) this.shift(direction);
@@ -220,6 +226,7 @@ export class DrivePanel {
   syncSettings() {
     this.options.sync();
     this.race.sync();
+    this.start.sync();
     this.hudLayout.apply();
   }
 
@@ -256,7 +263,7 @@ export class DrivePanel {
   #nextTurn() {
     const { track, corners, here, state, replay } = this.scene;
     const ahead = (c) => track.wrap(c.at - here.s);
-    const next = here && !replay && state.forward > 5 ? corners.reduce((a, b) => (ahead(a) < ahead(b) ? a : b)) : null;
+    const next = here && here.inside && !replay && state.forward > 5 ? corners.reduce((a, b) => (ahead(a) < ahead(b) ? a : b)) : null;
     const distance = next ? ahead(next) : Infinity;
     const element = $('next-turn');
     element.hidden = distance > 500;
@@ -267,6 +274,7 @@ export class DrivePanel {
 
   /** A cada quadro: só o que precisa parecer instantâneo. */
   frame(dt) {
+    this.start.frame(dt);
     this.options.frame(dt);
     const { vehicle, input, replay, state } = this.scene;
     if (replay) {

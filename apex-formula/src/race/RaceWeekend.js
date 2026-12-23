@@ -1,4 +1,6 @@
-import { DIFFICULTY, RACE } from '../config/race.js';
+import { DIFFICULTY, QUALIFYING, RACE } from '../config/race.js';
+import { TEAMS } from '../config/teams.js';
+import { Qualifying } from './Qualifying.js';
 
 /**
  * Regras do fim de semana, sem nada de tela: classificação em três partes, grid, luzes, corrida, bandeirada e resultado.
@@ -9,11 +11,11 @@ import { DIFFICULTY, RACE } from '../config/race.js';
 export class RaceWeekend {
   /**
    * @param {{ track: object, bus: { emit(type: string, payload: object): void }, random: () => number,
-   *   place: (entrant: object, s: number, lateral: number) => void, prepare?: (entrant: object, session: string) => void }} context
-   *   `place` põe o carro parado na pista; `prepare` calça pneus e abastece antes de cada sessão
+   *   place: (entrant: object, s: number, lateral: number, speed?: number) => void, park?: (entrant: object, slot: number) => void, prepare?: (entrant: object, session: string) => void }} context
+   *   `place` põe o carro na pista; `park`, diante da garagem; `prepare` calça pneus e abastece antes de cada sessão
    */
-  constructor({ track, bus, random, place, prepare = () => {} }) {
-    Object.assign(this, { track, bus, random, place, prepare });
+  constructor({ track, bus, random, place, park = () => {}, prepare = () => {} }) {
+    Object.assign(this, { track, bus, random, place, park, prepare });
     this.phase = 'idle';
     this.entrants = [];
     this.order = [];
@@ -27,15 +29,24 @@ export class RaceWeekend {
     return !['idle', 'over'].includes(this.phase);
   }
 
-  /** @param {{ laps: number, difficulty: string, qualifying: boolean, start: 'last' | 'middle' | 'first', heldStart?: boolean }} format */
+  /** @param {{ laps: number, difficulty: string, qualifying: 'short' | 'full' | 'none', start: 'last' | 'middle' | 'first' }} format */
   begin(entrants, format) {
     this.entrants = entrants;
     this.format = format;
     this.grip = DIFFICULTY[format.difficulty].grip;
     this.results = null;
+    this.session = null;
+    this.waiting = false;
     this.qualified = [];
-    if (format.qualifying) this.#qualify(1);
-    else {
+    for (const e of entrants) {
+      const team = TEAMS.indexOf(e.team);
+      e.garage = team * 2 + Math.max(0, e.team.drivers.indexOf(e.driver));
+    }
+    const { minutes } = QUALIFYING[format.qualifying];
+    if (minutes) {
+      this.minutes = minutes;
+      this.#startQualifying();
+    } else {
       // Sem classificação: do melhor para o pior conjunto, com um pouco de sorte.
       const rivals = entrants.filter((e) => !e.player).sort((a, b) => this.#strength(b) - this.#strength(a));
       const slot = { first: 0, middle: Math.floor(rivals.length / 2), last: rivals.length }[format.start];
@@ -57,41 +68,80 @@ export class RaceWeekend {
 
   // --- classificação ---------------------------------------------------------------------------------------------
 
+  #startQualifying() {
+    const { track, random, place, park, prepare } = this;
+    this.session = new Qualifying({
+      track, random, place, park, prepare,
+      estimate: (e) => this.#estimate(e),
+      onLap: (e, lap) => this.#timed(e, lap),
+    });
+    for (const e of this.entrants) {
+      e.vehicle.setActive(true);
+      e.reset(0);
+      e.quickLap = null;
+      e.s = 0; // a garagem corrige; o progresso só precisa ser coerente com a volta
+    }
+    this.#qualify(1);
+  }
+
   #qualify(part) {
     this.part = part;
-    const pool = part === 1 ? [...this.entrants] : this.advancing;
-    this.pool = pool;
-    const outside = this.entrants.filter((e) => !pool.includes(e));
-    for (const e of outside) this.#remove(e);
-    const runners = pool.filter((e) => !e.player).sort((a, b) => this.#strength(b) - this.#strength(a));
-    if (this.player && pool.includes(this.player)) runners.push(this.player); // sai por último, com a pista livre atrás
-    const { length } = this.track;
-    runners.forEach((e, i) => {
-      const s = length - 260 - i * 62;
-      this.#release(e, s, s - length, 0, 'qualifying');
-      e.quickLap = null;
-    });
+    this.pool = part === 1 ? [...this.entrants] : this.advancing;
+    // Quem foi eliminado já está estacionado e fica lá até a largada.
+    for (const e of this.entrants) if (!this.pool.includes(e)) this.session.toBox(Object.assign(e, { eliminated: true }));
     this.flag = false;
+    this.session.start(this.pool, this.minutes[part - 1] * 60);
+    this.order = this.#byTime(this.pool);
     this.#enter('qualifying');
   }
 
   /** Tempo restante de pista nesta parte (s). */
   get remaining() {
-    return Math.max(0, RACE.qualifyingTime - this.clock);
+    return Math.max(0, this.session.seconds - this.session.clock);
+  }
+
+  /** O jogador está parado na garagem, à espera de sair. */
+  get inBox() {
+    return this.phase === 'qualifying' && this.player?.run.stage === 'box';
+  }
+
+  leaveBox() {
+    if (this.inBox) this.session.leave(this.player);
+  }
+
+  /** O jogador desiste da volta e reaparece na garagem. */
+  backToBox() {
+    if (this.phase === 'qualifying' && !this.player.out) this.session.toBox(this.player);
+  }
+
+  /** Adianta a sessão com o jogador parado na garagem. @returns {number} segundos adiantados */
+  skipTime(seconds) {
+    if (!this.inBox && this.player) return 0;
+    if (this.phase !== 'qualifying') return 0;
+    const step = Math.max(1, Math.min(seconds, this.remaining || seconds));
+    this.session.advance(step);
+    this.clock = this.session.clock;
+    this.#stepQualifying();
+    return step;
   }
 
   #stepQualifying() {
     if (this.remaining === 0) this.flag = true;
     this.order = this.#byTime(this.pool);
     if (!this.flag) return;
-    // Acaba quando todos completaram a volta aberta; quem está perdido há muito tempo não segura a sessão.
-    if (this.pool.every((e) => e.done || e.out) || this.clock > RACE.qualifyingTime + 130) this.finishQualifying();
+    // Acaba quando se fecha a última volta aberta; quem está perdido há muito tempo não segura a sessão.
+    if (!this.session.open || this.session.clock > this.session.seconds + 130) this.finishQualifying();
   }
 
-  /** Encerra a parte atual. Quem ainda não tem volta recebe um tempo estimado pelo ritmo, menos o jogador. */
+  #timed(e, lap) {
+    if (e.quickLap === null || lap < e.quickLap) e.quickLap = lap;
+    this.bus.emit('race:lap', { entrant: e, lap });
+  }
+
+  /** Encerra a parte atual. Quem ainda não tem volta recebe um tempo estimado pelo ritmo, menos o jogador e quem teve a volta anulada. */
   finishQualifying() {
     if (this.phase !== 'qualifying') return;
-    for (const e of this.pool) if (e.quickLap === null && !e.player) e.quickLap = this.#estimate(e);
+    for (const e of this.pool) if (e.quickLap === null && !e.player && !e.voided) e.quickLap = this.#estimate(e);
     this.#settle();
   }
 
@@ -122,7 +172,7 @@ export class RaceWeekend {
       return;
     }
     // O jogador ficou fora: o resto da classificação sai por estimativa, para não fazê-lo esperar.
-    this.bus.emit('race:notice', { text: `Eliminado no Q${this.part}: larga em ${this.qualified.indexOf(this.player) + 1 + cut}º` });
+    this.bus.emit('race:notice', { text: `Eliminado no Q${this.part}: você larga em ${this.qualified.indexOf(this.player) + 1 + cut}º` });
     for (let part = this.part + 1; part <= 3; part += 1) {
       this.part = part;
       this.pool = this.advancing;
@@ -143,6 +193,18 @@ export class RaceWeekend {
     return part === 3 ? 0 : Math.max(2, Math.round((RACE.cut[part - 1] / 22) * this.entrants.length));
   }
 
+  /** Quantos passam da parte atual da classificação; 0 no Q3. */
+  get survivors() {
+    return this.#cut(this.part);
+  }
+
+  /** Grid formado e jogador pronto: acende as luzes. */
+  toLights() {
+    if (this.phase !== 'grid') return;
+    this.waiting = false;
+    this.clock = 0;
+  }
+
   // --- largada e corrida -----------------------------------------------------------------------------------------
 
   #toGrid(order) {
@@ -160,6 +222,9 @@ export class RaceWeekend {
     this.order = order;
     this.lights = 0;
     this.flag = false;
+    // Depois da classificação o jogador vê o grid antes de largar.
+    this.waiting = Boolean(this.player && this.session);
+    this.session = null;
     this.#enter('grid');
   }
 
@@ -170,7 +235,7 @@ export class RaceWeekend {
     this.place(e, s, lateral);
     e.s = this.track.wrap(s);
     e.lateral = lateral;
-    e.done = false;
+    e.run = null;
     e.laps = progress < 0 ? -1 : 0;
     e.ai.reset();
   }
@@ -199,19 +264,22 @@ export class RaceWeekend {
     this.clock += dt;
     for (const e of this.entrants) {
       if (e.out) continue;
-      const lap = e.observe(dt, this.track, this.clock);
+      const lap = e.observe(dt, this.track, this.phase === 'qualifying' ? this.session.clock : this.clock);
       if (lap !== null) this.#lap(e, lap);
       if (!e.player && ['race', 'qualifying', 'over'].includes(this.phase)) this.#watch(dt, e);
     }
-    this[{ qualifying: 'stepQualifying', grid: 'stepGrid', lights: 'stepLights', race: 'stepRace', over: 'stepOver' }[this.phase]]();
+    this[{ qualifying: 'stepQualifying', grid: 'stepGrid', lights: 'stepLights', race: 'stepRace', over: 'stepOver' }[this.phase]](dt);
   }
 
-  stepQualifying() { this.#stepQualifying(); }
+  stepQualifying(dt) {
+    this.session.step(dt);
+    this.#stepQualifying();
+  }
 
   stepOver() {}
 
   stepGrid() {
-    if (this.clock > RACE.gridWait) this.#enter('lights');
+    if (!this.waiting && this.clock > RACE.gridWait) this.#enter('lights');
   }
 
   stepLights() {
@@ -244,11 +312,11 @@ export class RaceWeekend {
 
   #lap(e, lap) {
     if (this.phase === 'qualifying') {
-      // A primeira passagem pela linha abre a volta rápida.
-      if (e.laps > 0 && !e.done && !e.lapVoid && (e.quickLap === null || lap < e.quickLap)) e.quickLap = lap;
+      const closed = this.session.crossed(e, this.flag);
+      if (closed && !e.lapVoid && !e.pitted) this.#timed(e, lap);
+      else if (closed) e.voided = true;
       e.lapVoid = false;
-      if (this.flag) e.done = true;
-      if (e.laps > 0) this.bus.emit('race:lap', { entrant: e, lap });
+      e.pitted = e.pit !== null;
       return;
     }
     if (this.phase !== 'race') return;
@@ -322,9 +390,15 @@ export class RaceWeekend {
       if (e.progress > (e.laps + 0.12) * this.track.length && gap > 300) this.#remove(e);
       return;
     }
+    if (e.run && (e.run.stage === 'box' || e.eliminated)) return;
     const moving = e.speed > 2.5 && e.here;
     e.idle = moving ? 0 : e.idle + dt;
     if (e.idle < 5 || (this.phase === 'race' && this.clock < 8)) return;
+    if (e.run?.pit.mode && e.idle < 25) return; // fila na faixa de boxes
+    if (this.phase === 'qualifying') {
+      this.session.toBox(e);
+      return;
+    }
     if (e.rescues >= 2) {
       this.retire(e, 'acidente');
       return;
@@ -354,6 +428,7 @@ export class RaceWeekend {
   /** O que o piloto virtual deve fazer agora: null = dirigir; caso contrário, segurar o carro. */
   holds(e) {
     if (this.phase === 'grid' || this.phase === 'lights') return true;
+    if (this.phase === 'qualifying') return e.run.stage === 'box';
     return this.phase === 'race' && this.clock < e.reaction;
   }
 }

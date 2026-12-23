@@ -149,7 +149,7 @@ export class AudioSystem {
     const { state, replay } = this.world;
     const { camera } = this.graphics;
     const onboard = ONBOARD.has(this.settings.get(this.world.cameraSetting));
-    const muted = Boolean(replay && !replay.playing);
+    const muted = Boolean((replay && !replay.playing) || this.world.resting);
     this.car.update(dt, state, camera, { onboard, muted });
     this.#rivals(dt, camera, muted);
     const { weather } = this.world;

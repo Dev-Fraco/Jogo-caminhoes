@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { preview } from 'vite';
 
 const SCREENS = ['computador', 'celular-deitado', 'celular-em-pe'];
-const PARTS = ['dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas', 'garagem', 'sistemas', 'tela'];
+const PARTS = ['menu', 'dirigir', 'cabine', 'cameras', 'giroscopio', 'corrida', 'classificacao', 'interlagos', 'provas', 'garagem', 'sistemas', 'tela'];
 const [only, part] = process.argv.slice(2);
 if (!part) {
   // Um processo por tela e cenário, três por vez; a saída de cada um aparece inteira, sem misturar.
@@ -68,7 +68,13 @@ for (const { name, options } of screens) {
   const shot = (id) => shots && page.screenshot({ path: `${shots}/${name}-${id}.png` });
   const press = (selector) => (options.hasTouch ? page.tap(selector) : page.click(selector));
 
-  const ready = () => page.waitForFunction(() => window.__apex?.clock.tick > 10, null, { timeout: 60_000 });
+  // O jogo abre no menu, com a simulação parada; "Treino livre" leva à pista.
+  const menu = () => page.waitForFunction(() => window.__apex?.world?.vehicle && document.body.hasAttribute('data-menu') && window.__apex.clock.paused, null, { timeout: 60_000 });
+  const ready = async () => {
+    await menu();
+    await press('#menu-free');
+    await page.waitForFunction(() => window.__apex.clock.tick > 10, null, { timeout: 60_000 });
+  };
   const layout = async (label, panels) => {
     const misplaced = await page.evaluate((selectors) => {
       const visible = [...document.querySelectorAll('#hud button, #hud select, #hud .segmented, ' + selectors.join())].filter((e) => e.offsetParent !== null || e.getClientRects().length);
@@ -86,7 +92,8 @@ for (const { name, options } of screens) {
   };
 
   await page.goto(url);
-  await ready();
+  if (part === 'menu') await menu();
+  else await ready();
   if (part === 'dirigir') await shot('0-grid');
   await page.evaluate(() => window.__apex.settings.set('quality', 'low'));
   const openScene = async (id) => {
@@ -99,7 +106,41 @@ for (const { name, options } of screens) {
   const cdp = options.hasTouch ? await context.newCDPSession(page) : null;
   const car = (path) => page.evaluate((k) => k.split('.').reduce((o, i) => o[i], window.__apex.world), path);
   const wait = (test, arg) => page.waitForFunction(test, arg, { timeout: 60_000 });
-  if (part === 'dirigir') {
+  if (part === 'menu') {
+    if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });
+    if (name === 'celular-deitado') await page.setViewportSize({ width: 793, height: 271 });
+    await layout('menu', ['#menu-title', '#menu-actions', '#menu-seat']);
+    await page.waitForTimeout(700);
+    await shot('8-menu');
+    const angle = () => page.evaluate(() => window.__apex.graphics.stage.camera.position.toArray());
+    const before = await angle();
+    const { width, height } = page.viewportSize();
+    await page.mouse.move(width / 2, height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + 90, height * 0.45, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    const after = await angle();
+    check('arrastar gira o carro', Math.hypot(...after.map((v, i) => v - before[i])) > 0.5);
+    const seat = () => page.evaluate(() => window.__apex.settings.get('raceSeat'));
+    const was = await seat();
+    await press('#seat-next');
+    const team = await seat();
+    await press('#seat-driver');
+    check('troca de equipe e de piloto', was.split(':')[0] !== team.split(':')[0] && (await seat()) !== team);
+    await page.waitForTimeout(400);
+    await shot('8-equipe');
+    await press('#menu-start');
+    check('Iniciar partida pergunta as voltas', await page.locator('#set-raceLaps [data-laps="1"]').isVisible());
+    await shot('8-voltas');
+    await press('#race-setup button[value=close]');
+    await press('#menu-free');
+    await wait(() => window.__apex.clock.tick > 5 && document.getElementById('main-menu').hidden);
+    await press('#more');
+    await press('#go-menu');
+    await menu();
+    check('volta ao menu com o jogo parado', true);
+  } else if (part === 'dirigir') {
     await layout('dirigir', ['#hud header', '#drive', '#dash', '#stats', '#hud nav', ...(options.hasTouch ? ['.slide', '.pedals', '#boost'] : [])]);
     if (name === 'celular-deitado') {
       // Tamanho que sobra dentro do aplicativo num celular real, com as barras do sistema.
@@ -302,7 +343,8 @@ for (const { name, options } of screens) {
       await press('#race');
       await shot('5-montagem');
       check('botão Largar visível sem rolar', await page.evaluate(() => { const b = document.getElementById('race-go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }));
-      await page.selectOption('#set-raceLaps', '1');
+      await press('#set-raceLaps [data-laps="1"]');
+      await page.selectOption('#set-qualifying', 'none');
       await page.selectOption('#set-raceOpponents', '5');
       await page.selectOption('#set-raceStart', 'last');
       await press('#race-go');
@@ -328,21 +370,43 @@ for (const { name, options } of screens) {
       check('todos receberam a bandeirada', (await page.evaluate(() => window.__apex.world.race.weekend.results.every((r) => !r.retired && r.laps === 1))));
       await shot('5-resultado');
       await press('#leave');
-      check('sair remove os adversários', (await race('rivals.length')) === 0 && (await page.evaluate(() => window.__apex.physics.bodyCount)) === 1);
+      await menu();
+      check('voltar ao menu remove os adversários', (await race('rivals.length')) === 0 && (await page.evaluate(() => window.__apex.physics.bodyCount)) === 1);
     } else {
       await press('#race');
-      await page.selectOption('#set-raceSession', 'weekend');
+      await page.selectOption('#set-qualifying', 'short');
       await page.selectOption('#set-raceOpponents', '21');
       await press('#race-go');
-      await skip(3, 'false');
-      await wait(() => document.getElementById('race').textContent === 'Q1');
-      await shot('5-classificacao');
+      await wait(() => !document.getElementById('box').hidden && document.querySelectorAll('#box-list li').length === 22);
+      const boxes = ['#box header', '#box-note', '#box-list', '#box .row'];
+      if (name === 'celular-deitado') await page.setViewportSize({ width: 793, height: 271 });
+      await layout('boxes', boxes);
+      check('os 22 começam parados na garagem', await page.evaluate(() => window.__apex.world.race.weekend.entrants.every((e) => e.run.stage === 'box' && e.pit !== null)));
+      await shot('5-boxes');
+      await press('#box-skip');
+      check('pular adianta um minuto', Math.abs((await race('weekend.session.clock')) - 60) < 3);
+      check('e os adversários já saíram', await page.evaluate(() => window.__apex.world.race.weekend.entrants.some((e) => e.run.stage !== 'box' && e.pit === null)));
+      await shot('5-boxes-depois');
+      await press('#box-go');
+      await skip(75, 'race.player.pit === null');
+      const seam = await page.evaluate(() => window.__apex.world.race.player.here?.lateral);
+      await skip(1.5, 'race.player.here?.inside');
+      check('o carro sai da faixa de boxes sozinho', (await race('player.pit')) === null && (await race('player.here.inside')), `emenda ${seam?.toFixed(1)}, faixa ${await race('player.pit')}, ${((await race('player.speed')) * 3.6).toFixed(0)} km/h`);
+      await shot('5-saida-boxes');
       await press('#race');
-      await press('#race-skip');
-      check('encerrar o Q1 leva ao grid', (await race('weekend.phase')) === 'grid');
+      await press('#race-box');
+      await wait(() => !document.getElementById('box').hidden);
+      check('voltar aos boxes', (await race('player.run.stage')) === 'box');
+      await press('#box-end');
+      check('sem volta marcada: último do grid, à espera do jogador', (await race('weekend.phase')) === 'grid' && (await race('player.gridSlot')) === 22 && (await race('weekend.waiting')));
+      await shot('5-grid');
+      await press('#box-go');
+      await skip(20, 'race.weekend.lights >= 1');
+      check('Ir para a largada acende as luzes', (await race('weekend.lights')) >= 1);
       await press('#race');
       await press('#race-quit');
-      check('abandonar volta ao treino', (await race('weekend.phase')) === 'idle');
+      await menu();
+      check('abandonar volta ao menu', (await race('weekend.phase')) === 'idle');
     }
   } else if (part === 'garagem') {
     if (!options.hasTouch) await page.setViewportSize({ width: 800, height: 450 });

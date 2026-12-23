@@ -46,6 +46,15 @@ export class PitLane {
     return this.track.project(p.px, p.pz).s;
   }
 
+  /** Metro da pista ao lado do ponto `a` da faixa. Perto das garagens as duas correm juntas; nas pontas, é proporcional. */
+  trackS(a) {
+    const { track } = this;
+    const knots = [[0, this.entryS], [240, track.length - 117], [660, track.length + 303], [this.end, track.length + this.exitS]];
+    const i = a < 240 ? 0 : a < 660 ? 1 : 2;
+    const [[a0, s0], [a1, s1]] = [knots[i], knots[i + 1]];
+    return track.wrap(s0 + ((a - a0) / (a1 - a0)) * (s1 - s0));
+  }
+
   /** Posição, direção, larguras e altura no meio da faixa. */
   at(a, out = {}) {
     const f = Math.min(this.count - 1.0001, Math.max(0, a / this.step));

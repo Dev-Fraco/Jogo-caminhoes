@@ -10,7 +10,7 @@ import { readTrack } from './support/readTrack.js';
 const track = readTrack();
 const DT = 1 / 30;
 const fake = (over) => ({
-  s: 1000, laps: 2, lateral: 0, speed: 60, progress: 9000, drift: 0, out: false, finished: false, player: false, driver: { name: 'Rival' },
+  s: 1000, pit: null, laps: 2, lateral: 0, speed: 60, progress: 9000, drift: 0, out: false, finished: false, player: false, driver: { name: 'Rival' },
   vehicle: { controls: { throttle: 1, brake: 0 }, wake: 0, mass: 800, fuel: 20, damage: { wrecked: false, failed: false } }, here: null, ...over,
 });
 const at = (s, lateral = 0) => ({ s, lateral, here: { s, lateral, inside: true } });

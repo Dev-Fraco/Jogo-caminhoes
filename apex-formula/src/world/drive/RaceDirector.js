@@ -8,7 +8,8 @@ import { Entrant } from '../../race/Entrant.js';
 import { RaceWeekend } from '../../race/RaceWeekend.js';
 import { FieldView } from '../../render/FieldView.js';
 import { createCarState, readVehicle } from '../../render/carState.js';
-import { placeOnTrack } from '../../track/placeOnTrack.js';
+import { pilot } from '../../ai/pilot.js';
+import { parkInPits, placeOnTrack, setRolling } from '../../track/placeOnTrack.js';
 import { Vehicle } from '../../vehicle/Vehicle.js';
 
 /** "equipe:piloto" → equipe e piloto. */
@@ -31,9 +32,12 @@ export class RaceDirector {
     this.solo = Object.assign(new Entrant({ vehicle: scene.vehicle, player: true, driver: {}, team: {}, ai: null }), { progress: 0 });
     this.weekend = new RaceWeekend({
       track, bus, random: Math.random,
-      place: (e, s, lateral) => {
-        if (!e.player) placeOnTrack(e.vehicle, track, s, lateral);
-        else {
+      park: (e, slot) => (e.player ? scene.park(slot) : parkInPits(e.vehicle, track.pit, slot)),
+      place: (e, s, lateral, speed = 0) => {
+        if (!e.player) {
+          placeOnTrack(e.vehicle, track, s, lateral);
+          if (speed) setRolling(e.vehicle, speed);
+        } else {
           scene.placeAt(s, lateral);
           scene.timer.reset();
         }
@@ -63,7 +67,7 @@ export class RaceDirector {
     e.vehicle.service({ compound: e.player && get('tyreChoice') !== 'auto' ? get('tyreChoice') : auto, fuel: get('fuelUse') ? fuelFor(laps) : undefined, charge: 1 });
   }
 
-  /** @param {{ laps: number, difficulty: string, qualifying: boolean, start: string, opponents: number, seat: string }} options */
+  /** @param {{ laps: number, difficulty: string, qualifying: string, start: string, opponents: number, seat: string }} options */
   start({ opponents, seat, ...format }) {
     const { scene } = this;
     this.#clear();
@@ -101,7 +105,6 @@ export class RaceDirector {
   /** Comandos de todos, antes de a física calcular as forças do passo. */
   drive(dt) {
     const { weekend, scene } = this;
-    const racing = weekend.phase === 'race';
     for (const e of weekend.entrants) {
       if (e.out) {
         if (e.player) Object.assign(e.vehicle.controls, { steer: 0, throttle: 0, brake: 1 });
@@ -113,30 +116,30 @@ export class RaceDirector {
         if (held && scene.settings.get('launchAssist')) Object.assign(scene.playerStep(dt), { throttle: 0, brake: 1 });
         else if (!this.#guided(e)) scene.playerStep(dt);
         else if (held) Object.assign(controls, { steer: 0, throttle: 0, brake: 1 });
-        else this.#robot(dt, e, racing);
+        else this.#robot(dt, e);
       } else if (held) Object.assign(controls, { steer: 0, throttle: 0, brake: 1 });
-      else this.#robot(dt, e, racing);
+      else this.#robot(dt, e);
     }
   }
 
-  /** Depois da bandeirada, ou com o piloto automático ligado, o carro do jogador anda sozinho. */
+  /** Depois da bandeirada, na faixa de boxes ou com o piloto automático ligado, o carro do jogador anda sozinho. */
   #guided(e) {
-    return this.scene.autopilot || e.finished || this.weekend.phase === 'over';
+    return this.scene.autopilot || e.finished || Boolean(e.run?.pit.mode) || this.weekend.phase === 'over';
   }
 
-  #robot(dt, e, racing) {
-    this.engineer(dt, e);
-    e.ai.think(dt, e, this.weekend.entrants, racing && !e.finished, this.weekend.caution);
-    e.ai.drive(dt, e.vehicle, e.here);
+  #robot(dt, e) {
+    pilot(dt, e, this.weekend);
     if (e.finished) {
       e.vehicle.controls.throttle = Math.min(e.vehicle.controls.throttle, e.speed > 45 ? 0 : 0.6); // volta de desaceleração
     }
   }
 
-  /** Decisões do piloto virtual além do volante: ritmo pela aderência e uso da bateria. */
-  engineer(dt, e) {
-    e.ai.adapt(dt, e.vehicle);
-    e.vehicle.energy.mode = e.ai.energyMode(e.vehicle.energy.level, e.ai.straight, e.ai.near);
+  /** Adianta a classificação, tempo e pista incluídos, com o jogador parado na garagem. */
+  skipTime(seconds) {
+    const { weather } = this.scene;
+    const skipped = this.weekend.skipTime(seconds);
+    for (let t = 0; t < skipped; t += 0.5) weather.step(0.5);
+    return skipped;
   }
 
   step(dt) {
@@ -152,7 +155,7 @@ export class RaceDirector {
     if (this.me.drs) this.me.drs.automatic = scene.settings.get('autoDrs') || this.#guided(this.me);
     for (const e of this.active ? weekend.entrants : [solo]) {
       // O trilho seco tem cerca de 2,5 m de meia largura em torno da linha de corrida.
-      if (!e.out && e.here) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - line.sample(line.offset, e.here.s)) - 1.2) / 2.3));
+      if (!e.out && e.here && e.pit === null) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - line.sample(line.offset, e.here.s)) - 1.2) / 2.3));
     }
   }
 

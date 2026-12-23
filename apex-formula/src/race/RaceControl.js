@@ -62,7 +62,8 @@ export class RaceControl {
       this.posts.fill(0);
       this.vsc = 0;
       this.pairs.clear();
-      for (const e of cars) e.flag = 'green';
+      for (const e of cars) e.blue = false;
+      if (phase === 'qualifying') this.#traffic(cars);
     }
     this.#announce(cars, weekend);
   }
@@ -76,8 +77,9 @@ export class RaceControl {
   // --- limites de pista ------------------------------------------------------------------------------------------
 
   #limits(dt, e, phase) {
-    if (!e.player || e.finished || !['free', 'qualifying', 'race'].includes(phase)) return;
+    if (e.finished || !['free', 'qualifying', 'race'].includes(phase)) return;
     const { control: c, here } = e;
+    if (e.pit !== null || (phase === 'qualifying' && e.pitted)) return; // boxes e volta de aquecer
     let outside = !here;
     if (here) {
       const f = this.track.at(here.s, (this.frame ??= {}));
@@ -99,12 +101,13 @@ export class RaceControl {
       if (e.lapVoid) return;
       e.lapVoid = true;
       this.bus.emit('race:limits', { entrant: e });
-      this.bus.emit('race:notice', { text: 'Limite de pista: volta anulada', state: 'slower' });
+      if (e.player) this.bus.emit('race:notice', { text: 'Limite de pista: volta anulada', state: 'slower' });
       return;
     }
     c.warnings += 1;
+    if (e.ai) e.ai.wary = c.warnings >= PENALTIES.limitWarnings - 1;
     if (c.warnings > PENALTIES.limitWarnings) this.penalize(e, PENALTIES.limits, 'Limites de pista');
-    else this.bus.emit('race:notice', { text: `Limite de pista: aviso ${c.warnings} de ${PENALTIES.limitWarnings}`, state: 'slower' });
+    else if (e.player) this.bus.emit('race:notice', { text: `Limite de pista: aviso ${c.warnings} de ${PENALTIES.limitWarnings}`, state: 'slower' });
   }
 
   // --- bandeiras -------------------------------------------------------------------------------------------------
@@ -173,6 +176,15 @@ export class RaceControl {
         e.control.blue = 0;
         this.penalize(e, PENALTIES.blue, 'Ignorou a bandeira azul');
       }
+    }
+  }
+
+  /** Na classificação, quem aquece ou volta para os boxes dá passagem a quem está em volta rápida. */
+  #traffic(cars) {
+    const { track } = this;
+    for (const e of cars) {
+      if (e.out || e.s === null || e.pit !== null || !['out', 'in'].includes(e.run?.stage)) continue;
+      e.blue = cars.some((o) => o !== e && !o.out && o.s !== null && o.run?.stage === 'fast' && o.pit === null && track.wrap(e.s - o.s) < Math.max(25, o.speed * 3.2));
     }
   }
 

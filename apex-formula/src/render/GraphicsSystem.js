@@ -52,6 +52,8 @@ export class GraphicsSystem {
     /** Ponto em torno do qual as sombras são calculadas; a câmera ativa o atualiza. */
     this.focus = new Vector3();
     this.contextLost = false;
+    /** Cena desenhada no lugar da pista ({ scene, camera }), como o salão do menu. */
+    this.stage = null;
     this.ambient = new HemisphereLight(0xffffff, 0xffffff, 0.45);
   }
 
@@ -143,6 +145,16 @@ export class GraphicsSystem {
       this.scene.environment = null;
     }
     this.ambient.intensity = (this.environmentOk ? 0.45 : 2.2) * (this.daylight ?? 1);
+  }
+
+  /** Reflexos gerados de uma cena qualquer, ou null se a placa de vídeo não os calcula direito. */
+  reflectionsOf(scene) {
+    const pmrem = new PMREMGenerator(this.renderer);
+    const target = pmrem.fromScene(scene, 0.04);
+    pmrem.dispose();
+    if (this.#reflectsLight(target.texture)) return target;
+    target.dispose();
+    return null;
   }
 
   /** Desenha uma esfera branca, fosca e depois brilhante, iluminada só pelos reflexos, e confere se nenhuma direção saiu preta.
@@ -263,7 +275,8 @@ export class GraphicsSystem {
   }
 
   render() {
-    if (!this.contextLost) this.renderer.render(this.scene, this.camera);
+    const { scene, camera } = this.stage ?? this;
+    if (!this.contextLost) this.renderer.render(scene, camera);
   }
 
   dispose() {

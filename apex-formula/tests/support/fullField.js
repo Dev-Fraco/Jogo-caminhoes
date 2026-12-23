@@ -6,7 +6,8 @@ import { EventBus } from '../../src/core/EventBus.js';
 import { PhysicsWorld } from '../../src/physics/PhysicsWorld.js';
 import { Entrant } from '../../src/race/Entrant.js';
 import { RaceWeekend } from '../../src/race/RaceWeekend.js';
-import { placeOnTrack } from '../../src/track/placeOnTrack.js';
+import { parkInPits, placeOnTrack, setRolling } from '../../src/track/placeOnTrack.js';
+import { pilot } from '../../src/ai/pilot.js';
 import { TrackPhysics } from '../../src/track/TrackPhysics.js';
 import { RaceControl } from '../../src/race/RaceControl.js';
 import { planFailures } from '../../src/race/reliability.js';
@@ -35,7 +36,9 @@ export async function fullField({ format, cars = 22, seed = 3, sky = 'cloudy', d
     ai: new RaceDriver(paths, { skill: driver.skill, grip: level.grip, lapses: level.lapses, airDensity, seed: seed * 100 + i }),
   }));
   const strategic = seededRandom(seed + 31);
-  const weekend = new RaceWeekend({ track, bus, random: seededRandom(seed), place: (e, s, lateral) => placeOnTrack(e.vehicle, track, s, lateral),
+  const weekend = new RaceWeekend({ track, bus, random: seededRandom(seed), 
+    place: (e, s, lateral, speed = 0) => { placeOnTrack(e.vehicle, track, s, lateral); if (speed) setRolling(e.vehicle, speed); },
+    park: (e, slot) => parkInPits(e.vehicle, track.pit, slot),
     prepare: (e, session) => {
       e.vehicle.damage.level = damage;
       e.vehicle.wearRate = wear;
@@ -53,19 +56,14 @@ export async function fullField({ format, cars = 22, seed = 3, sky = 'cloudy', d
       for (const e of entrants) {
         if (e.out) continue;
         if (weekend.holds(e)) Object.assign(e.vehicle.controls, { steer: 0, throttle: 0, brake: 1 });
-        else {
-          e.ai.adapt(dt, e.vehicle);
-          e.vehicle.energy.mode = e.ai.energyMode(e.vehicle.energy.level, e.ai.straight, e.ai.near);
-          e.ai.think(dt, e, entrants, weekend.phase === 'race', weekend.caution);
-          e.ai.drive(dt, e.vehicle, e.here);
-        }
+        else pilot(dt, e, weekend);
       }
       physics.fixedUpdate(dt, time);
       weather.step(dt);
       weekend.step(dt);
       control.step(dt, entrants, weekend);
       const { ideal } = paths;
-      for (const e of entrants) if (e.here) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - ideal.sample(ideal.offset, e.here.s)) - 1.2) / 2.3));
+      for (const e of entrants) if (e.here && e.pit === null) e.vehicle.offline = Math.min(1, Math.max(0, (Math.abs(e.here.lateral - ideal.sample(ideal.offset, e.here.s)) - 1.2) / 2.3));
       time += dt;
     },
   };

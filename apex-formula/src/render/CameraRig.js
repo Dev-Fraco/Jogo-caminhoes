@@ -38,7 +38,11 @@ export class CameraRig {
 
     this.registerModes(this);
 
-    this.off = this.bus.on('settings:changed', ({ key, value }) => key === this.settingKey && this.activate(value));
+    const offs = [
+      this.bus.on('settings:changed', ({ key, value }) => key === this.settingKey && this.activate(value)),
+      this.bus.on('camera:refresh', () => this.activate(this.settings.get(this.settingKey))),
+    ];
+    this.off = () => offs.forEach((off) => off());
     this.activate(this.settings.get(this.settingKey));
   }
 

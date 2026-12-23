@@ -1,4 +1,4 @@
-import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS, RACE } from '../../config/race.js';
+import { DIFFICULTY, LAP_OPTIONS, OPPONENT_OPTIONS, QUALIFYING } from '../../config/race.js';
 import { DAMAGE_LEVELS } from '../../config/damage.js';
 import { WEAR_OPTIONS } from '../../config/rules.js';
 import { COMPOUNDS } from '../../config/tyres.js';
@@ -10,8 +10,7 @@ import { number } from '../Hud.js';
 
 const $ = (id) => document.getElementById(id);
 const OPTIONS = {
-  raceSession: { race: 'Só a corrida', weekend: 'Classificação e corrida' },
-  raceLaps: Object.fromEntries(LAP_OPTIONS.map((n) => [n, n === 71 ? '71 (distância completa)' : String(n)])),
+  qualifying: Object.fromEntries(Object.entries(QUALIFYING).map(([k, q]) => [k, q.label])),
   raceDifficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, d]) => [k, d.label])),
   raceOpponents: Object.fromEntries(OPPONENT_OPTIONS.map((n) => [n, String(n)])),
   raceStart: { first: 'Primeiro', middle: 'No meio', last: 'Último' },
@@ -24,6 +23,9 @@ const OPTIONS = {
 /** O pneu também é escolhido na garagem, com outro seletor para a mesma opção. */
 const selectOf = (key) => $(key === 'tyreChoice' ? 'set-raceTyre' : `set-${key}`);
 const CHECKS = ['launchAssist', 'raceRules', 'fuelUse'];
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+/** O que cada carro está fazendo na classificação. */
+const STAGES = { box: 'nos boxes', out: 'aquecendo', fast: 'volta rápida', in: 'voltando' };
 const signed = (v) => `+${number(v, v < 10 ? 1 : 0)}`;
 
 /** Total de corrida: 1:23:45,678 ou 23:45,678. */
@@ -50,14 +52,27 @@ export class RacePanel {
       select.replaceChildren(...SETTINGS_SCHEMA[key].options.map((v) => new Option(labels[v], v)));
       listen(select, 'change', () => this.settings.set(key, SETTINGS_SCHEMA[key].options.find((v) => String(v) === select.value)));
     }
+    $('set-raceLaps').replaceChildren(...LAP_OPTIONS.map((n) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: n });
+      button.setAttribute('role', 'radio');
+      button.dataset.laps = n;
+      listen(button, 'click', () => this.settings.set('raceLaps', n));
+      return button;
+    }));
     for (const key of CHECKS) listen($(`set-${key}`), 'change', (e) => this.settings.set(key, e.target.checked));
     listen($('race'), 'click', () => this.open());
     listen($('race-go'), 'click', () => this.start());
     listen($('race-skip'), 'click', () => { $('race-setup').close(); this.weekend.finishQualifying(); });
+    listen($('race-box'), 'click', () => { $('race-setup').close(); this.weekend.backToBox(); });
+    listen($('box-go'), 'click', () => this.#leaveBox());
+    listen($('box-skip'), 'click', () => this.skip());
+    listen($('box-end'), 'click', () => this.weekend.finishQualifying());
+    listen($('box-menu'), 'click', () => this.onLeave());
+    listen($('box-garage'), 'click', () => this.garage.open());
     listen($('race-end'), 'click', () => { $('race-setup').close(); this.weekend.finishRace(); });
-    listen($('race-quit'), 'click', () => { $('race-setup').close(); this.quit(); });
+    listen($('race-quit'), 'click', () => { $('race-setup').close(); this.onLeave(); });
     listen($('again'), 'click', () => { $('race-results').close(); this.start(); });
-    listen($('leave'), 'click', () => { $('race-results').close(); this.quit(); });
+    listen($('leave'), 'click', () => { $('race-results').close(); this.onLeave(); });
     this.lights = [...$('start-lights').children];
     this.off = [
       this.bus.on('race:light', ({ lit }) => this.#light(lit)),
@@ -73,7 +88,10 @@ export class RacePanel {
   sync() {
     for (const key of Object.keys(OPTIONS)) selectOf(key).value = String(this.settings.get(key));
     for (const key of CHECKS) $(`set-${key}`).checked = this.settings.get(key);
-    $('race-start-row').hidden = this.settings.get('raceSession') === 'weekend';
+    for (const b of $('set-raceLaps').children) b.setAttribute('aria-checked', String(Number(b.dataset.laps) === this.settings.get('raceLaps')));
+    const timed = this.settings.get('qualifying') !== 'none';
+    $('race-start-row').hidden = timed;
+    $('race-go').textContent = timed ? 'Ir para os boxes' : 'Largar';
   }
 
   open() {
@@ -85,7 +103,9 @@ export class RacePanel {
     const running = phase !== 'idle';
     $('race-options').hidden = $('race-go').hidden = running;
     $('race-running').hidden = $('race-quit').hidden = !running;
+    $('race-title').textContent = running ? 'Corrida em Interlagos' : 'Quantas voltas?';
     $('race-skip').hidden = phase !== 'qualifying';
+    $('race-box').hidden = phase !== 'qualifying' || this.weekend.inBox;
     // Quem já recebeu a bandeirada não precisa esperar os outros.
     $('race-end').hidden = !this.scene.race.player?.finished;
     $('race-running').textContent = phase === 'qualifying'
@@ -98,12 +118,65 @@ export class RacePanel {
   start() {
     const get = (key) => this.settings.get(key);
     if ($('race-setup').open) $('race-setup').close();
+    this.onStart();
     this.scene.input.used = true;
     this.scene.race.start({
-      laps: get('raceLaps'), difficulty: get('raceDifficulty'), qualifying: get('raceSession') === 'weekend',
+      laps: get('raceLaps'), difficulty: get('raceDifficulty'), qualifying: get('qualifying'),
       start: get('raceStart'), opponents: get('raceOpponents'), seat: get('raceSeat'),
     });
     this.#buildDots();
+    this.#box();
+  }
+
+  /** Sai da garagem para a pista; depois da classificação, chama a largada. */
+  #leaveBox() {
+    if (this.weekend.waiting) this.weekend.toLights();
+    else this.weekend.leaveBox();
+    this.#box();
+  }
+
+  skip() {
+    const { part } = this.weekend;
+    if (!this.scene.race.skipTime(60)) return;
+    if (this.weekend.phase === 'qualifying' && this.weekend.part === part) this.toast('Um minuto adiantado');
+    this.#box();
+  }
+
+  /** Tela dos boxes: tempos de todos enquanto o jogador está parado, ou o grid formado depois da classificação. */
+  #box() {
+    const { weekend } = this;
+    const grid = weekend.phase === 'grid' && weekend.waiting;
+    const open = grid || weekend.inBox;
+    $('box').hidden = !open;
+    $('hud').toggleAttribute('data-box', open);
+    if (!open) return;
+    const { order, player, part } = weekend;
+    const place = order.indexOf(player) + 1;
+    $('box-skip').hidden = $('box-garage').hidden = $('box-end').hidden = grid;
+    $('box-title').textContent = grid ? `Grid de largada: você sai em ${place}º` : `Classificação, Q${part}`;
+    $('box-clock').textContent = grid ? '' : clock(Math.ceil(weekend.remaining));
+    const cut = grid ? 0 : weekend.survivors;
+    const best = player.quickLap ? `Sua melhor volta: ${formatLap(player.quickLap)}, em ${place}º. ` : '';
+    if (grid) $('box-note').textContent = `${weekend.format.laps} volta${weekend.format.laps > 1 ? 's' : ''}. As cinco luzes acendem e, quando apagam, vale.`;
+    else $('box-note').textContent = `${best}${part < 3 ? `Os ${cut} mais rápidos passam para o Q${part + 1}.` : 'Vale a pole.'} O carro sai e volta da faixa de boxes sozinho.`;
+    $('box-end').textContent = `Encerrar o Q${part}`;
+    $('box-go').textContent = grid ? 'Ir para a largada' : 'Sair dos boxes';
+    $('box-list').style.setProperty('--rows', Math.ceil(order.length / 2));
+    $('box-list').replaceChildren(...order.map((e, i) => {
+      const value = grid ? formatLap(e.quali?.q3 ?? e.quali?.q2 ?? e.quali?.q1 ?? undefined) : e.quickLap ? formatLap(e.quickLap) : STAGES[e.run.stage];
+      const li = this.#line(e, i + 1, value);
+      if (cut && i >= cut) li.classList.add('out');
+      if (!grid && e.run.stage === 'fast') li.classList.add('fast');
+      return li;
+    }));
+  }
+
+  #line(e, position, value) {
+    const li = document.createElement('li');
+    if (e.player) li.className = 'me';
+    li.style.setProperty('--team', e.team.livery.base);
+    li.append(...[position, e.driver.code, value].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+    return li;
   }
 
   quit() {
@@ -115,7 +188,8 @@ export class RacePanel {
 
   #phase(phase, part) {
     $('hud').dataset.race = phase;
-    if (phase === 'qualifying') this.toast(`Q${part}: faça uma volta rápida`, '', 3500);
+    if (phase === 'qualifying' && part > 1) this.toast(`Começa o Q${part}`, '', 3500);
+    this.#box();
     if (phase !== 'over') return;
     this.#results();
     if (!this.scene.replay) $('race-results').showModal();
@@ -167,6 +241,7 @@ export class RacePanel {
     const { phase, order } = weekend;
     const racing = ['grid', 'lights', 'race', 'over'].includes(phase);
     const timed = phase === 'qualifying';
+    this.#box();
     $('race-info').hidden = !(racing || timed);
     $('race').textContent = timed ? `Q${weekend.part}` : phase === 'over' ? 'Resultado' : 'Corrida';
     if (!racing && !timed) return;
@@ -175,7 +250,7 @@ export class RacePanel {
     $('race-count').textContent = `de ${(timed ? weekend.pool : order).length}`;
     if (timed) {
       const left = Math.ceil(weekend.remaining);
-      $('race-lap').textContent = left ? `Q${weekend.part} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : player.done ? 'Volta marcada' : 'Última volta';
+      $('race-lap').textContent = `Q${weekend.part} ${left ? clock(left) : 'encerrado'}: ${player.lapVoid ? 'volta anulada' : STAGES[player.run.stage]}`;
     } else $('race-lap').textContent = `Volta ${Math.min(weekend.format.laps, Math.max(1, player.laps + 1))}/${weekend.format.laps}`;
     // Quem está logo à frente e logo atrás.
     const [ahead, behind] = [order[place - 2], order[place]];
@@ -199,18 +274,13 @@ export class RacePanel {
     const size = 9;
     const from = Math.max(1, Math.min(order.length - size + 1, place - 5));
     const shown = order.length <= size ? order : [order[0], ...order.slice(from, from + size - 1)];
-    const cut = timed && survivors(this.weekend);
+    const cut = timed && this.weekend.survivors;
     $('board').replaceChildren(...shown.map((e) => {
-      const li = document.createElement('li');
       const position = order.indexOf(e) + 1;
-      li.className = e.player ? 'me' : cut && position > cut ? 'out' : '';
-      li.style.setProperty('--team', e.team.livery.base);
-      const value = timed ? formatLap(e.quickLap ?? undefined) : e.out && !e.finished ? 'fora' : position === 1 ? 'líder' : signed(e.gap);
-      li.append(...[position, e.driver.code, value].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+      const value = timed ? (e.quickLap ? formatLap(e.quickLap) : STAGES[e.run.stage]) : e.out && !e.finished ? 'fora' : position === 1 ? 'líder' : signed(e.gap);
+      const li = this.#line(e, position, value);
+      if (cut && position > cut) li.classList.add('out');
       return li;
     }));
   }
 }
-
-/** Quantos passam desta parte da classificação. */
-const survivors = (w) => (w.part === 3 ? 0 : Math.round((RACE.cut[w.part - 1] / 22) * w.entrants.length));

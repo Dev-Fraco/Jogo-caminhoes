@@ -39,7 +39,7 @@ export class GaragePanel {
   }
 
   open() {
-    const racing = this.scene.race.active;
+    const racing = this.scene.race.active && !this.scene.race.weekend.inBox;
     // Durante a corrida mostra o carro como está, com o que foi mudado no volante.
     this.draft = sanitizeSetup(racing ? this.scene.vehicle.setup : this.settings.get('setup'));
     $('garage-locked').hidden = !racing;

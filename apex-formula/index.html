@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Apex Formula — Interlagos</title>
-    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Corra contra até 21 adversários, com classificação Q1, Q2 e Q3, largada por luzes e resultado, ou dirija sozinho um monoposto com física de pneus, suspensão, câmbio e aerodinâmica, bateria, DRS, vácuo, danos, chuva e garagem de acertos, pelo circuito de Interlagos em escala real. Também dá para fazer a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
+    <meta name="claude:search" content="Apex Formula, simulador de monopostos em desenvolvimento. Corra contra até 21 adversários, com classificação Q1, Q2 e Q3 saindo dos boxes, largada por luzes e resultado, ou dirija sozinho um monoposto com física de pneus, suspensão, câmbio e aerodinâmica, bateria, DRS, vácuo, danos, chuva e garagem de acertos, pelo circuito de Interlagos em escala real. Também dá para fazer a volta de inspeção, com traçado, relevo, muros, boxes e arquibancadas posicionados por medição a laser, mapa e perfil de altitude. Inclui também um campo de provas de física com trenó e rampa." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#14171a" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171a'/%3E%3Cpath d='M6 25 16 6l10 19h-6l-4-8-4 8z' fill='%23ff5a1f'/%3E%3C/svg%3E" />
@@ -66,6 +66,7 @@
       <ol id="board" data-scene="drive" aria-label="Posições"></ol>
       <div id="start-lights" hidden role="img" aria-label="Luzes de largada"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="menu" hidden>
+        <button id="go-menu" type="button">Menu inicial</button>
         <button id="open-garage" type="button">Garagem</button>
         <button id="open-telemetry" type="button">Telemetria</button>
         <button id="auto" type="button" aria-pressed="false">Piloto automático</button>
@@ -75,6 +76,18 @@
         <button id="center-gyro" type="button">Centralizar direção</button>
         <div id="tune" role="group" aria-label="Ajustes do volante"></div>
       </div>
+      <section id="box" hidden aria-labelledby="box-title">
+        <header><h2 id="box-title"></h2><output id="box-clock"></output></header>
+        <p id="box-note" class="note"></p>
+        <ol id="box-list"></ol>
+        <div class="row">
+          <button id="box-menu" type="button">Menu inicial</button>
+          <button id="box-end" type="button">Encerrar</button>
+          <button id="box-garage" type="button">Garagem</button>
+          <button id="box-skip" type="button">Pular 1 minuto</button>
+          <button id="box-go" class="primary" type="button"></button>
+        </div>
+      </section>
       <div id="replay" hidden role="group" aria-label="Replay">
         <button id="replay-play" type="button">Pausar</button>
         <input id="replay-time" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posição no replay" />
@@ -164,6 +177,21 @@
       </nav>
     </div>
 
+    <main id="main-menu" hidden aria-label="Menu inicial">
+      <h1 id="menu-title">Apex Formula <span>Interlagos</span></h1>
+      <div id="menu-actions">
+        <button id="menu-start" class="primary" type="button">Iniciar partida</button>
+        <button id="menu-free" type="button">Treino livre</button>
+        <button id="menu-garage" type="button">Garagem</button>
+        <button id="menu-settings" type="button">Ajustes</button>
+      </div>
+      <div id="menu-seat" role="group" aria-label="Seu carro">
+        <button id="seat-previous" type="button" aria-label="Equipe anterior"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8" /></svg></button>
+        <div><strong id="seat-team"></strong><button id="seat-driver" type="button" title="Trocar para o outro piloto da equipe"><b id="seat-number"></b><span id="seat-name"></span></button></div>
+        <button id="seat-next" type="button" aria-label="Próxima equipe"><svg viewBox="0 0 24 24"><path d="m9 4 9 8-9 8" /></svg></button>
+      </div>
+    </main>
+
     <div id="hud-editor" hidden>
       <section id="hud-panel" aria-label="Editar HUD">
         <div id="hud-grip"><strong id="hud-name"></strong><button id="hud-all" type="button">Todos</button></div>
@@ -179,12 +207,12 @@
 
     <dialog id="race-setup" aria-labelledby="race-title">
       <form method="dialog">
-        <h2 id="race-title">Corrida em Interlagos</h2>
+        <h2 id="race-title">Quantas voltas?</h2>
         <div id="race-options">
-          <label>Formato <select id="set-raceSession"></select></label>
-          <label>Voltas <select id="set-raceLaps"></select></label>
-          <label>Adversários <select id="set-raceDifficulty"></select></label>
-          <label>Quantidade <select id="set-raceOpponents"></select></label>
+          <div id="set-raceLaps" role="radiogroup" aria-labelledby="race-title"></div>
+          <label>Classificação <select id="set-qualifying"></select></label>
+          <label>Nível dos adversários <select id="set-raceDifficulty"></select></label>
+          <label>Adversários <select id="set-raceOpponents"></select></label>
           <label id="race-start-row">Largar em <select id="set-raceStart"></select></label>
           <label>Seu carro <select id="set-raceSeat"></select></label>
           <label>Tempo <select id="set-weather"></select></label>
@@ -197,11 +225,12 @@
         </div>
         <p id="race-running" class="note" hidden></p>
         <div class="row">
+          <button id="race-box" class="primary" type="button" hidden>Voltar aos boxes</button>
           <button id="race-skip" type="button" hidden>Encerrar agora</button>
           <button id="race-end" type="button" hidden>Ver resultado agora</button>
           <button id="race-quit" type="button" hidden>Abandonar</button>
           <button value="close">Fechar</button>
-          <button id="race-go" class="primary" type="button">Largar</button>
+          <button id="race-go" class="primary" type="button"></button>
         </div>
       </form>
     </dialog>
@@ -237,7 +266,7 @@
       </div>
       <form method="dialog" class="row">
         <button value="close">Continuar vendo</button>
-        <button id="leave" type="button">Sair da corrida</button>
+        <button id="leave" type="button">Menu inicial</button>
         <button id="again" class="primary" type="button">Correr de novo</button>
       </form>
     </dialog>

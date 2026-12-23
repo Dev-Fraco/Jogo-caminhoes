@@ -14,13 +14,15 @@ export class Entrant {
       progress, laps: 0, lapStart: 0, lastLap: null, bestLap: null, position: 0, out: false, finished: false, time: null, penalty: 0,
       s: null, lateral: 0, speed: 0, drift: 0, here: null, cutting: false, idle: 0, rescues: 0, gap: 0, reaction: 0,
       drs: null, control: null, flag: 'green', blue: false, stopped: 0, gained: 0, lapVoid: false, broken: 0,
+      /** Metros na faixa de boxes, ou null na pista; `pitted`: esta volta passou por ela e não vale tempo. */
+      pit: null, pitted: false,
     });
   }
 
   /** Lê onde o carro está. @returns {number | null} tempo da volta que fechou neste passo */
   observe(dt, track, time) {
     const p = this.vehicle.body.translation();
-    const here = track.project(p.x, p.z);
+    const here = this.#inPits(track, p) ?? track.project(p.x, p.z);
     this.here = here;
     this.speed = Math.max(0, this.vehicle.telemetry.forward);
     if (!here) return null;
@@ -43,6 +45,18 @@ export class Entrant {
     this.lastLap = lap;
     if (this.bestLap === null || lap < this.bestLap) this.bestLap = lap;
     return lap;
+  }
+
+  /** Na faixa de boxes a posição vem dela: medida pela pista, saltaria para outra reta. */
+  #inPits(track, p) {
+    const { pit } = track;
+    // Só procura quem pode estar lá: a faixa vai do fim da volta até a Reta Oposta.
+    if (!pit || (this.pit === null && (this.here?.inside || (this.s !== null && this.s > pit.exitS + 50 && this.s < pit.entryS - 50)))) return null;
+    const q = pit.project(p.x, p.z);
+    this.pit = q && q.a > 45 && q.a < pit.end - 45 && q.outside < 1 ? q.a : null;
+    if (this.pit === null) return null;
+    this.pitted = true;
+    return Object.assign(this.lane ??= { inside: false }, { s: pit.trackS(q.a), lateral: 20 });
   }
 
   /** Recolocado na pista: a próxima leitura não conta como distância percorrida. */

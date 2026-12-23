@@ -7,7 +7,7 @@ Este projeto é independente do jogo que mora na raiz do repositório (Vida Real
 
 ## Situação
 
-**Etapa 6 (Simulação avançada) concluída.** Pneus, combustível, bateria, DRS, vácuo, danos, clima, bandeiras e garagem de acertos. O botão Corrida monta uma prova contra até 21 adversários, com classificação Q1/Q2/Q3 opcional, largada por luzes, posições e resultado. Fora da corrida, o jogo abre no grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
+**Etapa 7 em andamento: menu inicial, classificação saindo dos boxes e pilotos que atacam e defendem.** Paradas durante a corrida e carreira ainda não existem. Pneus, combustível, bateria, DRS, vácuo, danos, clima, bandeiras e garagem de acertos. O botão Corrida monta uma prova contra até 21 adversários, com classificação Q1/Q2/Q3 opcional (todos começam nos boxes, e dá para pular o tempo de minuto em minuto), largada por luzes, posições e resultado. O jogo abre num menu com o carro em 3D, que gira com o dedo. Treino livre leva ao grid de Interlagos com um monoposto pilotável: motor, embreagem, câmbio de 8 marchas, diferencial, suspensão, pneus, aerodinâmica e freios simulados,
 cockpit com volante funcional e mãos do piloto, nove câmeras, replay, giroscópio, volante USB e som.
 A volta de inspeção da pista e o campo de provas estão em Ajustes → Cenário. O que vem depois está em [docs/PLANO.md](docs/PLANO.md).
 
@@ -31,7 +31,8 @@ npm run build         # versão final em dist/
 | Acelerar e frear | ↑ ↓ ou W S | barras à direita: quanto mais alto o dedo, mais pedal |
 | Trocar marcha | E sobe, Q reduz | câmbio manual: setas grandes ao lado dos pedais (a de cima fica azul na hora de subir) |
 | Câmbio automático ou manual | U | Mais |
-| Montar corrida, encerrar classificação, abandonar | G | botão Corrida |
+| Montar corrida, voltar aos boxes, encerrar classificação, abandonar | G | botão Corrida, ou Iniciar partida no menu |
+| Menu inicial | | Mais → Menu inicial |
 | Voltar à pista | R | botão |
 | Piloto automático | P | Mais |
 | Câmera | C | botão |
