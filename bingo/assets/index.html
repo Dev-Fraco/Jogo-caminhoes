@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Meu Bingo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Lilita;src:url(lilita.ttf)}@font-face{font-family:Nun;src:url(nunito.ttf)}
+:root{--bg:#d42a35;--deep:#a3152a;--y:#ffd02e;--ink:#35060d;--cell:#fbe6e2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:#fff;font:16px/1.35 Nun,sans-serif;touch-action:manipulation}
+h2,b{font-family:Lilita,sans-serif;font-weight:400;margin:0}h2{font-size:26px}
+header{position:sticky;top:0;z-index:2;background:var(--deep);padding:8px 12px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+#ball{width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#fff 0 56%,transparent 57%),var(--y);color:var(--ink);display:grid;place-content:center;text-align:center;font:34px/.9 Lilita,sans-serif}
+#ball small{display:block;font-size:15px}
+#chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:104px;overflow-y:auto}
+#chips button{padding:3px;min-height:48px;font-size:14px;line-height:1.1;background:var(--bg)}#chips b{display:block;font-size:18px}
+#chips .near{background:#fff;color:var(--deep)}#chips .win,#win{background:var(--y);color:var(--ink)}
+#win{text-align:center;padding:12px;font:26px/1.1 Lilita,sans-serif}#win:empty{display:none}
+section{max-width:900px;margin:auto;padding:12px}
+button,select,input{font:inherit;min-height:44px;border:0;border-radius:10px;padding:6px 12px}
+button{background:var(--deep);color:#fff}button:disabled{opacity:.45}select,input{background:#fff;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.row button{flex:1 1 auto}
+#board{display:grid;gap:6px}#board div{display:grid;grid-template-columns:26px repeat(8,minmax(0,1fr));gap:4px}
+#board b{grid-row:span 2;align-self:center;font-size:28px;color:var(--y)}
+#board button{padding:0;font-size:18px}#board .on{background:var(--y);color:var(--ink)}#board .last{box-shadow:0 0 0 3px #fff}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px}
+article{background:#fff;color:var(--ink);border-radius:14px;padding:8px;scroll-margin-top:125px}article.win{box-shadow:0 0 0 5px var(--y)}
+article>div:first-child{display:flex;justify-content:space-between;align-items:center}article b{font-size:20px}
+article .e{background:none;color:var(--deep);padding:0 4px;text-decoration:underline}
+.g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center}
+.g i{font-style:normal;font-size:17px;background:var(--cell);border-radius:6px;padding:7px 0}.g i.h{background:none;padding:0;font:18px Lilita,sans-serif}.g i.on{background:var(--y)}
+article p{margin:6px 0 0;font-size:14px}
+dialog{border:0;border-radius:16px;padding:16px;width:min(94vw,400px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(30,0,5,.7)}
+dialog input{width:100%;background:var(--cell);text-align:center;padding:4px}dialog .g{margin-top:12px}#err{color:#a3152a;margin:10px 0 0}
+</style></head><body>
+<header><div id="ball" aria-live="polite"></div><div id="chips"></div></header>
+<div id="win" role="status"></div>
+<section><div id="board"></div>
+<div class="row"><button id="undo">Desfazer</button><button id="reset">Nova rodada</button><button id="draw">Sortear bola</button></div>
+<div class="row"><label for="mode">Ganha com</label><select id="mode"><option value="full">Cartela cheia</option><option value="line">Linha, coluna ou diagonal</option><option value="corners">Quatro cantos</option></select></div></section>
+<section><div class="row" style="justify-content:space-between"><h2>Minhas cartelas</h2><button id="add" style="flex:none">Adicionar</button></div><div id="list"></div></section>
+<dialog id="dlg"><form id="form" novalidate><label for="nm">Número ou nome da cartela</label><input id="nm" maxlength="12"><div class="g" id="grid"></div><p id="err" role="alert"></p>
+<div class="row"><button>Salvar</button><button type="button" id="cancel">Cancelar</button><button type="button" id="del">Excluir</button></div></form></dialog>
+<script>{
+const $=i=>document.getElementById(i),L='BINGO',KEY='meu-bingo',lt=n=>L[(n-1)/15|0]
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';')
+// linha a linha, como no papel
+const MINE=[
+['0946','3 16 31 46 63 5 17 35 49 65 8 22 40 52 68 13 25 42 55 70 14 28 43 56 71'],
+['Sem nº','3 19 38 46 62 4 20 41 49 66 12 21 43 50 68 14 23 44 52 71 15 30 45 60 73'],
+['0924','2 17 32 48 63 4 18 35 52 68 7 19 36 55 70 9 21 41 57 73 15 25 45 59 74'],
+['0944','1 20 34 48 63 2 21 35 49 64 6 24 39 55 66 7 26 40 57 71 15 30 43 59 75'],
+['0926','3 17 35 47 63 4 20 36 52 68 7 21 37 55 69 13 22 40 58 70 15 30 41 60 73'],
+['0925','3 19 33 49 62 4 20 34 53 65 5 21 36 54 70 7 22 38 55 71 11 25 41 60 73']
+].map(([name,n])=>({name,n:n.split(' ').map(Number)}))
+let s={calls:[],cards:MINE,mode:'full',old:null},won=new Set(),editing=-1
+try{s={...s,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+const R=[0,1,2,3,4],all=[...Array(25).keys()]
+const goals={full:[all],corners:[[0,4,20,24]],line:[...R.map(r=>R.map(c=>r*5+c)),...R.map(c=>R.map(r=>r*5+c)),R.map(i=>i*6),R.map(i=>4+i*4)]}
+const missing=c=>goals[s.mode].map(g=>g.map(i=>c.n[i]).filter(n=>!s.calls.includes(n))).sort((a,b)=>a.length-b.length)[0]
+function draw(){const n=s.calls[s.calls.length-1],m=s.cards.map(missing)
+ $('ball').innerHTML=n?`<small>${lt(n)}</small>${n}`:'?'
+ $('chips').innerHTML=s.cards.map((c,i)=>{const k=m[i].length;return`<button data-i="${i}" class="${k?k<4?'near':'':'win'}">${esc(c.name)}<b>${k?(k>1?'faltam ':'falta ')+k:'BINGO!'}</b></button>`}).join('')
+ for(const b of $('board').querySelectorAll('button')){const k=+b.dataset.n,on=s.calls.includes(k);b.className=(on?'on':'')+(k===n?' last':'');b.setAttribute('aria-pressed',on)}
+ $('list').innerHTML=s.cards.map((c,i)=>{const k=m[i];return`<article id="c${i}" class="${k.length?'':'win'}"><div><b>${esc(c.name)}</b><button class="e" data-e="${i}">Editar</button></div><div class="g">${[...L].map(l=>`<i class="h">${l}</i>`).join('')}${c.n.map(x=>`<i class="${s.calls.includes(x)?'on':''}">${x}</i>`).join('')}</div><p>${!k.length?'Bingo!':k.length<4?'Só falta: '+k.join(', '):'Faltam '+k.length+' números'}</p></article>`}).join('')||'Nenhuma cartela. Toque em Adicionar.'
+ const w=s.cards.filter((c,i)=>!m[i].length)
+ $('win').textContent=w.length?'BINGO! Cartela '+w.map(c=>c.name).join(', '):''
+ if(w.some(c=>!won.has(c))&&navigator.vibrate)navigator.vibrate([300,100,300,100,600])
+ won=new Set(w);$('undo').disabled=!s.calls.length&&!s.old;$('reset').disabled=!s.calls.length;$('draw').disabled=s.calls.length>74
+ try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+const call=n=>{s.calls.push(n);s.old=null;draw()}
+$('board').innerHTML=[...L].map((l,c)=>`<div><b>${l}</b>${[...Array(15).keys()].map(i=>`<button data-n="${c*15+i+1}">${c*15+i+1}</button>`).join('')}</div>`).join('')
+$('board').onclick=e=>{const n=+e.target.dataset.n;if(!n)return;if(s.calls.includes(n)){s.calls=s.calls.filter(x=>x!==n);draw()}else call(n)}
+$('undo').onclick=()=>{if(s.calls.length)s.calls.pop();else if(s.old){s.calls=s.old;s.old=null}draw()}
+$('reset').onclick=()=>{s.old=s.calls;s.calls=[];draw();scrollTo(0,0)}
+$('draw').onclick=()=>{const p=[...Array(75).keys()].map(i=>i+1).filter(n=>!s.calls.includes(n));if(p.length)call(p[Math.random()*p.length|0])}
+$('mode').value=s.mode;$('mode').onchange=e=>{s.mode=e.target.value;draw()}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)$('c'+b.dataset.i).scrollIntoView({behavior:'smooth'})}
+$('grid').innerHTML=[...L].map(l=>`<i class="h">${l}</i>`).join('')+all.map(i=>`<input inputmode="numeric" maxlength="2" aria-label="${L[i%5]} linha ${(i/5|0)+1}">`).join('')
+const inputs=[...$('grid').querySelectorAll('input')]
+const open=i=>{editing=i;const c=s.cards[i];$('nm').value=c?c.name:'';inputs.forEach((x,k)=>x.value=c?c.n[k]:'');$('err').textContent='';$('del').hidden=!c;$('dlg').showModal()}
+$('add').onclick=()=>open(-1);$('cancel').onclick=()=>$('dlg').close()
+$('list').onclick=e=>{if(e.target.dataset.e)open(+e.target.dataset.e)}
+inputs.forEach((x,i)=>x.oninput=()=>{if(x.value.length===2&&inputs[i+1])inputs[i+1].focus()})
+$('del').onclick=()=>{s.cards=s.cards.filter((c,i)=>i!==editing);$('dlg').close();draw()}
+$('form').onsubmit=e=>{e.preventDefault();const n=inputs.map(x=>+x.value)
+ const bad=n.findIndex((v,i)=>!Number.isInteger(v)||v<i%5*15+1||v>i%5*15+15||n.indexOf(v)!==i)
+ if(bad>=0){const c=bad%5;$('err').textContent=`Confira a coluna ${L[c]}, linha ${(bad/5|0)+1}: use um número de ${c*15+1} a ${c*15+15}, sem repetir.`;inputs[bad].focus();return}
+ const c={name:$('nm').value.trim()||'Cartela '+(s.cards.length+(editing<0)),n};s.cards=editing<0?[...s.cards,c]:s.cards.map((o,i)=>i===editing?c:o);$('dlg').close();draw()}
+draw()
+}</script></body></html>
