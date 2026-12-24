@@ -14,6 +14,8 @@ npm run build    # gera a pasta dist
 
 - Seis obras: muro, quartinho, casa popular, casa de varanda, sobrado e casa moderna.
 - Etapas: fundação, paredes, cinta ou laje, telhado, água e luz, reboco, piso, portas e janelas, pintura.
+- Modo fácil (padrão): um objetivo por vez, marca laranja na tela e na obra, um botão faz o serviço. Modo realista: mirar, espalhar massa, assentar e nivelar. Troca no menu Pausa.
+- Imagem: suavização de bordas (MSAA e SMAA), sombra em dois níveis, oclusão, brilho, névoa com luz do sol, raios, capim em 3D e desgaste nas paredes e no asfalto. Tudo em `src/imagem.js`, `src/materiais.js` e `src/gramado.js`.
 - Assentamento: pegar massa, espalhar, colocar o tijolo e nivelar. A qualidade muda o pagamento.
 - Zé, o servente: faz a massa, traz no carrinho, leva tijolo, molha e limpa. A massa endurece se demorar.
 - Cidade com 14 por 16 quarteirões, relevo, trânsito com semáforos, pedestres, dia, noite e chuva.
@@ -25,6 +27,7 @@ npm run build    # gera a pasta dist
 ## Pastas
 
 - `src/obra.js`: peças e etapas da construção. `src/projetos.js`: plantas e preços.
+- `src/guia.js`: objetivos, marca e peças acesas.
 - `src/cidade.js` e `src/terreno.js`: cidade e relevo. `src/trafego.js`: trânsito.
 - `tools/`: scripts do Blender que geraram modelos e texturas. Têm caminhos da máquina de origem.
 
@@ -32,4 +35,4 @@ npm run build    # gera a pasta dist
 
 - Texturas e alguns modelos: Poly Haven (CC0).
 - Corpos dos personagens: MakeHuman. Confira a licença dos arquivos base antes de uso comercial.
-- Bibliotecas: three (MIT), Rapier (Apache 2.0), N8AO (veja a licença do pacote).
+- Bibliotecas: three (MIT), Rapier (Apache 2.0).

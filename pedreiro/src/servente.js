@@ -31,7 +31,7 @@ export class Servente {
   }
   irCarrinho(f) { const p = this.obra.local(v.set(this.cx - Math.sin(this.cr) * 1.55, 0, this.cz - Math.cos(this.cr) * 1.55)); this.depois = f; this.ir(p.x, p.z, 'pegarCarrinho'); }
   ir(lx, lz, fim) { const de = this.obra.local(w.set(this.x, 0, this.z)); this.cam = rota(this.obra, de, { x: lx, z: lz }); this.pi = 0; this.fim = fim; this.est = 'indo'; }
-  passo(dt, j) {
+  passo(dt, j) { if (j.cfg.facil && this.ordem === 'massa' && this.est !== 'ocioso') dt *= 1.7;
     const o = this.obra; if (!o) return; this.b.limpa(); this.t += dt; const F = k => FALAS[k][Math.floor(Math.random() * FALAS[k].length)]; if (this.litros > 0) { this.vida -= dt; if (this.vida <= 0) { this.litros = 0; j.fala('Zé', 'Essa massa endureceu, patrão. Joguei fora.'); } } this.pausa = Math.max(0, (this.pausa || 0) - dt);
     let anda = 0; const jl = o.local(w.copy(j.jog.p)), px = jl.x, pz = jl.z; this.pa.visible = false;
     if (this.est === 'indo') {
@@ -39,7 +39,7 @@ export class Servente {
     } else if (this.est === 'misturar') { this.virar(dt, o, 14); if (this.t > 13) { this.canteiro += LITROS; j.som.t('pa'); this.est = 'encher'; this.t = 0; } else if (Math.floor(this.t / 1.05) !== Math.floor((this.t - dt) / 1.05)) j.som.t('pa', this.x, this.z); j.progMassa = this.t / 13; }
     else if (this.est === 'encher') { this.virar(dt, o); if (this.t > 3.2) { const q = Math.min(CB - this.litros, this.canteiro); this.canteiro -= q; this.litros += q; this.vida = 420; j.fala('Zé', F('pronta')); this.ir(...this.lado(j), 'entregar'); } }
     else if (this.est === 'molhar' || this.est === 'limpar') { this.b.parado(dt); this.b.rx('chest', .35); if (this.t > 5) { if (this.est === 'molhar') j.molhado = 120; else { let n = 0; for (let i = j.fis.b.length - 1; i >= 0; i--) { if (j.fis.b[i].esc === 1) n++; j.fis.apaga(i); } j.est.tijolo += n; j.fala('Zé', n ? `Tudo limpo. Salvei ${n} tijolos.` : 'Tudo limpo.'); } this.livre(j); } }
-    else { this.b.parado(dt); const al = Math.atan2(j.jog.p.x - this.x, j.jog.p.z - this.z); this.r += angDif(this.r, al) * Math.min(1, dt * 2); if (this.auto && !this.pausa && o.atual && o.atual.massa && !o.pronta && Math.hypot(px, pz + 8) < 26) { if (this.litros < 8) this.comecar('massa', j); else if (j.distCarrinho() > 6.5) { this.pausa = 8; this.comecar('trazer', j); } } }
+    else { this.b.parado(dt); const al = Math.atan2(j.jog.p.x - this.x, j.jog.p.z - this.z); this.r += angDif(this.r, al) * Math.min(1, dt * 2); if (this.auto && !this.pausa && o.atual && o.atual.massa && !o.pronta && Math.hypot(px, pz + 8) < 26) { if (this.litros < (j.cfg.facil ? 26 : 8)) this.comecar('massa', j); else if (j.distCarrinho() > 6.5) { this.pausa = 8; this.comecar('trazer', j); } } }
     if (anda) { const s = this.b.andar(dt, anda); if (this.preso) this.b.rx('chest', .16); else this.b.bracosSoltos(s); }
     const y = solo(this.x, this.z); this.b.o.position.set(this.x, y, this.z); this.b.o.rotation.y = this.r;
     this.inc += ((this.preso ? .25 : 0) - this.inc) * Math.min(1, dt * 6); if (this.preso) { this.cx = this.x + Math.sin(this.r) * 1.56; this.cz = this.z + Math.cos(this.r) * 1.56; this.cr = this.r; for (const [l, s] of [['L', 1], ['R', -1]]) { const ci = Math.cos(this.inc), si = Math.sin(this.inc); this.b.ik(l, s * .3, .18 + .34 * ci + 1.36 * si + .07, 1.56 + .34 * si - 1.36 * ci - .03, s * .5, .1, -1); } }

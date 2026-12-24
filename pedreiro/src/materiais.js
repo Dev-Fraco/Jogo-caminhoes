@@ -24,8 +24,44 @@ std('tinta', { roughness: .7, polygonOffset: true, polygonOffsetFactor: -4, poly
 std('agua', { color: 0x4c7a80, roughness: .04, metalness: .2 });
 std('folha', { map: tex('folha.png', true, false), alphaTest: .45, side: T.DoubleSide, roughness: .85 });
 std('ipe', { map: tex('ipe.png', true, false), alphaTest: .45, side: T.DoubleSide, roughness: .85 });
-std('palma', { map: tex('palma.png', true, false), alphaTest: .45, side: T.DoubleSide, roughness: .8 });
 std('capim', { map: tex('capim.png', true, false), alphaTest: .4, side: T.DoubleSide, roughness: .95 });
+// ---------- shaders: detalhe procedural em cima das texturas
+export const vento = { value: 0 }, molhado = { value: 0 }, solVista = { value: new T.Vector3(0, 1, 0) }, solCor = { value: new T.Color() };
+const RU = `float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p){ return ns(p)*.5+ns(p*2.07+7.)*.27+ns(p*4.3+3.)*.15+ns(p*8.9)*.08; }
+`;
+const rico = (nomes, cod, cod2 = '') => { for (const n of nomes) { const m = M[n]; m.onBeforeCompile = s => { s.uniforms.uMol = molhado; s.vertexShader = 'varying vec3 vPw; varying vec3 vNw;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ { vec4 qw=vec4(position,1.); vec3 nw=normal;
+ #ifdef USE_INSTANCING
+  qw=instanceMatrix*qw; nw=mat3(instanceMatrix)*nw;
+ #endif
+ vPw=(modelMatrix*qw).xyz; vNw=mat3(modelMatrix)*nw; }`); s.fragmentShader = 'uniform float uMol; varying vec3 vPw; varying vec3 vNw;\n' + RU + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float rRug=0.;\n' + cod).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+rRug,.04,1.);\n' + cod2); }; m.customProgramCacheKey = () => 'rico' + n; } };
+// parede: manchas largas, escorrido de chuva e barro no pé
+rico(['reboco', 'concreto'], ` { bool par=abs(vNw.y)<.5; vec2 w=vec2(dot(vPw.xz,normalize(vec2(-vNw.z,vNw.x)+1e-5)),vPw.y); if(!par) w=vPw.xz; float a=fb(w*.32+3.),b=fb(w*1.7),l=exp(-length(vViewPosition)*.02);
+  diffuseColor.rgb*=.86+a*.3; diffuseColor.rgb*=1.-.13*l*smoothstep(.45,.75,b);
+  if(par){ float e=ns(vec2(w.x*3.1,w.y*.16))*ns(vec2(w.x*9.,w.y*.35+5.)); diffuseColor.rgb*=1.-.17*smoothstep(.28,.7,e)*(.35+a);
+   float y=vMapUv.y/.9,p=smoothstep(.75,.0,y+b*.55-.22)*step(-.6,y); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.52,.42,.33),p*.75); } rRug=(b-.5)*.2; }`);
+rico(['tijolo', 'pedra', 'barro'], ` { vec2 w=abs(vNw.y)<.5?vec2(vPw.x+vPw.z,vPw.y):vPw.xz; float a=fb(w*.5); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.74)*(.9+a*.44); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33)))*1.1,smoothstep(.55,.8,fb(w*1.1+9.))*.35); }`);
+rico(['telha'], ` { float a=fb(vPw.xz*.45),b=ns(floor(vMapUv*vec2(5.,3.))+3.); diffuseColor.rgb*=.72+a*.42+b*.2; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.065,.05),smoothstep(.56,.8,fb(vPw.xz*1.3+4.))*.5); }`);
+// asfalto: remendos, trincas, óleo no meio da faixa e poças quando chove
+rico(['asfalto'], ` { vec2 w=vPw.xz; float a=fb(w*.11),b=fb(w*.7+11.); vec3 t2=texture2D(map,vMapUv*.31+.37).rgb; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*t2/max(dot(t2,vec3(.333)),.02),.4); diffuseColor.rgb*=.95+a*.42; float rm=smoothstep(.015,.0,abs(ns(floor(w*.09)+2.)-.13)-.12)*step(.35,ns(w*.05+8.)); diffuseColor.rgb*=1.-.2*rm;
+  float q=1e3,l=exp(-length(vViewPosition)*.045); vec2 c=w*.55+vec2(ns(w*2.1),ns(w*2.1+9.))*.55,i=floor(c),f=fract(c); float d1=9.,d2=9.; for(int x=-1;x<2;x++) for(int y=-1;y<2;y++){ vec2 g=vec2(x,y),o=vec2(h2(i+g),h2(i+g+31.)); float d=length(g+o-f); if(d<d1){ d2=d1; d1=d; } else if(d<d2) d2=d; } diffuseColor.rgb*=1.-.6*l*smoothstep(.035,.0,d2-d1)*smoothstep(.52,.66,a);
+  float po=smoothstep(.62-uMol*.2,.72-uMol*.14,fb(w*.23+5.))*uMol; diffuseColor.rgb*=1.-.45*uMol*(.4+.6*po); rRug=(b-.5)*.16-po*.9; }`);
+rico(['calcada', 'piso'], ` { vec2 w=vPw.xz; float a=fb(w*.3),b=fb(w*1.9+4.); diffuseColor.rgb*=.8+a*.36; diffuseColor.rgb*=1.-.2*smoothstep(.52,.78,b)*exp(-length(vViewPosition)*.03); float po=smoothstep(.6,.72,fb(w*.4+5.))*uMol; diffuseColor.rgb*=1.-.35*uMol; rRug=(b-.5)*.15-po*.6; }`);
+rico(['terra', 'areia'], ` { vec2 w=vPw.xz; float a=fb(w*.13),b=fb(w*.9+2.); vec3 t2=texture2D(map,vMapUv*.37+.2).rgb; diffuseColor.rgb=mix(diffuseColor.rgb,t2*diffuseColor.rgb*3.4,.35); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.5,.2))),diffuseColor.rgb,.68); diffuseColor.rgb*=vec3(.88,.86,.84)+a*.42; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.6,.55,.5),smoothstep(.5,.75,b)*.5); }`);
+rico(['grama'], ` { vec2 w=vPw.xz; float a=fb(w*.09),b=fb(w*.6+2.); vec3 t2=texture2D(map,vMapUv*.29+.6).rgb; diffuseColor.rgb=mix(diffuseColor.rgb,t2,.42); diffuseColor.rgb*=.72+b*.62; diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.82,1.02,.62),diffuseColor.rgb*vec3(1.35,1.16,.66),smoothstep(.38,.72,a)); }`);
+// vidros das fachadas refletem o céu e cada janela tem um tom
+rico(['fachada'], ` diffuseColor.rgb*=.86+fb(vec2(vPw.x+vPw.z,vPw.y)*.8)*.26;`, ` { float g=smoothstep(.55,.2,roughnessFactor); roughnessFactor=mix(roughnessFactor,.07,g); fGl=g; }`);
+{ const f = M.fachada.onBeforeCompile; M.fachada.onBeforeCompile = s => { f(s); s.fragmentShader = 'float fGl=0.;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.55,fGl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.39,.44)*(.6+.7*h2(floor(vPw.xz*.7)+floor(vPw.y*.4))),fGl*.7);`); }; }
+// folhas: balançam no vento e deixam passar a luz do sol
+export function balanco(m, amp, extra, chave) { m.onBeforeCompile = s => { Object.assign(s.uniforms, { uVe: vento, uSV: solVista, uSC: solCor }); s.vertexShader = 'uniform float uVe;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ { vec3 o=vec3(instanceMatrix[3]); float f=o.x*.35+o.z*.27,k=${amp < .06 ? 'position.y*4.' : 'smoothstep(1.5,5.5,position.y)'}; transformed.x+=(sin(uVe*1.7+f)+.5*sin(uVe*4.3+f*2.+position.y*2.+position.x*3.))*${amp.toFixed(3)}*k; transformed.z+=cos(uVe*1.3+f*1.4+position.z*2.)*${(amp * .7).toFixed(3)}*k; }
+ #endif`); s.fragmentShader = 'uniform vec3 uSV,uSC;\n' + s.fragmentShader.replace('#include <opaque_fragment>', ` { float t=pow(clamp(dot(-normalize(vViewPosition),uSV)*.5+.5,0.,1.),5.); outgoingLight+=diffuseColor.rgb*vec3(1.1,1.25,.5)*uSC*(.05+t*.28); }\n#include <opaque_fragment>`); extra?.(s); }; m.customProgramCacheKey = () => 'balanco' + amp + (chave || ''); }
+std('coqueiro', { color: '#5f8a35', roughness: .62, side: T.DoubleSide }); for (const n of ['folha', 'ipe', 'coqueiro']) balanco(M[n], .09); balanco(M.capim, .03);
+for (const n of ['folha', 'ipe', 'capim', 'fachada']) M[n].alphaToCoverage = true;
+M.reboco.normalScale.setScalar(.22); for (const t of todas) t.anisotropy = 16;
 export const ESC = { reboco: .9, tijolo: 1 / 1.212, telha: 1 / 1.2, concreto: .4, asfalto: .3, calcada: .4, terra: .22, grama: .16, madeira: .7, pedra: .5, piso: .5, areia: .5, massa: 1, ceram: .833, azulejo: .833, mdf: .8 };
 // textura presa ao mundo: para peças da obra com tamanhos variados
 export function mundoUV(m, esc) {
