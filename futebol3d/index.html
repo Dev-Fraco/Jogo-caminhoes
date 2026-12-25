@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vida Real FC 3D</title>
-<meta name="claude:search" content="Jogo de futebol 3D no navegador, no estilo dos simuladores de console. Mostra um estádio cheio, campo oficial de 105 por 68 metros e 22 atletas realistas, com cabelo em fios, camisa com física de tecido e expressões no rosto. Dá para assistir à partida, controlar um time ou ver as 55 animações uma a uma, de dia ou de noite, com câmera próxima, de TV ou livre.">
+<meta name="claude:search" content="Jogo de futebol 3D no navegador, no estilo dos simuladores de console. Mostra um estádio cheio, campo oficial de 105 por 68 metros e 22 atletas realistas, com cabelo em fios, camisa com física de tecido e expressões no rosto. Dá para assistir à partida, controlar um time, estudar jogadas do futebol profissional e as regras em cena, ou ver as 84 animações uma a uma, de dia ou de noite.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -21,25 +21,29 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 #gol{position:fixed;left:0;right:0;bottom:13%;display:flex;align-items:center;gap:18px;padding:12px 24px 12px max(24px,8vw);background:var(--c);transform:translateX(-102%);transition:transform .5s cubic-bezier(.2,.8,.2,1);font-family:"Barlow Condensed",sans-serif;pointer-events:none}
 #gol.on{transform:none}#gol strong{font-size:clamp(44px,9vw,84px);line-height:.9;font-weight:800}#gol b{display:block;font-size:clamp(26px,4.5vw,40px);line-height:1;font-weight:700}#gol span{font-size:20px}
 #galeria{display:none}
-[data-modo=galeria] #galeria{display:block}[data-modo=galeria] :is(#placar,#lance,#gol,#cam),body:not([data-modo=jogar]) .jogo{display:none!important}
+:is([data-modo=galeria],[data-modo=jogadas]) #galeria{display:block}[data-modo=jogadas] :is(#placar,#troca,#lc,#gol),[data-modo=galeria] #lj{display:none!important}
+[data-modo=jogadas] #lance{left:0;right:0;top:auto;bottom:calc(var(--b) + 62px);text-align:center;font-size:24px;pointer-events:none}#ficha p{max-width:min(62ch,calc(100vw - 32px))}[data-modo=jogadas] #lista{top:calc(var(--t) + 92px)}
+#resumo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));background:var(--placa);border-radius:8px;padding:16px 20px 18px}#resumo h2{margin:0 0 8px;font:800 30px/1 "Barlow Condensed",sans-serif;text-align:center}#resumo table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#resumo :is(td,th){padding:6px 4px;text-align:center;font-weight:600}#resumo tbody th{font-weight:500;color:#a9c9b5}#resumo thead th{font:700 20px/1.1 "Barlow Condensed",sans-serif;width:30%}#resumo td{width:30%}
+[data-modo=galeria] :is(#placar,#lance,#gol,#cam,#ver),body:not([data-modo=jogar]) .jogo{display:none!important}
 #ficha{position:fixed;left:var(--e);top:var(--t)}#ficha h1{margin:0;font:800 34px/1.05 "Barlow Condensed",sans-serif;text-shadow:0 2px 8px #0008}#ficha p{margin:2px 0 0;font-weight:600;text-shadow:0 1px 4px #000a}
 #lista{position:fixed;left:var(--e);top:calc(var(--t) + 74px);bottom:var(--b);width:236px;overflow-y:auto;background:var(--placa);border-radius:8px;padding:4px 8px 10px;scrollbar-width:thin;scrollbar-color:#3f6a51 transparent}
 #lista h2{margin:12px 6px 4px;font:700 19px/1.2 "Barlow Condensed",sans-serif;color:#a9c9b5}#lista button{display:block;width:100%;text-align:left;background:none;min-height:40px;padding:0 10px}#lista button:hover{background:#1a3a28}#lista button[aria-pressed=true]{background:var(--acento)}
 #troca{right:var(--d);bottom:var(--b)}#abrir{display:none}
+#rotulo{position:fixed;left:0;top:0;pointer-events:none}#rotulo b{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 15px/1 Barlow,sans-serif;color:#14190f;background:var(--acento);padding:5px 8px;border-radius:4px}
 #seta{position:fixed;left:0;top:0;pointer-events:none;font:700 17px/1 "Barlow Condensed",sans-serif;text-shadow:0 1px 3px #000}#seta b{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding-bottom:12px}#seta b::after{content:"";position:absolute;left:50%;bottom:0;margin-left:-8px;border:8px solid transparent;border-top-color:var(--acento);border-bottom:0}
 #lista .cred p{margin:0;font-size:13px;line-height:1.45;max-width:40ch}
 #teclas{position:fixed;left:var(--e);bottom:var(--b);margin:0;font-size:15px;text-shadow:0 1px 4px #000c}
 #joy{position:fixed;left:calc(var(--e) + 10px);bottom:calc(var(--b) + 14px);width:128px;height:128px;border-radius:50%;background:#0f231899;border:2px solid #f4f6f355;touch-action:none}#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#f4f6f3cc}
-#acoes{position:fixed;right:var(--d);bottom:calc(var(--b) + 10px);display:grid;grid-template-columns:repeat(2,76px);gap:10px}#acoes button{height:60px;padding:0;background:#0f2318cc;touch-action:none}#acoes button:active{background:var(--acento);color:#14190f}
+#acoes{position:fixed;right:var(--d);bottom:calc(var(--b) + 10px);display:grid;grid-template-columns:repeat(2,82px);gap:10px}#acoes button{height:54px;padding:0;background:#0f2318cc;touch-action:none}#acoes button:active{background:var(--acento);color:#14190f}
 @media(pointer:fine){#joy,#acoes{display:none!important}}@media(pointer:coarse){#teclas{display:none}}
 #corte{position:fixed;inset:0;background:#07100b;opacity:0;pointer-events:none;transition:opacity .32s}#corte.on{opacity:1}
 #carga{position:fixed;inset:0;display:grid;place-content:center;gap:14px;justify-items:center;text-align:center;padding:24px;background:repeating-linear-gradient(90deg,#17572b 0 9vw,#1b6532 9vw 18vw);transition:opacity .6s}#carga.fim{opacity:0;pointer-events:none}
 #carga::before{content:"";position:absolute;inset:7vmin;border:3px solid #ffffff59}#carga::after{content:"";position:absolute;left:50%;top:50%;width:min(62vmin,440px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #ffffff59;border-radius:50%}
 #carga h1{margin:0;font:800 clamp(40px,9vw,52px)/1 "Barlow Condensed",sans-serif}#carga div{width:min(260px,60vw);height:8px;background:#0003;border-radius:4px;overflow:hidden}#carga i{display:block;height:100%;width:0;background:#fff}#carga p{margin:0;font-weight:600}
-@media(max-width:760px){#modos button,#ajustes button{padding:0 11px;font-size:15px}#placar{font-size:19px}#placar span{padding:0 8px}
+@media(max-width:760px){#modos button,#ajustes button{padding:0 11px;font-size:15px}#ajustes{flex-wrap:nowrap}#ajustes button{padding:0 9px;white-space:nowrap}#placar{font-size:19px}#placar span{padding:0 8px}
  #modos{left:var(--e);right:auto}#ajustes{left:var(--e);right:auto;justify-content:flex-start}#placar{top:calc(var(--t) + 100px)}#lance{top:calc(var(--t) + 152px)}#ficha{top:calc(var(--t) + 104px)}#ficha h1{font-size:28px}
  #troca{bottom:calc(var(--b) + 52px)}#lista.aberta~#troca{display:none}
- #abrir{display:block;position:fixed;left:var(--e);bottom:var(--b)}#lista{display:none;top:auto;bottom:calc(var(--b) + 52px);height:52vh;right:var(--d);width:auto}#lista.aberta{display:block}}
+ #abrir{display:block;position:fixed;left:var(--e);bottom:var(--b)}[data-modo] #lista{display:none;top:auto;bottom:calc(var(--b) + 52px);height:52vh;right:var(--d);width:auto}[data-modo] #lista.aberta{display:block}}
 @media(max-height:480px){#lista{top:calc(var(--t) + 64px)}#ficha h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){#gol,#corte,#carga{transition:none}}
 </style>
@@ -49,13 +53,15 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 <canvas id="tela" aria-label="Campo de futebol em 3D"></canvas>
 <div id="placar"><span class="a">VRE</span><span class="n" id="pa">0</span><span class="n" id="pb">0</span><span class="v">AUR</span><span id="relogio">00:00</span></div>
 <div id="lance" role="status"></div>
-<nav id="modos" class="barra" aria-label="Modo"><button data-m="assistir" aria-pressed="true">Assistir</button><button data-m="jogar" aria-pressed="false">Jogar</button><button data-m="galeria" aria-pressed="false">Animações</button></nav>
-<div id="ajustes" class="barra"><button id="luz" aria-pressed="false">Dia</button><button id="cam">Câmera próxima</button><button id="lento" aria-pressed="false">Câmera lenta</button></div>
+<nav id="modos" class="barra" aria-label="Modo"><button data-m="assistir" aria-pressed="true">Assistir</button><button data-m="jogar" aria-pressed="false">Jogar</button><button data-m="jogadas" aria-pressed="false">Jogadas</button><button data-m="galeria" aria-pressed="false">Animações</button></nav>
+<div id="ajustes" class="barra"><button id="luz" aria-pressed="false">Dia</button><button id="cam">Câmera próxima</button><button id="ver" aria-pressed="true">Visão</button><button id="lento" aria-pressed="false" aria-label="Câmera lenta">Lenta</button></div>
 <div id="galeria"><div id="ficha"><h1 id="clipe"></h1><p id="atleta"></p></div><div id="lista"></div><button id="abrir" aria-expanded="false">Escolher animação</button><div id="troca" class="barra"><button id="ant">Atleta anterior</button><button id="prox">Próximo</button></div></div>
+<div id="rotulo" hidden><b></b></div>
+<div id="resumo" hidden></div>
 <div id="seta" class="jogo" hidden><b></b></div>
-<p id="teclas" class="jogo">Setas ou WASD: mover. Shift: pique. J: passe ou trocar. K: chute ou carrinho. L: cruzar. I: drible.</p>
+<p id="teclas" class="jogo">Setas ou WASD: mover. Shift: pique. J: passe ou trocar. O: enfiada. K: chute ou carrinho. L: cruzar. I: drible ou bote.</p>
 <div id="joy" class="jogo"><i></i></div>
-<div id="acoes" class="jogo"><button data-a="cruza">Cruzar</button><button data-a="chute">Chute</button><button data-a="sprint">Pique</button><button data-a="passe">Passe</button></div>
+<div id="acoes" class="jogo"><button data-a="cruza">Cruzar</button><button data-a="enfiada">Enfiada</button><button data-a="drible">Drible</button><button data-a="chute">Chute</button><button data-a="sprint">Pique</button><button data-a="passe">Passe</button></div>
 <div id="gol"><strong>GOL!</strong><div><b></b><span></span></div></div>
 <div id="corte"></div>
 <div id="carga"><h1>Vida Real FC</h1><div><i></i></div><p>Carregando atletas e gramado…</p></div>

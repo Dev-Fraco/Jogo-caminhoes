@@ -1,149 +1,247 @@
-// Física da bola e partida de demonstração 11 x 11 (IA simples) usando todas as animações.
-import * as THREE from 'three';
-import { CAMPO, REDE } from './campo.js';
+// Partida 11 x 11: posse por toques de verdade, domínio, passe, desarme, goleiro e laço principal.
+// Regras em regras.js; posicionamento, visão de jogo e jogadas em tatica.js.
 import { dados } from './atletas.js';
-const G = 9.81, R = .11, V3 = THREE.Vector3, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = THREE.MathUtils.clamp, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
-export class Bola {
-  constructor(malha) { this.m = malha; this.pos = new V3(0, R, 0); this.vel = new V3(); this.ef = 0; this.dono = null; this.presa = null; this.gol = 0; }
-  passo(dt) {
-    const p = this.pos, v = this.vel, ant = p.clone();
-    if (!this.dono && !this.presa) {
-      const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n;
-      for (let i = 0; i < n; i++) {
-        const s = v.length(), noAr = p.y > R + .01; if (noAr) { v.y -= G * h; v.multiplyScalar(1 - .013 * s * h); v.x += v.z * this.ef * h; v.z -= v.x * this.ef * h; } else { const r = Math.max(0, 1 - 2.1 * h / Math.max(s, .01)); v.x *= r; v.z *= r; }
-        const x0 = p.x; p.addScaledVector(v, h); if (p.y < R) { p.y = R; if (v.y < -.6) { v.y *= -.56; v.x *= .82; v.z *= .82; this.ef *= .4; } else v.y = 0; }
-        this._trave(x0);
+import { G, R, V3, dist, cl, rnd, ang, tempoRasteiro, vAlta } from './bola.js';
+import { Regras } from './regras.js';
+import { Tatica, FORM, PAPEL } from './tatica.js';
+export { FORM };
+const hyp = v => Math.hypot(v.x, v.z), GOLX = 52.5;
+/** trajetos da bola durante os dribles: [tempo, lateral(+ = esquerda), frente] a partir da pose inicial */
+export const DRIBLES = {
+  corte: { vel: 1.25, rota: [[0, 0, .5], [.36, -.06, .62], [.62, .42, .8], [.95, .7, 1.35], [1.25, .85, 2.0]], sai: .5 },
+  corteE: { vel: 1.25, rota: [[0, 0, .5], [.36, .06, .62], [.62, -.42, .8], [.95, -.7, 1.35], [1.25, -.85, 2.0]], sai: -.5 },
+  puxada: { vel: 1.3, rota: [[0, 0, .6], [.4, .02, .32], [.62, .1, .26], [.95, .55, .55], [1.25, .95, .95]], sai: .8 },
+  puxadaE: { vel: 1.3, rota: [[0, 0, .6], [.4, -.02, .32], [.62, -.1, .26], [.95, -.55, .55], [1.25, -.95, .95]], sai: -.8 },
+  girobola: { vel: 1.2, rota: [[0, 0, .5], [.45, .08, .62], [.8, .5, .7], [1.25, 1.25, .7]], sai: 1.35, yaw: 1 },
+  girobolaD: { vel: 1.2, rota: [[0, 0, .5], [.45, -.08, .62], [.8, -.5, .7], [1.25, -1.25, .7]], sai: -1.35, yaw: 1 },
+  drible: { vel: 1.3, rota: [[0, 0, .6], [.6, 0, 1.05], [.85, .3, 1.35], [1.3, .6, 2.2]], sai: .25 }
+};
+export class Partida {
+  constructor(bola, times, juiz, ui, auxiliares = []) {
+    this.b = bola; this.T = times; this.juiz = juiz; this.aux = auxiliares; this.ui = ui; this.todos = [...times[0], ...times[1]]; times.forEach((T, t) => T.forEach((j, k) => { j.t = t; j.k = k; j.papel = PAPEL[k]; }));
+    this.humano = false; this.ctrl = null; this.ent = { x: 0, z: 0, sprint: false }; this.zerar(); this.saida(0);
+  }
+  zerar() { this.placar = [0, 0]; this.tempo = 0; this.meio = 1; this.festa = 0; this.stats = [0, 1].map(() => ({ passes: 0, certos: 0, chutes: 0, alvo: 0, faltas: 0, impedimentos: 0, escanteios: 0, posse: 0, desarmes: 0 })); this.todos.forEach(j => { j.amarelos = 0; j.fora = false; j.faltas = 0; j.grupo.visible = true; }); this.instr = [{ pressao: 1 }, { pressao: 1 }]; this.cartoes = []; this.cartao = null; this.meio = 1; this.demo = this.demo || null; }
+  /** sentido de ataque: troca no segundo tempo */
+  lado(t) { if (this.disp) return t === this.disp.t ? 1 : -1; return (t === 0 ? 1 : -1) * (this.meio === 2 ? -1 : 1); }
+  vivos(t) { return this.T[t].filter(j => !j.fora); }
+  linha(t) { return this.T[t].filter(j => !j.fora && j.k); }
+  limpar(j) { Object.assign(j, { acao: null, correr: null, base: null, corrida: null, marca: null, trava: 0, dec: rnd(.2, .6), comBola: false, marcando: false, an: 0, int: null, sai: null, emo: null, tq: 0, fest: 0, recl: 0, encT: null, virar: null, cartaoPend: null, solta: 0, primeira: null, visto: null, arr: 0, espera: 0 }); j.alc.w = 0; j.vel.set(0, 0, 0); j.lean = j.leanF = 0; }
+
+  // ---------- movimento
+  mover(j, alvo, vmax, dt, olhar) {
+    if (!j.livre()) return; const dx = alvo.x - j.pos.x, dz = alvo.z - j.pos.z, d = Math.hypot(dx, dz), v = d < .2 ? 0 : Math.min(vmax, d * 2.2), tx = d > 1e-3 ? dx / d * v : 0, tz = d > 1e-3 ? dz / d * v : 0; this.acel(j, tx, tz, dt, vmax);
+    let y = null; const s = hyp(j.vel); if (olhar && s < 3.4) y = Math.atan2(olhar.x - j.pos.x, olhar.z - j.pos.z); else if (s > .4) y = Math.atan2(j.vel.x, j.vel.z); if (y !== null) this.girar(j, y, dt, s > 3 ? 7 : 5);
+  }
+  // aceleração limitada (arrancar e frear leva tempo, como em gente)
+  acel(j, tx, tz, dt, vm = 6) { const ax = tx - j.vel.x, az = tz - j.vel.z, a = Math.hypot(ax, az), fre = tx * j.vel.x + tz * j.vel.z < hyp(j.vel) ** 2 * .6, lim = (fre ? 11 : 7.5) * dt, k = Math.min(1, lim / Math.max(a, 1e-5), dt * 9); j.vel.x += ax * k; j.vel.z += az * k; }
+  girar(j, y, dt, k = 6) { const d = ang(y - j.yaw), al = cl(d * k * 1.15, -7, 7); j.vYaw = (j.vYaw || 0) + (al - (j.vYaw || 0)) * Math.min(1, dt * 13); j.yaw += j.vYaw * dt; }
+  olharPara(j, p, dt, k = 4) { this.girar(j, Math.atan2(p.x - j.pos.x, p.z - j.pos.z), dt, k); }
+
+  /** Toca um clipe de contato com a bola. O corpo se ajusta para que o pé (ou peito, cabeça) do clipe encontre a bola onde ela VAI estar. */
+  contato(j, nome, { yaw = j.yaw, lead = .4, vel = 1.1, fade = .12, tol = .75, forca = false, ao, falha, corta = 0, segue = 0 }) {
+    const c = dados().clips[nome], b = this.b, ini = Math.max(0, c.ev - lead * vel), T = (c.ev - ini) / vel, p = b.prever(T, new V3()), rr = (t, o) => { const f = cl(t * 30, 0, c.f - 1.001), i = Math.floor(f) * 6 + o; return c.r[i] + (c.r[i + 6] - c.r[i]) * (f % 1); };
+    const s = Math.sin(yaw), co = Math.cos(yaw), dx = rr(c.ev, 3) - rr(ini, 3), dz = rr(c.ev, 4) - rr(ini, 4), lx = dx + c.ball[0], lz = dz + c.ball[2], ex = p.x - (lx * co + lz * s) - j.pos.x, ez = p.z - (-lx * s + lz * co) - j.pos.z, e = Math.hypot(ex, ez);
+    if (!forca && e > tol + (hyp(j.vel) + 1.4) * T) return false;
+    j.comBola = false; const y0 = j.yaw; j.tocar(nome, { inicio: ini, vel, fade, bola: b, corta, segue: segue ? { x: j.vel.x * segue, z: j.vel.z * segue } : null, ajuste: { x: ex, z: ez, yaw: ang(yaw - y0), T, u: 0 }, aoEvento: () => { const q = j.local(c.ball); if (dist(q, b.pos) < (forca ? 1.6 : .75) && Math.abs(q.y - b.pos.y) < .9 && (!b.presa || b.presa.j === j)) { b.presa = null; ao(q); } else if (falha) falha(); } }); j.acao.y0 = yaw; return true;
+  }
+  ultimoToque(j, tipo = 'pe') { if (this.duplo && this.duplo !== j) this.duplo = null; if (this.semGol && this.tocador && this.tocador !== j && this.fase === 'jogo') this.semGol = false; this.ultimo = j.t; this.tocador = j; this.tipoToque = tipo; }
+
+  // ---------- posse
+  assumir(j) {
+    const b = this.b, arm = this.armando(); if (arm && arm !== j && arm.t !== j.t) return false; const novo = !this.posse || this.posse.t !== j.t; if (this.impedido(j)) return false; if (this.passe) { const P = this.passe; j.veioDe = P.de; if (P.de.t === j.t && P.de !== j) { this.stats[j.t].certos++; } this.passe = null; } b.dono = j; b.presa = null; this.chute = null; this.semImp = false; this.ultimoToque(j); this.posse = j; if (novo) { this.troca = this.tempo; this.plano = null; this.perdeu = 1 - j.t; } j.dec = j.primeira ? 0 : rnd(.12, .55); j.tq = Math.max(j.tq || 0, .12); j.inicioPosse = this.tempo; j.marcando = false; this.receb = null; return true;
+  }
+  soltar() { const j = this.b.dono; if (j) j.comBola = false; this.b.dono = null; }
+  /** condução: a bola corre solta e é empurrada pelo pé que está passando; quanto mais rápido, mais longe ela vai */
+  conduzir(j, dx, dz, v, dt, semToque = false) {
+    const b = this.b; if (!j.livre()) return; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; j.comBola = true; j.tq -= dt; const vj = hyp(j.vel), vira = vj > 1 ? Math.acos(cl((j.vel.x * dx + j.vel.z * dz) / vj, -1, 1)) : 0; if (vira > .9) v = Math.min(v, 2.6 + (3.14 - vira) * .7);
+    const ex = b.pos.x - j.pos.x, ez = b.pos.z - j.pos.z, d = Math.hypot(ex, ez), fr = ex * dx + ez * dz, bv = hyp(b.vel);
+    if (d > 3.6 || b.pos.y > 1.2) { this.soltar(); return; }
+    // o corpo persegue um ponto logo atrás da bola
+    const lat = (j.ladoPe || 1) * .10, ax = b.pos.x + b.vel.x * .12 - dx * .40 + dz * lat, az = b.pos.z + b.vel.z * .12 - dz * .40 - dx * lat; let tx = b.vel.x * .75 + (ax - j.pos.x) * 3.4, tz = b.vel.z * .75 + (az - j.pos.z) * 3.4; const m = Math.hypot(tx, tz), vm = Math.min(8, Math.max(v * 1.2, 1.8) + (d > 1.1 ? 1.2 : 0)); if (m > vm) { tx *= vm / m; tz *= vm / m; } this.acel(j, tx, tz, dt);
+    const yb = Math.atan2(ex, ez), yd = Math.atan2(dx, dz), y = d > 1.1 ? yb : yd; this.girar(j, y, dt, vj > 3 ? 7 : 6);
+    // qual pé alcança: o que está no ar e mais perto da bola
+    if (semToque) return; if (j.tq > .1 && !(vira > .7 && j.tq < .25)) return; const pes = ['footL', 'footR'].map(n => j.osso(n)), di = pes.map((p, i) => dist(p, b.pos) + (j.pe[i].trava ? .22 : 0)), i = di[0] < di[1] ? 0 : 1; const A = j.alc; if (d < .95 && b.pos.y < .45) { A.i = i; A.p.copy(b.pos); A.w = Math.min(1, A.w + dt * 14); }
+    if ((j.tq <= 0 || (vira > .7 && j.tq < .2)) && (di[i] < .45 || d < .7 + vj * .03) && b.pos.y < .4) {
+      const vn = Math.min(v, vj + 1.5), rap = cl((vn - 2) / 5, 0, 1), T = vn < 1 ? .5 : .42 + rap * .42, fol = .4 + rap * .75, press = this.pressao(j), er = rnd(-1, 1) * (.03 + .05 * rap + (press < 1.6 ? .05 : 0)); j.ladoPe = i ? -1 : 1; const gx = cl(j.pos.x + (dx + dz * er) * (vn * T + fol), -51.7, 51.7), gz = cl(j.pos.z + (dz - dx * er) * (vn * T + fol), -33.4, 33.4), ux = gx - b.pos.x, uz = gz - b.pos.z, D = Math.hypot(ux, uz), borda = Math.min(ux ? (Math.sign(ux) * 52.1 - b.pos.x) * D / ux : 99, uz ? (Math.sign(uz) * 33.7 - b.pos.z) * D / uz : 99), u = Math.min(D / T + ATR * T, Math.sqrt(4.2 * Math.max(.25, borda))); b.vel.set(ux / D * u, vn > 5 ? .35 : 0, uz / D * u); b.q++; b.ef = 0; j.tq = T * .72; j.pesado = 0; this.ultimoToque(j); if (rap > .7 && Math.random() < .025) { b.vel.multiplyScalar(1.35); j.pesado = 1; }
+    }
+  }
+  /** tenta a ação já; se a bola ainda está longe do pé, guarda a intenção e se aproxima antes de tocar */
+  tentar(j, alvo, f) { if (f()) { j.int = null; return true; } if (this.b.dono === j) j.int = { f, alvo, ate: this.tempo + .9 }; return this.b.dono === j; }
+  intencao(j, dt) { const I = j.int; if (!I) return false; if (this.b.dono !== j || this.tempo > I.ate) { j.int = null; return false; } if (I.f()) { j.int = null; return true; } if (this.b.dono !== j) { j.int = null; return true; } const v = hyp(this.b.vel); this.conduzir(j, I.alvo.x - j.pos.x, I.alvo.z - j.pos.z, Math.max(2.6, v), dt, true); return true; }
+  pressao(j) { let m = 99; for (const o of this.T[1 - j.t]) if (!o.fora && o.livre()) m = Math.min(m, dist(o.pos, j.pos)); return m; }
+  driblar(j, nome) {
+    const b = this.b, D = DRIBLES[nome], c = dados().clips[nome]; if (!D || !j.livre() || dist(j.pos, b.pos) > 1.25) return false; const o = j.pos.clone(), y = j.yaw, s = Math.sin(y), co = Math.cos(y), v0 = Math.min(3.5, hyp(j.vel)); b.dono = null; j.comBola = false; const T = D.rota.at(-1)[0] / D.vel;
+    b.presa = { j, tipo: 'rota', t: 0, D, P: D.rota.map(([t, x, z]) => { const f = z + v0 * t * .32; return [t / D.vel, o.x + x * co + f * s, o.z - x * s + f * co]; }), de: b.pos.clone() }; j.tocar(nome, { vel: D.vel, fade: .14, corta: D.rota.at(-1)[0] - .02, ajuste: { x: s * v0 * T * .32, z: co * v0 * T * .32, T, u: 0 } }); j.arr = 1.1; j.sai = y + D.sai; this.ultimoToque(j);
+    // quem marca pode ser enganado
+    for (const d of this.linha(1 - j.t)) if (d.livre() && dist(d.pos, j.pos) < 2.8 && Math.random() < .55) { d.trava = rnd(.6, 1.0); d.vendido = .5; if (Math.random() < .3) d.tocar('tropeco', { fade: .2, vel: 1.2, corta: .8 }); } return true;
+  }
+
+  // ---------- passe e chute
+  /** pas: { alvo, para, modo: 'pe' | 'espaco' | 'alto' | 'cruza' } */
+  passar(j, pas) {
+    const b = this.b, al = pas.alvo, y = Math.atan2(al.x - b.pos.x, al.z - b.pos.z), d = dist(b.pos, al), alto = pas.modo === 'alto' || pas.modo === 'cruza', L = j.local([.2, 0, 0]), esq = dist(L, b.pos) < dist(j.pos, b.pos) - .02 && Math.random() < .8 ? 'E' : ''; const vj = hyp(j.vel);
+    const nome = (alto ? 'cruzamento' : d > 21 ? 'passeforte' : d < 13 || vj < 1.2 ? 'chapacurta' : 'passe') + esq, curto = nome.startsWith('chapacurta'); const era = b.dono === j; if (era) this.soltar();
+    const bate = () => {
+      this.ultimoToque(j); this.anotaImpedimento(j); const er = (pas.erro ?? .02 + (this.pressao(j) < 1.8 ? .035 : 0) + (alto ? .02 : 0)), t0 = rnd(-1, 1) * er, a = al.clone(); if (pas.modo !== 'pe' || d > 8) { const dx = a.x - b.pos.x, dz = a.z - b.pos.z; a.x += -dz * t0; a.z += dx * t0; }
+      const t = alto ? b.alta(a, pas.vh || vAlta(d), pas.y ?? (pas.modo === 'cruza' ? 1.9 : .5)) : b.rasteira(a, pas.modo === 'espaco' ? 4.5 : pas.vf || cl(4.5 + d * .1, 5, 7.5)); if (alto) { b.ef = 0; b.freio = pas.modo === 'alto' ? 1 : 0; }
+      this.passe = { de: j, para: pas.para, modo: pas.modo, alvo: a, t0: this.tempo, t }; this.receb = pas.para || null; this.stats[j.t].passes++; j.trava = .35; if (pas.para) { pas.para.primeira = pas.depois || null; pas.para.encT = null; } this.ui.passe && this.ui.passe(this.passe); if (pas.ao) pas.ao();
+    };
+    const ok = this.contato(j, nome, { yaw: y, lead: curto ? .30 : alto ? .5 : .38, vel: 1.15, corta: curto ? .32 : .5, segue: alto ? .3 : .55, ao: bate, falha: () => { if (!b.dono && !b.presa) this.receb = j; }, tol: 1.25 }); if (ok) this.prep = j; if (!ok && era) { b.dono = j; } return ok;
+  }
+  finalizar(j, op = {}) {
+    const s = this.lado(j.t), b = this.b, gol = { x: s * GOLX, z: 0 }, d = dist(b.pos, gol), g = this.T[1 - j.t][0], canto = op.canto ?? (g.pos.z > .25 ? -1 : g.pos.z < -.25 ? 1 : Math.random() < .5 ? 1 : -1), er = cl(d / 32, .15, 1) * (this.pressao(j) < 1.6 ? 1.5 : 1), al = new V3(s * GOLX, op.y ?? cl(rnd(.2, 1.7) + rnd(-1, 1) * er * .9, R, 4), op.z ?? (canto * rnd(2.2, 3.4) + rnd(-1, 1) * er * 2)), col = op.colocado ?? (d < 17 && Math.random() < .5), y = Math.atan2(al.x - b.pos.x, al.z - b.pos.z), era = b.dono === j; if (era) this.soltar(); const L = j.local([.2, 0, 0]), esq = dist(L, b.pos) < dist(j.pos, b.pos) - .02 ? 'E' : '';
+    const ok = this.contato(j, op.clipe || (b.pos.y > .7 ? 'voleio' : (col ? 'colocado' : 'chute') + esq), { yaw: y, lead: op.lead || (col ? .36 : .46), vel: 1.12, tol: 1.3, corta: .7, segue: .3, forca: op.forca, ao: () => { this.ultimoToque(j); this.anotaImpedimento(j); const v = op.v || (col ? rnd(18, 22) : rnd(24, 30)), D = dist(b.pos, al); b.ef = 0; b.alta(al, v, al.y); if (op.ef || (col && D > 12)) this.curva(al, v, op.ef || canto * -s * rnd(.12, .3)); this.chute = { t: D / v, alvo: al, time: j.t, j, t0: this.tempo, def: 0 }; const S = this.stats[j.t]; S.chutes++; if (Math.abs(al.z) < 3.6 && al.y < 2.4) S.alvo++; this.receb = null; this.passe = null; j.trava = .5; this.ui.lance(op.nome || (col ? 'Chute colocado' : d > 22 ? 'Chute de fora da área' : 'Finalização')); }, falha: () => { this.receb = j; } }); if (ok) this.prep = j; if (!ok && era) b.dono = j; return ok;
+  }
+  /** aplica efeito e corrige a saída para a curva terminar no alvo */
+  curva(al, v, ef) { const b = this.b; b.ef = ef; let ex = al.x, ez = al.z, ey = al.y; const t = dist(b.pos, al) / v; for (let k = 0; k < 7; k++) { b.vel.set((ex - b.pos.x) / t, (ey - b.pos.y) / t + G * t / 2, (ez - b.pos.z) / t); const p = b._voo(t); ex += (al.x - p.x) * .8; ez += (al.z - p.z) * .8; ey += (al.y - p.y) * .9; } b.q++; }
+  cabecear(j) {
+    const b = this.b, s = this.lado(j.t), dg = dist(j.pos, { x: s * GOLX, z: 0 }), fin = dg < 16 && Math.abs(j.pos.z) < 12, defe = (j.pos.x * s) < -20, T = this.linha(j.t).filter(m => m !== j && m.livre()), m = T.sort((x, y) => Math.abs(dist(x.pos, j.pos) - 11) - Math.abs(dist(y.pos, j.pos) - 11))[0]; let al = fin ? new V3(s * GOLX, rnd(.2, 2), rnd(-3.4, 3.4)) : defe || !m ? new V3(j.pos.x + s * 20, .1, j.pos.z + Math.sign(j.pos.z || 1) * 9) : m.pos.clone(); const p = b.prever(.36), baixa = p.y < 1.35;
+    return this.contato(j, baixa ? 'peixinho' : hyp(j.vel) > 2.5 ? 'cabeceiocorrida' : 'cabeceio', { yaw: Math.atan2(al.x - p.x, al.z - p.z), lead: .36, vel: 1.25, tol: .7, ao: () => { if (this.impedido(j)) return; this.ultimoToque(j, 'cabeca'); this.anotaImpedimento(j); if (fin) { b.alta(al, rnd(13, 17), al.y); this.chute = { t: 1, alvo: al, time: j.t, j, t0: this.tempo, def: 0 }; this.stats[j.t].chutes++; this.ui.lance('Cabeceio'); } else { b.alta(al, 11, .3); this.receb = m || null; this.passe = m ? { de: j, para: m, modo: 'pe', alvo: al, t0: this.tempo, t: 1 } : null; } j.trava = .8; } });
+  }
+
+  // ---------- receber a bola
+  /** instante mais cedo em que j alcança a trajetória; tMin permite "esperar" a bola chegar */
+  encontro(j, tMin = 0) {
+    const b = this.b, p = this._pe ||= new V3(), alt = j.k ? 2.25 : 2.6; for (let t = Math.max(.05, tMin); t < 4.6; t += t < 1.5 ? .08 : .16) { b.prever(t, p); if (p.y > alt) continue; if (Math.abs(p.x) > 52.6 || Math.abs(p.z) > 34.2) break; if (this.tempoAte(j, p) <= t) return { t, p: p.clone() }; } b.prever(4.8, p); return { t: 4.8 + this.tempoAte(j, p), p: p.clone() };
+  }
+  tempoAte(j, p) { const dx = p.x - j.pos.x, dz = p.z - j.pos.z, d = Math.hypot(dx, dz); if (d < .7) return 0; const v0 = cl((j.vel.x * dx + j.vel.z * dz) / d, -3, 7); return (j.trava > 0 ? j.trava : 0) + (j.acao ? .4 : 0) + Math.max(0, d - .55) / 6.7 + .32 * (1 - v0 / 6.7); }
+  // a cada instante, quem de cada time vai na bola solta
+  disputar() {
+    const b = this.b; this.alvoBola = [null, null]; if (b.presa && b.presa.tipo === 'mao') return; if (b.dono || this.armando()) return;
+    for (const t of [0, 1]) { let m = null; if (this.treino === 1 - t && !this.chute) continue; for (const j of this.T[t]) { if (j.fora || this.duplo === j) continue; const D = this.plano && this.plano.passos[this.plano.i - 1]; if (D && D.deixa === j && this.passe) continue; if (this.passe && this.passe.de === j && this.tempo - this.passe.t0 < .7) continue; if (!j.k && !this.goleiroSai(j)) continue; const e = this.encontro(j); e.j = j; if (this.receb === j) e.t -= .55; else if (this.passe && this.passe.de.t !== t && this.tempo - this.passe.t0 < .6) e.t += .4; if (this.ctrl === j && this.humano) e.t -= .15; if (!m || e.t < m.t) m = e; } this.alvoBola[t] = m; }
+  }
+  /** quem está armando o toque ainda é dono da bola: só um bote a tira dali */
+  armando() { const j = this.prep; if (!j) return null; if (j.fora || !j.acao || !j.acao.bola || j.acao.ev) return (this.prep = null); return j; }
+  receber(j, dt, e) {
+    const b = this.b, t = j.t, s = this.lado(t), adv = this.alvoBola[1 - t], P = this.passe, meu = P && P.para === j; let pt = e.p, tm = e.t + (this.receb === j ? .55 : 0), modo = 'ataca a bola'; const tAdv = adv ? adv.t : 9;
+    if (meu && P.modo === 'espaco') modo = 'corre no espaço';
+    else if (tAdv > tm + .55 && meu) { // sem perigo: espera a bola vir ao pé, só ajustando o corpo
+      let bd = 9, bt = tm, q = new V3(); for (let k = tm; k < Math.min(tAdv - .35, 3.4); k += .1) { b.prever(k, q); if (q.y > 1.6 || Math.abs(q.z) > 33.2) continue; const d = dist(q, j.pos); if (d < bd) { bd = d; bt = k; pt = q.clone(); } } tm = bt; if (bd < 3.2) modo = 'espera para dominar'; }
+    j.modoRec = modo; j.tRec = tm; j.olhar = b.pos; const bvx = b.vel.x, bvz = b.vel.z, bv = Math.hypot(bvx, bvz), d = dist(j.pos, b.pos);
+    if (!j.livre()) return;
+    // bola perto: escolhe como dominar
+    const lead = .36, p = b.prever(lead, new V3()), pd = dist(p, j.pos), corre = hyp(j.vel) > 3 && (j.vel.x * bvx + j.vel.z * bvz) > .55 * hyp(j.vel) * bv;
+    if (d < 1.0 && b.pos.y < .45 && (bv < 4.5 || (corre && bv - hyp(j.vel) < 4))) { if (j.primeira) { if (this.dePrimeira(j)) return; } this.assumir(j); return; }
+    if (pd < 1.7 + hyp(j.vel) * .2) {
+      if (p.y > 1.7 && p.y < 2.75) { if (this.cabecear(j)) return; }
+      else if (p.y < 1.7 && (!corre || p.y > .5)) {
+        if (j.primeira && this.dePrimeira(j)) return; const chao = p.y < .55, sx = Math.sin(j.yaw), cx = Math.cos(j.yaw), lat = (p.x - j.pos.x) * cx - (p.z - j.pos.z) * sx, E = lat > .05 ? 'E' : '', nome = chao ? 'dominio' + E : p.y < 1.2 ? 'dominiocoxa' + E : 'dominiopeito'; const yb = Math.atan2(-bvx, -bvz), al = this.saidaDominio(j), abre = cl(ang(al - yb), -.75, .75);
+        const forte = bv > 15 ? 1.5 : 1, ok = this.contato(j, nome, { yaw: yb + abre, lead, vel: 1.1, tol: .55, corta: chao ? .14 : .2, segue: .5, ao: () => { if (this.ctrl === j && this.humano && Math.hypot(this.ent.x, this.ent.z) > .2) j.sai = Math.atan2(this.ent.x, this.ent.z); const sa = j.sai ?? al, v = (this.pressao(j) < 2.2 ? 2.5 : 1.7) * forte * rnd(.85, 1.15); if (!this.assumir(j)) return; b.vel.set(Math.sin(sa) * v, chao ? 0 : .3, Math.cos(sa) * v); b.q++; j.tq = .2; j.sai = null; } }); if (ok) return;
       }
     }
-    const dx = p.x - ant.x, dz = p.z - ant.z, d = Math.hypot(dx, dz); if (d > 1e-5) this.m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new V3(dz / d, 0, -dx / d), d / R)); this.m.position.copy(p);
-    REDE.uImp.value.w *= Math.exp(-dt * 3.2);
+    // caminho até o ponto de encontro
+    const alvo = new V3(pt.x - bvx / (bv || 1) * -.0, 0, pt.z), falta = dist(j.pos, alvo), v = modo === 'espera para dominar' ? Math.min(3.2, falta / Math.max(tm - .35, .25)) : cl(falta / Math.max(tm - .1, .12) * 1.1, 1.5, 7.6); if (falta < .35) { this.acel(j, 0, 0, dt); const yb = Math.atan2(b.pos.x - j.pos.x, b.pos.z - j.pos.z); this.girar(j, yb + cl(ang(this.saidaDominio(j) - yb), -.6, .6), dt, 5); } else this.mover(j, alvo, v, dt, falta < 3 || modo === 'espera para dominar' ? b.pos : null);
   }
-  _trave(x0) {
-    const p = this.pos, v = this.vel, L = CAMPO.comp / 2, w = CAMPO.golL / 2 + .06, s = Math.sign(p.x), ax = Math.abs(p.x);
-    if (Math.abs(ax - L) < .2) for (const z of [-w, w]) { const dx = p.x - s * L, dz = p.z - z, d = Math.hypot(dx, dz); if (d < R + .06 && p.y < CAMPO.golA + .1) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= 1.6 * vn * nx; v.z -= 1.6 * vn * nz; } } }
-    if (Math.abs(p.z) < w && Math.abs(ax - L) < .2) { const dy = p.y - (CAMPO.golA + .06), dx = p.x - s * L, d = Math.hypot(dx, dy); if (d < R + .06) { const nx = dx / d, ny = dy / d, vn = v.x * nx + v.y * ny; if (vn < 0) { v.x -= 1.6 * vn * nx; v.y -= 1.6 * vn * ny; } } }
-    const dentro = Math.abs(p.z) < w && p.y < CAMPO.golA + .05 && ax > L + R;
-    if (dentro && !this.gol && Math.abs(x0) <= L + R + .4) { this.gol = s; }
-    if (this.gol) { const f = L + 1.85; if (ax > f) { REDE.uImp.value.set(p.x, p.y, p.z, Math.min(.5, Math.abs(v.x) * .025 + .05)); p.x = s * f; v.x *= -.12; v.z *= .3; v.y *= .4; } if (Math.abs(p.z) > w - R) { p.z = Math.sign(p.z) * (w - R); v.z *= -.2; } if (p.y > CAMPO.golA - R) { p.y = CAMPO.golA - R; v.y = Math.min(v.y, 0); } if (ax < L + .3 && v.x * s < 0) v.x = 0; }
+  /** primeiro toque sai para o espaço livre, de preferência para o ataque */
+  saidaDominio(j) {
+    if (j.saiQ && this.tempo - j.saiQ.t < .3) return j.saiQ.a; const s = this.lado(j.t); let ba = Math.atan2(s, 0), bn = -9; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, x = Math.sin(a), z = Math.cos(a), px = j.pos.x + x * 4, pz = j.pos.z + z * 4; let n = x * s * .9; if (Math.abs(pz) > 32 || Math.abs(px) > 50) n -= 3; for (const o of this.T[1 - j.t]) if (!o.fora) { const d = Math.hypot(o.pos.x - px, o.pos.z - pz); if (d < 4) n -= (4 - d) * .7; } if (n > bn) { bn = n; ba = a; } } j.saiQ = { t: this.tempo, a: ba }; return ba;
   }
-  rasteira(alvo, vf = 5) { const d = dist(this.pos, alvo), s = Math.min(27, Math.sqrt(vf * vf + 2 * 2.1 * d)); this.vel.set((alvo.x - this.pos.x) / d * s, .1, (alvo.z - this.pos.z) / d * s); this.ef = 0; return d / ((s + vf) / 2); }
-  alta(alvo, vh = 16, y = .2) { const d = dist(this.pos, alvo), t = d / vh; this.vel.set((alvo.x - this.pos.x) / t * (1 + .006 * d), (y - this.pos.y) / t + G * t / 2 * 1.04, (alvo.z - this.pos.z) / t * (1 + .006 * d)); this.ef = 0; return t; }
-  prever(t) { const p = this.pos.clone(), v = this.vel.clone(); for (let i = 0; i < t / .03; i++) { if (p.y > R + .01 || v.y > .5) { v.y -= G * .03; } else { const s = Math.hypot(v.x, v.z), r = Math.max(0, 1 - 2.1 * .03 / Math.max(s, .01)); v.x *= r; v.z *= r; } p.addScaledVector(v, .03); if (p.y < R) { p.y = R; v.y = v.y < -.6 ? -v.y * .56 : 0; if (v.y > 0) { v.x *= .82; v.z *= .82; } } } return p; }
-}
-// 4-3-3: x de -1 (gol próprio) a 1, z de -1 a 1
-export const FORM = [[-.96, 0], [-.62, -.68], [-.70, -.24], [-.70, .24], [-.62, .68], [-.30, -.36], [-.40, 0], [-.26, .38], [.06, -.62], [.14, 0], [.06, .62]];
-export class Partida {
-  constructor(bola, times, juiz, ui) { this.b = bola; this.T = times; this.juiz = juiz; this.ui = ui; this.todos = [...times[0], ...times[1]]; this.placar = [0, 0]; this.tempo = 0; this.festa = 0; this.humano = false; this.ctrl = null; this.ent = { x: 0, z: 0, sprint: false }; this.saida(0); }
-  lado(t) { return t === 0 ? 1 : -1; } // time 0 ataca para +x
-  saida(t) {
-    const b = this.b; b.pos.set(0, R, 0); b.vel.set(0, 0, 0); b.dono = b.presa = null; b.gol = 0; this.fase = 'saida'; this.rel = 0; this.batedor = t; this.ultimo = t; this.recebe = null; this.festa = 0;
-    this.T.forEach((time, i) => time.forEach((j, k) => { const f = FORM[k], s = this.lado(i); j.pos.set(Math.min(f[0], -.03) * 52.5 * s * (k > 7 ? .55 : 1), 0, f[1] * 34 * s); if (i === t && k === 9) j.pos.set(-.45 * s, 0, 0); if (i === t && k === 10) j.pos.set(-1.5 * s, 0, 6 * s); if (i !== t && k === 9) j.pos.set(-10.5 * s, 0, 0); j.vel.set(0, 0, 0); j.yaw = Math.atan2(s, 0); j.yawAnt = j.yaw; j.acao = null; j.correr = null; j.base = null; j.caido = 0; j.dec = 0; j.mist = 1; j.lean = 0; }));
-    this.juiz.pos.set(-6, 0, 9); this.juiz.yaw = .6;
+  dePrimeira(j) { // toque de primeira combinado na jogada
+    const o = j.primeira; if (!o) return false; j.primeira = null; if (this.impedido(j)) return true; if (o.chute) return this.finalizar(j, o.op); const al = o.alvo(); if (!al || Math.abs(ang(Math.atan2(al.x - j.pos.x, al.z - j.pos.z) - j.yaw)) > 2.4) return false; return this.passar(j, { para: o.para, alvo: al, modo: o.modo || 'pe', depois: o.depois, ao: o.ao });
   }
-  mover(j, alvo, vmax, dt, olhar) {
-    if (!j.livre()) return; const dx = alvo.x - j.pos.x, dz = alvo.z - j.pos.z, d = Math.hypot(dx, dz); let v = d < .25 ? 0 : Math.min(vmax, d * 1.9); const tx = d > 1e-3 ? dx / d * v : 0, tz = d > 1e-3 ? dz / d * v : 0, a = Math.min(1, dt * 4.2 * (6 / Math.max(6, vmax))); j.vel.x += (tx - j.vel.x) * a; j.vel.z += (tz - j.vel.z) * a;
-    let y = null; const s = Math.hypot(j.vel.x, j.vel.z); if (olhar && s < 3.2) y = Math.atan2(olhar.x - j.pos.x, olhar.z - j.pos.z); else if (s > .4) y = Math.atan2(j.vel.x, j.vel.z); if (y !== null) this.girar(j, y, dt, s > 3 ? 7 : 5);
+
+  // ---------- marcação e desarme
+  pressionar(j, dono, dt) {
+    const b = this.b, s = this.lado(j.t), gd = new V3(-s * GOLX, 0, 0).sub(dono.pos).setY(0).normalize(), d = dist(j.pos, dono.pos), db = dist(j.pos, b.pos), exp = dist(dono.pos, b.pos), dir = b.vel; j.trava = Math.max(0, j.trava);
+    const treino = this.treino === dono.t; const atras = (j.pos.x - dono.pos.x) * gd.x + (j.pos.z - dono.pos.z) * gd.z < -.3, dist0 = treino ? 2.1 : this.instr[j.t].pressao > 1 ? 1.25 : 1.7, al = new V3(dono.pos.x + dono.vel.x * .32 + gd.x * dist0, 0, dono.pos.z + dono.vel.z * .32 + gd.z * dist0);
+    // fecha rápido, freia e cerca de lado
+    j.marcando = d < 4 && !atras; j.base = j.marcando && hyp(j.vel) < 1 ? 'goleiro' : null; this.mover(j, al, d > 5 ? 6.7 : atras ? 6.9 : d > 2.6 ? 4.6 : 3.2, dt, d < 5 ? b.pos : null);
+    if (j.trava > 0 || !j.livre() || this.treino === dono.t || (b.presa && b.presa.tipo !== 'rota')) return; const chance = exp > .85 ? 1.3 : .2, raiva = this.instr[j.t].bote || 1;
+    if (db < 1.75 && Math.random() < dt * chance * raiva) this.bote(j, dono); else if (atras && d < 2.6 && db < 3 && hyp(j.vel) > 4.5 && !this.naArea(j.pos, j.t) && Math.random() < dt * .35 * raiva) this.carrinho(j, dono); else if (d < .95 && hyp(j.vel) > 3 && Math.random() < dt * .8) this.ombro(j, dono);
   }
-  girar(j, y, dt, k = 6) { let d = y - j.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const al = cl(d * k * 1.15, -7, 7); j.vYaw = (j.vYaw || 0) + (al - (j.vYaw || 0)) * Math.min(1, dt * 13); j.yaw += j.vYaw * dt; }
-  // ação de chute: ajusta o corpo, leva a bola até o ponto de contato do clipe e solta no quadro exato
-  chutar(j, nome, alvo, solta, ini = .42) {
-    const c = dados().clips[nome], b = this.b; j.yaw = Math.atan2(alvo.x - b.pos.x, alvo.z - b.pos.z); b.dono = null; b.presa = { j, tipo: 'pe', c, de: b.pos.clone() }; j.vel.set(0, 0, 0);
-    j.tocar(nome, { inicio: Math.max(0, c.ev - ini), fade: .16, vel: 1.12, aoEvento: () => { if (b.presa && b.presa.j === j) { b.pos.copy(j.local(c.ball)); b.presa = null; solta(); this.ultimo = j.o.time; j.trava = .7; } } });
+  ganhou(j, dono, forca) { // tirou a bola limpo
+    const b = this.b; this.soltar(); b.presa = null; this.ultimoToque(j); this.stats[j.t].desarmes++; this.anotaImpedimento(j); this.plano = null; const a = j.yaw + rnd(-.5, .5), v = forca || rnd(2.5, 5); b.vel.set(Math.sin(a) * v, forca ? .8 : 0, Math.cos(a) * v); b.q++; if (dono) { dono.trava = .55; if (dono.livre() && Math.random() < .35) dono.tocar('tropeco', { fade: .18, vel: 1.2, corta: .8 }); } j.trava = .1; this.ui.lance(forca ? 'Carrinho limpo' : 'Desarme');
   }
-  passar(j, m, alta) {
-    const b = this.b, d = dist(j.pos, m.pos), t = d / (alta ? 15 : 13), alvo = m.pos.clone().addScaledVector(m.vel, t * .75); const s = this.lado(j.o.time); if (!alta) alvo.x += s * 1.2; alvo.x = cl(alvo.x, -51, 51); alvo.z = cl(alvo.z, -32.5, 32.5);
-    this.chutar(j, alta ? 'cruzamento' : (Math.random() < .5 ? 'passe' : 'chapa'), alvo, () => { alta ? b.alta(alvo, 16, .5) : b.rasteira(alvo, 6.5); this.recebe = m; this.cab = alta && (alvo.x * s > 36 || Math.random() < .25); });
+  bote(j, dono, sempre) {
+    const b = this.b, lat = (b.pos.x - j.pos.x) * Math.cos(j.yaw) - (b.pos.z - j.pos.z) * Math.sin(j.yaw), y = Math.atan2(b.pos.x - j.pos.x, b.pos.z - j.pos.z); const jog = b.presa; if (jog) b.presa = null; j.trava = 1.1;
+    const ok = this.contato(j, 'bote' + (lat > 0 ? 'E' : ''), { yaw: y, lead: .2, vel: .95, fade: .1, tol: 1.0, corta: .4, segue: .3, ao: () => { const ds = dist(dono.pos, b.pos), hab = ds > .75 ? .85 : .5; if (Math.random() < hab) this.ganhou(j, dono); else this.contatoCorpo(j, dono, .32); }, falha: () => this.contatoCorpo(j, dono, .45) }); if (jog && !b.presa) b.presa = jog; return ok;
   }
-  finalizar(j) {
-    const s = this.lado(j.o.time), b = this.b, e = Math.min(1, dist(j.pos, { x: s * 52.5, z: 0 }) / 30), al = new V3(s * 52.5, rnd(.25, 2.1 + e * .9), rnd(-1, 1) * (3.1 + e * 1.6)); this.recebe = null;
-    this.chutar(j, 'chute', al, () => { const d = dist(b.pos, al), v = rnd(23, 29); b.alta(al, v, al.y); b.ef = rnd(-.25, .25); this.chute = { t: d / v, alvo: al, time: j.o.time, j }; }, .5);
+  carrinho(j, dono) {
+    const b = this.b, p = b.prever(.5), y = Math.atan2(p.x - j.pos.x, p.z - j.pos.z); j.trava = 2.4; const jog = b.presa; if (jog) b.presa = null;
+    this.contato(j, 'carrinho', { yaw: y, lead: .5, vel: 1.1, tol: .9, forca: true, ao: () => { if (dono && dist(dono.pos, j.pos) < 2.2 && Math.random() < .42) this.contatoCorpo(j, dono, 1, true); else this.ganhou(j, dono, rnd(6, 10)); }, falha: () => dono && this.contatoCorpo(j, dono, .85, true) }); if (jog && !b.presa) b.presa = jog;
   }
-  dominar(j) { const b = this.b, h = b.pos.y, s = b.vel.length(); b.dono = j; b.presa = null; b.vel.set(0, 0, 0); this.ultimo = j.o.time; j.dec = rnd(.5, 1.5); this.recebe = null; this.chute = null; if (s > 7 && j.livre() && Math.hypot(j.vel.x, j.vel.z) < 3.4) j.tocar(h > .9 ? 'dominiopeito' : 'dominio', { inicio: .16, vel: 1.35, fade: .1 }); }
-  desarmar(j, dono) {
-    const b = this.b, d = dist(j.pos, dono.pos), carr = Math.hypot(j.vel.x, j.vel.z) > 4 && Math.random() < .6; j.trava = 2;
-    if (carr) { j.yaw = Math.atan2(b.pos.x - j.pos.x, b.pos.z - j.pos.z); j.tocar('carrinho', { escFr: .9, aoEvento: () => { if (b.dono && dist(j.pos, b.pos) < 1.9) { const v = b.dono; if (Math.random() < .55) { b.dono = null; const a = j.yaw + rnd(-.7, .7); b.vel.set(Math.sin(a) * 9, 1.2, Math.cos(a) * 9); this.ultimo = j.o.time; v.trava = .8; if (Math.random() < .5 && v.livre()) { v.yaw = Math.atan2(v.vel.x, v.vel.z) || v.yaw; v.tocar('queda', { fade: .18, vel: 1.1 }); } } } } }); }
-    else if (Math.random() < .4 && d < 1.4) { b.dono = null; const a = rnd(6.28); b.vel.set(Math.sin(a) * 4, 0, Math.cos(a) * 4); this.ultimo = j.o.time; dono.trava = .7; j.trava = .15; } else if (Math.random() < .5 && dono.livre()) dono.tocar('drible', { fade: .15, vel: 1.25 });
-  }
+  ombro(j, dono) { j.trava = 1.4; if (Math.random() < .3) { dono.trava = .4; if (dono.livre()) dono.tocar('tropeco', { fade: .16, vel: 1.2, corta: .8 }); if (this.b.dono === dono) this.soltar(); if (Math.random() < .3) this.falta(j, dono, .15); else this.ui.lance('Ombro a ombro'); } }
+  contatoCorpo(j, v, chance, sola) { if (!v || v.fora || dist(j.pos, v.pos) > 1.9 || this.fase !== 'jogo') return; if (Math.random() < chance) this.falta(j, v, sola ? rnd(.35, 1) : rnd(0, .5), sola); }
+
+  // ---------- goleiro
+  goleiroSai(g) { const b = this.b, s = this.lado(g.t); if (this.chute && this.chute.time !== g.t) return false; const p = b.prever(.8); return (p.x * s < -36 && Math.abs(p.z) < 20) || (b.pos.x * s < -30 && b.vel.x * s < -3 && Math.abs(p.z) < 16); }
   goleiro(g, dt) {
-    const t = g.o.time, s = this.lado(t), b = this.b, gx = -s * 52.5; if (b.presa && b.presa.j === g) return; if (!g.livre()) return;
+    if (g.fora) return; const t = g.t, s = this.lado(t), b = this.b, gx = -s * GOLX; g.olhar = b.pos; g.trava = Math.max(0, g.trava - dt);
+    if (b.presa && b.presa.j === g) { if (g.livre()) { this.acel(g, 0, 0, dt); this.girar(g, Math.atan2(s, 0), dt, 3); } return; } if (!g.livre()) return;
+    if (b.dono === g) return this.intencao(g, dt) || this.decidir(g, dt); const E = this.alvoBola && this.alvoBola[t];
     if (this.chute && this.chute.time !== t && !b.dono) {
       const falta = (gx + s * .9 - b.pos.x) / (b.vel.x || 1e-3); if (falta > 0 && falta < 1.4) {
         const pt = b.prever(falta), cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), lat = (pt.x - g.pos.x) * cy - (pt.z - g.pos.z) * sy, al = Math.abs(lat), nome = al < .75 ? (pt.y > 1.55 ? 'defesaalta' : 'encaixe') : (pt.y < .75 && al < 2.0 ? 'defesabaixa' : 'voo') + (lat > 0 ? 'E' : ''), c = dados().clips[nome];
-        if (falta < c.ev / 1.15 + .02 && Math.abs(pt.z) < 4.6 && pt.y < 2.9) { const alc = Math.abs(c.ball[0] + 0) + Math.abs(c.r[Math.round(c.ev * 30) * 6 + 3]), esc = al < .75 ? 1 : cl((al - Math.abs(c.ball[0])) / Math.max(alc - Math.abs(c.ball[0]), .4), .35, 1.45), pega = al < 3.3 && Math.random() < .74, ch = this.chute;
-          g.tocar(nome, { escLat: esc, vel: cl(c.ev / Math.max(falta, .2), .9, 1.7), fade: .1, aoEvento: () => { if (pega && this.fase === 'jogo' && !b.gol && dist(b.pos, g.pos) < 3.4) { this.chute = null; if (al < 1.6 || Math.random() < .4) { b.vel.set(0, 0, 0); b.presa = { j: g, tipo: 'mao' }; this.ultimo = t; g.solta = 2.6; } else { b.vel.set(s * rnd(3, 8), rnd(2, 5), Math.sign(pt.z || 1) * rnd(5, 9)); this.ultimo = t; } } } }); if (!pega) ch.j.quase = 1; }
+        if (falta < c.ev / 1.15 + .02 && Math.abs(pt.z) < 4.6 && pt.y < 2.9 && !this.chute.def) { this.chute.def = 1; const alc = Math.abs(c.ball[0]) + Math.abs(c.r[Math.round(c.ev * 30) * 6 + 3]), esc = al < .75 ? 1 : cl((al - Math.abs(c.ball[0])) / Math.max(alc - Math.abs(c.ball[0]), .4), .35, 1.45), pega = al < 3.3 && Math.random() < cl(1.12 - al * .13 - Math.max(0, b.vel.length() - 20) * .03, .25, .95), ch = this.chute;
+          g.tocar(nome, { escLat: esc, vel: cl(c.ev / Math.max(falta, .2), .9, 1.7), fade: .1, aoEvento: () => { if (pega && (this.fase === 'jogo') && !b.gol && dist(b.pos, g.pos) < 3.6) { this.chute = null; this.ultimoToque(g, 'mao'); if (al < 1.5 || Math.random() < .35) { this.segurar(g); this.ui.lance('Defesa do goleiro'); } else { b.vel.set(s * rnd(3, 8), rnd(2, 5), Math.sign(pt.z || 1) * rnd(5, 9)); b.q++; this.ui.lance('Espalmou'); } } } }); if (!pega) ch.j.quase = 1; return; }
       }
     }
-    const k = cl(1 - Math.abs(b.pos.x - gx) / 60, 0, 1), pr = 1.2 + (1 - k) * 7, dx = b.pos.x - gx, dz = b.pos.z, d = Math.hypot(dx, dz) || 1, al = new V3(gx + dx / d * pr, 0, cl(dz / d * pr, -3.2, 3.2)); if (Math.abs(b.pos.x) > 52) al.x = gx + s; this.mover(g, al, 4, dt, b.pos); if (dist(g.pos, al) < .4) this.girar(g, Math.atan2(b.pos.x - g.pos.x, b.pos.z - g.pos.z), dt);
-    if (!b.dono && !b.presa && dist(g.pos, b.pos) < 1.1 && b.pos.y < 1.8 && b.vel.length() < 9 && !b.gol && Math.abs(b.pos.x) < 52.4) { b.presa = { j: g, tipo: 'mao' }; g.tocar('encaixe', { inicio: .3 }); this.ultimo = t; this.chute = null; g.solta = 2; }
+    // recuo de propósito com o pé: só pode usar os pés
+    const recuo = this.recuado(g), area = Math.abs(b.pos.x - gx) < 16.3 && Math.abs(b.pos.z) < 20;
+    if (E && E.j === g) { const o = this.alvoBola[1 - t]; if (recuo || !area) { if (!o || E.t < o.t + .1 || (this.passe && this.passe.para === g)) return this.receber(g, dt, E); } else if (!o || E.t < o.t + .25) { const p = b.prever(.35), d = dist(p, g.pos); if (d < 1.6 && p.y < 2.6 && !b.dono) { const nome = p.y > 1.6 ? 'defesaalta' : 'encaixe'; if (this.contato(g, nome, { yaw: Math.atan2(b.pos.x - g.pos.x, b.pos.z - g.pos.z), lead: .34, vel: 1.15, tol: 1, forca: true, ao: () => { this.ultimoToque(g, 'mao'); if (Math.abs(b.pos.x - gx) < 16.5) this.segurar(g); } })) return; } return this.mover(g, E.p, 7, dt); } }
+    // fecha o ângulo: mais adiantado quando a bola está longe; abafa no mano a mano
+    const dx = b.pos.x - gx, dz = b.pos.z, d = Math.hypot(dx, dz) || 1, mano = b.dono && b.dono.t !== t && d < 19 && this.linha(t).filter(o => (o.pos.x - b.pos.x) * s < -.5 && Math.abs(o.pos.z - b.pos.z) < 6).length === 0, pr = mano ? Math.min(d * .5, 7.5) : d > 55 ? 13 : d > 35 ? 7 : cl(d * .13, 1, 4), al = new V3(gx + dx / d * pr, 0, cl(dz / d * pr, -3.4, 3.4)); if (Math.abs(b.pos.x) > 51.5) al.set(gx + s * .8, 0, Math.sign(dz) * 2.6 * (Math.abs(dz) < 15 ? 1 : .6)); this.mover(g, al, mano ? 6 : d < 30 ? 3.4 : 2.4, dt, b.pos); if (dist(g.pos, al) < .5) this.olharPara(g, b.pos, dt, 5);
+    if (mano && b.dono && dist(g.pos, b.pos) < 1.6 && dist(b.pos, b.dono.pos) > .6 && !recuo) { const v = b.dono; this.soltar(); this.segurar(g); g.tocar('defesabaixa', { inicio: .2 }); this.ultimoToque(g, 'mao'); v.trava = .5; this.ui.lance('Saída do goleiro'); }
   }
-  goleiroRepoe(g) { const t = g.o.time, m = this.T[t].slice(1).sort((a, b) => Math.abs(dist(a.pos, g.pos) - 26) - Math.abs(dist(b.pos, g.pos) - 26))[Math.floor(rnd(3))], b = this.b, c = dados().clips.lancamao; g.yaw = Math.atan2(m.pos.x - g.pos.x, m.pos.z - g.pos.z); g.tocar('lancamao', { fade: .2 }); g.solta = 9; g.tSolta = 1.05; g.alvo = m; }
-  jogador(j, k, dt, perseg) {
-    const b = this.b, t = j.o.time, s = this.lado(t), c = j === this.ctrl && this.humano; j.trava = Math.max(0, (j.trava || 0) - dt); j.dec -= dt; j.olhar = b.pos;
-    if (!j.livre()) return; if (c) return this.controlar(j, dt);
-    if (b.dono === j) {
-      const gx = s * 52.5, dg = dist(j.pos, { x: gx, z: 0 }), adv = this.T[1 - t].slice(1).reduce((m, o) => Math.min(m, dist(o.pos, j.pos)), 99);
-      if (dg < 21 && Math.abs(j.pos.z) < 13 && j.dec < .7) j.dec = -1; if (j.dec < 0 || (adv < 2.2 && j.dec < .6 && Math.random() < dt * 3)) {
-        j.dec = rnd(.5, 1.1); if (dg < 28 && Math.abs(j.pos.z) < 18 && Math.random() < (dg < 18 ? .9 : .5)) return this.finalizar(j);
-        const ops = this.T[t].filter(m => m !== j && !m.o.gk && m.livre()).map(m => { const d = dist(m.pos, j.pos); if (d < 6 || d > 38) return null; const ab = this.T[1 - t].reduce((x, o) => { const px = m.pos.x - j.pos.x, pz = m.pos.z - j.pos.z, u = cl(((o.pos.x - j.pos.x) * px + (o.pos.z - j.pos.z) * pz) / (d * d), .1, 1), q = Math.hypot(j.pos.x + px * u - o.pos.x, j.pos.z + pz * u - o.pos.z); return Math.min(x, q); }, 9); return { m, d, n: (m.pos.x - j.pos.x) * s * .055 + Math.min(ab, 4) * .5 - Math.abs(d - 17) * .03 + rnd(.8) }; }).filter(Boolean).sort((a, b2) => b2.n - a.n);
-        if (ops[0] && (adv < 3.5 || ops[0].n > 1.7 || Math.random() < .4)) return this.passar(j, ops[0].m, ops[0].d > 30 || (Math.abs(j.pos.z) > 20 && j.pos.x * s > 32));
-      }
-      const al = new V3(gx, 0, j.pos.z * (dg < 34 ? .35 : .85)); if (adv < 4) { const o = this.T[1 - t].reduce((m, q) => dist(q.pos, j.pos) < dist(m.pos, j.pos) ? q : m); al.z += (Math.sign(j.pos.z - o.pos.z) || 1) * 16; } return this.mover(j, al, adv < 6 ? 6.4 : 5, dt);
-    }
-    if (perseg) {
-      if (b.dono && b.dono.o.time !== t) { const gd = new V3(-s * 52.5, 0, 0).sub(b.dono.pos).normalize(), al = b.dono.pos.clone().addScaledVector(b.dono.vel, .35).addScaledVector(gd, 1.3), d = dist(j.pos, b.dono.pos); this.mover(j, al, 6.3, dt, b.pos); if (d < 1.7 && j.trava <= 0 && b.dono.livre() && Math.random() < dt * 1.1) this.desarmar(j, b.dono); return; }
-      if (!b.dono && !b.presa) { let al = b.prever(.15); for (let q = .1; q < 2.6; q += .15) { const p = b.prever(q); if (p.y < 2 && dist(p, j.pos) < 6.6 * q + .5) { al = p; break; } al = p; } return this.mover(j, al, 7.2, dt, dist(al, j.pos) < 1.2 ? b.pos : null); }
-    }
-    const pos = b.dono ? b.dono.o.time === t : this.ultimo === t, f = FORM[k], al = new V3((f[0] * 52.5 * .82 + (pos ? 13 : -3)) * s + b.pos.x * .42, 0, f[1] * 34 * s * (pos ? .98 : .72) + b.pos.z * .24); al.x = cl(al.x, -49, 49); al.z = cl(al.z, -32, 32); if (pos && k > 7) al.x = s * Math.min(al.x * s + 6, 45); al.x += Math.sin(this.tempo * .5 + k * 2) * 1.6; al.z += Math.cos(this.tempo * .43 + k) * 1.6;
-    const d = dist(al, j.pos); if (j.an === undefined) j.an = 0; if (d > 3) j.an = 1; if (d < .8) j.an = 0; if (j.an) this.mover(j, al, d > 14 ? 6.4 : d > 6 ? 4.2 : 2.2, dt, b.pos); else { this.mover(j, j.pos, 0, dt); this.girar(j, Math.atan2(b.pos.x - j.pos.x, b.pos.z - j.pos.z), dt, 3); }
+  segurar(g) { const b = this.b; b.vel.set(0, 0, 0); b.dono = null; b.presa = { j: g, tipo: 'mao' }; this.chute = null; this.passe = null; this.receb = null; g.solta = rnd(1.8, 4.2); g.segurou = this.tempo; this.posse = g; this.semImp = false; this.plano = null; }
+  recuado(g) { return this.tocador && this.tocador !== g && this.tocador.t === g.t && this.tipoToque === 'pe' && this.passe && this.passe.de.t === g.t; }
+  goleiroRepoe(g) { const ops = this.opcoes(g).filter(o => o.modo !== 'alto' || o.d > 25), o = ops[0], b = this.b, m = o ? o.m : this.T[g.t][9], perto = dist(m.pos, g.pos) < 38; g.yaw = Math.atan2(m.pos.x - g.pos.x, m.pos.z - g.pos.z); g.tocar('lancamao', { fade: .2 }); g.solta = 9; g.tSolta = 1.05; g.alvo = m; g.longe = !perto; }
+
+  // ---------- jogador de linha
+  jogador(j, dt) {
+    const b = this.b, t = j.t; j.trava = Math.max(0, j.trava - dt); j.dec -= dt; j.arr = Math.max(0, j.arr - dt); j.vendido = Math.max(0, (j.vendido || 0) - dt); j.olhar = b.pos; j.modoRec = null; if (b.dono !== j) j.comBola = false; j.marcando = false; if (j.base === 'goleiro') j.base = null; if (!j.livre()) return;
+    if (this.intencao(j, dt)) return; if (j === this.ctrl && this.humano) return this.controlar(j, dt); if (b.dono === j) return this.decidir(j, dt);
+    const E = this.alvoBola[t]; if (E && E.j === j && !(b.presa && b.presa.tipo === 'pe')) return this.receber(j, dt, E); if (this.passe && this.passe.para === j && !b.dono && !b.presa) return this.receber(j, dt, this.encontro(j));
+    const arm = this.armando(); if (arm && arm.t !== t && this.press[t] === j) return this.pressionar(j, arm, dt); if (b.dono && b.dono.t !== t && this.press[t] === j) return this.pressionar(j, b.dono, dt); if (b.presa && b.presa.tipo === 'rota' && b.presa.j.t !== t && this.press[t] === j) return this.pressionar(j, b.presa.j, dt);
+    this.semBola(j, dt);
   }
-  controlar(j, dt) { const e = this.ent, m = Math.hypot(e.x, e.z), v = (e.sprint ? 7.6 : 5) * Math.min(1, m); const al = new V3(j.pos.x + e.x / (m || 1) * v, 0, j.pos.z + e.z / (m || 1) * v), a = Math.min(1, dt * 5.5); j.vel.x += ((m > .1 ? e.x / m * v : 0) - j.vel.x) * a; j.vel.z += ((m > .1 ? e.z / m * v : 0) - j.vel.z) * a; if (m > .1) this.girar(j, Math.atan2(e.x, e.z), dt, 9); }
+  escolherPressao() { const b = this.b, d = b.dono || (b.presa && b.presa.tipo === 'rota' ? b.presa.j : null) || this.armando(); this.press = [null, null]; if (!d) return; const t = 1 - d.t; if (!d.k) { if (this.instr[t].pressao < 2) return; } let m = null, mn = 1e9; const s = this.lado(t); for (const j of this.linha(t)) { if (!j.livre() || j.trava > .5) continue; const gs = (d.pos.x - j.pos.x) * s > 0 ? 0 : 3.2, n = dist(j.pos, d.pos) + gs - (this.pAnt === j ? 1.6 : 0); if (n < mn) { mn = n; m = j; } } const zona = d.pos.x * s; if (m && (zona < 16 + this.instr[t].pressao * 14 || this.tempo - this.troca < 5 || mn < 5)) { this.press[t] = m; this.pAnt = m; } }
+
+  // ---------- controle do usuário
+  controlar(j, dt) {
+    const e = this.ent, b = this.b, m = Math.hypot(e.x, e.z), v = (e.sprint ? 7.4 : 5) * Math.min(1, m); if (b.dono === j) { if (m > .15) this.conduzir(j, e.x, e.z, v, dt); else this.conduzir(j, Math.sin(j.yaw), Math.cos(j.yaw), .3, dt); return; }
+    const E = this.alvoBola[j.t]; if (!b.dono && E && (E.j === j || (this.passe && this.passe.para === j)) && (m < .15 || dist(j.pos, b.prever(.3)) < 2.4)) return this.receber(j, dt, E.j === j ? E : this.encontro(j));
+    this.acel(j, m > .1 ? e.x / m * v : 0, m > .1 ? e.z / m * v : 0, dt); const perto = b.dono && b.dono.t !== j.t && dist(b.dono.pos, j.pos) < 3.5; j.marcando = perto && !e.sprint; if (j.marcando) this.olharPara(j, b.pos, dt, 7); else if (m > .1) this.girar(j, Math.atan2(e.x, e.z), dt, 9);
+  }
+  /** companheiro que está no campo de visão, na direção apontada */
+  alvoDirecao(j, dir, espaco) { const c = this.linha(j.t).filter(o => o !== j).map(o => { const a = Math.abs(ang(Math.atan2(o.pos.x - j.pos.x, o.pos.z - j.pos.z) - dir)), d = dist(o.pos, j.pos); return { o, a, n: a * 16 + d * .45 + (d < 4 ? 8 : 0) }; }).filter(x => x.a < 1.25).sort((a, q) => a.n - q.n); return c[0] ? c[0].o : null; }
   comando(c) {
-    const j = this.ctrl, b = this.b; if (!this.humano || !j || !j.livre() || this.fase !== 'jogo') return; const e = this.ent, m = Math.hypot(e.x, e.z), dir = m > .1 ? Math.atan2(e.x, e.z) : j.yaw;
-    if (b.dono === j) { if (c === 'chute') return this.finalizar(j); if (c === 'drible') return j.tocar('drible', { fade: .12, vel: 1.3 }); const ms = this.T[j.o.time].filter(o => o !== j && !o.o.gk).map(o => { const a = Math.atan2(o.pos.x - j.pos.x, o.pos.z - j.pos.z) - dir; return { o, n: Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 14 + dist(o.pos, j.pos) * .5 }; }).sort((a, q) => a.n - q.n); if (c === 'passe' || c === 'cruza') this.passar(j, ms[0].o, c === 'cruza'); }
-    else if (c === 'chute' || c === 'drible') { j.yaw = dir; const v = b.dono; j.tocar('carrinho', { aoEvento: () => { if (b.dono && b.dono !== j && b.dono.o.time !== j.o.time && dist(j.pos, b.pos) < 2) { const w = b.dono; b.dono = null; b.vel.set(Math.sin(j.yaw) * 7, 1, Math.cos(j.yaw) * 7); this.ultimo = j.o.time; w.trava = .8; if (Math.random() < .5) w.tocar('queda', { fade: .18 }); } } }); }
-    else if (c === 'passe') this.trocar();
+    const j = this.ctrl, b = this.b; if (!this.humano) return; if (this.fase === 'parada' && this.sp && this.sp.j === j) return this.comandoParada(c); if (!j || this.fase !== 'jogo') return; const e = this.ent, m = Math.hypot(e.x, e.z), dir = m > .1 ? Math.atan2(e.x, e.z) : j.yaw, s = this.lado(j.t);
+    if (b.dono === j && j.livre()) {
+      if (c === 'chute') { const op = { z: m > .1 ? cl(e.z * 3.3, -3.4, 3.4) : undefined }; return this.tentar(j, { x: s * GOLX, z: 0 }, () => this.finalizar(j, op)); } if (c === 'drible') { const l = m > .1 ? ang(dir - j.yaw) : rnd(-1, 1); return this.driblar(j, Math.abs(l) > 1.1 ? (l > 0 ? 'girobola' : 'girobolaD') : hyp(j.vel) < 1.5 ? (l > 0 ? 'puxada' : 'puxadaE') : Math.random() < .3 ? 'drible' : (l > 0 ? 'corte' : 'corteE')); }
+      const o = this.alvoDirecao(j, dir); if (!o) { const al = new V3(cl(j.pos.x + Math.sin(dir) * 16, -51, 51), 0, cl(j.pos.z + Math.cos(dir) * 16, -33, 33)); return this.tentar(j, al, () => this.passar(j, { alvo: al, modo: 'pe' })); }
+      if (c === 'passe') return this.tentar(j, o.pos, () => this.passar(j, { para: o, alvo: this.pontoPasse(j, o, 'pe'), modo: 'pe' })); if (c === 'enfiada') { const q = new V3(cl(o.pos.x + s * 9 + o.vel.x * .7, -50, 50), 0, cl(o.pos.z + o.vel.z * .7, -32, 32)); o.corrida = { x: q.x, z: q.z, v: 7.6, ate: this.tempo + 3 }; return this.tentar(j, q, () => this.passar(j, { para: o, alvo: q, modo: 'espaco' })); } if (c === 'cruza') return this.tentar(j, o.pos, () => this.passar(j, { para: o, alvo: this.pontoPasse(j, o, 'alto'), modo: Math.abs(j.pos.z) > 15 && j.pos.x * s > 28 ? 'cruza' : 'alto' }));
+    } else if (!b.dono && this.receb === j && (c === 'chute' || c === 'passe')) { if (c === 'chute') j.primeira = { chute: 1 }; else { const o = this.alvoDirecao(j, dir); if (o) j.primeira = { para: o, alvo: () => this.pontoPasse(j, o, 'pe') }; } }
+    else if (j.livre()) { const d = b.dono || (b.presa && b.presa.j); if (c === 'chute') return this.carrinho(j, d && d.t !== j.t ? d : null); if (c === 'drible' && d && d.t !== j.t && dist(j.pos, b.pos) < 2.3) return this.bote(j, d); if (c === 'passe') this.trocar(); }
   }
-  trocar() { const L = this.T[0].slice(1).sort((a, b) => dist(a.pos, this.b.pos) - dist(b.pos, this.b.pos)); this.ctrl = L[0] === this.ctrl ? L[1] : L[0]; this.ctrl.troca = this.tempo; }
-  bolaParada(tipo, t, p) {
-    this.fase = 'parada'; this.rel = 0; const b = this.b, s = this.lado(t); b.dono = b.presa = null; b.vel.set(0, 0, 0); b.pos.set(p.x, R, p.z); b.gol = 0; this.chute = null; this.recebe = null; this.ui.lance({ lateral: 'Lateral', escanteio: 'Escanteio', meta: 'Tiro de meta' }[tipo]);
-    const j = tipo === 'meta' ? this.T[t][0] : this.T[t].slice(1).sort((x, y) => dist(x.pos, p) - dist(y.pos, p))[0]; this.sp = { tipo, j, t, p }; j.parar(.1);
-  }
+  trocar() { const L = this.linha(0).sort((a, b) => dist(a.pos, this.b.pos) - dist(b.pos, this.b.pos)); this.ctrl = L[0] === this.ctrl ? L[1] : L[0]; this.ctrl.troca = this.tempo; }
+  escolher() { const b = this.b, E = this.alvoBola && this.alvoBola[0]; if (this.fase === 'parada' && this.sp && this.sp.j && this.sp.j.t === 0 && this.sp.j.k) this.ctrl = this.sp.j; else if (b.dono && b.dono.t === 0 && b.dono.k) this.ctrl = b.dono; else if (this.receb && this.receb.t === 0 && this.receb.k) this.ctrl = this.receb; else if (!this.ctrl || this.ctrl.fora || (this.ctrl.livre() && this.tempo - (this.tr || 0) > .8 && this.tempo - (this.ctrl.troca || -9) > 3)) { this.tr = this.tempo; const p = E && E.j.k ? E.j : this.linha(0).filter(j => j.livre()).sort((x, y) => dist(x.pos, b.pos) - dist(y.pos, b.pos))[0]; if (p && (!this.ctrl || this.ctrl.fora || dist(p.pos, b.pos) + 3 < dist(this.ctrl.pos, b.pos))) this.ctrl = p; } }
+
+  // ---------- laço
   passo(dt) {
-    const b = this.b; this.rel += dt; if (this.fase !== 'gol') this.tempo += dt; const quieto = this.fase === 'saida' || this.fase === 'parada';
-    if (this.fase === 'saida' && this.rel > 1.3) { const t = this.batedor, j = this.T[t][9], m = this.T[t][6]; this.fase = 'jogo'; this.ui.lance(''); b.dono = j; this.passar(j, m, false); }
-    if (this.fase === 'parada') {
-      const { tipo, j, t, p } = this.sp, s = this.lado(t), centro = { x: p.x * .8, z: 0 };
-      if (tipo === 'lateral') { const lg = new V3(p.x, 0, Math.sign(p.z) * 34.35); if (!this.sp.ok) { this.mover(j, lg, 6, dt); if (dist(j.pos, lg) < .5 || this.rel > 4) { this.sp.ok = 1; j.pos.copy(lg); j.vel.set(0, 0, 0); j.yaw = Math.atan2(s * .5, -Math.sign(p.z)); const m = this.T[t].slice(1).filter(o => o !== j).sort((a, c) => dist(a.pos, j.pos) - dist(c.pos, j.pos))[Math.floor(rnd(2))]; b.presa = { j, tipo: 'mao' }; j.yaw = Math.atan2(m.pos.x - j.pos.x, m.pos.z - j.pos.z); j.tocar('lateral', { aoEvento: () => { b.presa = null; b.pos.copy(j.local(dados().clips.lateral.ball)); b.alta(m.pos.clone().addScaledVector(m.vel, .4), 11, .8); this.fase = 'jogo'; this.graca = .8; this.ultimo = t; this.recebe = m; j.trava = 1; this.ui.lance(''); } }); } } }
-      else { const al = tipo === 'escanteio' ? new V3(s * rnd(42, 46), 0, rnd(-4, 4)) : new V3(p.x + s * 45, 0, rnd(-18, 18)), a = Math.atan2(al.x - p.x, al.z - p.z), lg = this.sp.lg || (this.sp.al = al, this.sp.lg = new V3(p.x - Math.sin(a) * .9, 0, p.z - Math.cos(a) * .9)); if (!this.sp.ok) { this.mover(j, lg, 6, dt, b.pos); if ((dist(j.pos, lg) < .45 && this.rel > 2) || this.rel > 5) { this.sp.ok = 1; j.pos.copy(lg); b.presa = null; const A = this.sp.al; this.fase = 'jogo'; this.graca = 1.2; this.chutar(j, 'cruzamento', A, () => { b.alta(A, tipo === 'meta' ? 19 : 15, 1.7); this.cab = true; this.ui.lance(''); }, .75); } } }
-    }
-    if (this.fase === 'gol') {
-      const a = this.autor; if (this.rel > .5 && !a.fest) { a.fest = 1; a.parar(.25); a.correr = Math.random() < .5 ? 'aviaozinho' : 'bracoalto'; } if (a.fest === 1) { this.mover(a, this.canto, 5.6, dt); if (dist(a.pos, this.canto) < 3.4 || this.rel > 5) { a.fest = 2; a.tocar(['joelhos', 'soco', 'giro'][Math.floor(rnd(3))], { fade: .2, aoFim: () => { a.correr = null; a.vel.set(0, 0, 0); a.tocar('festa', { fade: .3 }); } }); } }
-      this.T[a.o.time].forEach((j, k) => { if (j === a || j.o.gk) { if (j.o.gk && j.livre() && this.rel > .8) j.tocar('soco'); return; } if (j.livre()) { j.olhar = a.pos; const ang = k * .7, p = { x: a.pos.x + Math.cos(ang) * 1.9, z: a.pos.z + Math.sin(ang) * 1.9 }; j.correr = k % 3 ? null : 'bracoalto'; this.mover(j, p, 5.4, dt, a.pos); if (dist(j.pos, p) < .8 && a.fest === 2) j.tocar(k % 2 ? 'palmas' : 'soco', { fade: .25 }); } });
-      this.T[1 - a.o.time].forEach((j, k) => { if (!j.livre()) return; j.olhar = b.pos; j.base = 'maoscintura'; j.vel.multiplyScalar(1 - Math.min(1, dt * 3)); if (k % 4 === 1 && !j.recl && this.rel > 1) { j.recl = 1; j.tocar('reclamar', { fade: .3 }); } });
-      this.festa = Math.min(1, this.festa + dt * 2.5); if (this.rel > 9.5) { this.ui.corte(() => { this.todos.forEach(j => { j.fest = j.recl = 0; }); this.saida(1 - a.o.time); }); this.rel = -99; }
-    } else {
-      this.festa = Math.max(this.chute ? .35 : 0, this.festa - dt * .4);
-      const pers = [0, 1].map(t => { let m = null, md = 1e9; this.T[t].forEach((j, k) => { if (!k || !j.livre() || j.trava > 0) return; let d = dist(j.pos, b.dono ? b.dono.pos : b.prever(.5)); if (this.recebe === j) d -= 12; if (d < md) { md = d; m = j; } }); return m; });
-      this.T.forEach((time, t) => { if (quieto) time.forEach((j, k) => { if (this.fase === 'parada' && j !== this.sp.j) k ? this.jogador(j, k, dt, false) : this.goleiro(j, dt); else if (this.fase === 'saida') j.olhar = b.pos; }); else { this.goleiro(time[0], dt); time.forEach((j, k) => k && this.jogador(j, k, dt, j === pers[t])); } });
-    }
-    this.separar(); this.todos.forEach(j => j.atualizar(dt)); this.arbitro(dt); this.bola(dt); if (this.humano) this.escolher(dt);
+    const b = this.b; this.rel += dt; if (this.demo && !this.instr[0].bote && this.fase === 'jogo' && (this.plano || this.vant)) { this.trT = (this.plano || this.vant).t; this.trA = this.tempo + .9; } this.treino = this.demo && this.tempo < this.trA ? this.trT : -1; if (this.fase === 'jogo') { this.tempo += dt; if (this.posse) this.stats[this.posse.t].posse += dt; } else this.tempo += dt * .35;
+    this.qd = (this.qd || 0) + dt;
+    if (this.fase === 'jogo') { if (this.qd > .08) { this.qd = 0; this.disputar(); this.escolherPressao(); this.dirigir(); } const A = this.alvoBola; if (b.dono) A[0] = A[1] = null; this.T.forEach(T => { this.goleiro(T[0], dt); T.forEach(j => j.k && !j.fora && this.jogador(j, dt)); }); }
+    else this.passoFase(dt);
+    this.passoDemo(dt); this.separar(); this.todos.forEach(j => { if (j.fora) return this.expulso(j, dt); j.atualizar(dt); }); this.arbitragem(dt); this.moverBola(dt); if (this.humano) this.escolher(); this.festa = this.fase === 'gol' ? Math.min(1, this.festa + dt * 2.5) : Math.max(this.chute ? .4 : 0, this.festa - dt * .4);
   }
-  escolher() { const b = this.b; if (b.dono && b.dono.o.time === 0 && !b.dono.o.gk) this.ctrl = b.dono; else if (this.recebe && this.recebe.o.time === 0) this.ctrl = this.recebe; else if (!this.ctrl || (this.ctrl.livre() && this.tempo - (this.tr || 0) > .8 && this.tempo - (this.ctrl.troca || -9) > 3)) { this.tr = this.tempo; const p = this.T[0].slice(1).filter(j => j.livre()).sort((x, y) => dist(x.pos, b.pos) - dist(y.pos, b.pos))[0]; if (p && (!this.ctrl || dist(p.pos, b.pos) + 3 < dist(this.ctrl.pos, b.pos))) this.ctrl = p; } }
-  separar() { const L = this.todos; for (let i = 0; i < 22; i++) for (let k = i + 1; k < 22; k++) { const a = L[i], c = L[k], dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, d = dx * dx + dz * dz; if (d < .42 && d > 1e-6) { const q = Math.sqrt(d), m = (.65 - q) * .25 / q; a.pos.x -= dx * m; a.pos.z -= dz * m; c.pos.x += dx * m; c.pos.z += dz * m; } } }
-  arbitro(dt) { const j = this.juiz, b = this.b; j.olhar = b.pos; const al = { x: b.pos.x * .86 - 5, z: b.pos.z * .6 + 9 }; if (dist(al, j.pos) > (j.an ? 1.5 : 5)) { j.an = 1; this.mover(j, al, 5, dt, b.pos); } else { j.an = 0; this.mover(j, j.pos, 0, dt); this.girar(j, Math.atan2(b.pos.x - j.pos.x, b.pos.z - j.pos.z), dt, 3); } j.atualizar(dt); }
-  bola(dt) {
+  separar() { const L = this.todos; for (let i = 0; i < 22; i++) { const a = L[i]; if (a.fora) continue; for (let k = i + 1; k < 22; k++) { const c = L[k]; if (c.fora) continue; const dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, d = dx * dx + dz * dz; if (d < .36 && d > 1e-6) { const q = Math.sqrt(d), m = (.6 - q) * .22 / q; a.pos.x -= dx * m; a.pos.z -= dz * m; c.pos.x += dx * m; c.pos.z += dz * m; } } } }
+  moverBola(dt) {
     const b = this.b;
-    if (b.dono) { const j = b.dono, v = Math.hypot(j.vel.x, j.vel.z); if (j.acao && j.acao.c.nome === 'queda') { b.dono = null; b.vel.copy(j.vel); } else { const f = Math.abs(Math.sin(j.passo * Math.PI * 2)), p = j.frente(.46 + Math.min(v, 7.5) * (.035 + .075 * f)); const k = Math.min(1, dt * 13); b.pos.x += (p.x - b.pos.x) * k; b.pos.z += (p.z - b.pos.z) * k; b.pos.y += (R - b.pos.y) * k; b.vel.copy(j.vel); } }
-    else if (b.presa) { const { j, tipo, c } = b.presa; if (tipo === 'mao') { const a = j.osso('fingBL'), q = j.osso('fingBR').add(a).multiplyScalar(.5); b.pos.lerp(q, Math.min(1, dt * 22)); if (b.pos.y < R) b.pos.y = R; if (j.o.gk && j.livre()) { j.solta -= dt; if (j.solta < 0) this.goleiroRepoe(j); } if (j.tSolta > 0) { j.tSolta -= dt; if (j.tSolta <= 0) { const m = j.alvo; b.presa = null; b.alta(m.pos.clone().addScaledVector(m.vel, .8), 15, .6); this.recebe = m; this.ultimo = j.o.time; j.trava = 1; } } } else { if (!j.acao) b.presa = null; else { const r = cl(dt / Math.max(c.ev - j.acao.t, dt), 0, 1); const p = j.local(c.ball); b.pos.lerp(p, r); b.pos.y = Math.max(R, b.pos.y); } } }
-    else if (this.fase === 'jogo' && !b.gol) {
-      const bv = b.vel.length();
-      for (const j of this.todos) { if (j.o.gk || j.trava > 0) continue; const d = dist(j.pos, b.pos);
-        if (this.cab && d < 1.3 && b.pos.y > 1.45 && b.pos.y < 2.6 && j.livre() && bv > 5) { const s = this.lado(j.o.time), perto = dist(j.pos, { x: s * 52.5, z: 0 }) < 17; j.yaw = perto ? Math.atan2(s * 52.5 - j.pos.x, -j.pos.z) : Math.atan2(s, rnd(-.5, .5)); j.tocar('cabeceio', { inicio: .55, vel: 1.5, fade: .1 }); if (perto) { const al = new V3(s * 52.5, rnd(.3, 2), rnd(-3.3, 3.3)); b.alta(al, 15, al.y); this.chute = { t: 1, alvo: al, time: j.o.time, j }; } else { const m = this.T[j.o.time].filter(o => o !== j && !o.o.gk).sort((x, y) => Math.abs(dist(x.pos, j.pos) - 11) - Math.abs(dist(y.pos, j.pos) - 11))[0]; j.yaw = Math.atan2(m.pos.x - j.pos.x, m.pos.z - j.pos.z); b.alta(m.pos, 10, R); this.recebe = m; } this.cab = false; this.ultimo = j.o.time; j.trava = 1; break; }
-        if (d < .85 && b.pos.y < 1.5 && j.livre() && (this.recebe === j || bv < 8 || (this.recebe && this.recebe.o.time === j.o.time && bv < 14) || Math.random() < dt * 5)) { this.dominar(j); break; } }
+    if (b.dono) { const j = b.dono; if (dist(j.pos, b.pos) > 3.8 || (j.acao && !j.acao.bola && !DRIBLES[j.acao.c.nome])) { this.soltar(); this.receb = j; } }
+    else if (b.presa) {
+      const { j, tipo } = b.presa;
+      if (tipo === 'mao') { const a = j.osso('fingBL'), q = j.osso('fingBR').add(a).multiplyScalar(.5); b.pos.lerp(q, Math.min(1, dt * 22)); if (b.pos.y < R) b.pos.y = R; if (!j.k && this.fase === 'jogo') { if (j.livre()) { j.solta -= dt; if (this.tempo - j.segurou > 8) return this.oitoSegundos(j); if (j.solta < 0) this.goleiroRepoe(j); } if (j.tSolta > 0) { j.tSolta -= dt; if (j.tSolta <= 0) { const m = j.alvo, al = m.pos.clone().addScaledVector(m.vel, .9); b.presa = null; const t = b.alta(al, j.longe ? 20 : 14, .4); this.passe = { de: j, para: m, modo: 'alto', alvo: al, t0: this.tempo, t }; this.receb = m; this.ultimoToque(j, 'mao'); this.anotaImpedimento(j); j.trava = 1; } } } }
+      else if (tipo === 'rota') { const P = b.presa.P, pr = b.presa; pr.t += dt; let i = 0; while (i < P.length - 2 && pr.t > P[i + 1][0]) i++; const A = P[i], B = P[i + 1], u = cl((pr.t - A[0]) / (B[0] - A[0]), 0, 1), e = 1 - (1 - u) ** 1.6, x = A[1] + (B[1] - A[1]) * e, z = A[2] + (B[2] - A[2]) * e, k = Math.min(1, dt * 16), ox = b.pos.x, oz = b.pos.z; b.pos.x += (x - b.pos.x) * k; b.pos.z += (z - b.pos.z) * k; b.pos.y = R; if (dt > 0) b.vel.set((b.pos.x - ox) / dt, 0, (b.pos.z - oz) / dt).clampLength(0, 7); const d0 = dist(j.osso('footL'), b.pos), d1 = dist(j.osso('footR'), b.pos), A2 = j.alc; if (Math.min(d0, d1) < .5) { A2.i = d0 < d1 ? 0 : 1; A2.p.copy(b.pos); A2.w = .55; } if (pr.t > P.at(-1)[0] || !j.acao) { b.presa = null; if (dist(j.pos, b.pos) < 2.6 && this.fase === 'jogo') { b.dono = j; j.tq = 0; j.dec = rnd(.3, .7); } } }
     }
-    b.passo(dt);
-    if (b.gol && this.fase !== 'gol') { const t = b.gol > 0 ? 0 : 1; this.placar[t]++; this.fase = 'gol'; this.rel = 0; let a = this.chute ? this.chute.j : null; if (!a || a.o.time !== t) a = this.T[t][9]; this.autor = a; a.fest = 0; this.canto = new V3(b.gol * 47, 0, (a.pos.z >= 0 ? 1 : -1) * 28); this.chute = null; this.ui.gol(a, this.placar); }
-    else if (this.fase === 'jogo' && !b.gol && !b.presa && (this.graca = (this.graca || 0) - dt) < 0) { const p = b.pos, t = 1 - this.ultimo; if (Math.abs(p.z) > 34.12) { b.dono = null; this.bolaParada('lateral', t, new V3(cl(p.x, -51, 51), 0, Math.sign(p.z) * 34)); } else if (Math.abs(p.x) > 52.62) { const s = Math.sign(p.x), def = s > 0 ? 1 : 0; b.dono = null; if (this.ultimo === def) this.bolaParada('escanteio', 1 - def, new V3(s * 52.1, 0, Math.sign(p.z || 1) * 33.6)); else this.bolaParada('meta', def, new V3(s * 47.4, 0, Math.sign(p.z || 1) * 5)); } }
-    this.ui.tempo(this.tempo, this.placar);
+    if (this.fase === 'jogo') this.colisoes(dt); b.passo(dt); this.limites();
+  }
+  // bola veloz que bate em quem está no caminho: bloqueio, desvio ou mão
+  colisoes(dt) {
+    const b = this.b, v = hyp(b.vel); if (b.dono || b.presa || this.forca || v < 9 || b.pos.y > 1.85) return; for (const j of this.todos) { if (j.fora || !j.k || j === this.tocador || (j.acao && j.acao.bola) || (this.receb === j)) continue; if (dist(j.pos, b.pos) < .36) {
+      const E = this.alvoBola[j.t]; if (E && E.j === j && v < 13) continue; const braco = b.pos.y > .8 && b.pos.y < 1.5 && Math.random() < .10; if (braco && j.t !== this.ultimo) { this.maoNaBola(j); return; } const nx = (b.pos.x - j.pos.x), nz = (b.pos.z - j.pos.z), n = Math.hypot(nx, nz) || 1, vn = (b.vel.x * nx + b.vel.z * nz) / n; if (vn < 0) { b.vel.x -= 1.45 * vn * nx / n; b.vel.z -= 1.45 * vn * nz / n; b.vel.multiplyScalar(.5); b.vel.y = rnd(.5, 2.5); b.q++; const t = this.ultimo; this.ultimoToque(j, 'corpo'); if (t !== j.t) { this.chute = null; this.passe = null; this.receb = null; this.ui.lance('Bloqueio'); } } return; } }
   }
 }
+const ATR = 1.05; // metade do atrito: compensa a desaceleração da bola entre toques
+Object.assign(Partida.prototype, Regras, Tatica);

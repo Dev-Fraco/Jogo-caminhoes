@@ -1,7 +1,7 @@
 import body,anim,q as Q,numpy as np,json,pickle,sys,os,ctypes
 from PIL import Image,ImageFilter
 import meshoptimizer as mo
-OUT='../assets/'; J=body.J; nb=len(J); PAR=anim.PAR
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets',''); J=body.J; nb=len(J); PAR=anim.PAR
 f=lambda k,v:{k:v}
 def both(k,v): return {k%'l':v,k%'r':v}
 V=[ # corpo, rosto, cabelo

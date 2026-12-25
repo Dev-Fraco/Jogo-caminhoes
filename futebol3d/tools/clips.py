@@ -54,7 +54,7 @@ def rootify(g,h,yaw=False,s=.16):
 def action(name,src,a,b,ev=None,foot='R',face='start',yaw=False,nod=None,curl=.55,ground=4,speed=1,at=None):
     c=retarget(src,curl); g,h=resample(c,a,b); p=fk(g,h); n=len(g); yw=np.unwrap(Q.yaw(g[:,0])); info={}
     if ev=='kick':
-        t=p[:,JI['toe'+foot]]; v=np.gradient(t,axis=0)*FPS; k=int((np.linalg.norm(v,axis=1)*(t[:,1]<.75)).argmax()); k=k if at is None else int(at*FPS); y=np.arctan2(v[k,0],v[k,2]) if at is None else np.arctan2(*(h[-1]-h[0])[[0,2]]); info=dict(ev=k/FPS,foot=foot)
+        t=p[:,JI['toe'+foot]]; v=np.gradient(t,axis=0)*FPS; k=int((np.linalg.norm(v,axis=1)*(t[:,1]<.75)).argmax()); k=k if at is None else int(at*FPS); y=np.arctan2(v[k,0],v[k,2]) if at is None else np.arctan2(*(t[k]-h[k])[[0,2]]) if face=='pe' else np.arctan2(*(h[-1]-h[0])[[0,2]]); info=dict(ev=k/FPS,foot=foot)
     elif face=='move': d=h[-1]-h[0]; y=np.arctan2(d[0],d[2])
     elif face=='end': y=yw[-5:].mean()
     else: y=yw[:5].mean()
@@ -68,6 +68,7 @@ def action(name,src,a,b,ev=None,foot='R',face='start',yaw=False,nod=None,curl=.5
         info=dict(ev=nod+.02,foot='head')
     h=grounded(g,h,ground); g,h,r=rootify(g,h,yaw); c=dict(g=g,h=h,loop=0,root=r,**info)
     if 'ev' in info:
+        foot=info['foot']
         k=int(round(info['ev']*FPS)); pp=fk(g,h)[k]; o=pp[JI['toe'+foot]]+[0,.02,.13] if foot in 'LR' else pp[JI['head']]+[0,.12,.22]; c['ball']=dict(p=[float(o[0]),float(max(o[1],.11)) if foot=='head' or at else .11,float(o[2])])
     C[name]=c; print(f'{name:12s} {n/FPS:.2f}s',{k:round(v,2) if isinstance(v,float) else v for k,v in info.items()},'raiz',np.round(r[-1],2))
 # ---------- animações autorais com cinemática inversa

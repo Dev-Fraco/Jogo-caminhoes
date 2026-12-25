@@ -22,7 +22,7 @@ export function criarEstadio(alta) {
   tira(cam(17.2), 9, cam(17.2), 11.6, cor(.05, .06, .08), 2); tira(cam(17.25), 11.6, cam(18.4), 11.7, conc, 0); tira(cam(18.3), 11.5, cam(18.3), 13.2, cor(.10, .12, .17), 0); // camarotes
   tira(cam(35.6), 25, cam(35.6), 36, cor(.10, .11, .13), 0); tira(cam(37), 0, cam(37), 37, cor(.16, .17, .2), 0);
   tira(cam(36.5), 35.2, cam(9.5), 31.5, cor(.13, .14, .16), 3); tira(cam(9.5), 31.5, cam(9.5), 32.7, cor(.85, .87, .9), 4); tira(cam(9.5), 32.7, cam(37), 37, cor(.5, .52, .55), 0); // cobertura
-  tira(cam(-6), .0, cam(0), .0, cor(.09, .16, .055), 5);
+  tira(cam(-6), -.06, cam(0), -.06, cor(.09, .16, .055), 5);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, envMapIntensity: .8 });
   mat.onBeforeCompile = s => {

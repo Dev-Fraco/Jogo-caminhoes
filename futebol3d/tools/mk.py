@@ -43,7 +43,6 @@ def H():
       (.95,dict(hp=(0,-.16,.32),hr=(0,16,0),sp=(20,0,0),fL=(.16,0,.24),fR=(-.15,0,.38),tL=(0,0,0),tR=(0,0,0),hL=(.08,-.2,.3),hR=(-.08,-.2,.3),hd=(0,0,0),cu=(.35,))),(1.5,dict(hp=(0,-.03,.34),hr=(0,3,0),sp=(5,0,0),fL=(.15,0,.32),fR=(-.15,0,.36)))],ev=.58,foot='hands',ball=(0,2.45,.4))
     author('lateral',[(0,dict(hp=(0,-.02,0),hL=(.12,-.1,.38),hR=(-.12,-.1,.38),eL=(1,-.6,0),eR=(-1,-.6,0),fL=(.13,0,.0),fR=(-.13,0,-.05),cu=(.3,))),(.45,dict(hL=(.12,.38,.12),hR=(-.12,.38,.12),sp=(-6,0,0),eL=(1,.1,.4),eR=(-1,.1,.4))),(.85,dict(hp=(0,-.08,.1),hr=(0,-10,0),sp=(-24,0,0),hL=(.12,.32,-.2),hR=(-.12,.32,-.2),hd=(14,0,0),fL=(.13,0,.34),fR=(-.13,.0,-.2),tR=(18,0,0))),
       (1.08,dict(hp=(0,-.06,.24),hr=(0,8,0),sp=(12,0,0),hL=(.13,.5,.3),hR=(-.13,.5,.3),tR=(38,0,0),hd=(0,0,0),cu=(.1,))),(1.3,dict(hp=(0,-.1,.34),hr=(0,18,0),sp=(30,0,0),hL=(.2,.0,.58),hR=(-.2,.0,.58),eL=(1,-.4,0),eR=(-1,-.4,0),fR=(-.13,.06,.1))),(1.75,dict(hp=(0,-.02,.42),hr=(0,2,0),sp=(3,0,0),hL=DEF['hL'],hR=DEF['hR'],fR=(-.13,0,.42),fL=(.13,0,.38),tR=(0,0,0),cu=(.5,)))],ev=1.1,foot='hands',ball=(0,2.05,.45))
-    author('dominio',[(0,ST),(.28,dict(hp=(.06,-.06,0),hr=(0,2,0),fR=(-.16,.2,.4),tR=(-14,-38,0),kR=(-.7,0,1),hL=(.42,-.3,.12),hR=(-.42,-.34,-.05),hd=(22,0,0),sp=(8,0,0))),(.42,dict(fR=(-.15,.16,.3),tR=(-4,-42,0))),(.62,dict(hp=(.02,-.05,.02),fR=(-.15,.03,.12),tR=(4,-20,0))),(.95,dict(hp=(0,-.02,.04),fR=(-.13,0,.06),fL=(.13,0,.04),tR=(0,0,0),kR=(-.18,0,1),hL=DEF['hL'],hR=DEF['hR'],sp=(3,0,0),hd=(4,0,0)))],ev=.36,foot='R',ball=(-.12,.2,.52))
     author('dominiopeito',[(0,ST),(.3,dict(hp=(0,-.1,-.04),hr=(0,-6,0),sp=(-22,0,0),hd=(18,0,0),hL=(.5,-.2,-.12),hR=(-.5,-.2,-.12),fL=(.17,0,.12),fR=(-.17,0,-.14))),(.48,dict(hp=(0,-.16,-.08),sp=(-12,0,0),hd=(30,0,0))),(.8,dict(hp=(0,-.06,0),hr=(0,6,0),sp=(14,0,0),hd=(24,0,0),hL=(.36,-.42,.1),hR=(-.36,-.42,.1))),(1.1,dict(hp=(0,-.02,0),hr=(0,0,0),sp=(2,0,0),hd=(4,0,0),hL=DEF['hL'],hR=DEF['hR']))],ev=.36,foot='chest',ball=(0,1.38,.3))
     author('joelhos',[(0,dict(hp=(0,-.06,0),hr=(0,8,0),fL=(.12,0,.3),fR=(-.12,.1,-.3),hL=(.3,-.3,.2),hR=(-.3,-.3,-.1))),(.28,dict(hp=(0,-.38,1.1),hr=(0,-6,0),fL=(.14,.03,.75),fR=(-.14,.03,.7),tL=(70,0,0),tR=(70,0,0),hL=(.5,-.1,.1),hR=(-.5,-.1,.1))),(.48,dict(hp=(0,-.47,2.1),hr=(0,-14,0),sp=(-14,0,0),fL=(.17,.0,1.66),fR=(-.17,.0,1.66),tL=(92,0,0),tR=(92,0,0),hL=(.62,.18,.08),hR=(-.62,.18,.08),hd=(-16,0,0),cu=(.95,),eL=(.3,-1,-.3),eR=(-.3,-1,-.3))),
       (1.1,dict(hp=(0,-.47,4.2),fL=(.17,0,3.76),fR=(-.17,0,3.76),hr=(0,-18,0),sp=(-20,0,0))),(1.7,dict(hp=(0,-.47,5.0),fL=(.17,0,4.56),fR=(-.17,0,4.56),hr=(0,-10,0),hL=(.3,.5,.12),hR=(-.3,.5,.12),hd=(-24,0,0))),(2.5,dict(hL=(.34,.46,.1),hR=(-.34,.46,.1))),(3.0,dict(hr=(0,16,0),sp=(12,0,0),hp=(0,-.5,5.05),fL=(.15,0,5.3),tL=(0,0,0),hL=(.2,-.35,.4),hR=(-.3,-.4,.2),hd=(0,0,0),cu=(.5,))),(3.6,dict(hp=(0,-.02,5.35),hr=(0,2,0),sp=(2,0,0),fL=(.13,0,5.36),fR=(-.13,0,5.3),tR=(0,0,0),hL=DEF['hL'],hR=DEF['hR']))])
@@ -52,12 +51,30 @@ def H():
     author('reclamar',[(0,ST),(.35,dict(hL=(.5,-.12,.34),hR=(-.5,-.12,.34),eL=(.4,-1,-.2),eR=(-.4,-1,-.2),cu=(.08,),pr=(-70,),sp=(-6,0,0),hd=(-4,10,0),hp=(0,-.05,0))),(.8,dict(hL=(.56,-.06,.28),hR=(-.56,-.06,.28),hd=(-6,-14,4))),(1.2,dict(hL=(.46,-.16,.36),hR=(-.46,-.16,.36),hd=(0,12,-4),sp=(6,0,0))),(1.7,dict(hL=(.55,-.04,.3),hR=(-.55,-.04,.3),hd=(-8,0,0),sp=(-6,0,0))),(2.3,dict(hL=DEF['hL'],hR=DEF['hR'],cu=(.5,),pr=(0,),sp=(0,0,0),hd=(0,0,0),hp=(0,-.02,0)))])
     author('palmas',[(0,ST)]+[(.3+i*.17,dict(hL=(.05 if i%2 else .2,.12,.42),hR=(-.03 if i%2 else -.18,.12,.42),cu=(.1,),eL=(1,-.8,-.2),eR=(-1,-.8,-.2),pr=(20,),hd=(-4,-14+i*2.4,0))) for i in range(13)]+[(2.9,dict(hL=DEF['hL'],hR=DEF['hR'],cu=(.5,),pr=(0,),hd=(0,0,0)))])
     author('drible',[(0,dict(hp=(0,-.08,0),hr=(0,8,0))),(.2,dict(hp=(.05,-.1,.2),fR=(-.05,.12,.55),hr=(-8,8,0),hL=(.4,-.35,.2),hR=(-.4,-.35,-.1),hd=(14,0,0))),(.36,dict(hp=(.04,-.12,.35),fR=(.22,.24,.72),kR=(-.4,0,1),hr=(-16,8,0))),(.52,dict(hp=(-.03,-.16,.5),fR=(-.3,.1,.72),hr=(10,10,-4))),(.64,dict(hp=(-.12,-.18,.62),fR=(-.36,0,.68),sp=(6,0,0))),(.82,dict(hp=(.0,-.12,.85),fL=(.3,.12,1.0),fR=(-.36,0,.68),tR=(20,0,0),hr=(-14,12,4),hL=(.35,-.35,-.1),hR=(-.35,-.35,.2))),(1.0,dict(hp=(.2,-.14,1.2),fL=(.42,0,1.35),fR=(-.25,.08,.8),tR=(40,0,0))),(1.35,dict(hp=(.2,-.04,1.5),hr=(0,3,0),sp=(3,0,0),fL=(.33,0,1.5),fR=(.07,0,1.5),tR=(0,0,0),hL=DEF['hL'],hR=DEF['hR'],hd=(0,0,0)))])
-def run(f): C.clear(); {'L':L,'A':A,'H':H}[f](); return dict(C)
+def F():
+    import novos; from novos import v,F as f5,B,H as h7,W,S,D
+    loop('conduz',v(B,73.5,77.2),.5,1.3,curl=.4); loop('sola',v(f5,188.0,192.4),.8,1.8,curl=.4)
+    action('puxada',v(f5,192.6,194.0),0,1.3); action('corte',v(f5,78.1,79.6),0,1.3); action('girobola',v(h7,300.3,302.0),0,1.3,yaw=True); C['girobolaD']=mirror(C['girobola'])
+    action('chapacurtaE',v(D,351.9,353.0),0,1.0,'kick','L'); action('boteE',v(W,328.7,330.0),0,1.0,'kick','L',at=.23,face='pe'); action('dominioE',v(W,276.9,278.0),0,1.0,'kick','L',at=.43,face='pe')
+    action('colocado',v(S,457.7,459.1),0,1.35,'kick','R'); action('dominiocoxaE',v(h7,46,48.5),.05,1.6); action('passeforte','c_10_06',2.6,4.3,'kick')
+    C['dominiocoxaE'].update(ev=.5,foot='L',ball=dict(p=[.12,1.0,.42]))
+    for n in('boteE','dominioE'): C[n]['ball']['p'][1]=.11
+    for n in('puxada','corte'): C[n+'E']=mirror(C[n])
+    for n in('chapacurta','bote','dominio','dominiocoxa'): C[n]=mirror(C[n+'E'])
+    for n in('colocado','passeforte'): C[n+'E']=mirror(C[n])
+    loop('cercaE','c_102_28',.5,1.6,dirn=(1,0),vmin=.5,curl=.25); C['cercaD']=mirror(C['cercaE']); C['cercaD']['dir']=(-1,0); loop('mancando','c_77_19',1,2.4,dirn=(0,1),vmin=.2)
+    action('tropeco','c_22_12',0,1.7,face='move'); action('peixinho','c_127_23',0,2.6,face='move',ground=8)
+    p=fk(C['peixinho']['g'],C['peixinho']['h']); k=int(p[:int(1.6*FPS),JI['hips'],1].argmax()); q=p[k,JI['head']]; C['peixinho'].update(ev=k/FPS,foot='head',ball=dict(p=[float(q[0]),float(q[1]+.05),float(q[2]+.22)])); print('peixinho',k/FPS,q)
+    action('arbcartao','c_13_27',15.2,17.0); action('arbaponta','c_13_27',17.3,18.7); action('vantagem','c_13_27',20.2,22.6)
+    author('apito',[(0,ST),(.22,dict(hR=(-.04,.17,.24),eR=(-1,-.7,.1),hd=(4,0,0))),(.75,dict(sp=(4,0,0))),(1.05,dict(hR=DEF['hR'],hd=(0,0,0),sp=(0,0,0),eR=DEF['eR']))])
+    author('barreira',[(0,dict(hp=(0,-.03,0),hL=(.03,-.62,.2),hR=(-.03,-.62,.2),eL=(1,-.2,-.4),eR=(-1,-.2,-.4),fL=(.1,0,0),fR=(-.1,0,0),sp=(5,0,0))),(1.2,dict(hp=(.01,-.04,0),sp=(6,1,0))),(2.4,dict(hp=(0,-.03,0),sp=(5,0,0)))],root=False)
+    C['barreira'].update(loop=1,speed=0.,dir=(0,1)); C['barreira'].pop('root',None); C['barreira']['root']=None
+def run(f): C.clear(); {'L':L,'A':A,'H':H,'F':F}[f](); return dict(C)
 if __name__=='__main__':
     from multiprocessing import Pool
     from PIL import Image,ImageDraw
     D={}
-    for d in Pool(3).map(run,'LAH'): D.update(d)
+    for d in Pool(4).map(run,'LAHF'): D.update(d)
     pickle.dump(D,open('clips.pkl','wb')); names=list(D); im=[]
     for n in names:
         c=dict(D[n]); h=c['h'].copy(); 
