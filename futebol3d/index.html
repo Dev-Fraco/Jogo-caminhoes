@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Vida Real FC 3D</title>
-<meta name="claude:search" content="Jogo de futebol 3D no navegador, no estilo dos simuladores de console. Mostra um estádio cheio, campo oficial de 105 por 68 metros e 22 atletas realistas, com cabelo em fios, camisa com física de tecido e expressões no rosto. Dá para assistir à partida, controlar um time, estudar jogadas do futebol profissional e as regras em cena, ou ver as 84 animações uma a uma, de dia ou de noite.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600&display=swap">
+<meta name="claude:search" content="Jogo de futebol 3D no navegador, no estilo dos simuladores de console. Mostra um estádio cheio, campo oficial de 105 por 68 metros e 22 atletas realistas, com cabelo em fios, camisa com física de tecido e expressões no rosto. Dá para assistir à partida, controlar um time, estudar jogadas do futebol profissional e as regras em cena; tudo de dia ou de noite.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(assets/fontes/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(assets/fontes/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(assets/fontes/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(assets/fontes/barlow-condensed-latin-800-normal.woff2) format("woff2")}
 :root{color-scheme:dark;--tinta:#f4f6f3;--fundo:#0c1a12;--placa:#0f2318;--linha:#2c4a38;--acento:#ffd23f;--e:max(12px,env(safe-area-inset-left));--d:max(12px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo);color:var(--tinta);font:500 16px/1.35 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -14,7 +17,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo);color:var
 button{font:600 16px/1 Barlow,system-ui,sans-serif;color:var(--tinta);background:var(--placa);border:0;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
 button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acento);color:#14190f}button:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
 .barra{position:fixed;display:flex;gap:6px;flex-wrap:wrap}
-#modos{right:var(--d);top:var(--t)}#ajustes{right:var(--d);top:calc(var(--t) + 50px);justify-content:flex-end}
 #placar{position:fixed;left:var(--e);top:var(--t);display:flex;align-items:stretch;height:44px;font:700 22px/44px "Barlow Condensed",sans-serif;border-radius:6px;overflow:hidden;font-variant-numeric:tabular-nums}
 #placar span{padding:0 11px;background:var(--placa)}#placar .n{background:#f4f6f3;color:#0c1a12;padding:0 10px}#placar .a{background:#c4122f}#placar .v{background:#24479c}
 #lance{position:fixed;left:var(--e);top:calc(var(--t) + 52px);font:700 20px/1 "Barlow Condensed",sans-serif;text-shadow:0 1px 4px #000a}
@@ -25,7 +27,7 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 [data-modo=jogadas] #lance{left:0;right:0;top:auto;bottom:calc(var(--b) + 62px);text-align:center;font-size:24px;pointer-events:none}#ficha p{max-width:min(62ch,calc(100vw - 32px))}[data-modo=jogadas] #lista{top:calc(var(--t) + 92px)}
 #resumo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));background:var(--placa);border-radius:8px;padding:16px 20px 18px}#resumo h2{margin:0 0 8px;font:800 30px/1 "Barlow Condensed",sans-serif;text-align:center}#resumo table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#resumo :is(td,th){padding:6px 4px;text-align:center;font-weight:600}#resumo tbody th{font-weight:500;color:#a9c9b5}#resumo thead th{font:700 20px/1.1 "Barlow Condensed",sans-serif;width:30%}#resumo td{width:30%}
 [data-modo=galeria] :is(#placar,#lance,#gol,#cam,#ver),body:not([data-modo=jogar]) .jogo{display:none!important}
-#ficha{position:fixed;left:var(--e);top:var(--t)}#ficha h1{margin:0;font:800 34px/1.05 "Barlow Condensed",sans-serif;text-shadow:0 2px 8px #0008}#ficha p{margin:2px 0 0;font-weight:600;text-shadow:0 1px 4px #000a}
+#ficha{position:fixed;left:var(--e);top:var(--t);max-width:calc(100vw - 90px)}#ficha h1{margin:0;font:800 34px/1.05 "Barlow Condensed",sans-serif;text-shadow:0 2px 8px #0008}#ficha p{margin:2px 0 0;font-weight:600;text-shadow:0 1px 4px #000a}
 #lista{position:fixed;left:var(--e);top:calc(var(--t) + 74px);bottom:var(--b);width:236px;overflow-y:auto;background:var(--placa);border-radius:8px;padding:4px 8px 10px;scrollbar-width:thin;scrollbar-color:#3f6a51 transparent}
 #lista h2{margin:12px 6px 4px;font:700 19px/1.2 "Barlow Condensed",sans-serif;color:#a9c9b5}#lista button{display:block;width:100%;text-align:left;background:none;min-height:40px;padding:0 10px}#lista button:hover{background:#1a3a28}#lista button[aria-pressed=true]{background:var(--acento)}
 #troca{right:var(--d);bottom:var(--b)}#abrir{display:none}
@@ -33,15 +35,26 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 #seta{position:fixed;left:0;top:0;pointer-events:none;font:700 17px/1 "Barlow Condensed",sans-serif;text-shadow:0 1px 3px #000}#seta b{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding-bottom:12px}#seta b::after{content:"";position:absolute;left:50%;bottom:0;margin-left:-8px;border:8px solid transparent;border-top-color:var(--acento);border-bottom:0}
 #lista .cred p{margin:0;font-size:13px;line-height:1.45;max-width:40ch}
 #teclas{position:fixed;left:var(--e);bottom:var(--b);margin:0;font-size:15px;text-shadow:0 1px 4px #000c}
-#joy{position:fixed;left:calc(var(--e) + 10px);bottom:calc(var(--b) + 14px);width:128px;height:128px;border-radius:50%;background:#0f231899;border:2px solid #f4f6f355;touch-action:none}#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#f4f6f3cc}
-#acoes{position:fixed;right:var(--d);bottom:calc(var(--b) + 10px);display:grid;grid-template-columns:repeat(2,82px);gap:10px}#acoes button{height:54px;padding:0;background:#0f2318cc;touch-action:none}#acoes button:active{background:var(--acento);color:#14190f}
-@media(pointer:fine){#joy,#acoes{display:none!important}}@media(pointer:coarse){#teclas{display:none}}
+#zona{position:fixed;left:0;top:18%;bottom:0;width:44%;touch-action:none}#joy{position:fixed;left:calc(var(--e) + 26px);bottom:calc(var(--b) + 26px);width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,#0c1a1200 38%,#0c1a1266);border:2px solid #f4f6f34d;pointer-events:none}#joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#f4f6f3c9;box-shadow:0 2px 10px #0006}
+#acoes{position:fixed;right:calc(var(--d) + 6px);bottom:calc(var(--b) + 6px);width:304px;height:222px;pointer-events:none}
+#acoes button{position:absolute;width:var(--w,68px);height:var(--w,68px);min-height:0;padding:0;border-radius:50%;background:#0c1a12a8;border:2px solid var(--cb,#f4f6f366);font:700 17px/1 "Barlow Condensed",sans-serif;touch-action:none;pointer-events:auto;text-shadow:0 1px 3px #000a}
+#acoes button.on{background:var(--cb,#f4f6f3);color:#0c1a12;text-shadow:none}
+#acoes [data-a=passe]{--w:84px;--cb:#4fd17c;right:78px;bottom:0}#acoes [data-a=chute]{--w:84px;--cb:#ff6a5a;right:0;bottom:58px}#acoes [data-a=enfiada]{--cb:#ffd23f;right:92px;bottom:98px}#acoes [data-a=cruza]{--cb:#62b4ff;right:172px;bottom:46px}#acoes [data-a=sprint]{--w:62px;right:238px;bottom:0}#acoes [data-a=drible]{--w:62px;right:24px;bottom:152px}
+#radar{position:fixed;left:50%;bottom:calc(var(--b) - 4px);width:150px;height:98px;margin-left:-75px;opacity:.86;pointer-events:none}
+#seta .f{position:absolute;left:-38px;top:3px;width:76px;height:7px;background:#0c1a12cc;border-radius:4px;overflow:hidden}#seta .f i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd17c,#ffd23f 60%,#ff5a4a)}
+#pausa{position:fixed;right:var(--d);top:var(--t);width:48px;padding:0;background:#0c1a12a8;display:grid;place-items:center}#pausa svg{width:18px;height:18px;fill:var(--tinta)}
+body:has(#menu:not([hidden])) :is(#placar,#lance){visibility:hidden}#menu{position:fixed;inset:0;display:flex;gap:clamp(20px,6vw,72px);align-items:center;justify-content:center;padding:var(--t) var(--d) var(--b) var(--e);background:linear-gradient(90deg,#07140df2 0,#07140dcc 45%,#07140d99);overflow:auto}
+#menu h1{margin:0 0 2px;font:800 clamp(40px,11vh,68px)/.92 "Barlow Condensed",sans-serif}#menu .jogo-x{margin:0 0 14px;font-weight:600;color:#a9c9b5}#menu .col{width:min(300px,44vw)}#menu .col>button{display:block;width:100%;text-align:left;font:700 21px/1 "Barlow Condensed",sans-serif;min-height:46px;margin-top:7px}#menu .col>button.p{background:var(--acento);color:#14190f;min-height:54px;font-size:25px}
+#menu fieldset{border:0;margin:0 0 9px;padding:0}#menu legend{padding:0 0 5px;font-weight:600;color:#a9c9b5;font-size:15px}#menu .op{display:flex;gap:6px}#menu .op button{flex:1;padding:0 6px;font-size:15px;min-height:42px}@media(max-height:430px){#menu{align-items:flex-start}#menu h1{font-size:38px}#menu .jogo-x{margin-bottom:6px}#menu .col>button{min-height:44px;margin-top:6px}#menu .col>button.p{min-height:50px}#menu fieldset{margin-bottom:5px}#menu legend{padding-bottom:2px;font-size:14px}#menu .op button{min-height:40px}#menu .col+.col{width:min(330px,46vw)}}
+.nojogo #inicio,body:not(.nojogo) .sopausa{display:none!important}
+#gire{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px;background:var(--fundo);font:700 26px/1.2 "Barlow Condensed",sans-serif}@media(orientation:portrait) and (pointer:coarse){[data-modo=jogar] #gire{display:grid}#menu{flex-direction:column;justify-content:flex-start;padding-top:32px;gap:18px}#menu .col{width:min(420px,92vw)}}
+@media(pointer:fine){#joy,#zona,#acoes{display:none!important}}@media(pointer:coarse){#teclas{display:none}}
+@media(max-height:330px){#acoes{transform:scale(.88);transform-origin:right bottom}}
 #corte{position:fixed;inset:0;background:#07100b;opacity:0;pointer-events:none;transition:opacity .32s}#corte.on{opacity:1}
 #carga{position:fixed;inset:0;display:grid;place-content:center;gap:14px;justify-items:center;text-align:center;padding:24px;background:repeating-linear-gradient(90deg,#17572b 0 9vw,#1b6532 9vw 18vw);transition:opacity .6s}#carga.fim{opacity:0;pointer-events:none}
 #carga::before{content:"";position:absolute;inset:7vmin;border:3px solid #ffffff59}#carga::after{content:"";position:absolute;left:50%;top:50%;width:min(62vmin,440px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #ffffff59;border-radius:50%}
 #carga h1{margin:0;font:800 clamp(40px,9vw,52px)/1 "Barlow Condensed",sans-serif}#carga div{width:min(260px,60vw);height:8px;background:#0003;border-radius:4px;overflow:hidden}#carga i{display:block;height:100%;width:0;background:#fff}#carga p{margin:0;font-weight:600}
-@media(max-width:760px){#modos button,#ajustes button{padding:0 11px;font-size:15px}#ajustes{flex-wrap:nowrap}#ajustes button{padding:0 9px;white-space:nowrap}#placar{font-size:19px}#placar span{padding:0 8px}
- #modos{left:var(--e);right:auto}#ajustes{left:var(--e);right:auto;justify-content:flex-start}#placar{top:calc(var(--t) + 100px)}#lance{top:calc(var(--t) + 152px)}#ficha{top:calc(var(--t) + 104px)}#ficha h1{font-size:28px}
+@media(max-width:760px){#ficha h1{font-size:28px}
  #troca{bottom:calc(var(--b) + 52px)}#lista.aberta~#troca{display:none}
  #abrir{display:block;position:fixed;left:var(--e);bottom:var(--b)}[data-modo] #lista{display:none;top:auto;bottom:calc(var(--b) + 52px);height:52vh;right:var(--d);width:auto}[data-modo] #lista.aberta{display:block}}
 @media(max-height:480px){#lista{top:calc(var(--t) + 64px)}#ficha h1{font-size:26px}}
@@ -53,17 +66,26 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 <canvas id="tela" aria-label="Campo de futebol em 3D"></canvas>
 <div id="placar"><span class="a">VRE</span><span class="n" id="pa">0</span><span class="n" id="pb">0</span><span class="v">AUR</span><span id="relogio">00:00</span></div>
 <div id="lance" role="status"></div>
-<nav id="modos" class="barra" aria-label="Modo"><button data-m="assistir" aria-pressed="true">Assistir</button><button data-m="jogar" aria-pressed="false">Jogar</button><button data-m="jogadas" aria-pressed="false">Jogadas</button><button data-m="galeria" aria-pressed="false">Animações</button></nav>
-<div id="ajustes" class="barra"><button id="luz" aria-pressed="false">Dia</button><button id="cam">Câmera próxima</button><button id="ver" aria-pressed="true">Visão</button><button id="lento" aria-pressed="false" aria-label="Câmera lenta">Lenta</button></div>
+<button id="pausa" aria-label="Pausar e abrir o menu"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
 <div id="galeria"><div id="ficha"><h1 id="clipe"></h1><p id="atleta"></p></div><div id="lista"></div><button id="abrir" aria-expanded="false">Escolher animação</button><div id="troca" class="barra"><button id="ant">Atleta anterior</button><button id="prox">Próximo</button></div></div>
 <div id="rotulo" hidden><b></b></div>
 <div id="resumo" hidden></div>
-<div id="seta" class="jogo" hidden><b></b></div>
-<p id="teclas" class="jogo">Setas ou WASD: mover. Shift: pique. J: passe ou trocar. O: enfiada. K: chute ou carrinho. L: cruzar. I: drible ou bote.</p>
-<div id="joy" class="jogo"><i></i></div>
-<div id="acoes" class="jogo"><button data-a="cruza">Cruzar</button><button data-a="enfiada">Enfiada</button><button data-a="drible">Drible</button><button data-a="chute">Chute</button><button data-a="sprint">Pique</button><button data-a="passe">Passe</button></div>
+<div id="seta" class="jogo" hidden><b></b><div class="f" hidden><i></i></div></div>
+<p id="teclas" class="jogo">Setas ou WASD: mover. Shift: pique. J: passe ou pressão. O: enfiada ou trocar. K: chute ou carrinho. L: lançar. I: drible ou bote. Segure para dar força.</p>
+<div id="zona" class="jogo"></div><div id="joy" class="jogo"><i></i></div>
+<canvas id="radar" class="jogo" width="300" height="196" aria-hidden="true"></canvas>
+<div id="acoes" class="jogo"><button data-a="sprint">Pique</button><button data-a="cruza">Lançar</button><button data-a="enfiada">Enfiada</button><button data-a="drible">Drible</button><button data-a="passe">Passe</button><button data-a="chute">Chute</button></div>
+<div id="gire">Vire o celular de lado para jogar</div>
 <div id="gol"><strong>GOL!</strong><div><b></b><span></span></div></div>
 <div id="corte"></div>
+<div id="menu"><div class="col"><h1>Vida Real FC</h1><p class="jogo-x">Vida Real contra Aurora</p>
+<button class="p sopausa" id="continuar">Continuar</button><button class="sopausa" id="recomecar">Recomeçar partida</button>
+<button class="p" id="inicio" data-m="jogar">Jogar partida</button><button data-m="jogadas">Treinar jogadas</button><button data-m="galeria">Ver animações</button><button data-m="assistir">Assistir computador</button></div>
+<div class="col"><fieldset><legend>Dificuldade</legend><div class="op" data-op="nivel"><button data-v="0">Fácil</button><button data-v="1">Normal</button><button data-v="2">Difícil</button></div></fieldset>
+<fieldset><legend>Duração de cada tempo</legend><div class="op" data-op="meio"><button data-v="120">2 min</button><button data-v="180">3 min</button><button data-v="300">5 min</button></div></fieldset>
+<fieldset><legend>Câmera</legend><div class="op" data-op="camera"><button data-v="jogo">Lateral</button><button data-v="perto">Perto</button><button data-v="tv">TV</button></div></fieldset>
+<fieldset><legend>Horário</legend><div class="op" data-op="noite"><button data-v="0">Dia</button><button data-v="1">Noite</button></div></fieldset>
+<fieldset><legend>Ajuda no gramado</legend><div class="op" data-op="visao"><button data-v="0">Desligada</button><button data-v="1">Visão e passe</button></div></fieldset></div></div>
 <div id="carga"><h1>Vida Real FC</h1><div><i></i></div><p>Carregando atletas e gramado…</p></div>
 <script type="module" src="js/main.js"></script>
 </body>

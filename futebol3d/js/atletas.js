@@ -212,7 +212,7 @@ export class Atleta {
     O[0].position.set(this.H[0] * this.esc, this.H[1] * this.esc, this.H[2] * this.esc);
     let alvo = 0; if (this.olhar && !(this.acao && (this.acao.c.nome.startsWith('voo') || this.acao.c.nome.startsWith('queda') || this.acao.c.nome === 'levantar' || this.acao.c.nome.startsWith('cabec')))) { alvo = Math.atan2(this.olhar.x - this.pos.x, this.olhar.z - this.pos.z) - this.yaw; alvo = Math.atan2(Math.sin(alvo), Math.cos(alvo)); alvo = Math.abs(alvo) > 2.3 ? 0 : THREE.MathUtils.clamp(alvo, -1.15, 1.15); }
     this.giroCab += (alvo - this.giroCab) * Math.min(1, dt * 5); if (Math.abs(this.giroCab) > .01) { for (const [b, k] of [[5, .5], [4, .3], [3, .2]]) { _q.setFromAxisAngle(_p.set(0, 1, 0), this.giroCab * k); O[b].quaternion.premultiply(_q); } }
-    this.grupo.position.copy(this.pos); this.grupo.rotation.set(this.leanF, this.yaw, this.lean, 'YXZ'); if (this.lod < 2 && dt > 0) this._pes(dt);
+    this.grupo.position.copy(this.pos); this.grupo.rotation.set(this.leanF, this.yaw, this.lean, 'YXZ'); if ((this.lod < 2 || this.pesOn) && dt > 0) this._pes(dt);
   }
   // postura própria de cada atleta, respiração, tremor natural e atraso das extremidades (braços, mãos, cabeça)
   _vida(dt) {

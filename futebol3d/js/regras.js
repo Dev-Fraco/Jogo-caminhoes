@@ -3,7 +3,7 @@ import { dados } from './atletas.js';
 import { R, V3, dist, cl, rnd, ang } from './bola.js';
 import { FORM } from './tatica.js';
 const GOLX = 52.5, hyp = v => Math.hypot(v.x, v.z);
-export const MEIO = 180; // segundos reais de bola rolando por tempo (45 min no relógio)
+export const REGRA = { meio: 180 }; // segundos reais de bola rolando por tempo (45 min no relógio)
 const NOME = { lateral: 'Lateral', escanteio: 'Escanteio', meta: 'Tiro de meta', faltaD: 'Falta: tiro livre direto', faltaI: 'Tiro livre indireto', penalti: 'Pênalti!' };
 export const Regras = {
   naArea(p, tDef) { const s = this.lado(tDef); return p.x * s < -36 && Math.abs(p.z) < 20.16; },
@@ -128,10 +128,10 @@ export const Regras = {
   arbitragem(dt) {
     const j = this.juiz, b = this.b, S = this.sp; j.olhar = b.pos; let al = { x: b.pos.x * .84 - (b.pos.x > 0 ? 6 : -6), z: b.pos.z * .55 + 9 }; if (this.fase === 'parada' && S) al = S.tipo === 'penalti' ? { x: S.s * 43, z: 8 } : { x: S.p.x - S.s * 5, z: S.p.z - Math.sign(S.p.z || 1) * 5 }; if (j.livre()) { if (dist(al, j.pos) > (j.an ? 1.2 : 4)) { j.an = 1; this.mover(j, al, dist(al, j.pos) > 14 ? 6.6 : 4.4, dt, b.pos); } else { j.an = 0; this.acel(j, 0, 0, dt); this.olharPara(j, b.pos, dt, 3); } } j.atualizar(dt);
     this.aux.forEach((a, i) => { const L = this.lado(0) === (i ? -1 : 1) ? this.linhaImp(0) : this.linhaImp(1), x = i ? -L : L, d = x - a.pos.x; a.olhar = b.pos; if (a.livre()) { if (Math.abs(d) > .5) this.mover(a, { x: cl(x, i ? -52 : 1, i ? -1 : 52), z: i ? -35.3 : 35.3 }, 6.5, dt, b.pos); else { this.acel(a, 0, 0, dt); this.olharPara(a, { x: a.pos.x, z: 0 }, dt); } } a.atualizar(dt); });
-    if (this.demo) return; const jogo = this.fase === 'jogo'; if (!this.disp && !['intervalo', 'fim'].includes(this.fase)) { this.tm += jogo ? dt : dt * .35; if (!jogo) this.parado += dt; } if (this.tm > MEIO && !this.acres) this.acres = 4 + cl(this.parado * .06, 2, 14); if (jogo && this.acres && !this.disp && this.tm > MEIO + this.acres && Math.abs(b.pos.x) < 30 && !this.chute) this.fimDoTempo();
+    if (this.demo) return; const jogo = this.fase === 'jogo'; if (!this.disp && !['intervalo', 'fim'].includes(this.fase)) { this.tm += jogo ? dt : dt * .35; if (!jogo) this.parado += dt; } if (this.tm > REGRA.meio && !this.acres) this.acres = 4 + cl(this.parado * .06, 2, 14); if (jogo && this.acres && !this.disp && this.tm > REGRA.meio + this.acres && Math.abs(b.pos.x) < 30 && !this.chute) this.fimDoTempo();
     this.ui.tempo(this, this.placar);
   },
-  minuto() { const m = (this.meio - 1) * 45; return this.tm > MEIO ? [m + 45, 0, Math.ceil(this.acres / 4)] : [m + Math.floor(this.tm / MEIO * 45), Math.floor(this.tm / MEIO * 2700) % 60, 0]; },
+  minuto() { const m = (this.meio - 1) * 45; return this.tm > REGRA.meio ? [m + 45, 0, Math.ceil(this.acres / 4)] : [m + Math.floor(this.tm / REGRA.meio * 45), Math.floor(this.tm / REGRA.meio * 2700) % 60, 0]; },
   fimDoTempo() { this.sinal('apito'); this.soltar(); this.fase = this.meio === 1 ? 'intervalo' : 'fim'; this.rel = 0; this.ui.lance(this.meio === 1 ? 'Intervalo' : 'Fim de jogo'); this.ui.resumo && this.ui.resumo(this, this.fase); this.todos.forEach(j => { j.corrida = j.marca = null; j.comBola = false; }); },
   passoFim(dt) { this.todos.forEach((j, i) => { if (j.fora || !j.livre()) return; j.olhar = null; const g = this.placar[j.t] > this.placar[1 - j.t]; if (this.fase === 'fim' && this.rel > 1 && g && !j.fest) { j.fest = 1; j.tocar(i % 2 ? 'palmas' : 'soco', { fade: .3 }); } else this.mover(j, { x: j.pos.x * .9, z: -30 }, 1.3, dt); }); if (this.rel > 7) { this.rel = -99; this.ui.corte(() => { this.ui.resumo && this.ui.resumo(null); if (this.fase === 'intervalo') { this.meio = 2; this.novoTempo(); this.saida(1); } else { this.zerar(); this.novoTempo(); this.saida(0); } }); } },
   comemorar(dt) {

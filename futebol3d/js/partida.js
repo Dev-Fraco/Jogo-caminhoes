@@ -4,7 +4,8 @@ import { dados } from './atletas.js';
 import { G, R, V3, dist, cl, rnd, ang, tempoRasteiro, vAlta } from './bola.js';
 import { Regras } from './regras.js';
 import { Tatica, FORM, PAPEL } from './tatica.js';
-export { FORM };
+import { Controle, NIVEL } from './controle.js';
+export { FORM, NIVEL };
 const hyp = v => Math.hypot(v.x, v.z), GOLX = 52.5;
 /** trajetos da bola durante os dribles: [tempo, lateral(+ = esquerda), frente] a partir da pose inicial */
 export const DRIBLES = {
@@ -34,8 +35,8 @@ export class Partida {
     let y = null; const s = hyp(j.vel); if (olhar && s < 3.4) y = Math.atan2(olhar.x - j.pos.x, olhar.z - j.pos.z); else if (s > .4) y = Math.atan2(j.vel.x, j.vel.z); if (y !== null) this.girar(j, y, dt, s > 3 ? 7 : 5);
   }
   // aceleração limitada (arrancar e frear leva tempo, como em gente)
-  acel(j, tx, tz, dt, vm = 6) { const ax = tx - j.vel.x, az = tz - j.vel.z, a = Math.hypot(ax, az), fre = tx * j.vel.x + tz * j.vel.z < hyp(j.vel) ** 2 * .6, lim = (fre ? 11 : 7.5) * dt, k = Math.min(1, lim / Math.max(a, 1e-5), dt * 9); j.vel.x += ax * k; j.vel.z += az * k; }
-  girar(j, y, dt, k = 6) { const d = ang(y - j.yaw), al = cl(d * k * 1.15, -7, 7); j.vYaw = (j.vYaw || 0) + (al - (j.vYaw || 0)) * Math.min(1, dt * 13); j.yaw += j.vYaw * dt; }
+  acel(j, tx, tz, dt, vm = 6) { const ax = tx - j.vel.x, az = tz - j.vel.z, a = Math.hypot(ax, az), fre = tx * j.vel.x + tz * j.vel.z < hyp(j.vel) ** 2 * .6, hu = this.humano && j === this.ctrl ? 1.7 : 1, lim = (fre ? 11 : 7.5) * hu * dt, k = Math.min(1, lim / Math.max(a, 1e-5), dt * 9 * hu); j.vel.x += ax * k; j.vel.z += az * k; }
+  girar(j, y, dt, k = 6) { const hu = this.humano && j === this.ctrl ? 1.5 : 1, d = ang(y - j.yaw), al = cl(d * k * 1.15 * hu, -7 * hu, 7 * hu); j.vYaw = (j.vYaw || 0) + (al - (j.vYaw || 0)) * Math.min(1, dt * 13 * hu); j.yaw += j.vYaw * dt; }
   olharPara(j, p, dt, k = 4) { this.girar(j, Math.atan2(p.x - j.pos.x, p.z - j.pos.z), dt, k); }
 
   /** Toca um clipe de contato com a bola. O corpo se ajusta para que o pé (ou peito, cabeça) do clipe encontre a bola onde ela VAI estar. */
@@ -54,16 +55,16 @@ export class Partida {
   soltar() { const j = this.b.dono; if (j) j.comBola = false; this.b.dono = null; }
   /** condução: a bola corre solta e é empurrada pelo pé que está passando; quanto mais rápido, mais longe ela vai */
   conduzir(j, dx, dz, v, dt, semToque = false) {
-    const b = this.b; if (!j.livre()) return; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; j.comBola = true; j.tq -= dt; const vj = hyp(j.vel), vira = vj > 1 ? Math.acos(cl((j.vel.x * dx + j.vel.z * dz) / vj, -1, 1)) : 0; if (vira > .9) v = Math.min(v, 2.6 + (3.14 - vira) * .7);
+    const b = this.b, hu = this.humano && j === this.ctrl; if (!j.livre()) return; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; j.comBola = true; j.tq -= dt; const vj = hyp(j.vel), vira = vj > 1 ? Math.acos(cl((j.vel.x * dx + j.vel.z * dz) / vj, -1, 1)) : 0; if (vira > .9) v = Math.min(v, 2.6 + (3.14 - vira) * .7);
     const ex = b.pos.x - j.pos.x, ez = b.pos.z - j.pos.z, d = Math.hypot(ex, ez), fr = ex * dx + ez * dz, bv = hyp(b.vel);
     if (d > 3.6 || b.pos.y > 1.2) { this.soltar(); return; }
     // o corpo persegue um ponto logo atrás da bola
     const lat = (j.ladoPe || 1) * .10, ax = b.pos.x + b.vel.x * .12 - dx * .40 + dz * lat, az = b.pos.z + b.vel.z * .12 - dz * .40 - dx * lat; let tx = b.vel.x * .75 + (ax - j.pos.x) * 3.4, tz = b.vel.z * .75 + (az - j.pos.z) * 3.4; const m = Math.hypot(tx, tz), vm = Math.min(8, Math.max(v * 1.2, 1.8) + (d > 1.1 ? 1.2 : 0)); if (m > vm) { tx *= vm / m; tz *= vm / m; } this.acel(j, tx, tz, dt);
     const yb = Math.atan2(ex, ez), yd = Math.atan2(dx, dz), y = d > 1.1 ? yb : yd; this.girar(j, y, dt, vj > 3 ? 7 : 6);
     // qual pé alcança: o que está no ar e mais perto da bola
-    if (semToque) return; if (j.tq > .1 && !(vira > .7 && j.tq < .25)) return; const pes = ['footL', 'footR'].map(n => j.osso(n)), di = pes.map((p, i) => dist(p, b.pos) + (j.pe[i].trava ? .22 : 0)), i = di[0] < di[1] ? 0 : 1; const A = j.alc; if (d < .95 && b.pos.y < .45) { A.i = i; A.p.copy(b.pos); A.w = Math.min(1, A.w + dt * 14); }
-    if ((j.tq <= 0 || (vira > .7 && j.tq < .2)) && (di[i] < .45 || d < .7 + vj * .03) && b.pos.y < .4) {
-      const vn = Math.min(v, vj + 1.5), rap = cl((vn - 2) / 5, 0, 1), T = vn < 1 ? .5 : .42 + rap * .42, fol = .4 + rap * .75, press = this.pressao(j), er = rnd(-1, 1) * (.03 + .05 * rap + (press < 1.6 ? .05 : 0)); j.ladoPe = i ? -1 : 1; const gx = cl(j.pos.x + (dx + dz * er) * (vn * T + fol), -51.7, 51.7), gz = cl(j.pos.z + (dz - dx * er) * (vn * T + fol), -33.4, 33.4), ux = gx - b.pos.x, uz = gz - b.pos.z, D = Math.hypot(ux, uz), borda = Math.min(ux ? (Math.sign(ux) * 52.1 - b.pos.x) * D / ux : 99, uz ? (Math.sign(uz) * 33.7 - b.pos.z) * D / uz : 99), u = Math.min(D / T + ATR * T, Math.sqrt(4.2 * Math.max(.25, borda))); b.vel.set(ux / D * u, vn > 5 ? .35 : 0, uz / D * u); b.q++; b.ef = 0; j.tq = T * .72; j.pesado = 0; this.ultimoToque(j); if (rap > .7 && Math.random() < .025) { b.vel.multiplyScalar(1.35); j.pesado = 1; }
+    if (semToque) return; const bvv = hyp(b.vel), torto = hu && bvv > .8 && (b.vel.x * dx + b.vel.z * dz) / bvv < .93; if (j.tq > .1 && !(vira > .7 && j.tq < .25) && !torto) return; const pes = ['footL', 'footR'].map(n => j.osso(n)), di = pes.map((p, i) => dist(p, b.pos) + (j.pe[i].trava ? .22 : 0)), i = di[0] < di[1] ? 0 : 1; const A = j.alc; if (d < .95 && b.pos.y < .45) { A.i = i; A.p.copy(b.pos); A.w = Math.min(1, A.w + dt * 14); }
+    if ((j.tq <= 0 || (vira > .7 && j.tq < .2) || torto) && (di[i] < .45 || d < .7 + vj * .03) && b.pos.y < .4) {
+      const vn = Math.min(v, vj + 1.5), rap = cl((vn - 2) / 5, 0, 1), T = (vn < 1 ? .5 : .42 + rap * .42) * (hu ? .82 : 1), fol = (.4 + rap * .75) * (hu ? .75 : 1), press = this.pressao(j), er = rnd(-1, 1) * (.03 + .05 * rap + (press < 1.6 ? .05 : 0)); j.ladoPe = i ? -1 : 1; const gx = cl(j.pos.x + (dx + dz * er) * (vn * T + fol), -51.7, 51.7), gz = cl(j.pos.z + (dz - dx * er) * (vn * T + fol), -33.4, 33.4), ux = gx - b.pos.x, uz = gz - b.pos.z, D = Math.hypot(ux, uz), borda = Math.min(ux ? (Math.sign(ux) * 52.1 - b.pos.x) * D / ux : 99, uz ? (Math.sign(uz) * 33.7 - b.pos.z) * D / uz : 99), u = Math.min(D / T + ATR * T, Math.sqrt(4.2 * Math.max(.25, borda))); b.vel.set(ux / D * u, vn > 5 ? .35 : 0, uz / D * u); b.q++; b.ef = 0; j.tq = T * .72; j.pesado = 0; this.ultimoToque(j); if (rap > .7 && Math.random() < .025) { b.vel.multiplyScalar(1.35); j.pesado = 1; }
     }
   }
   /** tenta a ação já; se a bola ainda está longe do pé, guarda a intenção e se aproxima antes de tocar */
@@ -82,7 +83,7 @@ export class Partida {
   passar(j, pas) {
     const b = this.b, al = pas.alvo, y = Math.atan2(al.x - b.pos.x, al.z - b.pos.z), d = dist(b.pos, al), alto = pas.modo === 'alto' || pas.modo === 'cruza', L = j.local([.2, 0, 0]), esq = dist(L, b.pos) < dist(j.pos, b.pos) - .02 && Math.random() < .8 ? 'E' : ''; const vj = hyp(j.vel);
     const nome = (alto ? 'cruzamento' : d > 21 ? 'passeforte' : d < 13 || vj < 1.2 ? 'chapacurta' : 'passe') + esq, curto = nome.startsWith('chapacurta'); const era = b.dono === j; if (era) this.soltar();
-    const bate = () => {
+    const bate = () => { if (pas.refaz) { const q = pas.refaz(); if (Math.abs(ang(Math.atan2(q.x - b.pos.x, q.z - b.pos.z) - y)) < .5) al.copy(q); }
       this.ultimoToque(j); this.anotaImpedimento(j); const er = (pas.erro ?? .02 + (this.pressao(j) < 1.8 ? .035 : 0) + (alto ? .02 : 0)), t0 = rnd(-1, 1) * er, a = al.clone(); if (pas.modo !== 'pe' || d > 8) { const dx = a.x - b.pos.x, dz = a.z - b.pos.z; a.x += -dz * t0; a.z += dx * t0; }
       const t = alto ? b.alta(a, pas.vh || vAlta(d), pas.y ?? (pas.modo === 'cruza' ? 1.9 : .5)) : b.rasteira(a, pas.modo === 'espaco' ? 5.5 : pas.vf || cl(5.5 + d * .13, 6, 9)); if (alto) { b.ef = 0; b.freio = pas.modo === 'alto' ? 1 : 0; }
       this.passe = { de: j, para: pas.para, modo: pas.modo, alvo: a, t0: this.tempo, t }; this.receb = pas.para || null; this.stats[j.t].passes++; j.trava = .35; if (pas.para) { pas.para.primeira = pas.depois || null; pas.para.encT = null; } this.ui.passe && this.ui.passe(this.passe); if (pas.ao) pas.ao();
@@ -90,7 +91,7 @@ export class Partida {
     const ok = this.contato(j, nome, { yaw: y, lead: curto ? .30 : alto ? .5 : .38, vel: 1.15, corta: curto ? .32 : .5, segue: alto ? .3 : .55, ao: bate, falha: () => { if (!b.dono && !b.presa) this.receb = j; }, tol: 1.25 }); if (ok) this.prep = j; if (!ok && era) { b.dono = j; } return ok;
   }
   finalizar(j, op = {}) {
-    const s = this.lado(j.t), b = this.b, gol = { x: s * GOLX, z: 0 }, d = dist(b.pos, gol), g = this.T[1 - j.t][0], canto = op.canto ?? (g.pos.z > .25 ? -1 : g.pos.z < -.25 ? 1 : Math.random() < .5 ? 1 : -1), er = cl(d / 32, .15, 1) * (this.pressao(j) < 1.6 ? 1.5 : 1), al = new V3(s * GOLX, op.y ?? cl(rnd(.2, 1.7) + rnd(-1, 1) * er * .9, R, 4), op.z ?? (canto * rnd(2.2, 3.4) + rnd(-1, 1) * er * 2)), col = op.colocado ?? (d < 17 && Math.random() < .5), y = Math.atan2(al.x - b.pos.x, al.z - b.pos.z), era = b.dono === j; if (era) this.soltar(); const L = j.local([.2, 0, 0]), esq = dist(L, b.pos) < dist(j.pos, b.pos) - .02 ? 'E' : '';
+    const s = this.lado(j.t), b = this.b, gol = { x: s * GOLX, z: 0 }, d = dist(b.pos, gol), g = this.T[1 - j.t][0], canto = op.canto ?? (g.pos.z > .25 ? -1 : g.pos.z < -.25 ? 1 : Math.random() < .5 ? 1 : -1), er = cl(d / 32, .15, 1) * (this.pressao(j) < 1.6 ? 1.5 : 1) * this.nv(j.t).erra, al = new V3(s * GOLX, op.y ?? cl(rnd(.2, 1.7) + rnd(-1, 1) * er * .9, R, 4), op.z ?? (canto * rnd(2.2, 3.4) + rnd(-1, 1) * er * 2)), col = op.colocado ?? (d < 17 && Math.random() < .5), y = Math.atan2(al.x - b.pos.x, al.z - b.pos.z), era = b.dono === j; if (era) this.soltar(); const L = j.local([.2, 0, 0]), esq = dist(L, b.pos) < dist(j.pos, b.pos) - .02 ? 'E' : '';
     const ok = this.contato(j, op.clipe || (b.pos.y > .7 ? 'voleio' : (col ? 'colocado' : 'chute') + esq), { yaw: y, lead: op.lead || (col ? .36 : .46), vel: 1.12, tol: 1.3, corta: .7, segue: .3, forca: op.forca, ao: () => { this.ultimoToque(j); this.anotaImpedimento(j); const v = op.v || (col ? rnd(18, 22) : rnd(24, 30)), D = dist(b.pos, al); b.ef = 0; b.alta(al, v, al.y); if (op.ef || (col && D > 12)) this.curva(al, v, op.ef || canto * -s * rnd(.12, .3)); this.chute = { t: D / v, alvo: al, time: j.t, j, t0: this.tempo, def: 0 }; const S = this.stats[j.t]; S.chutes++; if (Math.abs(al.z) < 3.6 && al.y < 2.4) S.alvo++; this.receb = null; this.passe = null; j.trava = .5; this.ui.lance(op.nome || (col ? 'Chute colocado' : d > 22 ? 'Chute de fora da área' : 'Finalização')); }, falha: () => { this.receb = j; } }); if (ok) this.prep = j; if (!ok && era) b.dono = j; return ok;
   }
   /** aplica efeito e corrige a saída para a curva terminar no alvo */
@@ -109,14 +110,14 @@ export class Partida {
   // a cada instante, quem de cada time vai na bola solta
   disputar() {
     const b = this.b; this.alvoBola = [null, null]; if (b.presa && b.presa.tipo === 'mao') return; if (b.dono || this.armando()) return;
-    for (const t of [0, 1]) { let m = null; if (this.treino === 1 - t && !this.chute) continue; for (const j of this.T[t]) { if (j.fora || this.duplo === j) continue; const D = this.plano && this.plano.passos[this.plano.i - 1]; if (D && D.deixa === j && this.passe) continue; if (this.passe && this.passe.de === j && this.tempo - this.passe.t0 < .7) continue; if (!j.k && !this.goleiroSai(j)) continue; const e = this.encontro(j); e.j = j; if (this.receb === j) e.t -= .55; else if (this.passe && this.passe.de.t !== t && this.tempo - this.passe.t0 < .6) e.t += .4; if (this.ctrl === j && this.humano) e.t -= .15; if (!m || e.t < m.t) m = e; } this.alvoBola[t] = m; }
+    for (const t of [0, 1]) { let m = null; if (this.treino === 1 - t && !this.chute) continue; for (const j of this.T[t]) { if (j.fora || this.duplo === j) continue; const D = this.plano && this.plano.passos[this.plano.i - 1]; if (D && D.deixa === j && this.passe) continue; if (this.passe && this.passe.de === j && this.tempo - this.passe.t0 < .7) continue; if (!j.k && !this.goleiroSai(j)) continue; const e = this.encontro(j); e.j = j; if (this.receb === j) e.t -= .55; else if (this.passe && this.passe.de.t !== t && this.tempo - this.passe.t0 < .6) e.t += .4; if (this.ctrl === j && this.humano) e.t -= .15; if (t === 1) e.t += this.nv(1).reage; if (!m || e.t < m.t) m = e; } this.alvoBola[t] = m; }
   }
   /** quem está armando o toque ainda é dono da bola: só um bote a tira dali */
   armando() { const j = this.prep; if (!j) return null; if (j.fora || !j.acao || !j.acao.bola || j.acao.ev) return (this.prep = null); return j; }
   receber(j, dt, e) {
     const b = this.b, t = j.t, s = this.lado(t), adv = this.alvoBola[1 - t], P = this.passe, meu = P && P.para === j; let pt = e.p, tm = e.t + (this.receb === j ? .55 : 0), modo = 'ataca a bola'; const tAdv = adv ? adv.t : 9;
-    if (meu && P.modo === 'espaco') modo = 'corre no espaço';
-    else if (tAdv > tm + .55 && meu) { // sem perigo: espera a bola vir ao pé, só ajustando o corpo
+    if (meu && P.modo === 'espaco') { modo = 'corre no espaço'; const n = this.noEspaco(j, P, e, tAdv); pt = n.p; tm = n.t; }
+    else if (tAdv > tm + (this.humano && j.t === 0 ? .95 : .55) && meu) { // sem perigo: espera a bola vir ao pé, só ajustando o corpo
       let bd = 9, bt = tm, q = new V3(); for (let k = tm; k < Math.min(tAdv - .35, 3.4); k += .1) { b.prever(k, q); if (q.y > 1.6 || Math.abs(q.z) > 33.2) continue; const d = dist(q, j.pos); if (d < bd) { bd = d; bt = k; pt = q.clone(); } } tm = bt; if (bd < 3.2) modo = 'espera para dominar'; }
     j.modoRec = modo; j.tRec = tm; j.olhar = b.pos; const bvx = b.vel.x, bvz = b.vel.z, bv = Math.hypot(bvx, bvz), d = dist(j.pos, b.pos);
     if (!j.livre()) return;
@@ -127,7 +128,7 @@ export class Partida {
       if (p.y > 1.7 && p.y < 2.75) { if (this.cabecear(j)) return; }
       else if (p.y < 1.7 && (!corre || p.y > .5)) {
         if (j.primeira && this.dePrimeira(j)) return; const chao = p.y < .55, sx = Math.sin(j.yaw), cx = Math.cos(j.yaw), lat = (p.x - j.pos.x) * cx - (p.z - j.pos.z) * sx, E = lat > .05 ? 'E' : '', nome = chao ? 'dominio' + E : p.y < 1.2 ? 'dominiocoxa' + E : 'dominiopeito'; const yb = Math.atan2(-bvx, -bvz), al = this.saidaDominio(j), abre = cl(ang(al - yb), -.75, .75);
-        const forte = bv > 15 ? 1.5 : 1, ok = this.contato(j, nome, { yaw: yb + abre, lead, vel: 1.1, tol: .55, corta: chao ? .14 : .2, segue: .5, ao: () => { if (this.ctrl === j && this.humano && Math.hypot(this.ent.x, this.ent.z) > .2) j.sai = Math.atan2(this.ent.x, this.ent.z); const sa = j.sai ?? al, v = (this.pressao(j) < 2.2 ? 2.5 : 1.7) * forte * rnd(.85, 1.15); if (!this.assumir(j)) return; b.vel.set(Math.sin(sa) * v, chao ? 0 : .3, Math.cos(sa) * v); b.q++; j.tq = .2; j.sai = null; } }); if (ok) return;
+        const forte = bv > 15 ? 1.5 : 1, ok = this.contato(j, nome, { yaw: yb + abre, lead, vel: 1.1, tol: .55, corta: chao ? .14 : .2, segue: .5, ao: () => { if (this.ctrl === j && this.humano && this.dirEnt() !== null) j.sai = this.dirEnt(); const sa = j.sai ?? al, v = (this.humano && j === this.ctrl && this.dirEnt() !== null ? (this.ent.sprint ? 4.2 : 3) : this.pressao(j) < 2.2 ? 2.5 : 1.7) * forte * rnd(.85, 1.15); if (!this.assumir(j)) return; b.vel.set(Math.sin(sa) * v, chao ? 0 : .3, Math.cos(sa) * v); b.q++; j.tq = .2; j.sai = null; } }); if (ok) { if (!this.linha(1 - t).some(o => dist(o.pos, p) < .9)) this.prep = j; return; }
       }
     }
     // caminho até o ponto de encontro
@@ -135,7 +136,13 @@ export class Partida {
   }
   /** primeiro toque sai para o espaço livre, de preferência para o ataque */
   saidaDominio(j) {
+    if (this.humano && j === this.ctrl) { const d = this.dirEnt(); if (d !== null) return d; }
     if (j.saiQ && this.tempo - j.saiQ.t < .3) return j.saiQ.a; const s = this.lado(j.t); let ba = Math.atan2(s, 0), bn = -9; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, x = Math.sin(a), z = Math.cos(a), px = j.pos.x + x * 4, pz = j.pos.z + z * 4; let n = x * s * .9; if (Math.abs(pz) > 32 || Math.abs(px) > 50) n -= 3; for (const o of this.T[1 - j.t]) if (!o.fora) { const d = Math.hypot(o.pos.x - px, o.pos.z - pz); if (d < 4) n -= (4 - d) * .7; } if (n > bn) { bn = n; ba = a; } } j.saiQ = { t: this.tempo, a: ba }; return ba;
+  }
+  /** enfiada: acompanha a corrida da bola e a alcança o mais perto possível do espaço, sem deixar o rival chegar antes */
+  noEspaco(j, P, e, tAdv) {
+    if (j.espQ && j.espQ.P === P && this.tempo - j.espQ.t0 < .09) return { p: j.espQ.p, t: Math.max(.05, j.espQ.t - (this.tempo - j.espQ.t0)) }; const b = this.b, q = new V3(), ux = P.alvo.x - P.de.pos.x, uz = P.alvo.z - P.de.pos.z, L = Math.hypot(ux, uz) || 1; let r = { p: e.p, t: e.t };
+    for (let t = Math.max(.1, e.t); t < Math.min(tAdv - .3, 4); t += .1) { b.prever(t, q); if (Math.abs(q.x) > 51 || Math.abs(q.z) > 33 || q.y > 1.6 || ((q.x - P.alvo.x) * ux + (q.z - P.alvo.z) * uz) / L > 1.5) break; if (this.tempoAte(j, q) <= t + .1) r = { p: q.clone(), t }; if (hyp(b.vel) - 2.1 * t < 3) break; } j.espQ = { P, t0: this.tempo, ...r }; return r;
   }
   dePrimeira(j) { // toque de primeira combinado na jogada
     const o = j.primeira; if (!o) return false; j.primeira = null; if (this.impedido(j)) return true; if (o.chute) return this.finalizar(j, o.op); const al = o.alvo(); if (!al || Math.abs(ang(Math.atan2(al.x - j.pos.x, al.z - j.pos.z) - j.yaw)) > 2.4) return false; return this.passar(j, { para: o.para, alvo: al, modo: o.modo || 'pe', depois: o.depois, ao: o.ao });
@@ -147,7 +154,7 @@ export class Partida {
     const treino = this.treino === dono.t; const atras = (j.pos.x - dono.pos.x) * gd.x + (j.pos.z - dono.pos.z) * gd.z < -.3, dist0 = treino ? 2.1 : this.instr[j.t].pressao > 1 ? 1.25 : dono.pos.x * -s > 12 ? 2.05 : 1.7, al = new V3(dono.pos.x + dono.vel.x * .32 + gd.x * dist0, 0, dono.pos.z + dono.vel.z * .32 + gd.z * dist0);
     // fecha rápido, freia e cerca de lado
     j.marcando = d < 4 && !atras; j.base = j.marcando && hyp(j.vel) < 1 ? 'goleiro' : null; this.mover(j, al, d > 5 ? 6.7 : atras ? 6.9 : d > 2.6 ? 4.6 : 3.2, dt, d < 5 ? b.pos : null);
-    if (j.trava > 0 || !j.livre() || this.treino === dono.t || (b.presa && b.presa.tipo !== 'rota')) return; j.cercando = d < 3 ? (j.cercando || 0) + dt : 0; if (this.tempo - (dono.inicioPosse || 0) < .8 || j.cercando < .6) return; const chance = exp > .85 ? 2.4 : .55, raiva = this.instr[j.t].bote || 1;
+    if (j.trava > 0 || !j.livre() || this.treino === dono.t || (b.presa && b.presa.tipo !== 'rota')) return; j.cercando = d < 3 ? (j.cercando || 0) + dt : 0; if (this.tempo - (dono.inicioPosse || 0) < .8 || j.cercando < .6) return; const chance = exp > .85 ? 2.4 : .55, raiva = (this.instr[j.t].bote || 1) * this.nv(j.t).bote;
     if (db < 1.75 && Math.random() < dt * chance * raiva) this.bote(j, dono); else if (atras && d < 2.6 && db < 3 && hyp(j.vel) > 4.5 && !this.naArea(j.pos, j.t) && Math.random() < dt * .35 * raiva) this.carrinho(j, dono); else if (d < .95 && hyp(j.vel) > 3 && Math.random() < dt * .8) this.ombro(j, dono);
   }
   ganhou(j, dono, forca) { // tirou a bola limpo
@@ -173,7 +180,7 @@ export class Partida {
     if (this.chute && this.chute.time !== t && !b.dono) {
       const falta = (gx + s * .9 - b.pos.x) / (b.vel.x || 1e-3); if (falta > 0 && falta < 1.4) {
         const pt = b.prever(falta), cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), lat = (pt.x - g.pos.x) * cy - (pt.z - g.pos.z) * sy, al = Math.abs(lat), nome = al < .75 ? (pt.y > 1.55 ? 'defesaalta' : 'encaixe') : (pt.y < .75 && al < 2.0 ? 'defesabaixa' : 'voo') + (lat > 0 ? 'E' : ''), c = dados().clips[nome];
-        if (falta < c.ev / 1.15 + .02 && Math.abs(pt.z) < 4.6 && pt.y < 2.9 && !this.chute.def) { this.chute.def = 1; const alc = Math.abs(c.ball[0]) + Math.abs(c.r[Math.round(c.ev * 30) * 6 + 3]), esc = al < .75 ? 1 : cl((al - Math.abs(c.ball[0])) / Math.max(alc - Math.abs(c.ball[0]), .4), .35, 1.45), pega = al < 3.3 && Math.random() < cl(1.12 - al * .13 - Math.max(0, b.vel.length() - 20) * .03, .25, .95), ch = this.chute;
+        if (falta < c.ev / 1.15 + .02 && Math.abs(pt.z) < 4.6 && pt.y < 2.9 && !this.chute.def) { this.chute.def = 1; const alc = Math.abs(c.ball[0]) + Math.abs(c.r[Math.round(c.ev * 30) * 6 + 3]), esc = al < .75 ? 1 : cl((al - Math.abs(c.ball[0])) / Math.max(alc - Math.abs(c.ball[0]), .4), .35, 1.45), pega = al < 3.3 && Math.random() < cl(1.12 - al * .13 - Math.max(0, b.vel.length() - 20) * .03 + (t === 0 ? this.nv(1).gk : 0), .25, .95), ch = this.chute;
           g.tocar(nome, { escLat: esc, vel: cl(c.ev / Math.max(falta, .2), .9, 1.7), fade: .1, aoEvento: () => { if (pega && (this.fase === 'jogo') && !b.gol && dist(b.pos, g.pos) < 3.6) { this.chute = null; this.ultimoToque(g, 'mao'); if (al < 1.5 || Math.random() < .35) { this.segurar(g); this.ui.lance('Defesa do goleiro'); } else { const fora = Math.abs(pt.z) > 1.7 && Math.random() < .6; b.vel.set(fora ? -s * rnd(1.2, 2.2) : s * rnd(3, 7), rnd(1.5, 4), Math.sign(pt.z || 1) * (fora ? rnd(8, 11) : rnd(3, 8))); b.q++; this.ui.lance('Espalmou'); } } } }); if (!pega) ch.j.quase = 1; return; }
       }
     }
@@ -196,27 +203,9 @@ export class Partida {
     const arm = this.armando(); if (arm && arm.t !== t && this.press[t] === j) return this.pressionar(j, arm, dt); if (b.dono && b.dono.t !== t && this.press[t] === j) return this.pressionar(j, b.dono, dt); if (b.presa && b.presa.tipo === 'rota' && b.presa.j.t !== t && this.press[t] === j) return this.pressionar(j, b.presa.j, dt);
     this.semBola(j, dt);
   }
-  escolherPressao() { const b = this.b, d = b.dono || (b.presa && b.presa.tipo === 'rota' ? b.presa.j : null) || this.armando(); this.press = [null, null]; if (!d) return; const t = 1 - d.t; if (!d.k) { if (this.instr[t].pressao < 2) return; } let m = null, mn = 1e9; const s = this.lado(t); for (const j of this.linha(t)) { if (!j.livre() || j.trava > .5) continue; const gs = (d.pos.x - j.pos.x) * s > 0 ? 0 : 3.2, n = dist(j.pos, d.pos) + gs - (this.pAnt === j ? 1.6 : 0); if (n < mn) { mn = n; m = j; } } const zona = d.pos.x * s; if (m && (zona < 16 + this.instr[t].pressao * 14 || this.tempo - this.troca < 5 || mn < 5)) { this.press[t] = m; this.pAnt = m; } }
+  escolherPressao() { const b = this.b, d = b.dono || (b.presa && b.presa.tipo === 'rota' ? b.presa.j : null) || this.armando(); this.press = [null, null]; if (!d) return; const t = 1 - d.t; if (!d.k) { if (this.instr[t].pressao < 2) return; } let m = null, mn = 1e9; const s = this.lado(t); for (const j of this.linha(t)) { if (!j.livre() || j.trava > .5 || (this.humano && j === this.ctrl)) continue; const gs = (d.pos.x - j.pos.x) * s > 0 ? 0 : 3.2, n = dist(j.pos, d.pos) + gs - (this.pAnt === j ? 1.6 : 0); if (n < mn) { mn = n; m = j; } } const zona = d.pos.x * s; if (this.humano && t === 0 && !this.ent.dobra && this.ctrl && dist(this.ctrl.pos, d.pos) < 11 && (d.pos.x * s) > -34) m = null; if (m && (zona < 16 + this.instr[t].pressao * 14 || this.tempo - this.troca < 5 || mn < 5)) { this.press[t] = m; this.pAnt = m; } }
 
   // ---------- controle do usuário
-  controlar(j, dt) {
-    const e = this.ent, b = this.b, m = Math.hypot(e.x, e.z), v = (e.sprint ? 7.4 : 5) * Math.min(1, m); if (b.dono === j) { if (m > .15) this.conduzir(j, e.x, e.z, v, dt); else this.conduzir(j, Math.sin(j.yaw), Math.cos(j.yaw), .3, dt); return; }
-    const E = this.alvoBola[j.t]; if (!b.dono && E && (E.j === j || (this.passe && this.passe.para === j)) && (m < .15 || dist(j.pos, b.prever(.3)) < 2.4)) return this.receber(j, dt, E.j === j ? E : this.encontro(j));
-    this.acel(j, m > .1 ? e.x / m * v : 0, m > .1 ? e.z / m * v : 0, dt); const perto = b.dono && b.dono.t !== j.t && dist(b.dono.pos, j.pos) < 3.5; j.marcando = perto && !e.sprint; if (j.marcando) this.olharPara(j, b.pos, dt, 7); else if (m > .1) this.girar(j, Math.atan2(e.x, e.z), dt, 9);
-  }
-  /** companheiro que está no campo de visão, na direção apontada */
-  alvoDirecao(j, dir, espaco) { const c = this.linha(j.t).filter(o => o !== j).map(o => { const a = Math.abs(ang(Math.atan2(o.pos.x - j.pos.x, o.pos.z - j.pos.z) - dir)), d = dist(o.pos, j.pos); return { o, a, n: a * 16 + d * .45 + (d < 4 ? 8 : 0) }; }).filter(x => x.a < 1.25).sort((a, q) => a.n - q.n); return c[0] ? c[0].o : null; }
-  comando(c) {
-    const j = this.ctrl, b = this.b; if (!this.humano) return; if (this.fase === 'parada' && this.sp && this.sp.j === j) return this.comandoParada(c); if (!j || this.fase !== 'jogo') return; const e = this.ent, m = Math.hypot(e.x, e.z), dir = m > .1 ? Math.atan2(e.x, e.z) : j.yaw, s = this.lado(j.t);
-    if (b.dono === j && j.livre()) {
-      if (c === 'chute') { const op = { z: m > .1 ? cl(e.z * 3.3, -3.4, 3.4) : undefined }; return this.tentar(j, { x: s * GOLX, z: 0 }, () => this.finalizar(j, op)); } if (c === 'drible') { const l = m > .1 ? ang(dir - j.yaw) : rnd(-1, 1); return this.driblar(j, Math.abs(l) > 1.1 ? (l > 0 ? 'girobola' : 'girobolaD') : hyp(j.vel) < 1.5 ? (l > 0 ? 'puxada' : 'puxadaE') : Math.random() < .3 ? 'drible' : (l > 0 ? 'corte' : 'corteE')); }
-      const o = this.alvoDirecao(j, dir); if (!o) { const al = new V3(cl(j.pos.x + Math.sin(dir) * 16, -51, 51), 0, cl(j.pos.z + Math.cos(dir) * 16, -33, 33)); return this.tentar(j, al, () => this.passar(j, { alvo: al, modo: 'pe' })); }
-      if (c === 'passe') return this.tentar(j, o.pos, () => this.passar(j, { para: o, alvo: this.pontoPasse(j, o, 'pe'), modo: 'pe' })); if (c === 'enfiada') { const q = new V3(cl(o.pos.x + s * 9 + o.vel.x * .7, -50, 50), 0, cl(o.pos.z + o.vel.z * .7, -32, 32)); o.corrida = { x: q.x, z: q.z, v: 7.6, ate: this.tempo + 3 }; return this.tentar(j, q, () => this.passar(j, { para: o, alvo: q, modo: 'espaco' })); } if (c === 'cruza') return this.tentar(j, o.pos, () => this.passar(j, { para: o, alvo: this.pontoPasse(j, o, 'alto'), modo: Math.abs(j.pos.z) > 15 && j.pos.x * s > 28 ? 'cruza' : 'alto' }));
-    } else if (!b.dono && this.receb === j && (c === 'chute' || c === 'passe')) { if (c === 'chute') j.primeira = { chute: 1 }; else { const o = this.alvoDirecao(j, dir); if (o) j.primeira = { para: o, alvo: () => this.pontoPasse(j, o, 'pe') }; } }
-    else if (j.livre()) { const d = b.dono || (b.presa && b.presa.j); if (c === 'chute') return this.carrinho(j, d && d.t !== j.t ? d : null); if (c === 'drible' && d && d.t !== j.t && dist(j.pos, b.pos) < 2.3) return this.bote(j, d); if (c === 'passe') this.trocar(); }
-  }
-  trocar() { const L = this.linha(0).sort((a, b) => dist(a.pos, this.b.pos) - dist(b.pos, this.b.pos)); this.ctrl = L[0] === this.ctrl ? L[1] : L[0]; this.ctrl.troca = this.tempo; }
-  escolher() { const b = this.b, E = this.alvoBola && this.alvoBola[0]; if (this.fase === 'parada' && this.sp && this.sp.j && this.sp.j.t === 0 && this.sp.j.k) this.ctrl = this.sp.j; else if (b.dono && b.dono.t === 0 && b.dono.k) this.ctrl = b.dono; else if (this.receb && this.receb.t === 0 && this.receb.k) this.ctrl = this.receb; else if (!this.ctrl || this.ctrl.fora || (this.ctrl.livre() && this.tempo - (this.tr || 0) > .8 && this.tempo - (this.ctrl.troca || -9) > 3)) { this.tr = this.tempo; const p = E && E.j.k ? E.j : this.linha(0).filter(j => j.livre()).sort((x, y) => dist(x.pos, b.pos) - dist(y.pos, b.pos))[0]; if (p && (!this.ctrl || this.ctrl.fora || dist(p.pos, b.pos) + 3 < dist(this.ctrl.pos, b.pos))) this.ctrl = p; } }
 
   // ---------- laço
   passo(dt) {
@@ -224,7 +213,7 @@ export class Partida {
     this.qd = (this.qd || 0) + dt;
     if (this.fase === 'jogo') { if (this.qd > .08) { this.qd = 0; this.disputar(); this.escolherPressao(); this.dirigir(); } const A = this.alvoBola; if (b.dono) A[0] = A[1] = null; this.T.forEach(T => { this.goleiro(T[0], dt); T.forEach(j => j.k && !j.fora && this.jogador(j, dt)); }); }
     else this.passoFase(dt);
-    this.passoDemo(dt); this.separar(); this.todos.forEach(j => { if (j.fora) return this.expulso(j, dt); j.atualizar(dt); }); this.arbitragem(dt); this.moverBola(dt); if (this.humano) this.escolher(); this.festa = this.fase === 'gol' ? Math.min(1, this.festa + dt * 2.5) : Math.max(this.chute ? .4 : 0, this.festa - dt * .4);
+    this.passoDemo(dt); this.separar(); this.todos.forEach(j => { if (j.fora) return this.expulso(j, dt); j.atualizar(dt); }); this.arbitragem(dt); this.moverBola(dt); if (this.humano) { this.escolher(); this.passoControle(); } this.festa = this.fase === 'gol' ? Math.min(1, this.festa + dt * 2.5) : Math.max(this.chute ? .4 : 0, this.festa - dt * .4);
   }
   separar() { const L = this.todos; for (let i = 0; i < 22; i++) { const a = L[i]; if (a.fora) continue; for (let k = i + 1; k < 22; k++) { const c = L[k]; if (c.fora) continue; const dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, d = dx * dx + dz * dz; if (d < .36 && d > 1e-6) { const q = Math.sqrt(d), m = (.6 - q) * .22 / q; a.pos.x -= dx * m; a.pos.z -= dz * m; c.pos.x += dx * m; c.pos.z += dz * m; } } } }
   moverBola(dt) {
@@ -244,4 +233,4 @@ export class Partida {
   }
 }
 const ATR = 1.05; // metade do atrito: compensa a desaceleração da bola entre toques
-Object.assign(Partida.prototype, Regras, Tatica);
+Object.assign(Partida.prototype, Regras, Tatica, Controle);
