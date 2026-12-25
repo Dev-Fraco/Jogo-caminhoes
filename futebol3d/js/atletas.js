@@ -13,6 +13,9 @@ export function prepararDados(meta, bin, anim, tex) {
     const q = new Float32Array(new Int16Array(anim, c.o, c.f * Q4)); for (let i = 0; i < q.length; i++) q[i] /= 32767;
     D.clips[n] = { ...c, nome: n, q, r: new Float32Array(anim.slice(c.o + c.f * Q4 * 2, c.o + c.f * Q4 * 2 + c.f * 24)), dur: (c.f - 1) / meta.fps };
   }
+  { // "alerta": joelhos soltos e braços abertos, entre o parado e a base de quem marca
+    const g = D.clips.goleiro, p = D.clips.idle, q = new Float32Array(g.q.length), r = new Float32Array(g.r.length), A = p.q.subarray(0, Q4), W = .5; for (let i = 0; i < g.f; i++) { mistura(A, g.q.subarray(i * Q4, i * Q4 + Q4), W, q.subarray(i * Q4, i * Q4 + Q4)); for (let k = 0; k < 6; k++) r[i * 6 + k] = p.r[k] + (g.r[i * 6 + k] - p.r[k]) * W; } D.clips.alerta = { ...g, nome: 'alerta', q, r };
+  }
   for (const c of Object.values(D.clips)) if (c.loop) c.fase = faseDoCiclo(c);
   for (const v of meta.variants) {
     let o = v.o; const S = v.sim, al = () => { o = (o + 3) & ~3; }, f4 = c => { const a = new Float32Array(bin, o, c); o += c * 4; return a; }, u2 = c => { const a = new Uint16Array(bin, o, c); o += c * 2; return a; };

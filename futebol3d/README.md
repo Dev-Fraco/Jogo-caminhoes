@@ -13,7 +13,8 @@ Campo oficial (105 x 68 m), 22 atletas, trio de arbitragem, 84 animações, 40 j
 - `js/tecido.js`: física da camisa e do calção
 - `js/bola.js`: física e previsão da trajetória da bola
 - `js/partida.js`: condução por toques, domínio, passe, desarme, goleiro e laço da partida
-- `js/controle.js`: jogador humano: recepção presa à bola, comando guardado, força, pressão, troca e dificuldade
+- `js/controle.js`: jogador humano: recepção presa à bola, comando guardado, força, pressão, troca, apoio dos companheiros, fôlego e dificuldade
+- `js/som.js`: torcida, chute, apito e gol gerados na hora, sem arquivos de áudio
 - `js/tatica.js`: 4-3-3, campo de visão, escolha do passe e catálogo de jogadas (`JOGADAS`)
 - `js/regras.js`: impedimento, faltas, vantagem, cartões, pênalti, mão, recuo, reinícios, tempos e disputa de pênaltis
 - `js/visao.js`: cone de visão, linha do passe, ponto de encontro, cartões e bandeiras

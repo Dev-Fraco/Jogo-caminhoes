@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.vidareal.fc3d">
+  <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <application android:label="Vida Real FC 3D" android:icon="@mipmap/icone" android:theme="@style/Jogo" android:hardwareAccelerated="true" android:isGame="true" android:appCategory="game" android:allowBackup="true" android:largeHeap="true">
     <activity android:name=".Jogo" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|density|navigation" android:resizeableActivity="false">

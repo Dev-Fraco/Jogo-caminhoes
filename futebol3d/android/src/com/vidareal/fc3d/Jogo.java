@@ -43,6 +43,7 @@ public class Jogo extends Activity {
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     s.setTextZoom(100);
+    s.setMediaPlaybackRequiresUserGesture(false);
     s.setUserAgentString(s.getUserAgentString() + " VidaRealApp");
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return arquivo(r.getUrl()); }

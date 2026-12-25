@@ -41,11 +41,11 @@ button:hover{background:#1a3a28}button[aria-pressed=true]{background:var(--acent
 #acoes button.on{background:var(--cb,#f4f6f3);color:#0c1a12;text-shadow:none}
 #acoes [data-a=passe]{--w:84px;--cb:#4fd17c;right:78px;bottom:0}#acoes [data-a=chute]{--w:84px;--cb:#ff6a5a;right:0;bottom:58px}#acoes [data-a=enfiada]{--cb:#ffd23f;right:92px;bottom:98px}#acoes [data-a=cruza]{--cb:#62b4ff;right:172px;bottom:46px}#acoes [data-a=sprint]{--w:62px;right:238px;bottom:0}#acoes [data-a=drible]{--w:62px;right:24px;bottom:152px}
 #radar{position:fixed;left:50%;bottom:calc(var(--b) - 4px);width:150px;height:98px;margin-left:-75px;opacity:.86;pointer-events:none}
-#seta .f{position:absolute;left:-38px;top:3px;width:76px;height:7px;background:#0c1a12cc;border-radius:4px;overflow:hidden}#seta .f i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd17c,#ffd23f 60%,#ff5a4a)}
+#seta .g{position:absolute;left:-19px;top:-34px;width:38px;height:4px;background:#0c1a12b3;border-radius:2px;overflow:hidden}#seta .g i{display:block;height:100%;background:#f4f6f3}#seta .g.baixo i{background:#ff5a4a}#seta .f{position:absolute;left:-38px;top:3px;width:76px;height:7px;background:#0c1a12cc;border-radius:4px;overflow:hidden}#seta .f i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd17c,#ffd23f 60%,#ff5a4a)}
 #pausa{position:fixed;right:var(--d);top:var(--t);width:48px;padding:0;background:#0c1a12a8;display:grid;place-items:center}#pausa svg{width:18px;height:18px;fill:var(--tinta)}
 body:has(#menu:not([hidden])) :is(#placar,#lance){visibility:hidden}#menu{position:fixed;inset:0;display:flex;gap:clamp(20px,6vw,72px);align-items:center;justify-content:center;padding:var(--t) var(--d) var(--b) var(--e);background:linear-gradient(90deg,#07140df2 0,#07140dcc 45%,#07140d99);overflow:auto}
 #menu h1{margin:0 0 2px;font:800 clamp(40px,11vh,68px)/.92 "Barlow Condensed",sans-serif}#menu .jogo-x{margin:0 0 14px;font-weight:600;color:#a9c9b5}#menu .col{width:min(300px,44vw)}#menu .col>button{display:block;width:100%;text-align:left;font:700 21px/1 "Barlow Condensed",sans-serif;min-height:46px;margin-top:7px}#menu .col>button.p{background:var(--acento);color:#14190f;min-height:54px;font-size:25px}
-#menu fieldset{border:0;margin:0 0 9px;padding:0}#menu legend{padding:0 0 5px;font-weight:600;color:#a9c9b5;font-size:15px}#menu .op{display:flex;gap:6px}#menu .op button{flex:1;padding:0 6px;font-size:15px;min-height:42px}@media(max-height:430px){#menu{align-items:flex-start}#menu h1{font-size:38px}#menu .jogo-x{margin-bottom:6px}#menu .col>button{min-height:44px;margin-top:6px}#menu .col>button.p{min-height:50px}#menu fieldset{margin-bottom:5px}#menu legend{padding-bottom:2px;font-size:14px}#menu .op button{min-height:40px}#menu .col+.col{width:min(330px,46vw)}}
+#menu .dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}#fps{margin:8px 0 0;font-size:14px;color:#a9c9b5}#menu fieldset{border:0;margin:0 0 9px;padding:0}#menu legend{padding:0 0 5px;font-weight:600;color:#a9c9b5;font-size:15px}#menu .op{display:flex;gap:6px}#menu .op button{flex:1;padding:0 6px;font-size:15px;min-height:42px}@media(max-height:430px){#menu{align-items:flex-start}#menu h1{font-size:38px}#menu .jogo-x{margin-bottom:6px}#menu .col>button{min-height:44px;margin-top:6px}#menu .col>button.p{min-height:50px}#menu fieldset{margin-bottom:5px}#menu legend{padding-bottom:2px;font-size:14px}#menu .op button{min-height:40px}#menu .col+.col{width:min(330px,46vw)}}
 .nojogo #inicio,body:not(.nojogo) .sopausa{display:none!important}
 #gire{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px;background:var(--fundo);font:700 26px/1.2 "Barlow Condensed",sans-serif}@media(orientation:portrait) and (pointer:coarse){[data-modo=jogar] #gire{display:grid}#menu{flex-direction:column;justify-content:flex-start;padding-top:32px;gap:18px}#menu .col{width:min(420px,92vw)}}
 @media(pointer:fine){#joy,#zona,#acoes{display:none!important}}@media(pointer:coarse){#teclas{display:none}}
@@ -70,7 +70,7 @@ body:has(#menu:not([hidden])) :is(#placar,#lance){visibility:hidden}#menu{positi
 <div id="galeria"><div id="ficha"><h1 id="clipe"></h1><p id="atleta"></p></div><div id="lista"></div><button id="abrir" aria-expanded="false">Escolher animação</button><div id="troca" class="barra"><button id="ant">Atleta anterior</button><button id="prox">Próximo</button></div></div>
 <div id="rotulo" hidden><b></b></div>
 <div id="resumo" hidden></div>
-<div id="seta" class="jogo" hidden><b></b><div class="f" hidden><i></i></div></div>
+<div id="seta" class="jogo" hidden><b></b><div class="g"><i></i></div><div class="f" hidden><i></i></div></div>
 <p id="teclas" class="jogo">Setas ou WASD: mover. Shift: pique. J: passe ou pressão. O: enfiada ou trocar. K: chute ou carrinho. L: lançar. I: drible ou bote. Segure para dar força.</p>
 <div id="zona" class="jogo"></div><div id="joy" class="jogo"><i></i></div>
 <canvas id="radar" class="jogo" width="300" height="196" aria-hidden="true"></canvas>
@@ -80,11 +80,11 @@ body:has(#menu:not([hidden])) :is(#placar,#lance){visibility:hidden}#menu{positi
 <div id="corte"></div>
 <div id="menu"><div class="col"><h1>Vida Real FC</h1><p class="jogo-x">Vida Real contra Aurora</p>
 <button class="p sopausa" id="continuar">Continuar</button><button class="sopausa" id="recomecar">Recomeçar partida</button>
-<button class="p" id="inicio" data-m="jogar">Jogar partida</button><button data-m="jogadas">Treinar jogadas</button><button data-m="galeria">Ver animações</button><button data-m="assistir">Assistir computador</button></div>
+<button class="p" id="inicio" data-m="jogar">Jogar partida</button><button data-m="jogadas">Treinar jogadas</button><button data-m="galeria">Ver animações</button><button data-m="assistir">Assistir computador</button><p id="fps" class="sopausa"></p></div>
 <div class="col"><fieldset><legend>Dificuldade</legend><div class="op" data-op="nivel"><button data-v="0">Fácil</button><button data-v="1">Normal</button><button data-v="2">Difícil</button></div></fieldset>
 <fieldset><legend>Duração de cada tempo</legend><div class="op" data-op="meio"><button data-v="120">2 min</button><button data-v="180">3 min</button><button data-v="300">5 min</button></div></fieldset>
 <fieldset><legend>Câmera</legend><div class="op" data-op="camera"><button data-v="jogo">Lateral</button><button data-v="perto">Perto</button><button data-v="tv">TV</button></div></fieldset>
-<fieldset><legend>Horário</legend><div class="op" data-op="noite"><button data-v="0">Dia</button><button data-v="1">Noite</button></div></fieldset>
+<div class="dupla"><fieldset><legend>Horário</legend><div class="op" data-op="noite"><button data-v="0">Dia</button><button data-v="1">Noite</button></div></fieldset><fieldset><legend>Som</legend><div class="op" data-op="som"><button data-v="0">Mudo</button><button data-v="1">Ligado</button></div></fieldset></div>
 <fieldset><legend>Ajuda no gramado</legend><div class="op" data-op="visao"><button data-v="0">Desligada</button><button data-v="1">Visão e passe</button></div></fieldset></div></div>
 <div id="carga"><h1>Vida Real FC</h1><div><i></i></div><p>Carregando atletas e gramado…</p></div>
 <script type="module" src="js/main.js"></script>
