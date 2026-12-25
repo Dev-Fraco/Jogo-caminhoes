@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import type { GetModuleInfo } from 'rollup';
 
@@ -36,7 +36,7 @@ function premiumChunker() {
 
 export default defineConfig({
   plugins: [react()],
-  test: { setupFiles: ['./tests/setup.ts'] },
+  test: { setupFiles: ['./tests/setup.ts'], exclude: [...configDefaults.exclude, 'motor/**'] },
   worker: { format: 'es' }, // Modo Deus simula ligas em paralelo (o trabalhador carrega a virada de temporada sob demanda)
   base: './', // caminhos relativos: necessário para rodar dentro do app Android (Capacitor)
   build: SPLIT ? { rollupOptions: { output: { manualChunks: premiumChunker() } } } : undefined,
