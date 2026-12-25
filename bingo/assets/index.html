@@ -22,24 +22,54 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #board{display:grid;gap:6px}#board div{display:grid;grid-template-columns:26px repeat(8,minmax(0,1fr));gap:4px}
 #board b{grid-row:span 2;align-self:center;font-size:28px;color:var(--y)}
 #board button{padding:0;font-size:18px}#board .on{background:var(--y);color:var(--ink)}#board .last{box-shadow:0 0 0 3px #fff}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px}
+#list{margin-top:12px}
 article{background:#fff;color:var(--ink);border-radius:14px;padding:8px;scroll-margin-top:125px}article.win{box-shadow:0 0 0 5px var(--y)}
-article>div:first-child{display:flex;justify-content:space-between;align-items:center}article b{font-size:20px}
+article>div:first-child:not(.g){display:flex;justify-content:space-between;align-items:center}article b{font-size:20px}
 article .e{background:none;color:var(--deep);padding:0 4px;text-decoration:underline}
 .g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center}
 .g i{font-style:normal;font-size:17px;background:var(--cell);border-radius:6px;padding:7px 0}.g i.h{background:none;padding:0;font:18px Lilita,sans-serif}.g i.on{background:var(--y)}
+body{padding-bottom:76px}[hidden]{display:none!important}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px;background:var(--deep)}
+nav button{font:20px Lilita,sans-serif;min-height:52px;background:var(--bg)}nav [aria-current=true]{background:#fff;color:var(--deep)}
+header p{margin:0}#near{font-size:14px;line-height:1.3}#near b{font-size:18px}
+#win>div{max-width:900px;margin:auto}#win .big{font-size:34px}#win article{max-width:300px;margin:10px auto;text-align:left;font:16px/1.35 Nun,sans-serif}#win small{display:block;font:15px/1.3 Nun,sans-serif}
+#win a{display:inline-block;background:var(--deep);color:#fff;border-radius:10px;padding:10px 16px;margin:6px 4px 0;text-decoration:none;font:16px Nun,sans-serif}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin-top:10px}.sum div{background:var(--deep);border-radius:12px;padding:8px}.sum b{display:block;font-size:28px;color:var(--y)}
+.row input,.row select{flex:1 1 140px}
+.item{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;color:var(--ink);margin-top:8px;padding:10px 12px}
+.item b{font-size:20px;overflow-wrap:anywhere}.item span{overflow-wrap:anywhere}.item em{font-style:normal;font-size:14px;border-radius:8px;padding:4px 8px;background:var(--cell)}.item em.ok{background:var(--y)}
+dialog label{display:block;margin-top:10px;font-size:14px}dialog input.t,textarea{width:100%;text-align:left;padding:6px 10px}
+textarea{font:15px/1.4 Nun,sans-serif;height:180px;border:1px solid #c99;border-radius:10px;background:#fff;color:var(--ink)}
+label.ck{display:flex;gap:10px;align-items:center;font-size:16px}label.ck input{width:26px;height:26px;min-height:0;flex:none}
+#toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:4;background:#fff;color:var(--ink);border-radius:12px;padding:12px;text-align:center}
 article p{margin:6px 0 0;font-size:14px}
 dialog{border:0;border-radius:16px;padding:16px;width:min(94vw,400px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(30,0,5,.7)}
 dialog input{width:100%;background:var(--cell);text-align:center;padding:4px}dialog .g{margin-top:12px}#err{color:#a3152a;margin:10px 0 0}
 </style></head><body>
-<header><div id="ball" aria-live="polite"></div><div id="chips"></div></header>
+<main id="call">
+<header><div id="ball" aria-live="polite"></div><div id="near"></div></header>
 <div id="win" role="status"></div>
 <section><div id="board"></div>
 <div class="row"><button id="undo">Desfazer</button><button id="reset">Nova rodada</button><button id="draw">Sortear bola</button></div>
-<div class="row"><label for="mode">Ganha com</label><select id="mode"><option value="full">Cartela cheia</option><option value="line">Linha, coluna ou diagonal</option><option value="corners">Quatro cantos</option></select></div></section>
-<section><div class="row" style="justify-content:space-between"><h2>Minhas cartelas</h2><button id="add" style="flex:none">Adicionar</button></div><div id="list"></div></section>
-<dialog id="dlg"><form id="form" novalidate><label for="nm">Número ou nome da cartela</label><input id="nm" maxlength="12"><div class="g" id="grid"></div><p id="err" role="alert"></p>
-<div class="row"><button>Salvar</button><button type="button" id="cancel">Cancelar</button><button type="button" id="del">Excluir</button></div></form></dialog>
+<div class="row"><label for="mode">Ganha com</label><select id="mode"><option value="full">Cartela cheia</option><option value="line">Linha, coluna ou diagonal</option><option value="corners">Quatro cantos</option></select></div>
+<div class="row"><label for="check">Conferir cartela</label><input id="check" inputmode="numeric" placeholder="Número da cartela"></div><div id="checked" style="max-width:320px;margin:12px auto"></div></section>
+</main>
+<main id="cards" hidden><section><h2>Cartelas do bingo</h2><div class="sum" id="sum"></div>
+<div class="row"><button id="add" style="background:var(--y);color:var(--ink)">Cadastrar cartela</button><button id="io">Lista e cópia</button></div>
+<div class="row"><input id="find" type="search" placeholder="Buscar número, nome ou telefone" aria-label="Buscar" style="flex-basis:100%"><select id="filter" aria-label="Mostrar"><option value="all">Todas</option><option value="sold">Com comprador</option><option value="free">Sem comprador</option><option value="due">Falta pagar</option></select></div>
+<div id="list"></div></section></main>
+<nav><button id="tCall">Chamada</button><button id="tCards">Cartelas</button></nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"><form id="form" novalidate><h2 id="ttl"></h2>
+<label for="nm">Número da cartela</label><input class="t" id="nm" maxlength="12">
+<label for="buyer">Comprador</label><input class="t" id="buyer" maxlength="60" autocomplete="off" autocapitalize="words">
+<label for="tel">Telefone</label><input class="t" id="tel" type="tel" maxlength="20" autocomplete="off">
+<label class="ck"><input type="checkbox" id="paid"> Já pagou</label>
+<div class="g" id="grid"></div><p id="err" role="alert"></p>
+<div class="row"><button>Salvar</button><button id="next" value="next">Salvar e próxima</button><button type="button" id="cancel">Cancelar</button><button type="button" id="del">Excluir</button></div></form></dialog>
+<dialog id="ioDlg"><h2>Lista e cópia</h2><p>Uma cartela por linha: número; os 25 números linha a linha; comprador; telefone; pago.</p>
+<textarea id="txt" aria-label="Lista de cartelas" placeholder="0946; 3 16 31 46 63 5 17 35 49 65 8 22 40 52 68 13 25 42 55 70 14 28 43 56 71; Maria; 11 99999-0000; pago"></textarea><p id="ioMsg" role="alert" style="white-space:pre-line"></p>
+<div class="row"><button id="imp">Cadastrar da lista</button><button id="exp">Mostrar minhas cartelas</button><button id="share">Enviar cópia</button><button id="ioClose">Fechar</button></div></dialog>
 <script>{
 const $=i=>document.getElementById(i),L='BINGO',KEY='meu-bingo',lt=n=>L[(n-1)/15|0]
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';')
@@ -52,39 +82,78 @@ const MINE=[
 ['0926','3 17 35 47 63 4 20 36 52 68 7 21 37 55 69 13 22 40 58 70 15 30 41 60 73'],
 ['0925','3 19 33 49 62 4 20 34 53 65 5 21 36 54 70 7 22 38 55 71 11 25 41 60 73']
 ].map(([name,n])=>({name,n:n.split(' ').map(Number)}))
-let s={calls:[],cards:MINE,mode:'full',old:null},won=new Set(),editing=-1
+let s={calls:[],cards:MINE,mode:'full',old:null},won='',editing=-1,limit=100,tt=0
 try{s={...s,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+s.cards=s.cards.map(c=>({buyer:'',tel:'',paid:false,...c}))
 const R=[0,1,2,3,4],all=[...Array(25).keys()]
 const goals={full:[all],corners:[[0,4,20,24]],line:[...R.map(r=>R.map(c=>r*5+c)),...R.map(c=>R.map(r=>r*5+c)),R.map(i=>i*6),R.map(i=>4+i*4)]}
-const missing=c=>goals[s.mode].map(g=>g.map(i=>c.n[i]).filter(n=>!s.calls.includes(n))).sort((a,b)=>a.length-b.length)[0]
-function draw(){const n=s.calls[s.calls.length-1],m=s.cards.map(missing)
+const id=x=>String(x).trim().toLowerCase().replace(/^0+(?=\d)/,''),dig=t=>t.replace(/\D/g,'')
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3000)}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){toast('Não consegui salvar no celular. Envie uma cópia da lista agora.')}}
+// falta: números que faltam; bola: em qual bola a cartela bateu
+const status=()=>{const at=Array(76).fill(Infinity);s.calls.forEach((n,i)=>at[n]=i+1)
+ return s.cards.map((c,i)=>{let miss=null,ball=Infinity;for(const g of goals[s.mode]){const m=g.map(k=>c.n[k]).filter(n=>at[n]===Infinity);if(!miss||m.length<miss.length)miss=m;if(!m.length)ball=Math.min(ball,Math.max(...g.map(k=>at[c.n[k]])))}return{c,i,miss,ball}})}
+const grid=c=>`<div class="g">${[...L].map(l=>`<i class="h">${l}</i>`).join('')}${c.n.map(x=>`<i class="${s.calls.includes(x)?'on':''}">${x}</i>`).join('')}</div>`
+const falta=k=>k.length?k.length<4?'Só falta: '+k.join(', '):'Faltam '+k.length+' números':'Bateu!'
+const links=c=>{let d=dig(c.tel||'');if(!d)return'';const w=d.length===10||d.length===11?'55'+d:d;return`<br><a href="tel:${d}">Ligar</a><a href="https://wa.me/${w}">WhatsApp</a>`}
+function draw(){const n=s.calls[s.calls.length-1],st=status()
  $('ball').innerHTML=n?`<small>${lt(n)}</small>${n}`:'?'
- $('chips').innerHTML=s.cards.map((c,i)=>{const k=m[i].length;return`<button data-i="${i}" class="${k?k<4?'near':'':'win'}">${esc(c.name)}<b>${k?(k>1?'faltam ':'falta ')+k:'BINGO!'}</b></button>`}).join('')
+ const close=st.filter(x=>x.c.buyer&&x.miss.length).sort((a,b)=>a.miss.length-b.miss.length).slice(0,3)
+ $('near').innerHTML=`<p>${s.calls.length} de 75 bolas</p>`+(s.calls.length?close.map(x=>`<p><b>${esc(x.c.name)}</b> ${esc(x.c.buyer)}: ${x.miss.length>1?'faltam':'falta'} ${x.miss.length}</p>`).join(''):`<p>${s.cards.filter(c=>c.buyer).length} cartelas com comprador concorrendo</p>`)
  for(const b of $('board').querySelectorAll('button')){const k=+b.dataset.n,on=s.calls.includes(k);b.className=(on?'on':'')+(k===n?' last':'');b.setAttribute('aria-pressed',on)}
- $('list').innerHTML=s.cards.map((c,i)=>{const k=m[i];return`<article id="c${i}" class="${k.length?'':'win'}"><div><b>${esc(c.name)}</b><button class="e" data-e="${i}">Editar</button></div><div class="g">${[...L].map(l=>`<i class="h">${l}</i>`).join('')}${c.n.map(x=>`<i class="${s.calls.includes(x)?'on':''}">${x}</i>`).join('')}</div><p>${!k.length?'Bingo!':k.length<4?'Só falta: '+k.join(', '):'Faltam '+k.length+' números'}</p></article>`}).join('')||'Nenhuma cartela. Toque em Adicionar.'
- const w=s.cards.filter((c,i)=>!m[i].length)
- $('win').textContent=w.length?'BINGO! Cartela '+w.map(c=>c.name).join(', '):''
- if(w.some(c=>!won.has(c))&&navigator.vibrate)navigator.vibrate([300,100,300,100,600])
- won=new Set(w);$('undo').disabled=!s.calls.length&&!s.old;$('reset').disabled=!s.calls.length;$('draw').disabled=s.calls.length>74
- try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+ const hit=st.filter(x=>!x.miss.length).sort((a,b)=>a.ball-b.ball),ok=hit.filter(x=>x.c.buyer),free=hit.filter(x=>!x.c.buyer)
+ const w=ok.filter(x=>x.ball===ok[0].ball),late=ok.filter(x=>x.ball!==ok[0].ball),names=a=>a.slice(0,10).map(x=>esc(x.c.name)+(x.c.buyer?' '+esc(x.c.buyer):'')+' (bola '+x.ball+')').join(', ')+(a.length>10?' e mais '+(a.length-10):'')
+ $('win').innerHTML=hit.length?'<div>'+(w.length?(w.length>1?`BINGO! Empate de ${w.length} cartelas`:'BINGO!')+w.slice(0,20).map(x=>`<div class="big">${esc(x.c.buyer)}</div>Cartela ${esc(x.c.name)}, na bola ${x.ball}<small>${esc(x.c.tel||'Sem telefone')}${x.c.paid?'':' · ainda não pagou'}</small>${links(x.c)}<article>${grid(x.c)}</article>`).join('')+(w.length>20?`<small>Também empataram: ${w.slice(20).map(x=>esc(x.c.name)).join(', ')}</small>`:''):'')+(late.length?`<small>Bateram depois: ${names(late)}</small>`:'')+(free.length?`<small>Bateu, mas está sem comprador e não concorre: ${names(free)}</small>`:'')+'</div>':''
+ const key=w.map(x=>x.i).join();if(key&&key!==won){if(navigator.vibrate)navigator.vibrate([300,100,300,100,600]);if(started)scrollTo(0,0)}won=key
+ $('undo').disabled=!s.calls.length&&!s.old;$('reset').disabled=!s.calls.length;$('draw').disabled=s.calls.length>74
+ check(st);list(st);save()}
+function check(st){const q=$('check').value.trim();if(!q){$('checked').innerHTML='';return}
+ const f=(st||status()).filter(x=>id(x.c.name)===id(q));$('checked').innerHTML=f.map(({c,miss,ball})=>`<article><div><b>${esc(c.name)}</b></div>${grid(c)}<p>${esc(c.buyer||'Sem comprador')}${c.paid?', pago':c.buyer?', falta pagar':''}</p><p>${falta(miss)}${miss.length?'':' Na bola '+ball+'.'}</p></article>`).join('')||'Cartela não cadastrada.'}
+function list(st){const c=s.cards,sold=c.filter(x=>x.buyer),q=$('find').value.trim().toLowerCase(),f=$('filter').value
+ $('sum').innerHTML=[[c.length,'cadastradas'],[sold.length,'vendidas'],[sold.filter(x=>x.paid).length,'pagas']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')
+ const v=(st||status()).filter(({c})=>(f==='all'||(f==='free'?!c.buyer:c.buyer&&(f==='sold'||!c.paid)))&&(!q||c.name.toLowerCase().includes(q)||c.buyer.toLowerCase().includes(q)||(dig(q)&&dig(c.tel).includes(dig(q))))).sort((a,b)=>a.c.name.localeCompare(b.c.name,'pt',{numeric:true}))
+ $('list').innerHTML=v.slice(0,limit).map(({c,i})=>`<button class="item" data-e="${i}"><b>${esc(c.name)}</b><span>${esc(c.buyer||'Sem comprador')}${c.tel?'<br>'+esc(c.tel):''}</span>${c.buyer?`<em class="${c.paid?'ok':''}">${c.paid?'Pago':'Falta pagar'}</em>`:'<em>Vender</em>'}</button>`).join('')+(v.length>limit?`<div class="row"><button id="more">Mostrar mais ${v.length-limit}</button></div>`:'')||'<p>Nenhuma cartela aqui.</p>'}
 const call=n=>{s.calls.push(n);s.old=null;draw()}
 $('board').innerHTML=[...L].map((l,c)=>`<div><b>${l}</b>${[...Array(15).keys()].map(i=>`<button data-n="${c*15+i+1}">${c*15+i+1}</button>`).join('')}</div>`).join('')
 $('board').onclick=e=>{const n=+e.target.dataset.n;if(!n)return;if(s.calls.includes(n)){s.calls=s.calls.filter(x=>x!==n);draw()}else call(n)}
 $('undo').onclick=()=>{if(s.calls.length)s.calls.pop();else if(s.old){s.calls=s.old;s.old=null}draw()}
-$('reset').onclick=()=>{s.old=s.calls;s.calls=[];draw();scrollTo(0,0)}
+$('reset').onclick=()=>{s.old=s.calls;s.calls=[];draw();scrollTo(0,0);toast('Rodada nova. Toque em Desfazer para voltar.')}
 $('draw').onclick=()=>{const p=[...Array(75).keys()].map(i=>i+1).filter(n=>!s.calls.includes(n));if(p.length)call(p[Math.random()*p.length|0])}
 $('mode').value=s.mode;$('mode').onchange=e=>{s.mode=e.target.value;draw()}
-$('chips').onclick=e=>{const b=e.target.closest('button');if(b)$('c'+b.dataset.i).scrollIntoView({behavior:'smooth'})}
+$('check').oninput=()=>check();$('find').oninput=$('filter').onchange=()=>{limit=100;list()}
+const tab=t=>{$('call').hidden=t!=='call';$('cards').hidden=t==='call';$('tCall').setAttribute('aria-current',t==='call');$('tCards').setAttribute('aria-current',t!=='call');scrollTo(0,0)}
+$('tCall').onclick=()=>tab('call');$('tCards').onclick=()=>tab('cards')
 $('grid').innerHTML=[...L].map(l=>`<i class="h">${l}</i>`).join('')+all.map(i=>`<input inputmode="numeric" maxlength="2" aria-label="${L[i%5]} linha ${(i/5|0)+1}">`).join('')
 const inputs=[...$('grid').querySelectorAll('input')]
-const open=i=>{editing=i;const c=s.cards[i];$('nm').value=c?c.name:'';inputs.forEach((x,k)=>x.value=c?c.n[k]:'');$('err').textContent='';$('del').hidden=!c;$('dlg').showModal()}
+const open=(i,name)=>{editing=i;const c=s.cards[i];$('ttl').textContent=c?'Cartela '+c.name:'Nova cartela';$('nm').value=c?c.name:name||'';$('buyer').value=c?c.buyer:'';$('tel').value=c?c.tel:'';$('paid').checked=!!c&&c.paid;inputs.forEach((x,k)=>x.value=c?c.n[k]:'');$('err').textContent='';$('del').hidden=!c;$('del').textContent='Excluir';$('next').hidden=!!c;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;(c?$('buyer'):name?inputs[0]:$('nm')).focus()}
 $('add').onclick=()=>open(-1);$('cancel').onclick=()=>$('dlg').close()
-$('list').onclick=e=>{if(e.target.dataset.e)open(+e.target.dataset.e)}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='more'){limit+=200;list()}else open(+b.dataset.e)}
 inputs.forEach((x,i)=>x.oninput=()=>{if(x.value.length===2&&inputs[i+1])inputs[i+1].focus()})
-$('del').onclick=()=>{s.cards=s.cards.filter((c,i)=>i!==editing);$('dlg').close();draw()}
-$('form').onsubmit=e=>{e.preventDefault();const n=inputs.map(x=>+x.value)
- const bad=n.findIndex((v,i)=>!Number.isInteger(v)||v<i%5*15+1||v>i%5*15+15||n.indexOf(v)!==i)
- if(bad>=0){const c=bad%5;$('err').textContent=`Confira a coluna ${L[c]}, linha ${(bad/5|0)+1}: use um número de ${c*15+1} a ${c*15+15}, sem repetir.`;inputs[bad].focus();return}
- const c={name:$('nm').value.trim()||'Cartela '+(s.cards.length+(editing<0)),n};s.cards=editing<0?[...s.cards,c]:s.cards.map((o,i)=>i===editing?c:o);$('dlg').close();draw()}
-draw()
+// comprador que já existe: aproveita o telefone
+$('buyer').onchange=()=>{const o=s.cards.find(c=>c.tel&&id(c.buyer)===id($('buyer').value));if(o&&!$('tel').value)$('tel').value=o.tel}
+$('del').onclick=()=>{if($('del').textContent==='Excluir'){$('del').textContent='Toque de novo para excluir';return}s.cards=s.cards.filter((c,i)=>i!==editing);$('dlg').close();draw();toast('Cartela excluída.')}
+const bad=n=>n.length!==25?[-1,`São 25 números, mas encontrei ${n.length}.`]:(i=>i<0?null:[i,`Confira a coluna ${L[i%5]}, linha ${(i/5|0)+1}: use um número de ${i%5*15+1} a ${i%5*15+15}, sem repetir.`])(n.findIndex((v,i)=>!Number.isInteger(v)||v<i%5*15+1||v>i%5*15+15||n.indexOf(v)!==i))
+const twin=(n,skip)=>s.cards.find((c,i)=>i!==skip&&c.n.join()===n.join())
+$('form').onsubmit=e=>{e.preventDefault();const n=inputs.map(x=>+x.value),name=$('nm').value.trim(),fail=(t,x)=>{$('err').textContent=t;if(x)x.focus()}
+ if(!name)return fail('Escreva o número da cartela.',$('nm'))
+ if(s.cards.some((c,i)=>i!==editing&&id(c.name)===id(name)))return fail(`Já existe uma cartela ${name}.`,$('nm'))
+ const b=bad(n);if(b)return fail(b[1],inputs[b[0]])
+ const t=twin(n,editing);if(t)return fail(`Estes números são iguais aos da cartela ${t.name}.`)
+ const c={name,n,buyer:$('buyer').value.trim(),tel:$('tel').value.trim(),paid:$('paid').checked}
+ if(!c.buyer&&(c.tel||c.paid))return fail('Falta o nome do comprador.',$('buyer'))
+ s.cards=editing<0?[...s.cards,c]:s.cards.map((o,i)=>i===editing?c:o);draw();toast(`Cartela ${name} salva.`)
+ if(e.submitter&&e.submitter.id==='next')open(-1,/^\d+$/.test(name)?String(+name+1).padStart(name.length,'0'):'');else $('dlg').close()}
+const text=()=>s.cards.map(c=>[c.name,c.n.join(' '),c.buyer,c.tel,c.paid?'pago':''].map(x=>x.replace(/[;\n]/g,',')).join('; ')).join('\n')
+$('io').onclick=()=>{$('txt').value='';$('ioMsg').textContent='';$('ioDlg').showModal()}
+$('ioClose').onclick=()=>$('ioDlg').close();$('exp').onclick=()=>{$('txt').value=text();$('ioMsg').textContent=''}
+$('share').onclick=()=>{if(window.Android)Android.share(text());else{$('txt').value=text();$('txt').select();document.execCommand('copy');$('ioMsg').textContent='Lista copiada.'}}
+$('imp').onclick=()=>{let add=0,up=0;const errs=[],left=[]
+ for(const line of $('txt').value.split('\n')){if(!line.trim())continue
+  const [name,nums='',buyer='',tel='',paid='']=line.split(';').map(x=>x.trim()),n=(nums.match(/\d+/g)||[]).map(Number),i=s.cards.findIndex(c=>id(c.name)===id(name)),b=bad(n),t=!b&&twin(n,i)
+  if(!name||b||t){errs.push((name||'Sem número')+': '+(!name?'falta o número da cartela.':b?b[1]:`números iguais aos da cartela ${t.name}.`));left.push(line);continue}
+  const o=s.cards[i],c={name,n,buyer:buyer||(o?o.buyer:''),tel:tel||(o?o.tel:''),paid:/^(pago|sim|s)$/i.test(paid)||!!(o&&o.paid)};if(o){s.cards[i]=c;up++}else{s.cards.push(c);add++}}
+ draw();$('txt').value=left.join('\n');$('ioMsg').textContent=`${add} cadastradas, ${up} atualizadas.`+(errs.length?`\n${errs.length} com erro continuam na caixa:\n${errs.join('\n')}`:'')}
+// botão voltar do Android
+window.goBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if($('call').hidden){tab('call');return true}return false}
+let started=false;tab('call');draw();started=true
 }</script></body></html>
