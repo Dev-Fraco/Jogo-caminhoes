@@ -283,7 +283,7 @@ export async function fitMesh(positions: Float32Array, indices: Uint32Array, cam
   if (bend > 0) {
     const from = out; let cur = place(fine.p, c0, pose), low = [Infinity, Infinity, Infinity], top = [-Infinity, -Infinity, -Infinity], done = 0;
     for (let i = 0; i < out.length; i++) { low[i % 3] = Math.min(low[i % 3], out[i]); top[i % 3] = Math.max(top[i % 3], out[i]); }
-    const big = Math.max(...top.map((v, a) => v - low[a])), levels = [{ h: big / 4, rounds: 4, cut: 0.07, stiff: 0.004 }, { h: big / 9, rounds: 5, cut: 0.045, stiff: 0.004 }];
+    const big = Math.max(...top.map((v, a) => v - low[a])), levels = [{ h: big / 4, rounds: 4, cut: 0.07, stiff: 0.004 }, { h: big / 9, rounds: 5, cut: 0.045, stiff: 0.004 }, { h: big / 13, rounds: 4, cut: 0.035, stiff: 0.006 }];
     for (const l of levels) {
       const cage = new Cage(low, top, l.h); let best = { iou: -1, c: cage.c.slice() };
       for (let it = 0; it <= l.rounds; it++) {
@@ -293,7 +293,7 @@ export async function fitMesh(positions: Float32Array, indices: Uint32Array, cam
         // Desfaz a gaiola em cada ponto cobrado (ponto fixo: a deformação é suave, converge logo)
         const rest = rows.x.slice();
         for (let r = 0; r < 4; r++) for (let i = 0; i < rest.length; i += 3) { cage.near(rest[i], rest[i + 1], rest[i + 2]); for (let e = 0; e < 3; e++) { let v = 0; for (let k = 0; k < 64; k++) v += cage.c[cage.at[k] + e] * cage.w[k]; rest[i + e] = rows.x[i + e] - v; } }
-        cage.fit(rows, rest, l.stiff / bend); await tell(0.65 + (0.3 * ++done) / 9);
+        cage.fit(rows, rest, l.stiff / bend); await tell(0.65 + (0.3 * ++done) / 13);
       }
       cage.c = best.c; cur = cage.apply(cur); out = cage.apply(out);
     }

@@ -1,6 +1,7 @@
 import { parseGLB } from '../engine/assets';
 import { M4, Quat, Vec3 } from '../engine/math';
 import type { GameObjectData } from '../engine/scene';
+import { fillCore, onlyObject } from './core';
 import { fitMesh } from './fit';
 import type { Photo } from './mask';
 import { paint, type PaintResult } from './paint';
@@ -32,12 +33,13 @@ function det(f: (p: Vec3) => Vec3) { const o = f(new Vec3(0, 0, 0)), [x, y, z] =
  * Junta o melhor dos dois: a forma que a IA criou, encaixada nos contornos das fotos, com as cores das próprias fotos.
  * Devolve null se a forma não combina com as fotos.
  */
-export async function dress(positions: Float32Array, indices: Uint32Array, views: (Photo & { mask: Uint8Array })[], cams: Cam[], opt: DressOptions): Promise<{ mesh: ScanMesh; image: PaintResult['image'] } | null> {
+export async function dress(positions: Float32Array, indices: Uint32Array, views: (Photo & { mask: Uint8Array })[], cams: Cam[], opt: DressOptions): Promise<{ mesh: ScanMesh; image: PaintResult['image']; stats: PaintResult['stats']; cameras: { matrix: number[] }[] } | null> {
   const f = await fitMesh(positions, indices, cams, { onProgress: (x, s) => opt.onProgress?.(x * 0.5, s) }); if (!f) return null;
-  const o = await paint({ positions: f.positions, indices, views, cameras: cams.map((c) => cameraMatrix(c)) }, { size: opt.size, photo: opt.photo, onProgress: (x, s) => opt.onProgress?.(0.5 + x * 0.5, s) });
+  const full = fillCore(f.positions, indices, cams), photo = opt.photo;
+  const o = await paint({ positions: full.positions, indices: full.indices, views: views.map((v) => ({ ...v, rgba: onlyObject(v, v).rgba })), cameras: cams.map((c) => cameraMatrix(c)) }, { size: opt.size, photo: photo && (async (k) => onlyObject(await photo(k), views[k])), onProgress: (x, s) => opt.onProgress?.(0.5 + x * 0.5, s) });
   // Só agora vai para o tamanho real, com a base no chão: a pintura precisa do espaço das câmeras
   const p = o.positions, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < p.length; i++) { const a = i % 3; if (p[i] < lo[a]) lo[a] = p[i]; if (p[i] > hi[a]) hi[a] = p[i]; }
   const k = opt.height / (hi[1] - lo[1]), off = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]; for (let i = 0; i < p.length; i++) p[i] = (p[i] - off[i % 3]) * k;
-  return { mesh: { positions: p, normals: o.normals, uvs: o.uvs, indices: o.indices, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement: f.agreement }, image: o.image };
+  return { mesh: { positions: p, normals: o.normals, uvs: o.uvs, indices: o.indices, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement: f.agreement }, image: o.image, stats: o.stats, cameras: cams.map((c) => cameraMatrix(c, k, off)) };
 }

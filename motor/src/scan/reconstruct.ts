@@ -23,7 +23,7 @@ export interface Tile { view: number; x: number; y: number; size: number; sx: nu
 
 export interface Cam { w: number; h: number; sd: Float32Array; box: [number, number, number, number]; R: number[]; U: number[]; F: number[]; cx: number; cy: number; s: number; /** distância da câmera, em alturas do objeto */ d: number }
 
-function project(c: Cam, x: number, y: number, z: number): [number, number, number] {
+export function project(c: Cam, x: number, y: number, z: number): [number, number, number] {
   // A perspectiva abre a partir do centro da foto; cx, cy é onde cai a origem do objeto
   const Z = c.F[0] * x + c.F[1] * y + c.F[2] * z, k = c.d / Math.max(0.3, c.d - Z), mx = c.w / 2, my = c.h / 2;
   return [mx + (c.cx - mx + (c.R[0] * x + c.R[2] * z) * c.s) * k, my + (c.cy - my - (c.U[0] * x + c.U[1] * y + c.U[2] * z) * c.s) * k, Z];
@@ -262,7 +262,7 @@ export function surfaceNets(vol: Float32Array, nx: number, ny: number, nz: numbe
 }
 
 /** Suaviza os degraus sem murchar o objeto (Taubin). */
-function smooth(pos: Float32Array, tri: Uint32Array, rounds: number) {
+export function smooth(pos: Float32Array, tri: Uint32Array, rounds: number) {
   const n = pos.length / 3;
   for (let r = 0; r < rounds * 2; r++) {
     const sum = new Float32Array(pos.length), cnt = new Uint16Array(n), l = r % 2 ? -0.53 : 0.5;
