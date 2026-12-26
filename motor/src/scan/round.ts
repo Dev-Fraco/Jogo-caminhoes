@@ -169,7 +169,7 @@ const bend = (c: Float64Array, a: number, t: number) => { const v = 2 * t - 1; r
 
 /** Alinhamento fino: compara pedaços de cada foto com a média das outras e corrige com uma deformação suave. */
 async function refine(photos: Photo[], views: View[], poses: Pose[], f: number, prof: number[], yaw: number[], tick: () => Promise<void>): Promise<Warp[]> {
-  const W = 720, H = 300, warps: Warp[] = photos.map(() => [new Float64Array(6), new Float64Array(6)]), B = 22, rel = (i: number, k: number) => { const a = ((i / W) * 360 - yaw[k]) / 360; return (a - Math.round(a)) * 2 * Math.PI; };
+  const W = 720, H = 300, warps: Warp[] = photos.map(() => [new Float64Array(6), new Float64Array(6)]), B = 22, DI = new Int32Array(400), DJ = new Int32Array(400), VV = new Float64Array(400), rel = (i: number, k: number) => { const a = ((i / W) * 360 - yaw[k]) / 360; return (a - Math.round(a)) * 2 * Math.PI; };
   for (let round = 0; round < 7; round++) {
     const reach = [9, 7, 5, 4, 3, 3, 3][round]; // começa procurando longe, depois só acerta
     const maps = photos.map((ph, k) => {
@@ -186,14 +186,19 @@ async function refine(photos: Photo[], views: View[], poses: Pose[], f: number, 
       const own = maps[k], A = new Float64Array(36), bu = new Float64Array(6), bv = new Float64Array(6); let count = 0;
       for (let cj = B; cj < H - B; cj += 24) for (let ci = 0; ci < W; ci += 18) {
         if (!own.w[cj * W + ci]) continue;
-        const idx: [number, number, number][] = []; let mean = 0, full = true;
-        for (let dj = -14; dj <= 14; dj += 2) for (let di = -B; di <= B; di += 2) { const m = (cj + dj) * W + ((ci + di + W) % W); if (!sum[m]) { full = false; break; } const v = ref[m] / sum[m]; idx.push([di, dj, v]); mean += v; }
-        if (!full) continue; mean /= idx.length; let ss = 0; for (const q of idx) { q[2] -= mean; ss += q[2] ** 2; } if (ss / idx.length < 40) continue; // liso: nada para comparar
-        const R = 2 * reach + 1, sc = new Float32Array(R * R).fill(-1); let best = 0;
-        for (let dv = -reach; dv <= reach; dv++) for (let du = -reach; du <= reach; du++) {
-          let xy = 0, x = 0, xx = 0, ok = true; for (const [di, dj, v] of idx) { const j = cj + dj + dv; if (j < 0 || j >= H) { ok = false; break; } const m = j * W + ((ci + di + du + W) % W); if (!own.w[m]) { ok = false; break; } const g = own.g[m]; xy += g * v; x += g; xx += g * g; }
-          if (!ok) continue; const c = (dv + reach) * R + du + reach; sc[c] = xy / Math.sqrt(ss * Math.max(1, xx - (x * x) / idx.length)); if (sc[c] > sc[best]) best = c;
-        }
+        let n1 = 0, mean = 0, full = true;
+        for (let dj = -14; dj <= 14 && full; dj += 2) for (let di = -B; di <= B; di += 2) { const m = (cj + dj) * W + ((ci + di + W) % W); if (!sum[m]) { full = false; break; } const v = ref[m] / sum[m]; DI[n1] = di; DJ[n1] = dj; VV[n1++] = v; mean += v; }
+        if (!full) continue; mean /= n1; let ss = 0; for (let i = 0; i < n1; i++) { VV[i] -= mean; ss += VV[i] ** 2; } if (ss / n1 < 40) continue; // liso: nada para comparar
+        const R = 2 * reach + 1, sc = new Float32Array(R * R).fill(-1), done = new Uint8Array(R * R); let best = 0;
+        const probe = (du: number, dv: number, hop: number) => {
+          if (Math.abs(du) > reach || Math.abs(dv) > reach) return; const c = (dv + reach) * R + du + reach; if (done[c] === 1) return;
+          let xy = 0, x = 0, xx = 0, vv = 0, v1 = 0, c1 = 0;
+          for (let i = 0; i < n1; i += hop) { const j = cj + DJ[i] + dv; if (j < 0 || j >= H) return; let u = ci + DI[i] + du; u = u < 0 ? u + W : u >= W ? u - W : u; const m = j * W + u; if (!own.w[m]) return; const g = own.g[m], v = VV[i]; xy += g * v; x += g; xx += g * g; v1 += v; vv += v * v; c1++; }
+          const t = (xy - (x * v1) / c1) / Math.sqrt(Math.max(1, vv - (v1 * v1) / c1) * Math.max(1, xx - (x * x) / c1)); if (hop === 1) { sc[c] = t; done[c] = 1; } return t;
+        };
+        // Procura larga de 2 em 2 com um terço dos pontos; depois ponto a ponto em volta do melhor
+        let cu = 0, cv = 0, top = -2; if (reach > 3) { for (let dv = -reach; dv <= reach; dv += 2) for (let du = -reach; du <= reach; du += 2) { const t = probe(du, dv, 3); if (t !== undefined && t > top) { top = t; cu = du; cv = dv; } } }
+        for (let hop = 0; hop < 8; hop++) { for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) probe(cu + du, cv + dv, 1); best = 0; for (let i = 1; i < sc.length; i++) if (sc[i] > sc[best]) best = i; const u = (best % R) - reach, v = ((best / R) | 0) - reach; if (u === cu && v === cv) break; cu = u; cv = v; }
         const bx = best % R, by = (best / R) | 0; if (sc[best] < 0.45 || !bx || !by || bx === R - 1 || by === R - 1) continue;
         const peak = (l: number, m: number, r: number) => { const d = l - 2 * m + r; return d < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (l - r)) / d)) : 0; };
         const du = bx - reach + peak(sc[best - 1], sc[best], sc[best + 1]), dv = by - reach + peak(sc[best - R], sc[best], sc[best + R]), a = rel(ci, k), t = (cj + 0.5) / H, h = basis(a, t), w = (sc[best] - 0.35) ** 2; count++;
@@ -261,13 +266,14 @@ export async function reconstructRound(all: ScanView[], opt: RoundOptions): Prom
       const w = Math.max(0.001, L.facing(rel((i + 0.5) / lw), rmax)) ** 2 * glare(s.map((x) => x / c)); for (let e = 0; e < 3; e++) soft[m * 4 + e] += low[m * 3 + e] * w; soft[m * 4 + 3] += w;
     }
     const lowAt = (u: number, t: number, e: number) => { const x = u * lw - 0.5, y = Math.max(0, Math.min(lh - 1.001, t * lh - 0.5)), a = Math.floor(x), b = y | 0, fx = x - a, fy = y - b, A = (a + lw) % lw, B = (a + 1) % lw; if (!ok[b * lw + A] || !ok[b * lw + B] || !ok[(b + 1) * lw + A] || !ok[(b + 1) * lw + B]) return -1; return (low[(b * lw + A) * 3 + e] * (1 - fx) + low[(b * lw + B) * 3 + e] * fx) * (1 - fy) + (low[((b + 1) * lw + A) * 3 + e] * (1 - fx) + low[((b + 1) * lw + B) * 3 + e] * fx) * fy; };
-    for (let i = 0; i < W; i++) {
-      const u = (i + 0.5) / W, a = rel(u); if (Math.cos(a) < 0.1) continue;
-      for (let j = 0; j < H; j++) {
-        const t = Math.min(0.995, Math.max(0.005, 1 - (j + 0.5) / H)), g = L.facing(a, pr(t)); if (g < 0.22) continue;
+    const angle = Float32Array.from({ length: W }, (_, i) => rel((i + 0.5) / W)), seen = Uint8Array.from(angle, (a) => (Math.cos(a) < 0.1 ? 0 : 1));
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        if (!seen[i]) continue; const u = (i + 0.5) / W, a = angle[i], t = Math.min(0.995, Math.max(0.005, 1 - (j + 0.5) / H)), g = L.facing(a, pr(t)); if (g < 0.22) continue;
+        const front = g ** 30, m = (j * W + i) * 4; if (front < sharp[m + 3] * 0.002) continue; // outra foto já mostra este ponto bem melhor
         const l0 = lowAt(u, t, 0); if (l0 < 0) continue;
         const t2 = Math.min(0.996, Math.max(0.004, t + bend(warps[k][1], a, t))), [x, y] = L.at(a + bend(warps[k][0], a, t), t2 - 0.5, pr(t2)); lin(big, x * z, y * z, o);
-        const l1 = lowAt(u, t, 1), l2 = lowAt(u, t, 2), w = g ** 30 * Math.exp(-Math.max(0, Math.min(l0, l1, l2) - 170) / 3), m = (j * W + i) * 4; // onde o flash estourou, vale mais outra foto, mesmo de lado
+        const l1 = lowAt(u, t, 1), l2 = lowAt(u, t, 2), w = front * Math.exp(-Math.max(0, Math.min(l0, l1, l2) - 170) / 3); // onde o flash estourou, vale mais outra foto, mesmo de lado
         sharp[m] += (o[0] - l0) * w; sharp[m + 1] += (o[1] - l1) * w; sharp[m + 2] += (o[2] - l2) * w; sharp[m + 3] += w;
       }
     }
@@ -276,8 +282,15 @@ export async function reconstructRound(all: ScanView[], opt: RoundOptions): Prom
     for (const top of [0, 1]) { const y = top - 0.5, g = ((C.C[1] - y) * (top ? 1 : -1)) / Math.hypot(C.C[0], C.C[1] - y, C.C[2]); if (g < 0.25) continue;
       const R = prof[top ? 96 : 0], w = g ** 6; for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) { const X = ((i + 0.5) / CS - 0.5) * 2 * R, Z = ((j + 0.5) / CS - 0.5) * 2 * R, rr = Math.hypot(X, Z), a = Math.atan2(X, Z) - turn + L.th, [x, q] = C.project(rr * Math.sin(a), y, rr * Math.cos(a)); lin(big, x * z, q * z, o); const m = (j * CS + i) * 4, e = w * glare(o); for (let c = 0; c < 3; c++) cap[top][m + c] += o[c] * e; cap[top][m + 3] += e; } }
   }
-  const softAt = (u: number, t: number, e: number) => { const x = u * lw - 0.5, y = Math.max(0, Math.min(lh - 1.001, t * lh - 0.5)), a = Math.floor(x), b = y | 0, fx = x - a, fy = y - b; let s = 0, w = 0; for (const [i, j, f] of [[a, b, (1 - fx) * (1 - fy)], [a + 1, b, fx * (1 - fy)], [a, b + 1, (1 - fx) * fy], [a + 1, b + 1, fx * fy]]) { const m = (j * lw + ((i + lw) % lw)) * 4; if (soft[m + 3]) { s += (soft[m + e] / soft[m + 3]) * f; w += f; } } return w ? s / w : 128; };
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const m = (j * W + i) * 4, w = sharp[m + 3]; for (let e = 0; e < 3; e++) image[m + e] = softAt((i + 0.5) / W, 1 - (j + 0.5) / H, e) + (w ? sharp[m + e] / w : 0); image[m + 3] = 255; }
+  for (let j = 0; j < H; j++) {
+    const y = Math.max(0, Math.min(lh - 1.001, (1 - (j + 0.5) / H) * lh - 0.5)), b = y | 0, fy = y - b;
+    for (let i = 0; i < W; i++) {
+      const x = ((i + 0.5) / W) * lw - 0.5, a = Math.floor(x), fx = x - a, A = (a + lw) % lw, B = (a + 1) % lw; let r = 0, g = 0, l = 0, w = 0;
+      for (let q = 0; q < 4; q++) { const m = ((b + (q >> 1)) * lw + (q & 1 ? B : A)) * 4, t = soft[m + 3]; if (!t) continue; const f = (q & 1 ? fx : 1 - fx) * (q >> 1 ? fy : 1 - fy), z = f / t; r += soft[m] * z; g += soft[m + 1] * z; l += soft[m + 2] * z; w += f; }
+      if (!w) { r = g = l = 128; w = 1; }
+      const m = (j * W + i) * 4, z = sharp[m + 3], v = z ? 1 / z : 0; image[m] = r / w + sharp[m] * v; image[m + 1] = g / w + sharp[m + 1] * v; image[m + 2] = l / w + sharp[m + 2] * v; image[m + 3] = 255;
+    }
+  }
   for (const top of [0, 1]) {
     const edge = [0, 1, 2].map((e) => { const a: number[] = [], y = top ? Math.round(H * 0.03) : Math.round(H * 0.97); for (let i = 0; i < W; i += 16) a.push(image[(y * W + i) * 4 + e]); return median(a); });
     for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) { const m = ((H + j) * W + top * CS + i) * 4, q = (j * CS + i) * 4, w = cap[top][q + 3]; for (let e = 0; e < 3; e++) image[m + e] = w ? cap[top][q + e] / w : edge[e]; image[m + 3] = 255; }

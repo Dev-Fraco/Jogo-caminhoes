@@ -28,12 +28,6 @@ function project(c: Cam, x: number, y: number, z: number): [number, number, numb
   const Z = c.F[0] * x + c.F[1] * y + c.F[2] * z, k = c.d / Math.max(0.3, c.d - Z), mx = c.w / 2, my = c.h / 2;
   return [mx + (c.cx - mx + (c.R[0] * x + c.R[2] * z) * c.s) * k, my + (c.cy - my - (c.U[0] * x + c.U[1] * y + c.U[2] * z) * c.s) * k, Z];
 }
-/** Distância até o contorno, em unidades do objeto, com interpolação. */
-function sample(c: Cam, px: number, py: number) {
-  const x = Math.min(c.w - 1.001, Math.max(0, px)), y = Math.min(c.h - 1.001, Math.max(0, py)), xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = yi * c.w + xi, d = c.sd;
-  return ((d[i] * (1 - fx) + d[i + 1] * fx) * (1 - fy) + (d[i + c.w] * (1 - fx) + d[i + c.w + 1] * fx) * fy - Math.hypot(px - x, py - y)) / c.s;
-}
-
 export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1 }> {
   if (views.length < 6) throw new Error('Use pelo menos 6 fotos em volta do objeto.');
   const step = async (f: number, s: string) => { await opt.onProgress?.(f, s); };
@@ -52,9 +46,20 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   // Um recorte ruim não pode furar o objeto: com 10 fotos ou mais ignora a pior, com 20 ou mais as duas piores.
   // Só vale quando as outras têm folga: assim cantos e quinas não engordam
   const spare = views.length >= 20 ? 2 : views.length >= 10 ? 1 : 0;
-  const field = (x: number, y: number, z: number, skip = -1) => {
+  // É o miolo de tudo (centenas de milhões de contas): projeta e lê a distância sem criar objetos.
+  // `floor`: abaixo disso o valor exato não interessa, então para assim que o ponto está fora em fotos suficientes
+  const field = (x: number, y: number, z: number, floor = -Infinity) => {
     let a = Infinity, b = Infinity, q = Infinity;
-    for (let k = 0; k < cams.length; k++) if (k !== skip) { const p = project(cams[k], x, y, z), d = sample(cams[k], p[0], p[1]); if (d < a) { q = b; b = a; a = d; } else if (d < b) { q = b; b = d; } else if (d < q) q = d; }
+    for (let k = 0, n = cams.length; k < n; k++) {
+      const c = cams[k], F = c.F, R = c.R, U = c.U, s = c.s, w = c.w, m = c.d / Math.max(0.3, c.d - (F[0] * x + F[1] * y + F[2] * z)), mx = w / 2, my = c.h / 2;
+      const px = mx + (c.cx - mx + (R[0] * x + R[2] * z) * s) * m, py = my + (c.cy - my - (U[0] * x + U[1] * y + U[2] * z) * s) * m;
+      const X = px < 0 ? 0 : px > w - 1.001 ? w - 1.001 : px, Y = py < 0 ? 0 : py > c.h - 1.001 ? c.h - 1.001 : py, xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, i = yi * w + xi, g = c.sd;
+      let d = (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + w] * (1 - fx) + g[i + w + 1] * fx) * fy;
+      if (X !== px || Y !== py) d -= Math.sqrt((px - X) ** 2 + (py - Y) ** 2);
+      d /= s;
+      if (d < a) { q = b; b = a; a = d; } else if (d < b) { q = b; b = d; } else if (d < q) q = d;
+      if ((spare === 2 ? q : spare ? b : a) < floor) return floor;
+    }
     if (!spare) return a;
     const o = spare === 2 ? q : b, t = Math.min(1, Math.max(0, (o - 0.025) / 0.04));
     return a + (o - a) * t;
@@ -65,15 +70,33 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   const align = (rounds: number, grid: number, sameScale: boolean) => {
     for (let it = 0; it <= rounds; it++) {
       const n = it === rounds ? 40 : grid, H = extent(), cell = (2 * H) / n, pts: number[][] = [];
-      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) for (let k = 0; k <= n; k++) { const p = [(i / n * 2 - 1) * H, (j / n - 0.5) * 1.6, (k / n * 2 - 1) * H], f = field(p[0], p[1], p[2]); if (f > (it === rounds ? 0 : -0.12)) pts.push(p); }
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) for (let k = 0; k <= n; k++) { const p = [(i / n * 2 - 1) * H, (j / n - 0.5) * 1.6, (k / n * 2 - 1) * H], lim = it === rounds ? 0 : -0.12, f = field(p[0], p[1], p[2], lim); if (f > lim) pts.push(p); }
       if (it === rounds) return coverage(cams, views, pts, cell);
-      const next = cams.map((c, k) => {
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (const [x, y, z] of pts) {
-          const f = field(x, y, z, k); if (f < -cell / 2) continue;
-          const [u, v] = project(c, x, y, z), m = f * c.s;
-          x0 = Math.min(x0, u - m); x1 = Math.max(x1, u + m); y0 = Math.min(y0, v - m); y1 = Math.max(y1, v + m); // o ponto fica a f da superfície
+      // Uma passada por ponto: com as 4 menores distâncias já se sabe o valor "sem a foto k" para todas as fotos
+      const N = cams.length, box = cams.map(() => [Infinity, -Infinity, Infinity, -Infinity]), D = new Float64Array(N), U = new Float64Array(N), V = new Float64Array(N), lim = -cell / 2;
+      for (const [x, y, z] of pts) {
+        let out = 0, i0 = -1, i1 = -1, i2 = -1, i3 = -1;
+        for (let k = 0; k < N; k++) {
+          const c = cams[k], F = c.F, R = c.R, Q = c.U, s = c.s, w = c.w, m = c.d / Math.max(0.3, c.d - (F[0] * x + F[1] * y + F[2] * z)), mx = w / 2, my = c.h / 2;
+          const px = mx + (c.cx - mx + (R[0] * x + R[2] * z) * s) * m, py = my + (c.cy - my - (Q[0] * x + Q[1] * y + Q[2] * z) * s) * m;
+          const X = px < 0 ? 0 : px > w - 1.001 ? w - 1.001 : px, Y = py < 0 ? 0 : py > c.h - 1.001 ? c.h - 1.001 : py, xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, i = yi * w + xi, g = c.sd;
+          let d = (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + w] * (1 - fx) + g[i + w + 1] * fx) * fy;
+          if (X !== px || Y !== py) d -= Math.sqrt((px - X) ** 2 + (py - Y) ** 2);
+          d /= s; D[k] = d; U[k] = px; V[k] = py;
+          if (d < lim && ++out > spare + 1) break; // fora em fotos demais, qualquer que seja a deixada de lado
+          if (i0 < 0 || d < D[i0]) { i3 = i2; i2 = i1; i1 = i0; i0 = k; } else if (i1 < 0 || d < D[i1]) { i3 = i2; i2 = i1; i1 = k; } else if (i2 < 0 || d < D[i2]) { i3 = i2; i2 = k; } else if (i3 < 0 || d < D[i3]) i3 = k;
         }
+        if (out > spare + 1) continue;
+        for (let k = 0; k < N; k++) {
+          const a = D[k === i0 ? i1 : i0]; let f = a;
+          if (spare) { const o = D[spare === 2 ? (k === i0 || k === i1 || k === i2 ? i3 : i2) : k === i0 || k === i1 ? i2 : i1]; f = a + (o - a) * Math.min(1, Math.max(0, (o - 0.025) / 0.04)); }
+          if (f < lim) continue;
+          const m = f * cams[k].s, q = box[k]; // o ponto fica a f da superfície
+          if (U[k] - m < q[0]) q[0] = U[k] - m; if (U[k] + m > q[1]) q[1] = U[k] + m; if (V[k] - m < q[2]) q[2] = V[k] - m; if (V[k] + m > q[3]) q[3] = V[k] + m;
+        }
+      }
+      const next = cams.map((c, k) => {
+        const [x0, x1, y0, y1] = box[k];
         if (x1 <= x0 || y1 <= y0) return null;
         const s = sameScale ? c.s : Math.min(c.s * 1.1, Math.max(c.s / 1.1, (c.s * (c.box[3] - c.box[2])) / (y1 - y0)));
         return { s, cx: c.cx + (c.box[0] + c.box[1] - x0 - x1) / 2, cy: c.cy + (c.box[2] + c.box[3] - y0 - y1) / 2 };

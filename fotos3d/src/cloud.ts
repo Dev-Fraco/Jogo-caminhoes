@@ -13,6 +13,15 @@ export const cloudReady = () => !(window as any).claude && ['localhost', '127.0.
 export const getKey = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
 export const setKey = (k: string) => { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); };
 
+/** Liga e abre a sessão enquanto a pessoa olha a foto. Nenhuma foto vai junto: só depois de tocar em Criar com IA. */
+const open = new Map<string, { client: Promise<Client>; at: number }>();
+function connect(url: string, key: string) {
+  const id = `${url} ${key}`, old = open.get(id); if (old && Date.now() - old.at < 240000) return old.client;
+  const client = Client.connect(url, { events: ['data', 'status'], ...(key ? { token: key as `hf_${string}` } : {}) }).then(async (c) => { await c.predict('/start_session', {}); return c; });
+  open.set(id, { client, at: Date.now() }); client.catch(() => open.delete(id)); return client;
+}
+export const warm = () => { const k = getKey(); void connect(k ? BEST : MULTI, k).catch(() => {}); };
+
 /** A foto recortada, com fundo transparente, só com a área do objeto. */
 async function cutPNG(s: ScanView): Promise<Blob> {
   const big = await fullPhoto(s), k = big.w / s.w, img = new ImageData(new Uint8ClampedArray(big.rgba), big.w, big.h);
@@ -38,22 +47,24 @@ function explain(e: unknown, key: string): Error {
     return new QuotaError(key ? `A cota gratuita da sua conta acabou por hoje.${when} Se ela não foi usada hoje, a chave pode estar errada.` : `A cota gratuita sem conta acabou.${when} Com uma conta grátis do Hugging Face a cota é maior e a qualidade também.`);
   }
   if (/401|403|invalid (user )?token|unauthorized/i.test(t)) return new QuotaError('O Hugging Face não aceitou a sua chave. Confira se copiou inteira, começando com hf_.');
+  if (/demorou demais/.test(t)) return new Error(t);
   if (/fetch|network|resolve|metadata|connection/i.test(t)) return new Error('Não consegui falar com a IA. Confira a internet e tente de novo daqui a pouco.');
   return new Error(`A IA não conseguiu criar este modelo. ${t.slice(0, 160)}`);
 }
 
 export interface Made { glb: ArrayBuffer; by: string }
-export async function imagine(shots: ScanView[], tick: (text: string, f: number) => void): Promise<Made> {
+export async function imagine(shots: ScanView[], fast: boolean, tick: (text: string, f: number) => void): Promise<Made> {
   const key = getKey(), pics: Blob[] = [];
   for (const [i, s] of shots.entries()) { tick(`Preparando a foto ${i + 1} de ${shots.length}`, 0); pics.push(await cutPNG(s)); }
-  let text = 'Ligando para a IA', since = Date.now(), job: { cancel?: () => Promise<void> } | null = null;
+  let text = 'Ligando para a IA', since = Date.now(), heard = Date.now(), job: { cancel?: () => Promise<void> } | null = null;
   // O relógio mostra que está vivo e percebe o botão Cancelar mesmo com a IA calada
-  let timer = 0; const stopped = new Promise<never>((_, no) => { timer = window.setInterval(() => { const s = Math.round((Date.now() - since) / 1000); try { tick(`${text}, ${s} s`, 1 - Math.exp(-s / 60)); } catch (e) { void job?.cancel?.().catch(() => {}); no(e); } }, 500); });
+  let timer = 0; const stopped = new Promise<never>((_, no) => { timer = window.setInterval(() => { const s = Math.round((Date.now() - since) / 1000); if (Date.now() - heard > 300000) { void job?.cancel?.().catch(() => {}); no(new Error('A IA demorou demais para responder. Tente de novo.')); return; } try { tick(`${text}, ${s} s`, 1 - Math.exp(-s / 60)); } catch (e) { void job?.cancel?.().catch(() => {}); no(e); } }, 500); });
   stopped.catch(() => {});
   const wait = <T,>(p: Promise<T>) => Promise.race([p, stopped]);
   const call = (c: Client, path: string, data: Record<string, unknown> = {}) => wait((async () => {
     const run = c.submit(path, data); job = run as any;
     for await (const m of run as AsyncIterable<any>) {
+      heard = Date.now();
       if (m.type === 'data') return m.data as any[];
       if (m.type !== 'status') continue;
       if (m.stage === 'error') throw m;
@@ -61,22 +72,21 @@ export async function imagine(shots: ScanView[], tick: (text: string, f: number)
     }
     throw new Error('A IA terminou sem resposta.');
   })());
-  const connect = (url: string) => wait(Client.connect(url, { events: ['data', 'status'], ...(key ? { token: key as `hf_${string}` } : {}) }));
   const grab = async (f: any): Promise<ArrayBuffer> => {
     const url = f?.url ?? f?.value?.url; if (!url) throw new Error('A IA respondeu sem o arquivo.');
     text = 'Baixando o modelo'; since = Date.now(); const r = await wait(fetch(url)); if (!r.ok) throw new Error(`O modelo não baixou (${r.status}).`); return wait(r.arrayBuffer());
   };
   const best = async (): Promise<Made> => {
-    const c = await connect(BEST); text = 'Mandando a foto'; await call(c, '/start_session');
+    const c = await wait(connect(BEST, key)); text = 'Mandando a foto';
     const [img] = await call(c, '/preprocess_image', { input: handle_file(pics[0]) });
     text = 'A IA está criando o 3D'; since = Date.now();
-    const [f] = await call(c, '/generate_glb', { image: img, seed: 1, resolution: '1024', decimation_target: 100000, texture_size: 2048 });
+    const [f] = await call(c, '/generate_glb', { image: img, seed: 1, resolution: fast ? '512' : '1024', decimation_target: 100000, texture_size: fast ? 1024 : 2048 });
     return { glb: await grab(f), by: 'TRELLIS.2' };
   };
   const multi = async (): Promise<Made> => {
-    const c = await connect(MULTI); text = 'Mandando as fotos'; await call(c, '/start_session'); const imgs: any[] = [];
-    for (const p of pics) imgs.push((await call(c, '/preprocess_image', { image: handle_file(p) }))[0]);
-    if (imgs.length > 1) await call(c, '/lambda_1'); // liga o modo de várias fotos nesta sessão
+    const c = await wait(connect(MULTI, key)); text = 'Mandando as fotos';
+    const imgs: any[] = []; for (const p of pics) imgs.push((await call(c, '/preprocess_image', { image: handle_file(p) }))[0]); // uma por vez: em paralelo o serviço às vezes perde uma resposta
+    if (imgs.length > 1) await call(c, '/lambda_1'); else await call(c, '/lambda'); // liga ou desliga o modo de várias fotos nesta sessão
     text = 'A IA está criando o 3D'; since = Date.now();
     const out = await call(c, '/generate_and_extract_glb', { image: imgs[0], multiimages: imgs.length > 1 ? imgs.map((image) => ({ image, caption: null })) : [], seed: 1, mesh_simplify: 0.95, texture_size: 1024 });
     return { glb: await grab([...out].reverse().find((f) => /\.glb/i.test(f?.url ?? f?.value?.url ?? ''))), by: 'TRELLIS' };
@@ -84,5 +94,5 @@ export async function imagine(shots: ScanView[], tick: (text: string, f: number)
   try {
     if (key && pics.length === 1) try { return await best(); } catch (e) { tick('Tentando a segunda IA', 0); if (explain(e, key) instanceof QuotaError) throw e; } // cancelou: o tick interrompe
     return await multi();
-  } catch (e) { tick('Encerrando', 0); throw explain(e, key); } finally { clearInterval(timer); }
+  } catch (e) { tick('Encerrando', 0); throw explain(e, key); } finally { clearInterval(timer); open.clear(); }
 }

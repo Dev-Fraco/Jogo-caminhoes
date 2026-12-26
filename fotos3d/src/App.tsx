@@ -4,7 +4,7 @@ import { autoTolerance, backgroundDistance, buildMask, dropHand, type Photo } fr
 import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
 import { reconstructRound } from '../../motor/src/scan/round';
 import { cutout } from './cutout';
-import { QuotaError, cloudReady, getKey, imagine, setKey } from './cloud';
+import { QuotaError, cloudReady, getKey, imagine, setKey, warm } from './cloud';
 import { isApp, onBack } from './native';
 import { deleteModel, download, listModels, saveModel, share, type Model } from './library';
 import { Viewer } from './viewer';
@@ -21,11 +21,12 @@ export function App() {
   const [name, setName] = useState('Meu objeto'), [height, setHeight] = useState('10'), [elevation, setElevation] = useState<number | 'auto'>('auto'), [fine, setFine] = useState(false), [direction, setDirection] = useState<1 | -1 | 0>(0);
   const [busy, setBusy] = useState(''), [part, setPart] = useState(0), [error, setError] = useState(''), [note, setNote] = useState(''), [models, setModels] = useState<Model[]>([]), [model, setModel] = useState<Model | null>(null), [low, setLow] = useState(false), [round, setRound] = useState(false), [built, setBuilt] = useState(''), [asking, setAsking] = useState('');
   const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), stop = useRef(false);
-  const [many, setMany] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [saved, setSaved] = useState('');
+  const [many, setMany] = useState(false), [fast, setFast] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [saved, setSaved] = useState('');
   const shot = shots[Math.min(cur, shots.length - 1)];
   const refresh = () => listModels().then(setModels).catch(() => {}); // sem armazenamento (janela anônima): o app funciona, só não guarda
   useEffect(() => { void refresh(); }, []);
   useEffect(() => { scrollTo(0, 0); setSaved(''); }, [page]);
+  useEffect(() => { if (CLOUD && page === 'fotos') warm(); }, [page, key]);
   useEffect(() => onBack(() => { if (busy) { stop.current = true; return true; } if (page === 'inicio') return false; setError(''); setPage(page === 'modelo' && own ? 'fotos' : 'inicio'); return true; }));
 
   const tick = (t: string, f = 0) => { if (stop.current) throw new Error('cancelado'); setBusy(t); setPart(f); };
@@ -75,7 +76,7 @@ export function App() {
   /** A IA da nuvem: uma foto (a que está aberta) ou até 4 espalhadas pela volta. */
   const dream = () => run(async () => {
     const n = Math.min(4, shots.length), pick = many && n > 1 ? Array.from({ length: n }, (_, i) => shots[Math.floor((i * shots.length) / n)]) : [shot];
-    let r; try { r = await imagine(pick, tick); } catch (e) { if (e instanceof QuotaError) setAskKey(true); throw e; }
+    let r; try { r = await imagine(pick, fast, tick); } catch (e) { if (e instanceof QuotaError) setAskKey(true); throw e; }
     const id = crypto.randomUUID?.() ?? String(Math.random());
     setRound(true); setLow(false); setBuilt(id); setModel({ id, name: name.trim() || 'Meu objeto', glb: r.glb, thumb: '', at: Date.now(), info: `Criado pela IA ${r.by} com ${pick.length === 1 ? '1 foto' : `${pick.length} fotos`}. O que as fotos não mostram, ela imaginou.` });
     setPage('modelo');
@@ -148,6 +149,7 @@ export function App() {
           <label htmlFor="nome">Nome<input id="nome" value={name} onChange={(e) => setName(e.target.value)} /></label>
           {CLOUD && <>
             {shots.length > 1 && <label htmlFor="quantas">Fotos que a IA vai usar<select id="quantas" value={many ? 'v' : 'u'} onChange={(e) => setMany(e.target.value === 'v')}><option value="u">Só a que está aberta</option><option value="v">{`${Math.min(4, shots.length)} fotos, para acertar os outros lados`}</option></select></label>}
+            {key && !(many && shots.length > 1) && <label htmlFor="rapidez">Qualidade<select id="rapidez" value={fast ? 'r' : 'a'} onChange={(e) => setFast(e.target.value === 'r')}><option value="a">Alta</option><option value="r">Rápida, com menos detalhe</option></select></label>}
             <button className="go" disabled={!shot}>Criar com IA</button>
             {alert}
             <small>O objeto recortado é enviado ao Hugging Face, onde a IA roda. {key ? 'Usando a sua conta.' : 'Sem conta, a cota é bem pequena.'}</small>
