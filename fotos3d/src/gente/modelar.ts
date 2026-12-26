@@ -3,19 +3,20 @@ import type { HairAsset } from './aberto/model/hair.ts';
 import { DOF, fitShape, neutralPhenotype, poseOf, rigOf, shapeOf, skeleton, posed, type View } from './corpo.ts';
 import { computeNormals } from './aberto/model/color-space.ts';
 import { draw, fitBody, kindAt, moved, type Body } from './contorno.ts';
-import { bearded, headOn, ownModel, type Codec } from './cabeca.ts';
+import { bearded, headOn, ownModel, palette, type Codec } from './cabeca.ts';
 import { dress, garment, Mesh, skinAt, welded, type Atlas, type Sheet } from './roupa.ts';
 import { clothPaint, LIN, metre, pixels, project, skinPaint, source, toSrgb, unbrand, type Photo } from './pintura.ts';
 import { footwear } from './calcado.ts';
 import { clipsOf } from './animar.ts';
 import { writeGlb, type Piece } from './montar.ts';
 import type { Seen, Shot } from './olhar.ts';
-import type { Face } from './rosto.ts';
+import type { Face, HeadShot } from './rosto.ts';
+import { portrait } from './retrato.ts';
 
 /** Do que a IA viu ao personagem pronto. Aqui é só conta: roda igual no app e nos testes. */
 export interface Kit { model: AnnyModel; atlas: Atlas; skin: Photo; hair: HairAsset; codec: Codec }
-export interface Input { shots: Pick<Shot, 'w' | 'h' | 'alpha'>[]; looks: (Seen | null)[]; faces: Face[]; heightCm: number; photo: (i: number) => Promise<Photo> }
-export interface Made { glb: Uint8Array; triangles: number; height: number; match: number; used: number; wears: string[]; clips: string[]; debug: { views: View[]; body: Body } }
+export interface Input { shots: Pick<Shot, 'w' | 'h' | 'alpha'>[]; looks: (Seen | null)[]; faces: Face[]; heads: HeadShot[]; heightCm: number; photo: (i: number) => Promise<Photo> }
+export interface Made { glb: Uint8Array; triangles: number; height: number; match: number; used: number; wears: string[]; clips: string[]; debug: { views: View[]; body: Body; pieces: Piece[]; idx: number[] } }
 
 const lum = (c: number[]) => c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
 export async function modelPerson(kit: Kit, input: Input, say: (f: number, s: string) => void): Promise<Made> {
@@ -29,7 +30,9 @@ export async function modelPerson(kit: Kit, input: Input, say: (f: number, s: st
   const mid = views.map((v) => v.error).sort((a, b) => a - b)[views.length >> 1]; for (let i = views.length - 1; i >= 0; i--) if (views.length > 1 && views[i].error > Math.max(0.6, mid * 2.5)) { views.splice(i, 1); idx.splice(i, 1); }
   const shape = fitShape(rig, views, first, beard ? ['height', 'proportions'] : ['height', 'proportions', 'gender']);
   say(0.12, 'Moldando o corpo no contorno'); const body = fitBody(rig, views, shape.phenotype, (f) => say(0.12 + 0.2 * f, 'Moldando o corpo no contorno'));
-  say(0.34, 'Fazendo o rosto e o cabelo'); const own = ownModel(model, body.rest, body.bones), head = await headOn(own, face, kit.hair, codec), { character } = head, [main, ...extra] = character.meshes;
+  say(0.34, 'Fazendo o rosto e o cabelo'); const own = ownModel(model, body.rest, body.bones), head = await headOn(own, face, kit.hair, codec), { character } = head, main = character.meshes[0];
+  say(0.44, 'Conferindo o rosto e o cabelo em todas as fotos'); const lin = (c: ArrayLike<number>) => [0, 1, 2].map((k) => LIN[Math.round(c[k])]), face3 = portrait(rig, body, views, idx, input.heads, character, lin(head.colors.skin), lin(head.colors.hair), head.hairLong); if (face3) { head.skin = face3.skin; if ((globalThis as any).LOG) console.log('retrato', face3.miss.toFixed(2), face3.faces); }
+  palette(character, head.skin, lin(head.colors.skin)); const extra = character.meshes.slice(1).filter((m) => !(face3?.hair.length && (m.name === 'hair' || m.name === 'beard')));
   // o corpo segue o pescoço que a cabeça refez, senão abre uma fresta
   const whole = main.positions.slice(0, model.vertexCount * 3); body.rest = whole as Float32Array; body.normals = main.normals.slice(0, model.vertexCount * 3) as Float32Array;
   say(0.5, 'Costurando a roupa'); const wear = dress(model, views, body, shape.phenotype.gender < 0.35 ? 1 : 0), cloth = garment(model, atlas, body, wear), feet = footwear(model, body, wear);
@@ -49,13 +52,14 @@ export async function modelPerson(kit: Kit, input: Input, say: (f: number, s: st
   const asSheet = (m: typeof main): Sheet => { const n = m.positions.length / 3, joints = new Uint8Array(n * 4), weights = new Uint8Array(n * 4); for (let v = 0; v < n; v++) { if (m.skin) { joints.set(m.skin.joints.subarray(v * 4, v * 4 + 4), v * 4); weights.set(m.skin.weights.subarray(v * 4, v * 4 + 4), v * 4); } else if (m === main) { const o = v < model.vertexCount ? v : m.copies![v - model.vertexCount]; for (let s = 0; s < 4; s++) { const w = model.skinWeights[o * 4 + s]; joints[v * 4 + s] = w ? model.skinJoints[o * 4 + s] : 0; weights[v * 4 + s] = w; } } else { joints[v * 4] = m.joint?.[v] ?? 0; weights[v * 4] = 255; } } return tidy({ positions: m.positions, normals: m.normals, uvs: m.uvs ?? new Float32Array(n * 2), joints, weights, indices: Uint32Array.from(m.indices) }); };
   const pieces: Piece[] = [{ name: 'Cabeca', sheet: asSheet(main), image: await codec.encode(head.skin, 'image/jpeg'), roughness: 0.62 }, { name: 'Pele', sheet: skin, image: await codec.encode(pixels(skinColor, size), 'image/jpeg'), roughness: 0.62 }, { name: 'Roupa', sheet: cloth, image: await codec.encode(pixels(clothColor, size), 'image/jpeg'), roughness: 0.88 }];
   for (const p of feet.pieces) pieces.push({ name: p.name, sheet: p.sheet, ...(p.color ? { color: p.color } : {}), ...(p.pixels ? { image: await codec.encode(p.pixels, 'image/jpeg') } : {}), roughness: 0.8 });
+  for (const [i, h] of (face3?.hair ?? []).entries()) pieces.push({ name: i ? `Fios ${i}` : 'Cabelo', sheet: h.sheet, image: await codec.encode(h.pixels, 'image/png'), cut: true, roughness: 1 });
   for (const m of extra) {
     const sheet = asSheet(m); if (m.name === 'hair' || m.name === 'beard') { const h = hairSheet(m, sheet, m.material?.color ? await codec.decode(m.material.color) : null); pieces.push({ name: m.name === 'hair' ? 'Cabelo' : 'Barba', sheet: h.sheet, ...(h.pixels ? { image: await codec.encode(h.pixels, 'image/png'), cut: true } : { color: h.color }), roughness: 1 }); continue; }
     pieces.push({ name: { eyes: 'Olhos', glasses: 'Oculos', lenses: 'Lentes', arms: 'Hastes' }[m.name as 'eyes'] ?? m.name, sheet, ...(m.material?.color ? { image: m.material.color, ...(m.name === 'eyes' ? { color: [0.62, 0.6, 0.6] } : {}) } : { color: [m.colors[0], m.colors[1], m.colors[2]] }), roughness: m.name === 'eyes' ? 0.9 : 0.4, ...(m.material?.alpha ? { cut: true } : {}) });
   }
   const clips = clipsOf(own, body.rest, body.bones); let a = Infinity, b = -Infinity; for (let i = 1; i < body.rest.length; i += 3) { a = Math.min(a, body.rest[i]); b = Math.max(b, body.rest[i]); }
   const g = shape.phenotype.gender, real = input.heightCm ? input.heightCm / 100 : 1.62 + 0.12 * g, used = pieces.filter((p) => p.sheet.indices.length), glb = writeGlb(model, body.bones, used, clips, real / (b - a));
-  return { glb, triangles: used.reduce((s, p) => s + p.sheet.indices.length / 3, 0), height: real, match: match(model, rig, body, blockers, views), used: views.length, wears: [wear.shoes], clips: clips.map((c) => c.name), debug: { views, body } };
+  return { glb, triangles: used.reduce((s, p) => s + p.sheet.indices.length / 3, 0), height: real, match: match(model, rig, body, blockers, views), used: views.length, wears: [wear.shoes], clips: clips.map((c) => c.name), debug: { views, body, pieces: used, idx } };
 }
 
 /** Tira os pontos que nenhum triângulo usa. */

@@ -30,7 +30,7 @@ export class Viewer {
     const m = this.bounds(g), size = m.max.sub(m.min), k = SIZE / Math.max(size.x, size.y, size.z), wide = (Math.hypot(size.x, size.z) * k) / 2;
     g.scale = new Vec3(k, k, k);
     g.position = new Vec3((-(m.min.x + m.max.x) / 2) * k, -m.min.y * k, (-(m.min.z + m.max.z) / 2) * k);
-    this.puppet = Puppet.from(glb, this.part); if (this.puppet) this.play(0);
+    this.puppet = Puppet.from(glb, this.part); if (this.puppet) { this.play(0); this.yaw = 18; this.pitch = -6; this.dist = 4; }
     const base = this.scene.create('Base'); base.position = new Vec3(0, -0.06, 0); base.scale = new Vec3(wide * 2.3, 0.12, wide * 2.3); base.add('MeshRenderer', { mesh: 'Cilindro', color: '#f4f0ee', roughness: 0.7 });
     this.mid = (size.y * k) / 2; this.dirty = true; this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
@@ -41,6 +41,9 @@ export class Viewer {
   get clips() { return this.puppet?.clips.map((c) => c.name) ?? []; }
   /** Toca uma animação; -1 mostra a pose de repouso. */
   play(i: number) { this.clip = i; this.clock = 0; this.puppet?.pose(i, 0, this.part); this.dirty = true; }
+
+  /** Aproxima no rosto, de frente, ou volta para o corpo inteiro. */
+  close(face: boolean) { this.mid = face ? SIZE * 0.94 : SIZE / 2; this.dist = face ? 0.85 : 4; this.yaw = face ? 0 : 18; this.pitch = face ? -5 : -6; this.spin = false; this.dirty = true; }
 
   /** Caixa em volta de todas as partes: o arquivo da IA pode vir em pedaços e com a sua própria posição. */
   private bounds(g: GameObject) {
@@ -75,7 +78,7 @@ export class Viewer {
 
   private gestures() {
     const c = this.canvas, ptr = new Map<number, [number, number]>(), o = { signal: this.off.signal };
-    const zoom = (f: number) => { this.dist = clamp(this.dist * f, 1.6, 12); this.spin = false; this.dirty = true; };
+    const zoom = (f: number) => { this.dist = clamp(this.dist * f, this.puppet ? 0.7 : 1.6, 12); this.spin = false; this.dirty = true; };
     const turn = (dx: number, dy: number) => { this.yaw -= dx * 0.4; this.pitch = clamp(this.pitch - dy * 0.4, -89, 0); this.spin = false; this.dirty = true; };
     const gap = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
     c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); this.spin = false; }, o);

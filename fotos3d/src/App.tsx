@@ -368,13 +368,13 @@ function Team({ team }: { team: Agent[] }) {
   return <ol className="team">{team.map((a) => <li key={a.id} data-state={a.state}><b>{a.id}</b><div><strong>{a.role}</strong><span>{a.text || STATE[a.state]}</span>{a.swaps.map((s) => <em key={s}>{s}</em>)}</div></li>)}</ol>;
 }
 function Stage({ glb, onReady }: { glb: ArrayBuffer; onReady: (thumb: string) => void }) {
-  const r = useRef<HTMLCanvasElement>(null), [error, setError] = useState(''), view = useRef<Viewer | null>(null), [clips, setClips] = useState<string[]>([]), [clip, setClip] = useState(0);
+  const r = useRef<HTMLCanvasElement>(null), [error, setError] = useState(''), view = useRef<Viewer | null>(null), [clips, setClips] = useState<string[]>([]), [clip, setClip] = useState(0), [face, setFace] = useState(false);
   useEffect(() => {
     let v: Viewer | null = null, on = true;
     try { v = view.current = new Viewer(r.current!, setError); v.show(glb).then(() => { if (on) { setClips(v!.clips); setClip(0); } if (on) onReady(v!.thumb()); }).catch((e) => setError((e as Error).message)); } catch (e) { setError((e as Error).message); }
     return () => { on = false; v?.dispose(); };
   }, [glb]);
-  return <div className="stage"><canvas ref={r} tabIndex={0} aria-label="Modelo 3D. Arraste para girar, use dois dedos para aproximar." />{clips.length > 0 && <div className="moves" role="group" aria-label="Animação">{clips.map((c, i) => <button key={c} type="button" aria-pressed={i === clip} onClick={() => { setClip(i); view.current?.play(i); }}>{c[0].toUpperCase() + c.slice(1)}</button>)}</div>}{error && <p className="bad" role="alert">{error}</p>}</div>;
+  return <div className="stage"><canvas ref={r} tabIndex={0} aria-label="Modelo 3D. Arraste para girar, use dois dedos para aproximar." />{clips.length > 0 && <div className="moves" role="group" aria-label="Animação">{clips.map((c, i) => <button key={c} type="button" aria-pressed={i === clip} onClick={() => { setClip(i); view.current?.play(i); }}>{c[0].toUpperCase() + c.slice(1)}</button>)}<button type="button" onClick={() => { view.current?.close(!face); setFace(!face); }}>{face ? 'Ver corpo' : 'Ver rosto'}</button></div>}{error && <p className="bad" role="alert">{error}</p>}</div>;
 }
 
 /** O desenho da capa é a própria instrução: o celular dá a volta no objeto. */

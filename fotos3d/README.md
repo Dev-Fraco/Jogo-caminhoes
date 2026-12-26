@@ -49,7 +49,7 @@ Na ordem "Criar com a IA da internet", a IA cria a forma e, com 6 fotos ou mais 
 Na ordem "Automático", se as fotos mostram alguém de pé, de corpo inteiro, o app faz um personagem com esqueleto e animações (parado, andar, acenar). Roda no aparelho, sem internet.
 
 - `src/people.ts` fala com o trabalhador `src/gente/worker.ts`; `src/gente/modelar.ts` tem a ordem das contas e roda também em Node, para testes.
-- `olhar.ts`, `rosto.ts`: juntas, pele, roupa e rosto em cada foto (MediaPipe). `corpo.ts`, `contorno.ts`: pose por foto, proporções e contorno. `cabeca.ts`: rosto, barba e cabelo. `roupa.ts`, `calcado.ts`: roupa e calçado. `pintura.ts`: cores das fotos sem a luz delas. `animar.ts`, `montar.ts`: animações e `.glb`.
+- `olhar.ts`, `rosto.ts`: juntas, pele, roupa e rosto em cada foto (MediaPipe). `corpo.ts`, `contorno.ts`: pose por foto, proporções e contorno. `cabeca.ts`: rosto, barba e cabelo com poucas fotos. `retrato.ts`: com fotos em toda a volta, refaz cabeça, cabelo em camadas e pele usando todas elas. `roupa.ts`, `calcado.ts`: roupa e calçado. `pintura.ts`: cores das fotos sem a luz delas. `animar.ts`, `montar.ts`: animações e `.glb`.
 - `aberto/`: código de terceiros (MIT), modificado; licenças em `aberto/LICENSES.md`. `scripts/gente.mjs` baixa as IAs para `public/gente` (fora do git, cerca de 45 MB).
 - `src/anima.ts` toca as animações no visualizador.
 

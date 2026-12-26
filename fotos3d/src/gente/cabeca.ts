@@ -61,7 +61,7 @@ export async function headOn(own: AnnyModel, f: Face, asset: HairAsset, codec: C
   const textures = await likenessTextures({ likeness: got.likeness, colors: c, hairy: photoHair || style.length !== 'none', cloth: null, irisShare: Math.min(0.0064 / eyeRadius, 0.72), ...codec });
   const character = buildLikeCharacter({ model: own, body, face: fit.face, colors: c, hair: style, hairProportions: hair.proportions, outfit: 'none', likeness: got.likeness, textures, photoHair });
   if (settle(own, character.meshes[0], face)) { const m = character.meshes[0]; for (let v = 0; v < m.colors.length / 3; v++) { const [r, g, b] = [m.colors[v * 3], m.colors[v * 3 + 1], m.colors[v * 3 + 2]]; if (r > 0.12 && b > r * 0.62 && r < 0.99) m.colors.set([0.05, 0.018, 0.016], v * 3); else if (r < 0.3 && r > g * 2.2) m.colors.set([0.05, 0.018, 0.016], v * 3); } } combed(character, own);
-  const skin = await codec.decode(textures.skin); palette(character, skin);
+  const skin = await codec.decode(textures.skin);
   return { character, colors: c, skin, hairLong: !!got.likeness.hair?.long, error: fit.rmsMm };
 }
 /** Abertura dos olhos e da boca igual à da foto: a malha-base tende a arregalar os olhos e a deixar os lábios separados. */
@@ -84,10 +84,10 @@ function combed({ meshes, bones }: Character, own: AnnyModel) {
   const low = new Set<number>(); for (let v = 0; v < bad.length; v++) if (m.positions[v * 3 + 1] < lim && m.positions[v * 3 + 2] > bones[own.boneLabels.indexOf('head') * 3 + 2] - 0.02) low.add(find(v)); m.indices = Uint32Array.from(Array.from(m.indices).filter((_, i, a) => !low.has(find(a[i - (i % 3)]))));
 }
 /** Cílios, dentes e boca vinham pintados por ponto, e nem todo motor lê isso: vira um quadradinho de cor na própria textura. */
-function palette({ meshes }: Character, skin: Pixels) {
+export function palette({ meshes }: Character, skin: Pixels, tone: number[]) {
   const m = meshes[0], uv = m.uvs!, side = Math.floor(skin.width * 0.09), step = Math.floor(side / 5), cells: number[][] = [], srgb = (v: number) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
   for (let v = 0; v < uv.length / 2; v++) {
-    if (Math.abs(uv[v * 2] - whitePatch[0]) > 1e-4 || Math.abs(uv[v * 2 + 1] - whitePatch[1]) > 1e-4) continue; const c = [0, 1, 2].map((k) => m.colors[v * 3 + k]); let i = cells.findIndex((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < 0.04);
+    if (Math.abs(uv[v * 2] - whitePatch[0]) > 1e-4 || Math.abs(uv[v * 2 + 1] - whitePatch[1]) > 1e-4) continue; let c = [0, 1, 2].map((k) => m.colors[v * 3 + k]); if (Math.min(...c) > 0.97) c = tone; /* ponto sem cor: é pele */ let i = cells.findIndex((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < 0.04);
     if (i < 0) { if (cells.length < 25) { i = cells.length; cells.push(c); } else i = cells.reduce((b, q, k) => (Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < Math.hypot(cells[b][0] - c[0], cells[b][1] - c[1], cells[b][2] - c[2]) ? k : b), 0); }
     uv[v * 2] = (((i % 5) + 0.5) * step) / skin.width; uv[v * 2 + 1] = ((Math.floor(i / 5) + 0.5) * step) / skin.height;
   }

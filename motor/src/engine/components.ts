@@ -10,6 +10,7 @@ reg({
     { key: 'color', label: 'Cor', type: 'color', def: '#d9d9d9' },
     { key: 'texture', label: 'Textura', type: 'texture', def: '' },
     { key: 'uvMode', label: 'Mapeamento', type: 'enum', options: ['Automático', 'UV'], def: 'Automático', when: (p) => !!p.texture },
+    { key: 'cutout', label: 'Recortar pela transparência', type: 'bool', def: false, when: (p) => !!p.texture },
     { key: 'tiling', label: 'Repetição', type: 'number', def: 1, min: 0.01, max: 50, step: 0.05, when: (p) => !!p.texture },
     { key: 'bump', label: 'Relevo', type: 'number', def: 1, min: 0, max: 4, step: 0.05, when: (p) => !!p.texture },
     { key: 'metallic', label: 'Metal', type: 'number', def: 0, min: 0, max: 1, step: 0.01 },
