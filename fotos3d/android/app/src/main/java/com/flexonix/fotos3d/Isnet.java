@@ -23,8 +23,8 @@ final class Isnet implements AutoCloseable {
         }
     }
 
-    /** pixels: N x N em ARGB. Devolve quanto cada ponto pertence ao objeto, de 0 a 255. */
-    synchronized byte[] run(int[] pixels) throws Exception {
+    /** pixels: N x N em ARGB. Devolve quanto cada ponto pertence ao objeto, de 0 a 255. raw: a nota da IA como veio, sem esticar pela mais baixa e a mais alta. */
+    synchronized byte[] run(int[] pixels, boolean raw) throws Exception {
         int n = N * N;
         for (int i = 0; i < n; i++) {
             int p = pixels[i];
@@ -38,10 +38,11 @@ final class Isnet implements AutoCloseable {
              OrtSession.Result r = session.run(Collections.singletonMap(in, x), Collections.singleton(out))) {
             FloatBuffer y = ((OnnxTensor) r.get(0)).getFloatBuffer();
             float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
-            for (int i = 0; i < n; i++) { float v = y.get(i); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+            if (raw) { lo = 0; hi = 1; }
+            else for (int i = 0; i < n; i++) { float v = y.get(i); lo = Math.min(lo, v); hi = Math.max(hi, v); }
             float k = hi > lo ? 255f / (hi - lo) : 0;
             byte[] a = new byte[n];
-            for (int i = 0; i < n; i++) a[i] = (byte) (int) ((y.get(i) - lo) * k);
+            for (int i = 0; i < n; i++) a[i] = (byte) (int) Math.max(0, Math.min(255, (y.get(i) - lo) * k));
             return a;
         }
     }

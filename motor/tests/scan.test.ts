@@ -3,13 +3,13 @@ import { autoTolerance, backgroundDistance, buildMask, distanceTo } from '../src
 import { reconstruct, writeGLB, type ScanView } from '../src/scan/reconstruct';
 import { parseGLB } from '../src/engine/assets';
 
-/** Fotos sintéticas de um "L": caixa larga embaixo e torre num canto. Cada foto sai deslocada, como na mão. */
-function photos(n: number, dir: 1 | -1, el = 0, shake = 1): ScanView[] {
+/** Fotos sintéticas de um "L": caixa larga embaixo e torre num canto. Cada foto sai deslocada, como na mão. `turn`: ângulo de cada foto, em graus. */
+function photos(n: number, dir: 1 | -1, el = 0, shake = 1, turn?: number[]): ScanView[] {
   const inside: number[][] = [], S = 34;
   for (let i = 0; i <= S; i++) for (let j = 0; j <= S; j++) for (let k = 0; k <= S; k++) { const x = i / S * 1.2 - 0.6, y = j / S - 0.5, z = k / S * 0.6 - 0.3; if (y < 0 || x > 0.2) inside.push([x, y, z]); }
   const e = el * Math.PI / 180;
   return Array.from({ length: n }, (_, k) => {
-    const w = 200, h = 200, a = dir * 2 * Math.PI * k / n, mask = new Uint8Array(w * h), rgba = new Uint8ClampedArray(w * h * 4).fill(200), s = 70, cx = 100 + shake * 9 * Math.sin(k * 2.3), cy = 100 + shake * 6 * Math.cos(k * 1.7);
+    const w = 200, h = 200, a = dir * 2 * Math.PI * (turn ? turn[k] / 360 : k / n), mask = new Uint8Array(w * h), rgba = new Uint8ClampedArray(w * h * 4).fill(200), s = 70, cx = 100 + shake * 9 * Math.sin(k * 2.3), cy = 100 + shake * 6 * Math.cos(k * 1.7);
     for (const [x, y, z] of inside) {
       const X = x * Math.cos(a) - z * Math.sin(a), d = x * Math.sin(a) + z * Math.cos(a), Y = y * Math.cos(e) - d * Math.sin(e), Z = d * Math.cos(e) + y * Math.sin(e), f = 2.6 / (2.6 - Z), px = Math.round(100 + (cx - 100 + X * s) * f), py = Math.round(100 + (cy - 100 - Y * s) * f);
       for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) mask[(py + v) * w + px + u] = 1;
@@ -58,3 +58,21 @@ it('aperta o recorte quando o fundo vaza para um objeto de cor parecida', () => 
   for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0, v = x > 25 && x < 75 && y > 25 && y < 75 ? (y < 50 || x < 42 || x > 58 ? 150 : Math.max(48, 150 - (y - 50) * 6)) : 24; rgba.set([v, v, v, 255], i * 4); }
   const d = backgroundDistance({ w, h, rgba }), t = autoTolerance(d, w, h); expect(t).toBeLessThan(14); expect(buildMask(d, w, h, 14)[70 * w + 50]).toBe(0); expect(buildMask(d, w, h, t)[70 * w + 50]).toBe(1);
 });
+it.each([1, -1] as const)('acha o ângulo de cada foto quando o giro é desigual (lado %i)', async (dir) => {
+  // Passos de 20 a 67 graus, como nas fotos de um visor 360 de loja
+  const turn = [0, 60, 104, 170, 239, 266, 284, 306];
+  const { mesh, direction, yaw } = await reconstruct(photos(8, dir, 8, 0, turn), { ...opt, elevation: 'auto', direction: 0 });
+  expect(direction).toBe(dir); expect(mesh.agreement).toBeGreaterThan(0.97);
+  yaw.forEach((y, k) => expect(Math.abs(((y - dir * turn[k] + 900) % 360) - 180)).toBeLessThan(20)); // com passos iguais o erro passa de 50
+}, 30000);
+it('com passos iguais devolve os ângulos iguais, e mostra o progresso sem voltar atrás', async () => {
+  let last = 0, back = 0;
+  const { yaw } = await reconstruct(photos(8, 1), { ...opt, resolution: 32, onProgress: (f) => { if (f < last - 1e-9) back++; last = f; } });
+  yaw.forEach((y, k) => expect(y).toBeCloseTo(k * 45, 3)); expect(back).toBe(0);
+}, 30000);
+it('objeto alto e fino sai com a altura inteira', async () => {
+  // Um poste: a caixa justa do volume não pode cortar as pontas
+  const w = 120, h = 240, mask = new Uint8Array(w * h).map((_, i) => (i % w >= 54 && i % w < 66 && i >= 20 * w && i < 220 * w ? 1 : 0)), rgba = new Uint8ClampedArray(w * h * 4).fill(200);
+  const { mesh } = await reconstruct(Array.from({ length: 8 }, () => ({ w, h, rgba, mask })), { ...opt, elevation: 0 });
+  expect(mesh.size[0] / mesh.size[1]).toBeLessThan(0.09); expect(mesh.agreement).toBeGreaterThan(0.97);
+}, 30000);

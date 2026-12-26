@@ -31,3 +31,11 @@ npm run apk    # precisa de Java 21 e do Android SDK (ANDROID_HOME); sai em andr
 - `android/…/Isnet.java`, `RecortePlugin.java`: recorte nativo com vários núcleos (no teste em computador, 4 núcleos levaram 1,1 s por passada e 1 núcleo, 4,4 s).
 - `src/native.ts`: salvar em Documentos, compartilhar, botão voltar.
 - `scripts/icone.cjs`: redesenha o ícone e a tela de abertura.
+
+## A equipe dentro do app
+
+Ao receber as fotos o app trabalha sozinho até o 3D. As regras ficam em `src/team.ts` e a ordem do trabalho em `add` e `make` (`src/App.tsx`):
+
+- 6 estuda nitidez e luz; 1 recorta; 4 dá nota ao recorte, troca o método ruim e tira do 3D foto de outro objeto.
+- 2 monta; 5 confere e refaz sem a foto que destoa, se melhorar; 7 aponta vãos na volta; 3 aplica as cores; 8 guarda o que costuma ganhar.
+- Capturas de tela têm recorte próprio (`motor/src/scan/screen.ts`): com 4 ou mais da mesma tela, compara uma com a outra para achar o fundo.

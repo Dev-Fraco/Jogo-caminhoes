@@ -53,7 +53,7 @@ public class RecortePlugin extends Plugin {
                 int[] px = new int[Isnet.N * Isnet.N];
                 b.getPixels(px, 0, Isnet.N, 0, 0, Isnet.N, Isnet.N);
                 b.recycle();
-                call.resolve(new JSObject().put("alpha", Base64.encodeToString(ready().run(px), Base64.NO_WRAP)));
+                call.resolve(new JSObject().put("alpha", Base64.encodeToString(ready().run(px, Boolean.TRUE.equals(call.getBoolean("raw", false))), Base64.NO_WRAP)));
             } catch (Throwable e) { call.reject(String.valueOf(e.getMessage())); }
         });
     }

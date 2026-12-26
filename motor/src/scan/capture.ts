@@ -11,7 +11,7 @@ const SIDE = 800;
 const pause = () => new Promise<void>((r) => setTimeout(r));
 export function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })!] as const; }
 
-function shrink(src: CanvasImageSource, w: number, h: number, side = SIDE): Photo {
+export function shrink(src: CanvasImageSource, w: number, h: number, side = SIDE): Photo {
   const k = Math.min(1, side / Math.max(w, h)), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k)), [, ctx] = canvas(W, H);
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, W, H);
   return { w: W, h: H, rgba: ctx.getImageData(0, 0, W, H).data };

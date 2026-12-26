@@ -28,7 +28,8 @@ function project(c: Cam, x: number, y: number, z: number): [number, number, numb
   const Z = c.F[0] * x + c.F[1] * y + c.F[2] * z, k = c.d / Math.max(0.3, c.d - Z), mx = c.w / 2, my = c.h / 2;
   return [mx + (c.cx - mx + (c.R[0] * x + c.R[2] * z) * c.s) * k, my + (c.cy - my - (c.U[0] * x + c.U[1] * y + c.U[2] * z) * c.s) * k, Z];
 }
-export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1 }> {
+const MISMATCH = 'Os contornos não combinam entre si. Confira a ordem das fotos e o recorte de cada uma.';
+export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1; /** De onde cada foto olha, em graus, contando da primeira. */ yaw: number[]; /** A concordância de cada foto com o modelo, de 0 a 1. */ each: number[] }> {
   if (views.length < 6) throw new Error('Use pelo menos 6 fotos em volta do objeto.');
   const step = async (f: number, s: string) => { await opt.onProgress?.(f, s); };
   let cams: Cam[] = []; const nearest: Int32Array[] = [];
@@ -121,7 +122,7 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   const angles = opt.elevation === 'auto' ? [3, 11, 20, 30] : [opt.elevation], total = (angles.length * 3 + 6) * (opt.direction ? 1 : 2), side = Math.max(base[0].w, base[0].h) / mid;
   let best = { score: -1, cams: base, d: 4, mode: 'fixa' as Mode, e: 0 }, tries = 0;
   const attempt = async (e: number, d: number, mode: Mode, margin = 0.002) => {
-    await step(0.15 + Math.min(0.24, tries++ * 0.24 / total), 'Descobrindo a posição da câmera');
+    await step(0.15 + Math.min(0.13, tries++ * 0.13 / total), 'Descobrindo a posição da câmera');
     cams = pose(e, d, mode); const score = align(mode === 'fixa' ? 0 : 5, 22, mode !== 'livre');
     if (score > best.score + margin) best = { score, cams, d, mode, e };
   };
@@ -139,49 +140,72 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
     await search();
     if (best.score > right.score + 0.005) direction = -1; else best = right;
   }
+  // Voltas irregulares (visor 360 de loja, passos desiguais): solta o ângulo de cada foto e acha todos juntos
+  let freed = false;
+  if (best.score < 0.93) {
+    const f = await freeYaw(base.map((c, k) => ({ w: c.w, h: c.h, sd: c.sd, box: c.box, mask: views[k].mask })), opt.direction, (t) => step(0.28 + t * 0.1, 'Descobrindo o ângulo de cada foto'));
+    if (f) {
+      const e = (f.e * Math.PI) / 180, se = Math.sin(e), ce = Math.cos(e);
+      cams = base.map((c, k) => { const a = (f.yaw[k] * Math.PI) / 180, s = Math.sin(a), q = Math.cos(a); return { ...c, d: f.d, cx: f.cx, cy: f.cy, s: f.s, R: [q, 0, -s], U: [-s * se, ce, -q * se], F: [s * ce, se, q * ce] }; });
+      const score = align(0, 40, true);
+      if (score > best.score + 0.03) { best = { score, cams, d: f.d, mode: 'fixa', e: f.e }; direction = f.dir; freed = true; } // com mais liberdade sempre melhora um pouco: só troca se for claro
+    }
+  }
   cams = best.cams; await step(0.39, 'Alinhando as fotos');
-  if (best.mode !== 'fixa') align(8, 30, best.mode !== 'livre');
+  if (freed) { // foto na mão: solta também posição e tamanho de cada uma, e só fica se combinar melhor
+    cams = cams.map((c) => ({ ...c }));
+    if (align(8, 30, false) < best.score + 0.01) cams = best.cams;
+  } else if (best.mode !== 'fixa') align(8, 30, best.mode !== 'livre');
 
   // Volume
-  const H = extent(), Y = 0.78, h = Math.max(2 * H, 2 * Y) / opt.resolution, nx = Math.ceil((2 * H) / h) + 2, ny = Math.ceil((2 * Y) / h) + 2, nz = nx, vol = new Float32Array(nx * ny * nz);
+  // Passada grossa: acha a caixa justa do objeto, para não gastar voxels com o vazio em volta
+  const H = extent(), Y = 0.78, n = 72, g = (2 * Math.max(H, Y)) / n, from = [Infinity, Infinity, Infinity], to = [-Infinity, -Infinity, -Infinity];
+  for (let y = -Y; y < Y + g; y += g) for (let z = -H; z < H + g; z += g) for (let x = -H; x < H + g; x += g) if (field(x, y, z, -g) > -g) [x, y, z].forEach((v, a) => { from[a] = Math.min(from[a], v - g); to[a] = Math.max(to[a], v + g); });
+  if (to[0] < from[0]) throw new Error(MISMATCH);
+  const [ox, oy, oz] = from, [lx, ly, lz] = to.map((v, a) => v - from[a]);
+  const h = Math.max(lx, ly, lz) / opt.resolution, nx = Math.ceil(lx / h) + 2, ny = Math.ceil(ly / h) + 2, nz = Math.ceil(lz / h) + 2, vol = new Float32Array(nx * ny * nz);
   const at = (i: number, j: number, k: number) => (j * nz + k) * nx + i;
   for (let j = 0; j < ny; j++) {
     if (j % 4 === 0) await step(0.4 + (j / ny) * 0.35, 'Esculpindo o volume');
     for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++)
-      vol[at(i, j, k)] = i && j && k && i < nx - 1 && j < ny - 1 && k < nz - 1 ? field(-H + (i - 0.5) * h, -Y + (j - 0.5) * h, -H + (k - 0.5) * h) : -1;
+      vol[at(i, j, k)] = i && j && k && i < nx - 1 && j < ny - 1 && k < nz - 1 ? field(ox + (i - 0.5) * h, oy + (j - 0.5) * h, oz + (k - 0.5) * h, -2 * h) + 0.35 * h : -1; // engorda um terço de voxel: peças finas (raios, espelhos) não se partem
   }
   await step(0.76, 'Criando a malha');
   flatBase(vol, nx, ny, nz, h, Math.asin(cams[0].F[1]));
-  keepLargest(vol, nx, nz);
+  keepLargest(vol, nx, nz, best.score > 0.9 ? 0.001 : 0.02); // com as fotos bem casadas, pedaço solto é peça de verdade (espelho), não sujeira
   const { pos, tri } = surfaceNets(vol, nx, ny, nz);
-  if (!tri.length) throw new Error('Os contornos não combinam entre si. Confira a ordem das fotos e o recorte de cada uma.');
-  for (let i = 0; i < pos.length; i += 3) { pos[i] = -H + (pos[i] - 0.5) * h; pos[i + 1] = -Y + (pos[i + 1] - 0.5) * h; pos[i + 2] = -H + (pos[i + 2] - 0.5) * h; }
-  smooth(pos, tri, 2);
+  if (!tri.length) throw new Error(MISMATCH);
+  for (let i = 0; i < pos.length; i += 3) { pos[i] = ox + (pos[i] - 0.5) * h; pos[i + 1] = oy + (pos[i + 1] - 0.5) * h; pos[i + 2] = oz + (pos[i + 2] - 0.5) * h; }
+  smooth(pos, tri, 4);
 
   const pts: number[][] = [];
   for (let i = 0; i < pos.length; i += 3) pts.push([pos[i], pos[i + 1], pos[i + 2]]);
-  const agreement = coverage(cams, views, pts, h);
+  const each: number[] = [], agreement = coverage(cams, views, pts, h, each);
   await step(0.82, 'Aplicando as fotos');
   const out = await texture(pos, tri, cams, () => step(0.9, 'Aplicando as fotos'));
+
+  const yaw = cams.map((c) => ((((Math.atan2(c.F[0], c.F[2]) - Math.atan2(cams[0].F[0], cams[0].F[2])) * 180) / Math.PI) + 360) % 360);
 
   // Tamanho real, com a base em y = 0 e centrado
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], P = out.positions;
   for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
   const k = opt.height / (hi[1] - lo[1]);
   for (let i = 0; i < P.length; i++) P[i] = (P[i] - (i % 3 === 1 ? lo[1] : (lo[i % 3] + hi[i % 3]) / 2)) * k;
-  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest, direction };
+  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest, direction, yaw, each };
 }
 
 /** Quanto do recorte de cada foto o volume cobre, de 0 a 1. */
-function coverage(cams: Cam[], views: ScanView[], pts: number[][], cell: number) {
+function coverage(cams: Cam[], views: ScanView[], pts: number[][], cell: number, each: number[] = []) {
   const G = 48; let hit = 0, tot = 0;
   cams.forEach((c, ci) => {
+    const h0 = hit, t0 = tot;
     const seen = new Uint8Array(G * G), bw = c.box[1] - c.box[0], bh = c.box[3] - c.box[2], rx = (cell * c.s * 0.5) / bw * G, ry = (cell * c.s * 0.5) / bh * G;
     for (const [x, y, z] of pts) {
       const p = project(c, x, y, z), u = ((p[0] - c.box[0]) / bw) * G, v = ((p[1] - c.box[2]) / bh) * G;
       for (let b = Math.max(0, Math.floor(v - ry)); b <= Math.min(G - 1, v + ry); b++) for (let a = Math.max(0, Math.floor(u - rx)); a <= Math.min(G - 1, u + rx); a++) seen[b * G + a] = 1;
     }
     for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) if (views[ci].mask[Math.floor(c.box[2] + ((y + 0.5) / G) * bh) * c.w + Math.floor(c.box[0] + ((x + 0.5) / G) * bw)]) { tot++; hit += seen[y * G + x]; }
+    each.push(tot > t0 ? (hit - h0) / (tot - t0) : 0);
   });
   return tot ? hit / tot : 0;
 }
@@ -202,10 +226,10 @@ function flatBase(vol: Float32Array, nx: number, ny: number, nz: number, h: numb
 }
 
 /** Apaga pedaços soltos pequenos. */
-function keepLargest(vol: Float32Array, nx: number, nz: number) {
+function keepLargest(vol: Float32Array, nx: number, nz: number, part: number) {
   const label = new Int32Array(vol.length), d = [1, -1, nx, -nx, nx * nz, -nx * nz], st: number[] = []; const sizes = [0]; let id = 0;
   for (let i = 0; i < vol.length; i++) if (vol[i] > 0 && !label[i]) { let c = 0; label[i] = ++id; st.push(i); while (st.length) { const j = st.pop()!; c++; for (const o of d) if (vol[j + o] > 0 && !label[j + o]) { label[j + o] = id; st.push(j + o); } } sizes.push(c); }
-  const least = Math.max(...sizes) * 0.02;
+  const least = Math.max(...sizes) * part;
   for (let i = 0; i < vol.length; i++) if (vol[i] > 0 && sizes[label[i]] < least) vol[i] = -1e-3;
 }
 
@@ -253,29 +277,30 @@ async function texture(pos: Float32Array, tri: Uint32Array, cams: Cam[], tick: (
   }
   for (let i = 0; i < nv; i++) { const l = Math.hypot(vn[i * 3], vn[i * 3 + 1], vn[i * 3 + 2]) || 1; for (let c = 0; c < 3; c++) vn[i * 3 + c] /= l; }
 
-  const score = new Float32Array(nt * cams.length), Z = 160;
+  const score = new Float32Array(nt * cams.length), Z = 320;
   for (const [k, c] of cams.entries()) {
     if (k % 6 === 0) await tick();
     // Mapa de profundidade grosseiro para saber o que está escondido
     const zb = new Float32Array(Z * Z).fill(-Infinity), bw = Math.max(c.box[1] - c.box[0], c.box[3] - c.box[2]) * 1.1, ox = (c.box[0] + c.box[1] - bw) / 2, oy = (c.box[2] + c.box[3] - bw) / 2, pr = new Float32Array(nv * 3);
     for (let i = 0; i < nv; i++) { const p = project(c, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); pr[i * 3] = ((p[0] - ox) / bw) * Z; pr[i * 3 + 1] = ((p[1] - oy) / bw) * Z; pr[i * 3 + 2] = p[2]; }
     const cell = (x: number, y: number) => (x < 0 || y < 0 || x >= Z || y >= Z ? -1 : (y | 0) * Z + (x | 0));
-    for (let t = 0; t < nt; t++) for (let q = 0; q < 4; q++) {
-      const [a, b, d] = [tri[t * 3] * 3, tri[t * 3 + 1] * 3, tri[t * 3 + 2] * 3], m = (o: number) => (q === 3 ? (pr[a + o] + pr[b + o] + pr[d + o]) / 3 : pr[[a, b, d][q] + o]), i = cell(m(0), m(1));
-      if (i >= 0) zb[i] = Math.max(zb[i], m(2));
-    }
+    const mark = (x: number, y: number, z: number) => { const i = cell(x, y); if (i >= 0 && z > zb[i]) zb[i] = z; };
+    for (let i = 0; i < nv * 3; i += 3) mark(pr[i], pr[i + 1], pr[i + 2]);
+    for (let t = 0; t < nt * 3; t += 3) { const a = tri[t] * 3, b = tri[t + 1] * 3, d = tri[t + 2] * 3; mark((pr[a] + pr[b] + pr[d]) / 3, (pr[a + 1] + pr[b + 1] + pr[d + 1]) / 3, (pr[a + 2] + pr[b + 2] + pr[d + 2]) / 3); }
     for (let t = 0; t < nt; t++) {
-      const [a, b, d] = [tri[t * 3] * 3, tri[t * 3 + 1] * 3, tri[t * 3 + 2] * 3], i = cell((pr[a] + pr[b] + pr[d]) / 3, (pr[a + 1] + pr[b + 1] + pr[d + 1]) / 3), z = (pr[a + 2] + pr[b + 2] + pr[d + 2]) / 3;
+      const a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, d = tri[t * 3 + 2] * 3, i = cell((pr[a] + pr[b] + pr[d]) / 3, (pr[a + 1] + pr[b + 1] + pr[d + 1]) / 3), z = (pr[a + 2] + pr[b + 2] + pr[d + 2]) / 3;
       const f = fn[t * 3] * c.F[0] + fn[t * 3 + 1] * c.F[1] + fn[t * 3 + 2] * c.F[2];
-      score[t * cams.length + k] = f - (i >= 0 && zb[i] > z + 0.05 ? 2 : 0);
+      score[t * cams.length + k] = f - (i >= 0 && zb[i] > z + 0.025 ? 2 : 0);
     }
   }
   // Vizinhos votam juntos: menos emendas entre fotos
-  const N = cams.length; let vs = new Float32Array(nv * N);
-  for (let r = 0; r < 3; r++) {
-    vs = new Float32Array(nv * N); const cnt = new Uint16Array(nv);
-    for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const v = tri[t * 3 + e]; cnt[v]++; for (let k = 0; k < N; k++) vs[v * N + k] += score[t * N + k]; }
-    for (let t = 0; t < nt; t++) for (let k = 0; k < N; k++) { let s = 0; for (let e = 0; e < 3; e++) { const v = tri[t * 3 + e]; s += vs[v * N + k] / cnt[v]; } score[t * N + k] = score[t * N + k] * 0.3 + (s / 3) * 0.7; }
+  const N = cams.length, vs = new Float32Array(nv * N), cnt = new Uint16Array(nv);
+  for (const v of tri) cnt[v]++;
+  for (let r = 0; r < 8; r++) {
+    await tick(); vs.fill(0);
+    for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) { const v = tri[t * 3 + e] * N, o = t * N; for (let k = 0; k < N; k++) vs[v + k] += score[o + k]; }
+    for (let v = 0; v < nv; v++) for (let k = 0; k < N; k++) vs[v * N + k] /= cnt[v] || 1;
+    for (let t = 0; t < nt; t++) { const a = tri[t * 3] * N, b = tri[t * 3 + 1] * N, c = tri[t * 3 + 2] * N, o = t * N; for (let k = 0; k < N; k++) score[o + k] = score[o + k] * 0.3 + ((vs[a + k] + vs[b + k] + vs[c + k]) / 3) * 0.7; }
   }
 
   const grid = Math.ceil(Math.sqrt(N)), atlas = 4096, size = Math.floor(atlas / grid);
@@ -323,4 +348,77 @@ export function writeGLB(m: ScanMesh, image: Uint8Array, mime: string, name: str
   dv.setUint32(20 + j.length, off, true); dv.setUint32(24 + j.length, 0x004e4942, true);
   let at = 28 + j.length; for (const p of parts) { out.set(p, at); at += Math.ceil(p.length / 4) * 4; }
   return out.buffer;
+}
+
+/**
+ * Câmera parada e objeto girando em passos desiguais. Cada ponto do contorno define um raio; em algum lugar desse raio
+ * tem de haver objeto em todas as outras fotos. O que falta para isso é o erro, e ele cai suave quando o ângulo melhora.
+ */
+async function freeYaw(V: { w: number; h: number; sd: Float32Array; mask: Uint8Array; box: number[] }[], direction: 1 | -1 | 0, tick: (fraction: number) => Promise<void>) {
+  interface Pose { yaw: number[]; e: number; d: number; cx: number; cy: number; s: number }
+  const n = V.length, { w, h } = V[0], per = Math.max(30, Math.round(960 / n)), mx = w / 2, my = h / 2, CAP = 0.12;
+  if (V.some((v) => v.w !== w || v.h !== h)) return null; // tamanhos diferentes: não foi uma câmera parada
+  const mean = (f: (b: number[]) => number) => V.reduce((t, v) => t + f(v.box), 0) / n;
+  const rays = V.map(({ mask }) => { let c = 0; for (const m of mask) c += m; const st = Math.sqrt(c / per), out: number[] = []; for (let y = st / 2; y < h; y += st) for (let x = st / 2; x < w; x += st) if (mask[(y | 0) * w + (x | 0)]) out.push(x, y); return out; });
+  if (rays.some((q) => !q.length)) return null;
+  const s0 = V.map((v) => v.box[3] - v.box[2]).sort((a, b) => a - b)[n >> 1], cx0 = mean((b) => (b[0] + b[1]) / 2), cy0 = mean((b) => (b[2] + b[3]) / 2);
+  const E = Math.min(2, (Math.max(...V.map((v) => Math.max(cx0 - v.box[0], v.box[1] - cx0))) / s0) * 1.05), N = Math.round(38 * E);
+  // Onde cada raio achou objeto e qual foto o negou da última vez: começar por aí decide quase tudo na primeira conta
+  const lastJ = rays.map((q) => new Int32Array(q.length / 2)), lastL = rays.map((q) => new Int32Array(q.length / 2)), C = new Float64Array(n * 8);
+  /** Erro da pose. Para assim que passa de `limit`: a pose já perdeu. */
+  const loss = (p: Pose, limit: number) => {
+    const e = (p.e * Math.PI) / 180, ce = Math.cos(e), se = Math.sin(e), { d, s: size } = p, ax = p.cx - mx, ay = p.cy - my; let tot = 0;
+    for (let k = 0; k < n; k++) { const a = (p.yaw[k] * Math.PI) / 180, s = Math.sin(a), c = Math.cos(a); C.set([c, -s, -s * se, ce, -c * se, s * ce, se, c * ce], k * 8); }
+    for (let k = 0; k < n; k++) {
+      const c = k * 8, q = rays[k], cnt = q.length / 2, room = (limit * n - tot) * cnt, J = lastJ[k], L = lastL[k]; let t = 0;
+      for (let i = 0; i < cnt; i++) {
+        let best = -CAP, l0 = L[i]; const j0 = J[i]; // falta maior que CAP conta como CAP, então nem precisa do valor
+        for (let r = 0; r < N && best < 0; r++) {
+          const j = r === 0 ? j0 : r <= j0 ? r - 1 : r, Z = E * (1 - (2 * (j + 0.5)) / N), K = d / (d - Z), a = ((q[i * 2] - mx) / K - ax) / size, b = -((q[i * 2 + 1] - my) / K - ay) / size;
+          const x = a * C[c] + b * C[c + 2] + Z * C[c + 5], y = b * C[c + 3] + Z * C[c + 6], z = a * C[c + 1] + b * C[c + 4] + Z * C[c + 7]; let m = 1;
+          for (let o = 0; o < n; o++) {
+            const l = o === 0 ? l0 : o <= l0 ? o - 1 : o; if (l === k) continue;
+            const g = l * 8, D = d - (C[g + 5] * x + C[g + 6] * y + C[g + 7] * z), M = d / (D > 0.3 ? D : 0.3), u = mx + (ax + (C[g] * x + C[g + 1] * z) * size) * M, v = my + (ay - (C[g + 2] * x + C[g + 3] * y + C[g + 4] * z) * size) * M;
+            const X = u < 0 ? 0 : u > w - 1 ? w - 1 : u, Y = v < 0 ? 0 : v > h - 1 ? h - 1 : v; let f = V[l].sd[(Y | 0) * w + (X | 0)];
+            if (X !== u || Y !== v) f -= Math.sqrt((X - u) ** 2 + (Y - v) ** 2);
+            f /= size; if (f < m) { m = f; if (m <= best) { l0 = l; break; } }
+          }
+          if (m > best) { best = m; J[i] = j; }
+        }
+        L[i] = l0;
+        if (best < 0 && (t -= best) > room) return Infinity;
+      }
+      tot += t / cnt;
+    }
+    return tot / n;
+  };
+  const moves: ((q: Pose, s: number) => void)[] = [];
+  for (let i = 1; i < n; i++) moves.push((q, s) => { q.yaw[i] += s; });
+  moves.push((q, s) => { q.e += s * 0.5; }, (q, s) => { q.d *= 1 + s * 0.03; }, (q, s) => { q.cx += s * 0.006 * q.s; });
+  for (let i = 2; i < n; i++) moves.push((q, s) => { for (let j = i; j < n; j++) q.yaw[j] += s; }); // todas as fotos depois da i giram juntas
+  let at = 0;
+  /** Descida por coordenadas: mexe em uma coisa de cada vez e guarda o que melhora. */
+  const fit = async (p: Pose, steps: number[], rounds: number, start: number, end: number) => {
+    let b = loss(p, Infinity);
+    for (const [i, s] of steps.entries()) for (let r = 0; r < rounds; r++) {
+      let any = false;
+      for (const m of moves) for (const g of [s, -s]) for (;;) {
+        if (Date.now() - at > 60) { at = Date.now(); await tick(start + ((end - start) * (i + r / rounds)) / steps.length); }
+        const q = { ...p, yaw: [...p.yaw] }; m(q, g); if (q.e < -5 || q.e > 60 || q.d < 1.6 || q.d > 12) break;
+        const l = loss(q, b); if (l < b - 1e-6) { b = l; p = q; any = true; } else break;
+      }
+      if (!any) break;
+    }
+    return { p, b };
+  };
+  const hyp: { p: Pose; b: number; dir: 1 | -1 }[] = [];
+  for (const dir of direction ? [direction] : [1, -1] as const) for (const e of [5, 15]) { const p = { yaw: V.map((_, k) => (dir * 360 * k) / n), e, d: 3.2, cx: cx0, cy: cy0, s: s0 }; hyp.push({ p, b: loss(p, Infinity), dir }); }
+  // Peneira: quando o problema é mesmo o ângulo, uma rodada já derruba o erro. Se não derruba (recorte ruim, câmera que mexeu), insistir só gasta tempo
+  const first = Math.min(...hyp.map((x) => x.b)), num = hyp.length;
+  for (const [i, x] of hyp.entries()) Object.assign(x, await fit(x.p, [8], 1, (0.3 * i) / num, (0.3 * (i + 1)) / num));
+  const best = Math.min(...hyp.map((x) => x.b)); if (best > first * 0.45) return null;
+  const alive = hyp.filter((x) => x.b <= best * 2);
+  for (const [i, x] of alive.entries()) Object.assign(x, await fit(x.p, [8, 4], 4, 0.3 + (0.3 * i) / alive.length, 0.3 + (0.3 * (i + 1)) / alive.length));
+  const top = alive.reduce((a, b) => (b.b < a.b ? b : a)), end = await fit(top.p, [4, 2, 1, 0.5, 0.25], 6, 0.6, 1);
+  return { ...end.p, dir: top.dir };
 }

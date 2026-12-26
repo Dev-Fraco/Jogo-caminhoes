@@ -1,5 +1,5 @@
 import { Client, handle_file } from '@gradio/client';
-import { fullPhoto } from '../../motor/src/scan/capture';
+import { canvas } from '../../motor/src/scan/capture';
 import type { ScanView } from '../../motor/src/scan/reconstruct';
 
 /**
@@ -22,21 +22,55 @@ function connect(url: string, key: string) {
 }
 export const warm = () => { const k = getKey(); void connect(k ? BEST : MULTI, k).catch(() => {}); };
 
-/** A foto recortada, com fundo transparente, só com a área do objeto. */
-async function cutPNG(s: ScanView): Promise<Blob> {
-  const big = await fullPhoto(s), k = big.w / s.w, img = new ImageData(new Uint8ClampedArray(big.rgba), big.w, big.h);
-  let x0 = s.w, y0 = s.h, x1 = -1, y1 = -1;
-  for (let i = 0; i < s.mask.length; i++) if (s.mask[i]) { const x = i % s.w, y = (i / s.w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  if (x1 < 0) throw new Error('Uma das fotos está sem objeto recortado. Ajuste o recorte dela.');
-  const at = (x: number, y: number) => s.mask[Math.max(0, Math.min(s.h - 1, y)) * s.w + Math.max(0, Math.min(s.w - 1, x))];
-  for (let y = 0; y < big.h; y++) for (let x = 0; x < big.w; x++) { // borda suave entre os pontos do recorte
-    const u = (x + 0.5) / k - 0.5, v = (y + 0.5) / k - 0.5, a = Math.floor(u), b = Math.floor(v), fx = u - a, fy = v - b;
-    img.data[(y * big.w + x) * 4 + 3] = 255 * ((at(a, b) * (1 - fx) + at(a + 1, b) * fx) * (1 - fy) + (at(a, b + 1) * (1 - fx) + at(a + 1, b + 1) * fx) * fy);
+/** Retângulo do objeto na foto reduzida: x, y, largura e altura. null se o recorte está vazio. */
+export function bounds(mask: Uint8Array, w: number): [number, number, number, number] | null {
+  let x0 = w, y0 = -1, x1 = -1, y1 = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { const x = i % w; if (y0 < 0) y0 = (i / w) | 0; y1 = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+/** A foto recortada, com fundo transparente, só com a área do objeto e 6% de folga. `max`: maior lado; Infinity guarda a resolução da foto. Só a área do objeto vai para a memória. */
+export async function cutPNG(s: ScanView, max = 1024): Promise<Blob> {
+  const box = bounds(s.mask, s.w); if (!box) throw new Error('Uma das fotos está sem objeto recortado. Ajuste o recorte dela.');
+  let src: ImageBitmap | HTMLCanvasElement;
+  if (s.file) src = await createImageBitmap(s.file); else { const [cv, g] = canvas(s.w, s.h); g.putImageData(new ImageData(s.rgba as any, s.w, s.h), 0, 0); src = cv; }
+  try {
+    const k = src.width / s.w, m = Math.max(box[2], box[3]) * 0.06, X = Math.round((box[0] - m) * k), Y = Math.round((box[1] - m) * k), W = Math.round((box[2] + 2 * m) * k), H = Math.round((box[3] + 2 * m) * k), z = Math.min(1, max / Math.max(W, H));
+    const [c, g] = canvas(Math.max(1, Math.round(W * z)), Math.max(1, Math.round(H * z))); g.imageSmoothingQuality = 'high'; g.drawImage(src, X, Y, W, H, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height), at = (x: number, y: number) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? 0 : soft[y * s.w + x]);
+    // O recorte é da foto reduzida: alisa os degraus e entra um pouco no objeto, para não sobrar um fio da cor do fundo
+    const soft = new Float32Array(s.mask.length), M = s.mask, w = s.w;
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, l = x ? 1 : 0, r = x < w - 1 ? 1 : 0, row = (j: number) => M[j - l] + 2 * M[j] + M[j + r], here = row(i); soft[i] = ((y ? row(i - w) : here) + 2 * here + (y < s.h - 1 ? row(i + w) : here)) / 16; }
+    // Capturas de tela têm um recorte fino, na resolução do arquivo. Onde a pessoa corrigiu, vale a correção
+    const fine = s.fine?.mask && s.fine.w === src.width ? s.fine : null, touched = new Uint8Array(fine ? M.length : 0), step = Math.max(1, Math.round(1 / z));
+    if (fine) for (let i = 0; i < M.length; i++) if (M[i] !== fine.mask![i]) { const x = i % w, y = (i / w) | 0; for (let b = Math.max(0, y - 1); b <= Math.min(s.h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w - 1, x + 1); a++) touched[b * w + a] = 1; }
+    const delicate = (x: number, y: number) => { const f = fine!, x0 = Math.round(x), y0 = Math.round(y); let t = 0; for (let b = y0; b < y0 + step; b++) for (let a = x0; a < x0 + step; a++) if (a >= 0 && b >= 0 && a < f.w && b < f.h) t += f.alpha[b * f.w + a]; return t / (255 * step * step); };
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const u = (X + (x + 0.5) / z) / k - 0.5, v = (Y + (y + 0.5) / z) / k - 0.5, a = Math.floor(u), b = Math.floor(v), fx = u - a, fy = v - b, o = (y * c.width + x) * 4 + 3;
+      const inside = (at(a, b) * (1 - fx) + at(a + 1, b) * fx) * (1 - fy) + (at(a, b + 1) * (1 - fx) + at(a + 1, b + 1) * fx) * fy, hand = Math.max(0, Math.min(1, (inside - 0.4) * 2.5));
+      const q = fine && !touched[Math.max(0, Math.min(s.h - 1, Math.round(v))) * w + Math.max(0, Math.min(w - 1, Math.round(u)))] ? delicate(X + x / z, Y + y / z) : hand; img.data[o] *= q;
+    }
+    g.putImageData(img, 0, 0);
+    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Faltou memória para preparar a foto.'))), 'image/png'));
+  } finally { if ('close' in src) src.close(); }
+}
+
+/**
+ * Até 4 fotos que mostram todos os lados. `wide`: largura dividida pela altura de cada recorte, na ordem da volta; 0 se não há objeto.
+ * As duas mais largas longe uma da outra são os lados; as duas mais estreitas, a frente e a traseira.
+ */
+export function pickSides(wide: number[]): number[] {
+  const all = wide.map((_, i) => i).filter((i) => wide[i] > 0), n = all.length; if (n <= 4) return all;
+  const v = all.map((i) => wide[i]), low = Math.min(...v), range = Math.max(...v) - low || 1, out: number[] = [], far = (a: number, b: number) => { const d = Math.abs(a - b); return Math.min(d, n - d); };
+  for (const sign of [1, -1]) {
+    let best = -Infinity, pair = [0, 0];
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+      if (out.includes(a) || out.includes(b) || far(a, b) < Math.ceil(n / 3)) continue;
+      const apart = Math.min(...out.map((o) => Math.min(far(a, o), far(b, o))), n), score = (sign * (v[a] + v[b] - 2 * low)) / range + (0.6 * far(a, b)) / n + (out.length ? (0.8 * apart) / n : 0);
+      if (score > best) { best = score; pair = [a, b]; }
+    }
+    out.push(...pair);
   }
-  const m = Math.max(x1 - x0, y1 - y0) * 0.06, W = (x1 - x0 + 2 * m) * k, H = (y1 - y0 + 2 * m) * k, z = Math.min(1, 1024 / Math.max(W, H)), a = document.createElement('canvas'), c = document.createElement('canvas');
-  a.width = big.w; a.height = big.h; a.getContext('2d')!.putImageData(img, 0, 0); c.width = Math.round(W * z); c.height = Math.round(H * z);
-  const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(a, (x0 - m) * k, (y0 - m) * k, W, H, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Faltou memória para preparar a foto.'))), 'image/png'));
+  return out.sort((a, b) => a - b).map((k) => all[k]);
 }
 
 const words = (e: unknown): string => (typeof e === 'string' ? e : (e as any)?.message ?? (e as any)?.detail ?? JSON.stringify(e) ?? '');

@@ -1,5 +1,6 @@
 /** Recorte do objeto na foto e mapas de distância. Tudo em pixels da foto reduzida. */
-export interface Photo { w: number; h: number; rgba: Uint8ClampedArray; /** arquivo original, para buscar mais detalhe na hora da textura */ file?: Blob }
+export interface Photo { w: number; h: number; rgba: Uint8ClampedArray; /** arquivo original, para buscar mais detalhe na hora da textura */ file?: Blob;
+  /** recorte feito na resolução de `file`, com meio-tom na borda (0 a 255), e a máscara que saiu dele antes de qualquer correção */ fine?: { w: number; h: number; alpha: Uint8Array; mask?: Uint8Array } }
 
 function lab(rgba: Uint8ClampedArray, n: number) {
   const out = new Float32Array(n * 3), lin = new Float32Array(256), f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 0.1379);
@@ -36,8 +37,8 @@ export function backgroundDistance({ w, h, rgba }: Photo): Float32Array {
   return out;
 }
 
-/** Fundo = tudo que se alcança a partir da borda sem sair das cores do fundo. `fix`: 1 pintado, 2 apagado à mão. */
-export function buildMask(dist: Float32Array, w: number, h: number, tolerance: number, fix?: Uint8Array, holes = false): Uint8Array {
+/** Fundo = tudo que se alcança a partir da borda sem sair das cores do fundo. `fix`: 1 pintado, 2 apagado à mão. `whole`: não tira peças finas nem soltas. */
+export function buildMask(dist: Float32Array, w: number, h: number, tolerance: number, fix?: Uint8Array, holes = false, whole = false): Uint8Array {
   const n = w * h, bg = new Uint8Array(n), stack: number[] = [], isBg = (i: number) => (fix?.[i] === 1 ? false : fix?.[i] === 2 || dist[i] < tolerance);
   const seed = (i: number) => { if (!bg[i] && isBg(i)) { bg[i] = 1; stack.push(i); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
@@ -45,6 +46,7 @@ export function buildMask(dist: Float32Array, w: number, h: number, tolerance: n
   if (fix) for (let i = 0; i < n; i++) if (fix[i] === 2) seed(i);
   if (holes) for (let i = 0; i < n; i++) seed(i); // o recorte já é confiável: um vão no meio, como a alça da caneca, também é fundo
   while (stack.length) { const i = stack.pop()!, x = i % w; if (x > 0) seed(i - 1); if (x < w - 1) seed(i + 1); if (i >= w) seed(i - w); if (i < n - w) seed(i + w); }
+  if (whole) { for (let i = 0; i < n; i++) bg[i] ^= 1; return bg; }
   // Tira fiapos de 1 pixel (abertura) e sujeira solta. Peças grandes ficam: uma roda pode parecer solta do chassi
   const er = new Uint8Array(n), mask = new Uint8Array(n);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; er[i] = bg[i] | bg[i - 1] | bg[i + 1] | bg[i - w] | bg[i + w] ? 0 : 1; }
