@@ -9,6 +9,9 @@ for o in OBJ:
     sel([o]);bpy.ops.object.convert(target='MESH');o.data.set_sharp_from_angle(angle=math.radians(o['ang']))
 W={'tanque':3.4,'aleta':4.2,'rabeta':3.6,'facho':3.2,'faixa':3.2,'pneu':1.15,'tampa':1.8,'ladofarol':1.8,'paralama':1.5,'lateral':1.5,'saia':1.5,'placa_quadro':1.4,'viseira':1.4,'banco':1.3,'filete':1.3,'miolo':.3,'miolorabeta':.4,'miolofarol':.3,'fundobar':.3,'carter':.7,'aleta_m':.55,'corrente':.6,'colmeia':.4,'cilindro':.4,'mesa':.6,'viga':.7,'viga2':.6,'coletor':.7,'radnucleo':.3,'fundofarol':.6}
 for o in OBJ:a=o.data.attributes.new('peso','FLOAT','FACE');v=W.get(o.name.split('.')[0],.85);a.data.foreach_set('value',[v]*len(o.data.polygons))
+import json
+NOMES=sorted({o.name.split('.')[0] for o in OBJ});json.dump(NOMES,open(D+'nomes.json','w'))
+for o in OBJ:a=o.data.attributes.new('_PECA','FLOAT','POINT');a.data.foreach_set('value',[float(NOMES.index(o.name.split('.')[0]))]*len(o.data.vertices))
 parts={}
 for o in OBJ:parts.setdefault(o['part'],[]).append(o)
 PV={'corpo':(0,0,0),'guidao':P(*at(30,-7)),'roda_dianteira':P(*FC),'balanca':P(404,1068),'roda_traseira':P(*RC)};PAR={'guidao':'corpo','roda_dianteira':'guidao','balanca':'corpo','roda_traseira':'balanca'}

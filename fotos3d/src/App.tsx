@@ -5,6 +5,7 @@ import { dress, shapeOf } from '../../motor/src/scan/dress';
 import { paint as paintMesh } from '../../motor/src/scan/paint';
 import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
 import { reconstructRound } from '../../motor/src/scan/round';
+import { SURE, findRide, rideOf, type Ride } from './bike';
 import { cutout } from './cutout';
 import { QuotaError, account, bounds, cloudReady, cutPNG, getKey, imagine, pickSides, setKey, warm } from './cloud';
 import { isApp, onBack, shareFile } from './native';
@@ -17,14 +18,15 @@ type Box = [number, number, number, number];
 const MIN = 6, CLOUD = cloudReady(), UNNAMED = 'Meu objeto';
 /** O recorte de novo, depois de mexer no ajuste ou no pincel. */
 const cut = (s: Omit<Shot, 'mask' | 'box'>, tol = s.tol): Shot => { const mask = buildMask(s.dist, s.w, s.h, tol, s.fix, s.ai, !!s.fine); return { ...s, tol, mask, box: bounds(mask, s.w) }; };
+const NO_SIDE = 'Não achei as duas rodas. Mande uma foto da moto bem de lado, inteira, com os dois pneus aparecendo.';
 let nextId = 1;
 /** A foto que mais conta sobre a forma: nem de frente nem de lado, com largura no meio das outras. Entre parecidas, a primeira. */
 const bestSide = (all: Shot[]) => {
   const w = all.map((s) => (s.box ? Math.log(s.box[2] / s.box[3]) : NaN)), ok = w.filter((v) => !Number.isNaN(v)), lo = Math.min(...ok), hi = Math.max(...ok), far = w.map((v) => Math.abs(v - (lo + hi) / 2));
   return far.findIndex((v) => v <= Math.min(...far.filter((x) => !Number.isNaN(x))) + (hi - lo) * 0.12);
 };
-type Goal = '3d' | 'ia' | 'png';
-const lastGoal = (): Goal => { try { const g = localStorage.getItem('fotos3d.ordem'); return g === 'png' || (g === 'ia' && CLOUD) ? g : '3d'; } catch { return '3d'; } };
+type Goal = 'auto' | 'moto' | '3d' | 'ia' | 'png';
+const lastGoal = (): Goal => { try { const g = localStorage.getItem('fotos3d.ordem2'); return g === 'png' || g === 'moto' || g === '3d' || (g === 'ia' && CLOUD) ? g : 'auto'; } catch { return 'auto'; } };
 const newId = () => crypto.randomUUID?.() ?? String(Math.random());
 const rest = () => new Promise<void>((r) => setTimeout(r));
 const number = (v: number, d: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -74,7 +76,7 @@ export function App() {
     return out;
   };
   const add = (get: () => Promise<Photo[]>, replace: boolean) => run(async () => {
-    setNote(''); setTeam(newTeam()); agent(9, 'pronto', { '3d': 'Ordem: recortar e montar o 3D.', ia: 'Ordem: recortar e criar com a IA da internet.', png: 'Ordem: só recortar em PNG.' }[goal]);
+    setNote(''); setTeam(newTeam()); agent(9, 'pronto', { auto: 'Ordem: moto vira modelo de jogo; o resto eu monto com as fotos.', moto: 'Ordem: modelar uma moto para jogo.', '3d': 'Ordem: recortar e montar o 3D.', ia: 'Ordem: recortar e criar com a IA da internet.', png: 'Ordem: só recortar em PNG.' }[goal]);
     const fresh = await get(); let out: Shot[] = [];
     // Capturas da mesma tela têm de ser recortadas juntas, no mesmo enquadramento, senão o 3D sai quebrado
     const again = !replace && shots.some((s) => s.fine && fresh.some((f) => f.w === s.raw.w && f.h === s.raw.h)), raws = again ? [...shots.map((s) => s.raw), ...fresh] : fresh; let list = raws;
@@ -93,6 +95,10 @@ export function App() {
     const all = replace || again ? out : [...shots, ...out];
     setBuilt(''); setChosen(null); setShots(all); if (replace) { setCur(0); setDirection(0); } setPage('fotos');
     if (goal === 'png') return;
+    if (goal === 'auto' || goal === 'moto') {
+      const ride = findRide(all); if (ride && (goal === 'moto' || ride.score > SURE)) { await makeBike(all, ride, newId()); return; }
+      if (goal === 'moto') { agent(2, 'aviso', NO_SIDE); throw new Error(NO_SIDE); }
+    }
     if (goal === 'ia') { const i = bestSide(all); if (i >= 0) { setCur(i); await imagineAll(all, [all[i]]); } return; }
     if (all.length < MIN) { agent(2, 'aviso', `Para montar só com as fotos, ${all.length === MIN - 1 ? 'falta 1' : `faltam ${MIN - all.length}`}.${CLOUD ? ' Com menos, toque em Criar com IA.' : ''}`); return; }
     if (all.every((x) => x.box)) await make(all, 0, newId());
@@ -110,6 +116,15 @@ export function App() {
     setTeam(newTeam()); agent(9, 'pronto', 'Ordem: montar o 3D de novo.');
     await make(shots, dir, own ? model!.id : newId()); // inverter troca o modelo na lista, não cria outro
   });
+  /** Moto: em vez de copiar a superfície das fotos, molda uma moto pronta, de peças separadas, no contorno e nas cores delas. */
+  const makeBike = async (all: Shot[], ride: Ride, id: string) => {
+    agent(2, 'trabalha'); agent(7, 'pronto', `Foto ${ride.side + 1} de lado${ride.front >= 0 ? `, foto ${ride.front + 1} para a largura` : ''}.`);
+    const b = await rideOf(all, ride, fine, async (f, s) => { tick(s, f); if (f > 0.3) agent(3, 'trabalha'); await rest(); }), pct = Math.round(b.match * 100), size = b.size.map((v) => number(v, 2)).join(' x ');
+    agent(2, 'pronto', `Moto modelada com ${number(b.triangles, 0)} triângulos. Rodas, guidão e balança são peças separadas.`); agent(3, 'pronto', b.same ? 'Cores e desenhos iguais aos da foto.' : 'Cores tiradas da foto, peça por peça.');
+    agent(5, pct < 80 ? 'aviso' : 'pronto', `O modelo bate em ${pct}% com o contorno da foto.${pct < 80 ? ' Esta moto é bem diferente da moto-base.' : ''}`); agent(8, 'pronto', learn(won.current[0], won.current[1])); won.current = [0, 0];
+    setRound(true); setLow(false); setBuilt(id); setModel({ id, name: form.current.name.trim() === UNNAMED ? 'Minha moto' : form.current.name.trim(), glb: b.glb, thumb: '', at: Date.now(), info: `Pronta para jogo: ${number(b.triangles, 0)} triângulos, ${size} m, com rodas, guidão e balança separados. É a moto-base do app moldada na sua foto (${pct}% do contorno).` }); setPage('modelo');
+  };
+  const asBike = () => run(async () => { setTeam(newTeam()); agent(9, 'pronto', 'Ordem: modelar uma moto para jogo.'); const ride = findRide(shots); if (!ride) throw new Error(NO_SIDE); await makeBike(shots, ride, own ? model!.id : newId()); });
   const make = async (all: Shot[], dir: 1 | -1 | 0, id: string) => {
     // Gerente: foto de outro objeto estraga o modelo inteiro. Fica na lista, mas fora do 3D
     const alien = strangers(all), shots = all.length - alien.length >= MIN && alien.length <= all.length / 3 ? all.filter((_, i) => !alien.includes(i)) : all;
@@ -208,7 +223,7 @@ export function App() {
             <h1>{CLOUD ? 'Uma foto vira um modelo 3D' : 'Suas fotos viram um modelo 3D'}</h1>
             <p>{CLOUD ? 'Mande fotos ou capturas de tela. A IA tira o fundo e cria o objeto em 3D.' : 'Dê uma volta no objeto tirando de 16 a 24 fotos e mande todas de uma vez. A IA tira o fundo sozinha.'}</p>
             <div className="bar">{CLOUD && <button className="go" onClick={() => camera.current!.click()}>Tirar foto</button>}<button className={CLOUD ? '' : 'go'} onClick={() => photos.current!.click()}>{CLOUD ? 'Escolher fotos' : 'Enviar fotos'}</button><button onClick={() => video.current!.click()}>Enviar vídeo</button><button className="plain" onClick={example}>Ver exemplo</button></div>
-            <label className="order" htmlFor="ordem">Sua ordem para a equipe<select id="ordem" value={goal} onChange={(e) => { const g = e.target.value as Goal; setGoal(g); try { localStorage.setItem('fotos3d.ordem', g); } catch { /* só não lembra da próxima vez */ } }}>{CLOUD && <option value="ia">Criar com a IA da internet (melhor)</option>}<option value="3d">Montar só com as fotos, no aparelho</option><option value="png">Só recortar em PNG</option></select></label>
+            <label className="order" htmlFor="ordem">Sua ordem para a equipe<select id="ordem" value={goal} onChange={(e) => { const g = e.target.value as Goal; setGoal(g); try { localStorage.setItem('fotos3d.ordem2', g); } catch { /* só não lembra da próxima vez */ } }}><option value="auto">Automático</option><option value="moto">Modelar moto para jogo</option>{CLOUD && <option value="ia">Criar com a IA da internet</option>}<option value="3d">Montar só com as fotos, no aparelho</option><option value="png">Só recortar em PNG</option></select></label>
             {alert}
           </div>
           <Studio />
@@ -224,6 +239,7 @@ export function App() {
         <section className="how">
           {CLOUD && <h2>Para montar só com fotos, sem internet</h2>}
           <ul>
+            <li><b>Moto para jogo</b>Uma foto bem de lado já basta. Outra de frente ou de trás acerta a largura.</li>
             <li><b>Volta completa</b>Espaços iguais entre as fotos, sempre na mesma altura e distância.</li>
             <li><b>Objeto inteiro na foto</b>Com luz boa e sem cortar as pontas. O fundo a IA tira.</li>
             <li><b>Lata, garrafa ou pote</b>Pode segurar na mão: 9 fotos girando já bastam.</li>
@@ -263,6 +279,8 @@ export function App() {
           </> : <p>Nenhuma foto ainda.</p>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); if (CLOUD) void dream(); else void build(direction); }}>
+          {shots.length > 0 && <button type="button" onClick={() => void asBike()}>É uma moto: modelar para jogo</button>}
+          <label className="check" htmlFor="fino"><input id="fino" type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} />Mais detalhe (demora mais)</label>
           <label htmlFor="nome">Nome<input id="nome" value={name} onChange={(e) => setName(e.target.value)} /></label>
           {CLOUD && <>
             {shots.length > 1 && <label htmlFor="quantas">Fotos que a IA vai usar<select id="quantas" value={many ? 'v' : 'u'} onChange={(e) => setMany(e.target.value === 'v')}><option value="u">Só esta foto</option><option value="v">{`${Math.min(4, shots.length)} fotos de lados diferentes`}</option></select></label>}
@@ -289,7 +307,6 @@ export function App() {
           {shots.length > 1 && <div role="group" aria-label="Ordem da foto"><b>Ordem da foto {shots.indexOf(shot) + 1}</b><div className="bar"><button type="button" disabled={cur === 0} onClick={() => move(-1)}>Mover antes</button><button type="button" disabled={cur >= shots.length - 1} onClick={() => move(1)}>Mover depois</button></div></div>}
           <label htmlFor="alt">Altura real, em cm<input id="alt" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} /></label>
           <label htmlFor="ang">Onde estava a câmera<select id="ang" value={elevation} onChange={(e) => setElevation(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}><option value="auto">Descobrir sozinho</option><option value={2}>Na altura do objeto</option><option value={8}>Um pouco acima</option><option value={20}>De cima, inclinada</option></select></label>
-          <label className="check" htmlFor="fino"><input id="fino" type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} />Mais detalhe (demora mais)</label>
           {CLOUD && <button type="button" onClick={() => void build(direction)} disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Montar com as fotos'}</button>}
           </details>
           {!CLOUD && <button className="go" disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Criar modelo 3D'}</button>}

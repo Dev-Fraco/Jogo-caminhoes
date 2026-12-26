@@ -17,11 +17,12 @@ tot=sum(len(o.data.polygons) for o in L)
 for o in L:
     me=o.data;im=[NM[m.name] for m in me.materials];un=list(dict.fromkeys(im));ix=[un.index(im[p.material_index]) for p in me.polygons];me.materials.clear();[me.materials.append(m) for m in un];[setattr(p,'material_index',i) for p,i in zip(me.polygons,ix)]
     for u in [u.name for u in me.uv_layers if u.name!='atlas']:me.uv_layers.remove(me.uv_layers[u])
+    for a in [a.name for a in me.attributes if a.name in('peso',) and tris>=tot]:pass
     if tris<tot:
         vg=o.vertex_groups.new(name='g');a=me.attributes['peso'].data;keep={v for p in me.polygons if a[p.index].value in KEEP(a[p.index].value) for v in p.vertices};vg.add([v.index for v in me.vertices if v.index not in keep],1,'REPLACE');vg.add(list(keep),.02,'REPLACE')
         q=o.modifiers.new('d','DECIMATE');q.ratio=tris/tot;q.use_collapse_triangulate=True;q.vertex_group='g';q.vertex_group_factor=1
 bpy.context.view_layer.update();O={o.name:o for o in L}
 for f,p in(('guidao','corpo'),('roda_dianteira','guidao'),('balanca','corpo'),('roda_traseira','balanca')):w=O[f].matrix_world.copy();O[f].parent=O[p];O[f].matrix_parent_inverse=O[p].matrix_world.inverted();bpy.context.view_layer.update()
 for o in L:mw=o.matrix_world.copy();o.matrix_parent_inverse.identity();o.matrix_world=mw;bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=D+nome,export_format='GLB',export_apply=True,export_image_format='AUTO',export_tangents=False,export_yup=True)
+bpy.ops.export_scene.gltf(filepath=D+nome,export_format='GLB',export_apply=True,export_image_format='AUTO',export_tangents=False,export_yup=True,export_attributes=True)
 d=open(D+nome,'rb').read();n=struct.unpack('<I',d[12:16])[0];j=json.loads(d[20:20+n]);print(nome,len(d)//1024,'KB',[(x['name'],[round(v,3) for v in x.get('translation',[0,0,0])]) for x in j['nodes']],'tri',sum(j['accessors'][p['indices']]['count']//3 for m in j['meshes'] for p in m['primitives']),[m['name'] for m in j['materials']],len(j['images']))

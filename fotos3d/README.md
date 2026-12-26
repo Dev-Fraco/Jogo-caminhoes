@@ -43,3 +43,15 @@ Ao receber as fotos o app trabalha sozinho até o 3D. As regras ficam em `src/te
 ## Forma da IA com as cores das fotos
 
 Na ordem "Criar com a IA da internet", a IA cria a forma e, com 6 fotos ou mais em volta, o app a encaixa nos contornos (`motor/src/scan/fit.ts`) e pinta com as fotos de verdade (`paint.ts`; quem junta tudo é `dress.ts`). Se a forma não combinar com as fotos, fica o modelo como a IA criou.
+
+## Moto para jogo
+
+Na ordem "Automático", se uma foto mostra duas rodas de lado, o app não copia a superfície das fotos: molda uma moto pronta, de peças separadas, no contorno e nas cores da foto. Roda no aparelho, sem internet.
+
+- `../motor/src/scan/moto.ts`: acha as rodas, descobre para que lado está a frente e deforma a moto-base até o contorno bater.
+- `../motor/src/scan/moto-cor.ts`: mede a cor de cada peça e pinta. Se os desenhos da foto são os da moto-base, usa os dela; senão, copia os da foto em tintas lisas.
+- `src/bike.ts`: escolhe as fotos (lado, outro lado, largura) e grava o `.glb`.
+- `public/moto/`: a moto-base (`moto.glb` em "Mais detalhe", `moto-leve.glb` no normal), a sombra dos cantos e `molde.json`, com o que a foto de referência mostrava em cada peça. Os `.glb` saem de `modelos/moto/fonte`, com o número da peça em cada ponto (`_PECA`).
+
+Limite: toda moto sai com as peças da moto-base (motor à mostra, tanque alto, guidão reto). Esportiva carenada, custom, trail e scooter ficam só parecidas.
+Testes em `../motor/tests/moto.test.ts`.
