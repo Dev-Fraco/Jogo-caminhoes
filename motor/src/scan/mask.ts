@@ -1,0 +1,87 @@
+/** Recorte do objeto na foto e mapas de distância. Tudo em pixels da foto reduzida. */
+export interface Photo { w: number; h: number; rgba: Uint8ClampedArray }
+
+function lab(rgba: Uint8ClampedArray, n: number) {
+  const out = new Float32Array(n * 3), lin = new Float32Array(256), f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 0.1379);
+  for (let i = 0; i < 256; i++) lin[i] = i <= 10 ? i / 3294.6 : ((i / 255 + 0.055) / 1.055) ** 2.4;
+  for (let i = 0; i < n; i++) {
+    const r = lin[rgba[i * 4]], g = lin[rgba[i * 4 + 1]], b = lin[rgba[i * 4 + 2]];
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+    out[i * 3] = (116 * y - 16) * 0.6; /* luz pesa menos: sombra no fundo ainda é fundo */ out[i * 3 + 1] = 500 * (x - y); out[i * 3 + 2] = 200 * (y - z);
+  }
+  return out;
+}
+
+/** Distância de cada pixel às cores da borda da foto (o fundo). Calculada uma vez; o ajuste depois é instantâneo. */
+export function backgroundDistance({ w, h, rgba }: Photo): Float32Array {
+  const n = w * h, out = new Float32Array(n);
+  let clear = 0;
+  for (let i = 0; i < n; i++) if (rgba[i * 4 + 3] < 128) clear++;
+  if (clear > n * 0.02) { for (let i = 0; i < n; i++) out[i] = rgba[i * 4 + 3] < 128 ? 0 : 1000; return out; } // já veio recortada
+  const L = lab(rgba, n), border: number[] = [], m = Math.max(2, Math.round(Math.min(w, h) * 0.025));
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (x < m || y < m || x >= w - m || y >= h - m) border.push(y * w + x);
+  const K = 6;
+  border.sort((a, b) => L[a * 3] - L[b * 3]);
+  const c = Array.from({ length: K }, (_, k) => { const i = border[Math.floor(((k + 0.5) / K) * border.length)]; return [L[i * 3], L[i * 3 + 1], L[i * 3 + 2]]; });
+  const near = (i: number) => { let b = Infinity, bk = 0; for (let k = 0; k < K; k++) { const d = (L[i * 3] - c[k][0]) ** 2 + (L[i * 3 + 1] - c[k][1]) ** 2 + (L[i * 3 + 2] - c[k][2]) ** 2; if (d < b) { b = d; bk = k; } } return [b, bk]; };
+  for (let it = 0; it < 8; it++) {
+    const s = c.map(() => [0, 0, 0, 0]);
+    for (const i of border) { const k = s[near(i)[1]]; k[0] += L[i * 3]; k[1] += L[i * 3 + 1]; k[2] += L[i * 3 + 2]; k[3]++; }
+    s.forEach((v, k) => { if (v[3]) c[k] = [v[0] / v[3], v[1] / v[3], v[2] / v[3]]; });
+  }
+  for (let i = 0; i < n; i++) out[i] = Math.sqrt(near(i)[0]);
+  // Uma borda nítida conta como objeto, mesmo com cor parecida: segura o vazamento do fundo para dentro
+  const edge = (i: number, j: number) => Math.hypot(L[i * 3] - L[j * 3], L[i * 3 + 1] - L[j * 3 + 1], L[i * 3 + 2] - L[j * 3 + 2]);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; out[i] += Math.min(12, Math.max(0, Math.max(edge(i - 1, i + 1), edge(i - w, i + w)) - 5)); }
+  return out;
+}
+
+/** Fundo = tudo que se alcança a partir da borda sem sair das cores do fundo. `fix`: 1 pintado, 2 apagado à mão. */
+export function buildMask(dist: Float32Array, w: number, h: number, tolerance: number, fix?: Uint8Array): Uint8Array {
+  const n = w * h, bg = new Uint8Array(n), stack: number[] = [], isBg = (i: number) => (fix?.[i] === 1 ? false : fix?.[i] === 2 || dist[i] < tolerance);
+  const seed = (i: number) => { if (!bg[i] && isBg(i)) { bg[i] = 1; stack.push(i); } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  if (fix) for (let i = 0; i < n; i++) if (fix[i] === 2) seed(i);
+  while (stack.length) { const i = stack.pop()!, x = i % w; if (x > 0) seed(i - 1); if (x < w - 1) seed(i + 1); if (i >= w) seed(i - w); if (i < n - w) seed(i + w); }
+  // Tira fiapos de 1 pixel (abertura) e sujeira solta. Peças grandes ficam: uma roda pode parecer solta do chassi
+  const er = new Uint8Array(n), mask = new Uint8Array(n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; er[i] = bg[i] | bg[i - 1] | bg[i + 1] | bg[i - w] | bg[i + w] ? 0 : 1; }
+  for (let i = 0; i < n; i++) if (er[i]) { const x = i % w; mask[i] = mask[i - w] = mask[i + w] = 1; if (x > 0) mask[i - 1] = 1; if (x < w - 1) mask[i + 1] = 1; }
+  const label = new Int32Array(n); const sizes = [0]; let id = 0;
+  for (let i = 0; i < n; i++) if (mask[i] && !label[i]) {
+    let count = 0; label[i] = ++id; stack.push(i);
+    while (stack.length) { const j = stack.pop()!, x = j % w; count++; for (const k of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (k >= 0 && k < n && mask[k] && !label[k]) { label[k] = id; stack.push(k); } }
+    sizes.push(count);
+  }
+  const least = Math.max(...sizes) * 0.03;
+  for (let i = 0; i < n; i++) mask[i] = label[i] && sizes[label[i]] >= least ? 1 : 0;
+  return mask;
+}
+
+/** Distância euclidiana exata (Felzenszwalb) até o pixel ligado mais próximo, e qual é ele. */
+export function distanceTo(on: (i: number) => boolean, w: number, h: number) {
+  const n = w * h, INF = 1e12, d = new Float64Array(n), src = new Int32Array(n), m = Math.max(w, h), v = new Int32Array(m), z = new Float64Array(m + 1), f = new Float64Array(m), s = new Int32Array(m);
+  for (let i = 0; i < n; i++) { d[i] = on(i) ? 0 : INF; src[i] = i; }
+  const pass = (start: number, step: number, len: number) => {
+    for (let i = 0; i < len; i++) { f[i] = d[start + i * step]; s[i] = src[start + i * step]; }
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < len; q++) {
+      let x: number;
+      while ((x = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k])) <= z[k] && k > 0) k--;
+      if (x > z[k]) { k++; v[k] = q; z[k] = x; z[k + 1] = INF; } else { v[k] = q; z[k + 1] = INF; }
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[start + q * step] = (q - v[k]) ** 2 + f[v[k]]; src[start + q * step] = s[v[k]]; }
+  };
+  for (let x = 0; x < w; x++) pass(x, w, h);
+  for (let y = 0; y < h; y++) pass(y * w, 1, w);
+  return { dist: Float32Array.from(d, Math.sqrt), src };
+}
+/** Positivo dentro do objeto, negativo fora. */
+export function signedDistance(mask: Uint8Array, w: number, h: number) {
+  const inside = distanceTo((i) => !mask[i], w, h).dist, out = distanceTo((i) => !!mask[i], w, h);
+  const sd = new Float32Array(w * h);
+  for (let i = 0; i < sd.length; i++) sd[i] = mask[i] ? inside[i] - 0.5 : 0.5 - out.dist[i];
+  return { sd, nearest: out.src };
+}

@@ -226,6 +226,7 @@ export function ProjectPanel() {
     <div className="panel"><div className="scroll">
       <div className="bar">
         <FileButton label="Importar" accept=".glb,.json,.boleia,image/*" onFile={(f) => ed.importFile(f)} />
+        <button onClick={ed.openScan}>Fotos para 3D</button>
         <button onClick={save}>Exportar projeto</button>
       </div>
       <h2>Recursos</h2>

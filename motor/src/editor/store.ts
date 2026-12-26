@@ -42,6 +42,7 @@ export class Editor {
   ready = false;
   /** Quadros que ainda precisam ser desenhados no modo de edição. */
   dirty = 3;
+  scanning = false;
   private version = 0;
   private subs = new Set<() => void>();
   private undoStack: string[] = [];
@@ -118,6 +119,7 @@ export class Editor {
 
   // ---- Jogar ----
   get playing() { return this.engine.mode === 'play'; }
+  openScan = () => { if (this.playing) this.togglePlay(); this.scanning = true; this.toast = null; this.notify(); };
   togglePlay = () => {
     if (this.playing) { this.engine.stop(); this.view = 'cena'; }
     else { this.commit(); this.engine.play(); if (this.engine.scene.components('Camera').length) this.view = 'jogo'; (document.activeElement as HTMLElement)?.blur?.(); }

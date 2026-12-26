@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { ConsolePanel, Hierarchy, Inspector, ProjectPanel, ScriptPanel } from './Panels';
+import { ScanDialog } from './ScanDialog';
 import { Viewport } from './Viewport';
 import { useEditor, type Tab } from './store';
 
@@ -38,6 +39,7 @@ export function App() {
         {compact ? tabs(TABS, ed.tab, (t) => { ed.tab = t; }) : tabs(TABS.slice(2), ed.dock, (t) => { ed.dock = t as typeof ed.dock; })}
         {compact ? <Cur /> : <Dock />}
       </footer>
+      {ed.scanning && <ScanDialog onClose={() => { ed.scanning = false; ed.notify(); }} />}
       {ed.toast && <div className="toast" role="status">{ed.toast.text}{ed.toast.action && <button onClick={() => { const r = ed.toast!.run; ed.toast = null; ed.notify(); r?.(); }}>{ed.toast.action}</button>}</div>}
     </div>
   );

@@ -16,7 +16,7 @@ export async function saveLocal(p: Project) {
 }
 
 /** Salva um arquivo no aparelho. Dentro do claude.ai o download passa pela permissão da página. */
-export async function exportFile(filename: string, data: string): Promise<boolean> {
+export async function exportFile(filename: string, data: string | Blob): Promise<boolean> {
   const claude = (window as any).claude;
   if (claude?.use) {
     const d = await claude.use('downloads');
@@ -25,7 +25,7 @@ export async function exportFile(filename: string, data: string): Promise<boolea
     return true;
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
+  a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   return true;
 }
