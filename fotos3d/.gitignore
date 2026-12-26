@@ -1,1 +1,5 @@
 public/ia/
+public/gente/*.task
+public/gente/*.tflite
+public/gente/vision_*
+public/gente/gente.js

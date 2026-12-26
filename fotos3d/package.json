@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "ia": "node scripts/ia.mjs",
-    "dev": "npm run ia && vite --host",
-    "build": "npm run ia && tsc --noEmit && vite build",
+    "dev": "npm run ia && npm run gente && vite --host",
+    "gente": "node scripts/gente.mjs",
+    "build": "npm run ia && npm run gente && tsc --noEmit && vite build",
     "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

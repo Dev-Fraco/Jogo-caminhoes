@@ -44,6 +44,18 @@ Ao receber as fotos o app trabalha sozinho até o 3D. As regras ficam em `src/te
 
 Na ordem "Criar com a IA da internet", a IA cria a forma e, com 6 fotos ou mais em volta, o app a encaixa nos contornos (`motor/src/scan/fit.ts`) e pinta com as fotos de verdade (`paint.ts`; quem junta tudo é `dress.ts`). Se a forma não combinar com as fotos, fica o modelo como a IA criou.
 
+## Pessoa para jogo
+
+Na ordem "Automático", se as fotos mostram alguém de pé, de corpo inteiro, o app faz um personagem com esqueleto e animações (parado, andar, acenar). Roda no aparelho, sem internet.
+
+- `src/people.ts` fala com o trabalhador `src/gente/worker.ts`; `src/gente/modelar.ts` tem a ordem das contas e roda também em Node, para testes.
+- `olhar.ts`, `rosto.ts`: juntas, pele, roupa e rosto em cada foto (MediaPipe). `corpo.ts`, `contorno.ts`: pose por foto, proporções e contorno. `cabeca.ts`: rosto, barba e cabelo. `roupa.ts`, `calcado.ts`: roupa e calçado. `pintura.ts`: cores das fotos sem a luz delas. `animar.ts`, `montar.ts`: animações e `.glb`.
+- `aberto/`: código de terceiros (MIT), modificado; licenças em `aberto/LICENSES.md`. `scripts/gente.mjs` baixa as IAs para `public/gente` (fora do git, cerca de 45 MB).
+- `src/anima.ts` toca as animações no visualizador.
+
+Regras: o personagem sai sempre vestido, e marca pequena no pano (logotipo) não entra.
+Fotos: 8 a 12 em volta, da cabeça aos pés, braços um pouco abertos e uma de frente com o rosto claro. Limites: precisa do rosto de frente; saia, vestido, casaco aberto, boné e cabelo comprido solto saem simplificados ou errados; sem a altura, usa uma média.
+
 ## Moto para jogo
 
 Na ordem "Automático", se uma foto mostra duas rodas de lado, o app não copia a superfície das fotos: molda uma moto pronta, de peças separadas, no contorno e nas cores da foto. Roda no aparelho, sem internet.

@@ -100,6 +100,8 @@ void main() {
   float rough = vParams.y, metal = vParams.x;
   if (uHasTex) {
     vec4 t = sampleTex();
+    // Recorte pela transparência da textura: cabelo, cílio, folha
+    if (vParams.w > 1.5 && t.a < 0.4) discard;
     base *= pow(t.rgb, vec3(2.2));
     float bump = vEmit.w * 0.03 * clamp(1.0 - dist / 60.0, 0.0, 1.0);
     if (bump > 0.0) {

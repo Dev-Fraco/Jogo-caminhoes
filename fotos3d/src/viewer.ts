@@ -2,6 +2,7 @@ import '../../motor/src/engine/components';
 import { Assets } from '../../motor/src/engine/assets';
 import { M4, Quat, Vec3, clamp } from '../../motor/src/engine/math';
 import { Renderer } from '../../motor/src/engine/renderer';
+import { Puppet } from './anima';
 import { Scene, type GameObject } from '../../motor/src/engine/scene';
 
 const SIZE = 2; // o modelo é mostrado sempre deste tamanho, seja uma caneca ou um caminhão
@@ -9,6 +10,7 @@ const SIZE = 2; // o modelo é mostrado sempre deste tamanho, seja uma caneca ou
 /** Mostra um .glb em cima de uma base giratória. Um dedo gira, dois aproximam. */
 export class Viewer {
   private renderer: Renderer; private assets = new Assets(); private scene: Scene;
+  private puppet: Puppet | null = null; private clip = -1; private clock = 0;
   private raf = 0; private last = 0; private dirty = true; private spin = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   private yaw = 30; private pitch = -16; private dist = 5.2; private mid = 1; private off = new AbortController(); private watch: ResizeObserver;
 
@@ -28,10 +30,17 @@ export class Viewer {
     const m = this.bounds(g), size = m.max.sub(m.min), k = SIZE / Math.max(size.x, size.y, size.z), wide = (Math.hypot(size.x, size.z) * k) / 2;
     g.scale = new Vec3(k, k, k);
     g.position = new Vec3((-(m.min.x + m.max.x) / 2) * k, -m.min.y * k, (-(m.min.z + m.max.z) / 2) * k);
+    this.puppet = Puppet.from(glb, this.part); if (this.puppet) this.play(0);
     const base = this.scene.create('Base'); base.position = new Vec3(0, -0.06, 0); base.scale = new Vec3(wide * 2.3, 0.12, wide * 2.3); base.add('MeshRenderer', { mesh: 'Cilindro', color: '#f4f0ee', roughness: 0.7 });
     this.mid = (size.y * k) / 2; this.dirty = true; this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
+
+  private part = (i: number) => this.assets.mesh(`glb:m:${i}:0`);
+  /** Nomes das animações do personagem; vazio quando o modelo é um objeto parado. */
+  get clips() { return this.puppet?.clips.map((c) => c.name) ?? []; }
+  /** Toca uma animação; -1 mostra a pose de repouso. */
+  play(i: number) { this.clip = i; this.clock = 0; this.puppet?.pose(i, 0, this.part); this.dirty = true; }
 
   /** Caixa em volta de todas as partes: o arquivo da IA pode vir em pedaços e com a sua própria posição. */
   private bounds(g: GameObject) {
@@ -50,7 +59,8 @@ export class Viewer {
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
-    if (this.spin) this.yaw += dt * 22; else if (!this.dirty) return;
+    const moving = this.puppet !== null && this.clip >= 0; if (moving) { this.clock += dt; this.puppet!.pose(this.clip, this.clock, this.part); }
+    if (this.spin) this.yaw += dt * 22; else if (!this.dirty && !moving) return;
     this.dirty = false;
     try { this.draw(); } catch (e) { cancelAnimationFrame(this.raf); this.fail(`O desenho parou: ${(e as Error).message}`); }
   };

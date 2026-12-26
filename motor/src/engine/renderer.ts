@@ -14,7 +14,7 @@ export interface RenderOptions { grid?: boolean; selected?: GameObject[]; time: 
 export interface RenderStats { drawCalls: number; triangles: number; objects: number }
 
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation> }
-interface GpuMesh { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; instances: WebGLBuffer; used: number }
+interface GpuMesh { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; instances: WebGLBuffer; used: number; rev?: number }
 interface Item { go: GameObject; mesh: MeshData; props: Record<string, any>; world: Mat4; center: Vec3; radius: number; tex: string; road: boolean }
 
 const STRIDE = 28; // floats por instância: matriz 16 + cor 4 + parâmetros 4 + emissão 4
@@ -130,8 +130,9 @@ export class Renderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
       for (let i = 0; i < 7; i++) { gl.enableVertexAttribArray(3 + i); gl.vertexAttribPointer(3 + i, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(3 + i, 1); }
       gl.bindVertexArray(null);
-      this.meshes.set(m, (g = { vao, buffers: [vb, ib, instances], count: m.indices.length, instances, used: 0 }));
+      this.meshes.set(m, (g = { vao, buffers: [vb, ib, instances], count: m.indices.length, instances, used: 0, rev: m.rev }));
     }
+    if (g.rev !== m.rev) { this.gl.bindVertexArray(null); this.gl.bindBuffer(this.gl.ARRAY_BUFFER, g.buffers[0]); this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, m.vertices); g.rev = m.rev; }
     g.used = this.frame;
     return g;
   }
@@ -196,7 +197,7 @@ export class Renderer {
       if (!full) return;
       const c = hexToLinear(p.color), e = hexToLinear(p.emission), k = p.emissionPower;
       d[o + 16] = c[0]; d[o + 17] = c[1]; d[o + 18] = c[2]; d[o + 19] = p.opacity;
-      d[o + 20] = p.metallic; d[o + 21] = p.roughness; d[o + 22] = p.tiling; d[o + 23] = p.uvMode === 'UV' ? 1 : 0;
+      d[o + 20] = p.metallic; d[o + 21] = p.roughness; d[o + 22] = p.tiling; d[o + 23] = p.cutout ? 2 : p.uvMode === 'UV' ? 1 : 0;
       d[o + 24] = e[0] * k; d[o + 25] = e[1] * k; d[o + 26] = e[2] * k; d[o + 27] = p.bump;
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, g.instances);

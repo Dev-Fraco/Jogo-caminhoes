@@ -2,7 +2,7 @@ import { M4, Vec3, type Mat4, type Ray } from './math';
 import type { GameObject } from './scene';
 
 /** Malha em memória: posição (3), normal (3) e uv (2) por vértice, intercalados. */
-export interface MeshData { vertices: Float32Array; indices: Uint32Array; center: Vec3; radius: number; min: Vec3; max: Vec3 }
+export interface MeshData { vertices: Float32Array; indices: Uint32Array; center: Vec3; radius: number; min: Vec3; max: Vec3; /** Aumente depois de mexer em `vertices`: o renderizador reenvia. */ rev?: number }
 
 export function makeMesh(v: number[] | Float32Array, idx: ArrayLike<number>): MeshData {
   const vertices = v instanceof Float32Array ? v : new Float32Array(v);
