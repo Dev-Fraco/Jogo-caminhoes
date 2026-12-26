@@ -13,11 +13,26 @@ export const cloudReady = () => !(window as any).claude && ['localhost', '127.0.
 export const getKey = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
 export const setKey = (k: string) => { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); };
 
+/**
+ * De quem é a chave e quantos segundos de IA sobram hoje. `left` fica null se a chave não deixa ver a cota (a do tipo Read deixa).
+ * Só fala com huggingface.co, sem gastar cota nem mandar foto.
+ */
+export async function account(key: string): Promise<{ name: string; left: number | null }> {
+  const ask = (path: string) => fetch(`https://huggingface.co/api/${path}`, { headers: { Authorization: `Bearer ${key}` } });
+  let who: Response; try { who = await ask('whoami-v2'); } catch { throw new Error('Não consegui falar com o Hugging Face. Confira a internet e tente de novo.'); }
+  if (who.status === 401 || who.status === 403) throw new Error('O Hugging Face não aceitou esta chave. Crie outra do tipo Read e copie inteira.');
+  if (!who.ok) throw new Error('O Hugging Face não respondeu agora. Tente de novo daqui a pouco.');
+  const name = String((await who.json()).name ?? ''); let left: number | null = null;
+  try { const q = await ask('spaces/zero-gpu/quota'); if (q.ok) { const v = (await q.json()).current; if (typeof v === 'number') left = v; } } catch { /* a cota é só um aviso */ }
+  return { name, left };
+}
+
 /** Liga e abre a sessão enquanto a pessoa olha a foto. Nenhuma foto vai junto: só depois de tocar em Criar com IA. */
 const open = new Map<string, { client: Promise<Client>; at: number }>();
+// A chave vai em X-HF-Authorization: o Hugging Face lê, conta na cota da conta e apaga. A opção `token` do cliente manda Authorization, que chega ao código do Space.
 function connect(url: string, key: string) {
   const id = `${url} ${key}`, old = open.get(id); if (old && Date.now() - old.at < 240000) return old.client;
-  const client = Client.connect(url, { events: ['data', 'status'], ...(key ? { token: key as `hf_${string}` } : {}) }).then(async (c) => { await c.predict('/start_session', {}); return c; });
+  const client = Client.connect(url, { events: ['data', 'status'], ...(key ? { headers: { 'X-HF-Authorization': `Bearer ${key}` } } : {}) }).then(async (c) => { await c.predict('/start_session', {}); return c; });
   open.set(id, { client, at: Date.now() }); client.catch(() => open.delete(id)); return client;
 }
 export const warm = () => { const k = getKey(); void connect(k ? BEST : MULTI, k).catch(() => {}); };
@@ -76,6 +91,8 @@ export function pickSides(wide: number[]): number[] {
 const words = (e: unknown): string => (typeof e === 'string' ? e : (e as any)?.message ?? (e as any)?.detail ?? JSON.stringify(e) ?? '');
 function explain(e: unknown, key: string): Error {
   const t = words(e);
+  if (key && /authenticate with a hugging face token|ip-based quotas/i.test(t)) return new QuotaError('O Hugging Face não reconheceu a sua conta, e a cota sem conta acabou. Crie uma chave nova do tipo Read e cole aqui.');
+  if (/larger than the maximum allowed/i.test(t)) return new QuotaError(key ? 'Sua conta não tem cota para esta IA. Escolha mais de uma foto para usar a outra.' : 'Sem conta não dá para usar esta IA. Entre com a sua conta grátis do Hugging Face.');
   if (/quota|runs limit|zerogpu/i.test(t)) {
     const wait = t.match(/try again in (\d+):(\d+)/i), h = wait ? Number(wait[1]) : 0, m = wait ? Number(wait[2]) : 0, when = h || m ? ` Volta em ${h ? `${h} h ` : ''}${m} min.` : '';
     return new QuotaError(key ? `A cota gratuita da sua conta acabou por hoje.${when} Se ela não foi usada hoje, a chave pode estar errada.` : `A cota gratuita sem conta acabou.${when} Com uma conta grátis do Hugging Face a cota é maior e a qualidade também.`);
@@ -126,7 +143,7 @@ export async function imagine(shots: ScanView[], fast: boolean, tick: (text: str
     return { glb: await grab([...out].reverse().find((f) => /\.glb/i.test(f?.url ?? f?.value?.url ?? ''))), by: 'TRELLIS' };
   };
   try {
-    if (key && pics.length === 1) try { return await best(); } catch (e) { tick('Tentando a segunda IA', 0); if (explain(e, key) instanceof QuotaError) throw e; } // cancelou: o tick interrompe
+    if (key && pics.length === 1) try { return await best(); } catch (e) { tick('Tentando a segunda IA', 0); const left = words(e).match(/vs\. (\d+)s left/), room = left ? Number(left[1]) >= 120 : /larger than the maximum allowed/i.test(words(e)); if (explain(e, key) instanceof QuotaError && !room) throw e; } // cancelou: o tick interrompe. A segunda IA pede 120 s, metade da primeira: pode caber no que sobrou
     return await multi();
   } catch (e) { tick('Encerrando', 0); throw explain(e, key); } finally { clearInterval(timer); open.clear(); }
 }

@@ -4,7 +4,7 @@ import { autoTolerance, backgroundDistance, buildMask, dropHand, type Photo } fr
 import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
 import { reconstructRound } from '../../motor/src/scan/round';
 import { cutout } from './cutout';
-import { QuotaError, bounds, cloudReady, cutPNG, getKey, imagine, pickSides, setKey, warm } from './cloud';
+import { QuotaError, account, bounds, cloudReady, cutPNG, getKey, imagine, pickSides, setKey, warm } from './cloud';
 import { isApp, onBack, shareFile } from './native';
 import { deleteModel, download, fileName, listModels, saveImages, saveModel, share, type Model } from './library';
 import { GOOD, grade, learn, measure, newTeam, rivalry, studyAngles, studyPhotos, strangers, suspects, usual, type Agent, type State } from './team';
@@ -28,7 +28,7 @@ export function App() {
   const [team, setTeam] = useState<Agent[] | null>(null), [goal, setGoal] = useState<'3d' | 'png'>('3d'), won = useRef<[number, number]>([0, 0]), doubt = useRef(''), form = useRef({ name, height, elevation });
   form.current = { name, height, elevation }; // a equipe trabalha por muito tempo: lê sempre o que está na tela agora
   const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), stop = useRef(false);
-  const [many, setMany] = useState(false), [fast, setFast] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [saved, setSaved] = useState(''), [unsaved, setUnsaved] = useState(''), [whole, setWhole] = useState(false), [chosen, setChosen] = useState<number[] | null>(null);
+  const [many, setMany] = useState(false), [fast, setFast] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [who, setWho] = useState(''), [checking, setChecking] = useState(false), [saved, setSaved] = useState(''), [unsaved, setUnsaved] = useState(''), [whole, setWhole] = useState(false), [chosen, setChosen] = useState<number[] | null>(null);
   const shot = shots[Math.min(cur, shots.length - 1)], lost = shots.findIndex((s) => !s.box);
   const auto = useMemo(() => pickSides(shots.map((s) => (s.box ? s.box[2] / s.box[3] : 0))).map((i) => shots[i].id), [shots]), four = many && shots.length > 1;
   const pick = four ? shots.filter((s) => (chosen ?? auto).includes(s.id)) : shot ? [shot] : [];
@@ -129,6 +129,15 @@ export function App() {
     const glb = writeGLB(r.mesh, await drawAtlas(used, r.nearest, r.tiles, r.atlas), 'image/jpeg', name), a = r.mesh.agreement;
     setDirection(r.direction); setLow(poor); agent(3, 'pronto', 'Cores das fotos coladas no modelo.'); agent(8, 'pronto', learn(won.current[0], won.current[1])); won.current = [0, 0];
     save(id, glb, r.mesh.size, `${number(r.mesh.indices.length / 3, 0)} triângulos. As fotos concordam em ${Math.round(a * 100)}% do contorno.`);
+  };
+  /** Só guarda a chave que o Hugging Face aceitou: chave errada viraria uso sem conta, sem ninguém perceber. */
+  const keep = async () => {
+    const k = (document.getElementById('chave') as HTMLInputElement).value.trim(); setError('');
+    if (!k) { setKey(''); setKeyText(''); setWho(''); setAskKey(false); return; }
+    if (!/^hf_\w{20,}$/.test(k)) { setError('Essa chave não parece completa. Ela começa com hf_.'); return; }
+    setChecking(true);
+    try { const a = await account(k); setKey(k); setKeyText(k); setAskKey(false); setWho(`Conta ${a.name} conectada.${a.left === null ? '' : a.left >= 240 ? ' A cota de hoje dá para a melhor IA.' : ` Restam ${Math.round(a.left)} s da cota de hoje.`}`); }
+    catch (e) { setError((e as Error).message); } finally { setChecking(false); }
   };
   const empty = (i: number) => `Não achei o objeto na foto ${i + 1}. Toque em Corrigir o recorte ou remova a foto.`;
   /** O recorte de cada foto em PNG transparente, no tamanho original. Uma por vez, para caber na memória. */
@@ -236,11 +245,12 @@ export function App() {
             <button className="go" disabled={!pick.length}>Criar com IA</button>
             {alert}
             <small>O objeto recortado é enviado ao Hugging Face, onde a IA roda. {key ? 'Usando a sua conta.' : 'Sem conta, a cota é bem pequena.'}</small>
+            {who && <p role="status">{who}</p>}
             {!askKey ? <button type="button" className="plain" onClick={() => setAskKey(true)}>{key ? 'Trocar a chave da conta' : 'Usar minha conta grátis'}</button> : <fieldset>
               <legend>Sua conta do Hugging Face</legend>
-              <p>Com a conta grátis a cota é maior e a IA usada é a melhor, a TRELLIS.2. Crie uma chave do tipo Read em <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a> e cole aqui. Ela fica só neste aparelho.</p>
+              <p>Com a conta grátis a cota é maior e a IA usada é a melhor, a TRELLIS.2. Crie uma chave do tipo Read em <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a>, copie e cole aqui. Dá cerca de um modelo por dia na melhor IA. Ela fica só neste aparelho.</p>
               <label htmlFor="chave">Chave<input id="chave" type="password" autoComplete="off" placeholder="hf_" defaultValue={key} /></label>
-              <button type="button" onClick={() => { const k = (document.getElementById('chave') as HTMLInputElement).value.trim(); if (k && !/^hf_\w{20,}$/.test(k)) { setError('Essa chave não parece completa. Ela começa com hf_.'); return; } setKey(k); setKeyText(k); setAskKey(false); setError(''); }}>Guardar chave</button>
+              <button type="button" disabled={checking} onClick={() => void keep()}>{checking ? 'Conferindo' : 'Guardar chave'}</button>
             </fieldset>}
           </>}
           <details open={!CLOUD}><summary>{CLOUD ? 'Ou montar só com as fotos' : 'Ajustes'}</summary>
