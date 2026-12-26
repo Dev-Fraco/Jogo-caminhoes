@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cartucho</title>
+<meta name="claude:search" content="Emulador de videogame para celular: roda jogos de NES (Nintendinho), Game Boy e Game Boy Color no navegador. A pessoa escolhe um cartucho na estante amarela, joga com controles de toque na tela, salva em três espaços e adiciona arquivos .nes, .gb, .gbc ou .zip. Já vem com três jogos originais: Estrada, Cobrinha e Quebra Blocos.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffcb14">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--shell:#ffcb14;--shell2:#f0b400;--ink:#211b12;--red:#cf1f2b;--red2:#9c121d;--plastic:#5d5f66;--paper:#fff8e1;
+  --t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom);--l:env(safe-area-inset-left);--r:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--shell)}
+body{margin:0;color:var(--ink);background:var(--shell);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+button{font:800 16px/1.2 Nunito,system-ui,sans-serif;color:inherit;border:0;border-radius:12px;min-height:44px;padding:10px 16px;cursor:pointer;background:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+button.light{background:#ecdcab;color:var(--ink)}
+button.danger{background:var(--red)}
+button:disabled{opacity:.4;cursor:default}
+
+/* Estante */
+#home{max-width:1100px;margin:auto;padding:calc(20px + var(--t)) calc(16px + var(--r)) calc(40px + var(--b)) calc(16px + var(--l))}
+#home header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
+h1{font-size:clamp(40px,11vw,56px)}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 16px;list-style:none;margin:0;padding:0}
+#shelf li{position:relative;display:flex;flex-direction:column}
+.cart{display:block;width:100%;padding:0 0 12px;text-align:left;background:none;color:var(--ink);border-radius:14px}
+.case{display:block;background:var(--plastic);border-radius:10px 10px 4px 4px;padding:26px 10px 14px;position:relative;box-shadow:inset 0 -6px 0 #45474d,0 6px 0 var(--shell2)}
+.case::before{content:"";position:absolute;inset:8px 22% auto;height:11px;background:repeating-linear-gradient(#45474d 0 3px,#74767e 3px 4px)}
+.gb .case{background:#b9b7ad;box-shadow:inset 0 -6px 0 #97958b,0 6px 0 var(--shell2);border-radius:10px 26px 4px 4px}
+.gb .case::before{background:#97958b;border-radius:8px}
+.gbc .case{background:#6c3fa0;box-shadow:inset 0 -6px 0 #512c7c,0 6px 0 var(--shell2)}
+.gbc .case::before{background:#512c7c;border-radius:8px}
+.case img,.case .blank{display:block;width:100%;aspect-ratio:8/7;object-fit:cover;object-position:50% 70%;border-radius:4px;background:var(--red);image-rendering:pixelated}
+.case .blank{display:grid;place-items:center;text-align:center;color:#fff;padding:8px;font:400 20px/1.05 "Lilita One",sans-serif;overflow:hidden;overflow-wrap:anywhere}
+.cart:active .case{transform:translateY(4px)}
+.cart h3{font-size:20px;margin:14px 0 3px;overflow-wrap:anywhere;padding-right:4px}
+.cart .about{font:600 14px/1.35 Nunito,sans-serif}
+.more{position:absolute;right:0;top:0;background:none;color:#fff;font-size:24px;padding:0;width:44px;line-height:1}
+.gb .more{color:var(--ink)}.gbc .more{color:#fff}
+#howto{margin-top:34px;background:var(--red);color:#fff;border-radius:18px;padding:20px;display:grid;gap:8px}
+#howto h2{font-size:26px}
+#howto p{max-width:62ch}
+#msg{position:fixed;inset:auto 16px calc(18px + var(--b));margin:auto;width:fit-content;max-width:min(480px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;z-index:9;pointer-events:none}
+#play:not([hidden])~#msg{inset:calc(66px + var(--t)) 16px auto}
+.mine .case{padding-top:42px}.mine .case::before{top:15px}
+
+/* Console */
+#play{position:fixed;inset:0;background:var(--shell);display:grid;grid-template-rows:auto auto 1fr;padding:var(--t) 0 var(--b);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overflow:hidden}
+#bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;position:relative;z-index:2}
+#bar button{padding:8px 14px}
+#bar h2{font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+#bezel{background:#15130f;display:grid;place-items:center;padding:10px;position:relative}
+#lcd{display:block;image-rendering:pixelated;background:#000}
+#lcd.soft{image-rendering:auto}
+#badge{position:absolute;right:12px;top:12px;background:var(--red);color:#fff;border-radius:8px;padding:2px 9px;font-weight:800;font-size:14px}
+#pad{position:relative;touch-action:none}
+#dpad,#ab,#ss{position:absolute}
+#dpad{width:min(44vw,184px);aspect-ratio:1;left:4vw;top:44%;transform:translateY(-50%)}
+#dpad i{position:absolute;background:var(--ink);border-radius:10px}
+#dpad i:nth-child(1){inset:0 33%}#dpad i:nth-child(2){inset:33% 0}
+#dpad b{position:absolute;width:0;height:0;border:9px solid transparent}
+#dpad b[data-k=up]{border-bottom-color:#8b7d63;left:calc(50% - 9px);top:3%}
+#dpad b[data-k=down]{border-top-color:#8b7d63;left:calc(50% - 9px);bottom:3%}
+#dpad b[data-k=left]{border-right-color:#8b7d63;top:calc(50% - 9px);left:3%}
+#dpad b[data-k=right]{border-left-color:#8b7d63;top:calc(50% - 9px);right:3%}
+#dpad b.on[data-k=up]{border-bottom-color:#fff}#dpad b.on[data-k=down]{border-top-color:#fff}
+#dpad b.on[data-k=left]{border-right-color:#fff}#dpad b.on[data-k=right]{border-left-color:#fff}
+#ab{width:min(43vw,180px);aspect-ratio:1.18;right:4vw;top:44%;transform:translateY(-50%)}
+#ab span{position:absolute;width:47%;aspect-ratio:1;border-radius:50%;background:var(--red);box-shadow:0 6px 0 var(--red2);color:#fff;display:grid;place-items:center;font:400 30px/1 "Lilita One",sans-serif}
+#ab [data-k=a]{right:0;top:2%}#ab [data-k=b]{left:0;bottom:4%}
+#ab span.on{transform:translateY(5px);box-shadow:0 1px 0 var(--red2)}
+#ss{left:0;right:0;bottom:max(12px,4%);display:flex;justify-content:center;gap:22px}
+#ss span{background:var(--ink);color:#fff;border-radius:22px;min-width:92px;min-height:44px;display:grid;place-items:center;font-weight:800;font-size:15px}
+#ss span.on{background:var(--red)}
+@media(orientation:landscape){
+  #play{display:block;padding:0}
+  #bezel{position:absolute;inset:0 calc(24vw + var(--r)) 0 calc(24vw + var(--l));padding:0}
+  #pad{position:absolute;inset:0 var(--r) 0 var(--l)}
+  #bar{position:absolute;inset:calc(6px + var(--t)) var(--r) auto var(--l);pointer-events:none}
+  #bar button{pointer-events:auto}#bar h2{display:none}
+  #dpad{width:min(21vw,190px,56vh);left:1.5vw;top:54%}
+  #ab{width:min(21vw,190px,60vh);right:1.5vw;top:50%}
+  #ss{justify-content:space-between;padding:0 3vw;bottom:10px}
+  #ss span{min-width:84px}
+}
+@media(min-width:900px) and (min-height:600px){#ss span,#dpad,#ab{opacity:.95}}
+
+dialog{border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:20px;width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#211b12b3}
+dialog h2{font-size:28px;margin-bottom:12px}
+.row{display:flex;gap:8px;margin-top:8px}.row>button{flex:1}
+.slot{display:grid;grid-template-columns:72px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:2px solid #ecdcab;font-size:14px;line-height:1.25}
+.slot img,.slot i{width:72px;aspect-ratio:8/7;object-fit:cover;border-radius:6px;background:#ecdcab;image-rendering:pixelated;display:block}
+.slot button{padding:8px 11px;font-size:14px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:2px solid #ecdcab}
+.seg{display:flex;gap:4px}
+.seg button{padding:8px 12px;background:#ecdcab;color:var(--ink);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="home">
+  <header>
+    <div><h1>Cartucho</h1><p>Emulador de NES, Game Boy e Game Boy Color</p></div>
+    <button id="add">Adicionar jogo</button>
+    <input id="file" type="file" multiple hidden>
+  </header>
+  <ul id="shelf"></ul>
+  <section id="howto">
+    <h2>Coloque os seus jogos</h2>
+    <p>Toque em Adicionar jogo e escolha um arquivo .nes, .gb, .gbc ou .zip do celular. Ele fica guardado só neste aparelho, com os seus jogos salvos.</p>
+    <p>Use cópias de cartuchos que são seus ou jogos caseiros gratuitos (homebrew).</p>
+  </section>
+</main>
+
+<div id="play" hidden>
+  <div id="bar"><button id="exit">Sair</button><h2 id="name"></h2><button id="menu">Menu</button></div>
+  <div id="bezel"><canvas id="lcd"></canvas><span id="badge" hidden></span></div>
+  <div id="pad">
+    <div id="dpad"><i></i><i></i><b data-k="up"></b><b data-k="down"></b><b data-k="left"></b><b data-k="right"></b></div>
+    <div id="ab"><span data-k="b">B</span><span data-k="a">A</span></div>
+    <div id="ss"><span data-k="select">Select</span><span data-k="start">Start</span></div>
+  </div>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle"><h2 id="sheetTitle">Jogo pausado</h2>
+  <button id="resume" style="width:100%" class="danger">Continuar jogando</button>
+  <h3 style="margin:18px 0 8px">Salvar o jogo</h3>
+  <div id="slots"></div>
+  <div id="opts" style="margin-top:12px"></div>
+  <div class="row"><button id="full" class="light">Tela cheia</button><button id="restart" class="light">Reiniciar jogo</button></div>
+</dialog>
+<dialog id="ask" aria-labelledby="askText"><h2 id="askText"></h2><p id="askInfo"></p>
+  <div class="row" style="margin-top:16px"><button id="askNo" class="light">Cancelar</button><button id="askYes" class="danger"></button></div>
+</dialog>
+<div id="msg" role="status" hidden></div>
+
+<script src="vendor/jsnes.min.js"></script>
+<script src="gb.js"></script>
+<script src="jogos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
