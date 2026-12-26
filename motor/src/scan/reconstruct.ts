@@ -21,15 +21,20 @@ export interface ScanMesh { positions: Float32Array; normals: Float32Array; uvs:
 /** Onde a foto de cada vista entra na imagem única de textura. */
 export interface Tile { view: number; x: number; y: number; size: number; sx: number; sy: number; scale: number }
 
-interface Cam { w: number; h: number; sd: Float32Array; box: [number, number, number, number]; R: number[]; U: number[]; F: number[]; cx: number; cy: number; s: number; /** distância da câmera, em alturas do objeto */ d: number }
+export interface Cam { w: number; h: number; sd: Float32Array; box: [number, number, number, number]; R: number[]; U: number[]; F: number[]; cx: number; cy: number; s: number; /** distância da câmera, em alturas do objeto */ d: number }
 
 function project(c: Cam, x: number, y: number, z: number): [number, number, number] {
   // A perspectiva abre a partir do centro da foto; cx, cy é onde cai a origem do objeto
   const Z = c.F[0] * x + c.F[1] * y + c.F[2] * z, k = c.d / Math.max(0.3, c.d - Z), mx = c.w / 2, my = c.h / 2;
   return [mx + (c.cx - mx + (c.R[0] * x + c.R[2] * z) * c.s) * k, my + (c.cy - my - (c.U[0] * x + c.U[1] * y + c.U[2] * z) * c.s) * k, Z];
 }
+/** Câmera como matriz 3x4: (u·w, v·w, w) = M · (x, y, z, 1), para pontos já multiplicados por `k` e descontados de `off`. */
+export function cameraMatrix(c: Cam, k = 1, off = [0, 0, 0]): { matrix: number[] } {
+  const mx = c.w / 2, my = c.h / 2, w = c.F.map((f) => -f / c.d), rows = [w.map((f, a) => mx * f + c.R[a] * c.s), w.map((f, a) => my * f - c.U[a] * c.s), w], t = [c.cx, c.cy, 1];
+  return { matrix: rows.flatMap((r, i) => [...r.map((q) => q / k), t[i] + r[0] * off[0] + r[1] * off[1] + r[2] * off[2]]) };
+}
 const MISMATCH = 'Os contornos não combinam entre si. Confira a ordem das fotos e o recorte de cada uma.';
-export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1; /** De onde cada foto olha, em graus, contando da primeira. */ yaw: number[]; /** A concordância de cada foto com o modelo, de 0 a 1. */ each: number[] }> {
+export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1; /** De onde cada foto olha, em graus, contando da primeira. */ yaw: number[]; /** A concordância de cada foto com o modelo, de 0 a 1. */ each: number[]; cams: Cam[]; /** As mesmas câmeras, já no espaço final da malha. */ cameras: { matrix: number[] }[] }> {
   if (views.length < 6) throw new Error('Use pelo menos 6 fotos em volta do objeto.');
   const step = async (f: number, s: string) => { await opt.onProgress?.(f, s); };
   let cams: Cam[] = []; const nearest: Int32Array[] = [];
@@ -191,7 +196,7 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
   const k = opt.height / (hi[1] - lo[1]);
   for (let i = 0; i < P.length; i++) P[i] = (P[i] - (i % 3 === 1 ? lo[1] : (lo[i % 3] + hi[i % 3]) / 2)) * k;
-  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest, direction, yaw, each };
+  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest, direction, yaw, each, cams, cameras: cams.map((c) => cameraMatrix(c, k, [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])) };
 }
 
 /** Quanto do recorte de cada foto o volume cobre, de 0 a 1. */

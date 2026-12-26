@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_PHOTOS, drawAtlas, fullPhoto, readPhotos, readVideo, samplePhotos, toJPEG } from '../../motor/src/scan/capture';
+import { MAX_PHOTOS, fullPhoto, readPhotos, readVideo, samplePhotos, toJPEG } from '../../motor/src/scan/capture';
 import { autoTolerance, backgroundDistance, buildMask, dropHand, type Photo } from '../../motor/src/scan/mask';
+import { dress, shapeOf } from '../../motor/src/scan/dress';
+import { paint as paintMesh } from '../../motor/src/scan/paint';
 import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
 import { reconstructRound } from '../../motor/src/scan/round';
 import { cutout } from './cutout';
@@ -16,6 +18,13 @@ const MIN = 6, CLOUD = cloudReady(), UNNAMED = 'Meu objeto';
 /** O recorte de novo, depois de mexer no ajuste ou no pincel. */
 const cut = (s: Omit<Shot, 'mask' | 'box'>, tol = s.tol): Shot => { const mask = buildMask(s.dist, s.w, s.h, tol, s.fix, s.ai, !!s.fine); return { ...s, tol, mask, box: bounds(mask, s.w) }; };
 let nextId = 1;
+/** A foto que mais conta sobre a forma: nem de frente nem de lado, com largura no meio das outras. Entre parecidas, a primeira. */
+const bestSide = (all: Shot[]) => {
+  const w = all.map((s) => (s.box ? Math.log(s.box[2] / s.box[3]) : NaN)), ok = w.filter((v) => !Number.isNaN(v)), lo = Math.min(...ok), hi = Math.max(...ok), far = w.map((v) => Math.abs(v - (lo + hi) / 2));
+  return far.findIndex((v) => v <= Math.min(...far.filter((x) => !Number.isNaN(x))) + (hi - lo) * 0.12);
+};
+type Goal = '3d' | 'ia' | 'png';
+const lastGoal = (): Goal => { try { const g = localStorage.getItem('fotos3d.ordem'); return g === 'png' || (g === 'ia' && CLOUD) ? g : '3d'; } catch { return '3d'; } };
 const newId = () => crypto.randomUUID?.() ?? String(Math.random());
 const rest = () => new Promise<void>((r) => setTimeout(r));
 const number = (v: number, d: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -25,7 +34,7 @@ export function App() {
   const [shots, setShots] = useState<Shot[]>([]), [cur, setCur] = useState(0), [brush, setBrush] = useState<0 | 1 | 2>(0);
   const [name, setName] = useState(UNNAMED), [height, setHeight] = useState('10'), [elevation, setElevation] = useState<number | 'auto'>('auto'), [fine, setFine] = useState(false), [direction, setDirection] = useState<1 | -1 | 0>(0);
   const [busy, setBusy] = useState(''), [part, setPart] = useState(0), [error, setError] = useState(''), [note, setNote] = useState(''), [models, setModels] = useState<Model[]>([]), [model, setModel] = useState<Model | null>(null), [low, setLow] = useState(false), [round, setRound] = useState(false), [built, setBuilt] = useState(''), [asking, setAsking] = useState('');
-  const [team, setTeam] = useState<Agent[] | null>(null), [goal, setGoal] = useState<'3d' | 'png'>('3d'), won = useRef<[number, number]>([0, 0]), doubt = useRef(''), form = useRef({ name, height, elevation });
+  const [team, setTeam] = useState<Agent[] | null>(null), [goal, setGoal] = useState<Goal>(lastGoal), won = useRef<[number, number]>([0, 0]), doubt = useRef(''), form = useRef({ name, height, elevation });
   form.current = { name, height, elevation }; // a equipe trabalha por muito tempo: lê sempre o que está na tela agora
   const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), stop = useRef(false);
   const [many, setMany] = useState(false), [fast, setFast] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [who, setWho] = useState(''), [checking, setChecking] = useState(false), [saved, setSaved] = useState(''), [unsaved, setUnsaved] = useState(''), [whole, setWhole] = useState(false), [chosen, setChosen] = useState<number[] | null>(null);
@@ -65,7 +74,7 @@ export function App() {
     return out;
   };
   const add = (get: () => Promise<Photo[]>, replace: boolean) => run(async () => {
-    setNote(''); setTeam(newTeam()); agent(9, 'pronto', goal === '3d' ? 'Ordem: recortar e montar o 3D.' : 'Ordem: só recortar em PNG.');
+    setNote(''); setTeam(newTeam()); agent(9, 'pronto', { '3d': 'Ordem: recortar e montar o 3D.', ia: 'Ordem: recortar e criar com a IA da internet.', png: 'Ordem: só recortar em PNG.' }[goal]);
     const fresh = await get(); let out: Shot[] = [];
     // Capturas da mesma tela têm de ser recortadas juntas, no mesmo enquadramento, senão o 3D sai quebrado
     const again = !replace && shots.some((s) => s.fine && fresh.some((f) => f.w === s.raw.w && f.h === s.raw.h)), raws = again ? [...shots.map((s) => s.raw), ...fresh] : fresh; let list = raws;
@@ -84,6 +93,7 @@ export function App() {
     const all = replace || again ? out : [...shots, ...out];
     setBuilt(''); setChosen(null); setShots(all); if (replace) { setCur(0); setDirection(0); } setPage('fotos');
     if (goal === 'png') return;
+    if (goal === 'ia') { const i = bestSide(all); if (i >= 0) { setCur(i); await imagineAll(all, [all[i]]); } return; }
     if (all.length < MIN) { agent(2, 'aviso', `Para montar só com as fotos, ${all.length === MIN - 1 ? 'falta 1' : `faltam ${MIN - all.length}`}.${CLOUD ? ' Com menos, toque em Criar com IA.' : ''}`); return; }
     if (all.every((x) => x.box)) await make(all, 0, newId());
   });
@@ -126,7 +136,8 @@ export function App() {
     const poor = r.mesh.agreement < 0.9, view = studyAngles(r.yaw, used.map((s) => all.indexOf(s) + 1));
     agent(5, poor ? 'aviso' : 'pronto', `As fotos concordam em ${pct(r.mesh.agreement)}. ${poor ? 'O modelo pode sair torto.' : 'Modelo aprovado.'}`); agent(7, view.warn ? 'aviso' : 'pronto', view.text); agent(3, 'trabalha');
     tick('Colando as fotos no modelo', 0.97); await rest();
-    const glb = writeGLB(r.mesh, await drawAtlas(used, r.nearest, r.tiles, r.atlas), 'image/jpeg', name), a = r.mesh.agreement;
+    const skin = await paintMesh({ ...r.mesh, views: used, cameras: r.cameras }, { size: fine ? 4096 : 2048, photo: (k) => fullPhoto(used[k]), onProgress: (f) => report(0.97 + f * 0.03, 'Colando as fotos no modelo') });
+    const glb = writeGLB({ ...r.mesh, ...skin }, await toJPEG(skin.image), 'image/jpeg', name), a = r.mesh.agreement;
     setDirection(r.direction); setLow(poor); agent(3, 'pronto', 'Cores das fotos coladas no modelo.'); agent(8, 'pronto', learn(won.current[0], won.current[1])); won.current = [0, 0];
     save(id, glb, r.mesh.size, `${number(r.mesh.indices.length / 3, 0)} triângulos. As fotos concordam em ${Math.round(a * 100)}% do contorno.`);
   };
@@ -152,13 +163,31 @@ export function App() {
       else for await (const f of files()) await shareFile(f.filename, f.data);
     } catch (e) { if (!stop.current) setUnsaved((e as Error)?.message || 'O PNG não foi salvo.'); }
   });
+  /** A IA cria a forma. Se há fotos em volta, a equipe encaixa essa forma nelas e pinta com as cores de verdade. */
+  const imagineAll = async (all: Shot[], chosen: Shot[]) => {
+    agent(2, 'trabalha'); let r; try { r = await imagine(chosen, fast, tick); } catch (e) { if (e instanceof QuotaError) setAskKey(true); throw e; }
+    agent(2, 'pronto', `Forma criada pela IA ${r.by}.`);
+    let glb = r.glb, extra = 'O que as fotos não mostram, ela imaginou.';
+    const alien = strangers(all), good = all.filter((s, i) => s.box && !alien.includes(i)), cm = parseFloat(form.current.height.replace(',', '.'));
+    if (good.length < MIN) agent(3, 'aviso', `Fiquei com as cores da IA. Com ${MIN} fotos ou mais em volta, pinto com as fotos de verdade.`);
+    else try {
+      agent(5, 'trabalha'); const report = (lead: number, part: number) => async (f: number, s: string) => { tick(s, lead + f * part); await rest(); };
+      const round = await reconstruct(good, { direction: 0, elevation: form.current.elevation, height: 1, resolution: 96, onProgress: report(0, 0.4) }), view = studyAngles(round.yaw, good.map((s) => all.indexOf(s) + 1)); agent(7, view.warn ? 'aviso' : 'pronto', view.text);
+      const shape = await shapeOf(r.glb); agent(3, 'trabalha');
+      const d = await dress(shape.positions, shape.indices, good, round.cams, { height: (cm > 0 ? cm : 10) / 100, size: fine ? 4096 : 2048, photo: (k) => fullPhoto(good[k]), onProgress: report(0.4, 0.55) });
+      if (!d) { agent(5, 'aviso', 'A forma da IA não combinou com as fotos. Deixei como ela criou.'); agent(3, 'aviso', 'Fiquei com as cores da IA.'); }
+      else {
+        glb = writeGLB(d.mesh, await toJPEG(d.image), 'image/jpeg', form.current.name.trim() || UNNAMED); const pct = `${Math.round(d.mesh.agreement * 100)}%`;
+        agent(5, 'pronto', `A forma da IA bate em ${pct} com o contorno das fotos.`); agent(3, 'pronto', `Pintado com ${good.length} fotos suas.`); extra = `Encaixei nas suas ${good.length} fotos (${pct} do contorno) e pintei com elas.`;
+      }
+    } catch (e) { if (stop.current) throw e; agent(5, 'aviso', 'Não consegui encaixar nas fotos. Deixei como a IA criou.'); agent(3, 'aviso', 'Fiquei com as cores da IA.'); }
+    const id = newId(); setRound(true); setLow(false); setBuilt(id); setModel({ id, name: form.current.name.trim() || UNNAMED, glb, thumb: '', at: Date.now(), info: `Criado pela IA ${r.by} com ${chosen.length === 1 ? '1 foto' : `${chosen.length} fotos`}. ${extra}` });
+    setPage('modelo');
+  };
   /** A IA da nuvem: uma foto (a que está aberta) ou até 4 de lados diferentes. */
   const dream = () => run(async () => {
     const bad = pick.find((s) => !s.box); if (bad) throw new Error(empty(shots.indexOf(bad)));
-    setTeam(null); let r; try { r = await imagine(pick, fast, tick); } catch (e) { if (e instanceof QuotaError) setAskKey(true); throw e; }
-    const id = crypto.randomUUID?.() ?? String(Math.random());
-    setRound(true); setLow(false); setBuilt(id); setModel({ id, name: name.trim() || UNNAMED, glb: r.glb, thumb: '', at: Date.now(), info: `Criado pela IA ${r.by} com ${pick.length === 1 ? '1 foto' : `${pick.length} fotos`}. O que as fotos não mostram, ela imaginou.` });
-    setPage('modelo');
+    setTeam(newTeam()); agent(9, 'pronto', 'Ordem: criar com a IA da internet.'); await imagineAll(shots, pick);
   });
   const shown = async (m: Model, thumb: string) => { if (m.thumb) return; const full = { ...m, thumb }; setModel(full); try { await saveModel(full); await refresh(); } catch { setError('O modelo está pronto, mas não coube na lista deste navegador. Baixe o arquivo para não perder.'); } };
   const own = !!model && built === model.id; // só dá para refazer o modelo que saiu das fotos abertas agora
@@ -179,7 +208,7 @@ export function App() {
             <h1>{CLOUD ? 'Uma foto vira um modelo 3D' : 'Suas fotos viram um modelo 3D'}</h1>
             <p>{CLOUD ? 'Mande fotos ou capturas de tela. A IA tira o fundo e cria o objeto em 3D.' : 'Dê uma volta no objeto tirando de 16 a 24 fotos e mande todas de uma vez. A IA tira o fundo sozinha.'}</p>
             <div className="bar">{CLOUD && <button className="go" onClick={() => camera.current!.click()}>Tirar foto</button>}<button className={CLOUD ? '' : 'go'} onClick={() => photos.current!.click()}>{CLOUD ? 'Escolher fotos' : 'Enviar fotos'}</button><button onClick={() => video.current!.click()}>Enviar vídeo</button><button className="plain" onClick={example}>Ver exemplo</button></div>
-            <label className="order" htmlFor="ordem">Sua ordem para a equipe<select id="ordem" value={goal} onChange={(e) => setGoal(e.target.value as '3d' | 'png')}><option value="3d">Recortar e montar o 3D</option><option value="png">Só recortar em PNG</option></select></label>
+            <label className="order" htmlFor="ordem">Sua ordem para a equipe<select id="ordem" value={goal} onChange={(e) => { const g = e.target.value as Goal; setGoal(g); try { localStorage.setItem('fotos3d.ordem', g); } catch { /* só não lembra da próxima vez */ } }}>{CLOUD && <option value="ia">Criar com a IA da internet (melhor)</option>}<option value="3d">Montar só com as fotos, no aparelho</option><option value="png">Só recortar em PNG</option></select></label>
             {alert}
           </div>
           <Studio />

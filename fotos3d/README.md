@@ -39,3 +39,7 @@ Ao receber as fotos o app trabalha sozinho até o 3D. As regras ficam em `src/te
 - 6 estuda nitidez e luz; 1 recorta; 4 dá nota ao recorte, troca o método ruim e tira do 3D foto de outro objeto.
 - 2 monta; 5 confere e refaz sem a foto que destoa, se melhorar; 7 aponta vãos na volta; 3 aplica as cores; 8 guarda o que costuma ganhar.
 - Capturas de tela têm recorte próprio (`motor/src/scan/screen.ts`): com 4 ou mais da mesma tela, compara uma com a outra para achar o fundo.
+
+## Forma da IA com as cores das fotos
+
+Na ordem "Criar com a IA da internet", a IA cria a forma e, com 6 fotos ou mais em volta, o app a encaixa nos contornos (`motor/src/scan/fit.ts`) e pinta com as fotos de verdade (`paint.ts`; quem junta tudo é `dress.ts`). Se a forma não combinar com as fotos, fica o modelo como a IA criou.
