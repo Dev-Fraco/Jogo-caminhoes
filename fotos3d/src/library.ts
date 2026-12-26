@@ -1,3 +1,5 @@
+import { isApp, saveFile, shareFile } from './native';
+
 /** Modelos prontos ficam no IndexedDB deste navegador. */
 export interface Model { id: string; name: string; glb: ArrayBuffer; thumb: string; info: string; at: number }
 
@@ -16,16 +18,20 @@ export const listModels = async () => ((await run('readonly', (s) => s.getAll())
 export const saveModel = (m: Model) => run('readwrite', (s) => s.put(m));
 export const deleteModel = (id: string) => run('readwrite', (s) => s.delete(id));
 
-/** Salva o arquivo no aparelho. Dentro do claude.ai o download passa pela permissão da página. */
-export async function download(name: string, glb: ArrayBuffer) {
-  const filename = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'modelo'}.glb`, data = new Blob([glb], { type: 'model/gltf-binary' }), claude = (window as any).claude;
+const fileName = (name: string) => `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'modelo'}.glb`, blobOf = (glb: ArrayBuffer) => new Blob([glb], { type: 'model/gltf-binary' });
+export const share = (name: string, glb: ArrayBuffer) => shareFile(fileName(name), blobOf(glb));
+/** Salva o arquivo no aparelho e diz onde ficou. Dentro do claude.ai o download passa pela permissão da página. */
+export async function download(name: string, glb: ArrayBuffer): Promise<string> {
+  const filename = fileName(name), data = blobOf(glb), claude = (window as any).claude;
+  if (isApp) return saveFile(filename, data);
   if (claude?.use) {
     const d = await claude.use('downloads');
     if (!d) throw new Error('Este visualizador não permite baixar arquivos. Abra o app no navegador.');
     await d.save({ filename, data });
-    return;
+    return '';
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(data); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return '';
 }

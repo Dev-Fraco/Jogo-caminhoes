@@ -1,6 +1,6 @@
 # Fotos para 3D
 
-App separado que transforma várias fotos (ou um vídeo) do mesmo objeto em um modelo 3D com textura, em `.glb`. Tudo roda no aparelho: nenhuma foto é enviada.
+App separado que transforma várias fotos (ou um vídeo) do mesmo objeto em um modelo 3D com textura, em `.glb`. No navegador tudo roda no aparelho; no app Android há também um modo com IA na internet.
 
 ```
 (cd ../motor && npm install)   # o cálculo e o visualizador vêm de ../motor/src/scan e ../motor/src/engine
@@ -19,3 +19,14 @@ npm run build                  # gera dist/: a página, recorte.js e a pasta ia/
 Os testes do cálculo ficam em `../motor/tests/scan.test.ts` e `round.test.ts`.
 
 A página precisa ser aberta por um servidor (`npm run dev`): direto do arquivo a IA não carrega e o recorte volta a ser por cor.
+
+## Aplicativo Android
+
+O mesmo código dentro de um app (Capacitor), em `android/`, com o modo **Criar com IA**: uma foto (ou até 4) vira um objeto inteiro. A IA roda no Hugging Face (`src/cloud.ts`): TRELLIS.2 com a conta gratuita da pessoa, TRELLIS sem conta. A chave é digitada no app e fica só no aparelho; nunca coloque uma no código.
+
+```
+npm run apk    # precisa de Java 21 e do Android SDK (ANDROID_HOME); sai em android/app/build/outputs/apk/debug
+```
+
+- `src/native.ts`: salvar em Documentos, compartilhar, botão voltar.
+- `scripts/icone.cjs`: redesenha o ícone e a tela de abertura.

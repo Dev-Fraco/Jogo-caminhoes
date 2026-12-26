@@ -1,0 +1,7 @@
+{
+  "appId": "com.flexonix.fotos3d",
+  "appName": "Fotos para 3D",
+  "webDir": "dist",
+  "backgroundColor": "#fbd6db",
+  "android": { "adjustMarginsForEdgeToEdge": "force" }
+}

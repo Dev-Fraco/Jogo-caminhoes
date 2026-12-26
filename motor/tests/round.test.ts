@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { parseGLB } from '../src/engine/assets';
 import type { ScanView } from '../src/scan/reconstruct';
 import { reconstructRound } from '../src/scan/round';
 import { dropHand } from '../src/scan/mask';
@@ -47,4 +48,12 @@ it('tira a mão que entra pela borda e deixa o objeto', () => {
   for (let y = 30; y < 105; y++) for (let x = 30; x < 90; x++) put(x, y, y > 60 && y < 70 ? [150, 100, 60] : [30, 80, 190]); // faixa marrom do rótulo não é mão
   expect(dropHand({ w, h, rgba }, alpha)).toBe(true);
   expect(alpha[130 * w + 60]).toBe(0); expect(alpha[65 * w + 60]).toBe(255); expect(alpha[90 * w + 60]).toBe(255);
+});
+
+it('lê a textura WebP que a IA da nuvem devolve no GLB', async () => {
+  (globalThis as any).createImageBitmap = async () => ({ width: 1, height: 1 });
+  const json = JSON.stringify({ asset: { version: '2.0' }, extensionsRequired: ['EXT_texture_webp'], scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }], materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }], textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }], images: [{ bufferView: 1, mimeType: 'image/webp' }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }], bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 4 }], buffers: [{ byteLength: 40 }] });
+  const j = new TextEncoder().encode(json.padEnd(Math.ceil(json.length / 4) * 4)), out = new ArrayBuffer(12 + 8 + j.length + 8 + 40), d = new DataView(out);
+  [0x46546c67, 2, out.byteLength, j.length, 0x4e4f534a].forEach((v, i) => d.setUint32(i * 4, v, true)); new Uint8Array(out, 20).set(j); d.setUint32(20 + j.length, 40, true); d.setUint32(24 + j.length, 0x004e4942, true);
+  expect((await parseGLB(out, 'x')).root.children[0].components[0].props.texture).toBe('glb:x:img0');
 });

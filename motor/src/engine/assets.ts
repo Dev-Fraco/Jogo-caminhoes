@@ -101,7 +101,7 @@ export async function parseGLB(buf: ArrayBuffer, assetId: string) {
   const hex = (c: number[]) => '#' + c.slice(0, 3).map((v) => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
   const renderer = (mi: number, pi: number) => {
     const m = json.materials?.[json.meshes[mi].primitives[pi].material] ?? {}, pbr = m.pbrMetallicRoughness ?? {}, base = pbr.baseColorFactor ?? [1, 1, 1, 1];
-    const t = pbr.baseColorTexture && json.textures[pbr.baseColorTexture.index]?.source, key = t !== undefined ? `glb:${assetId}:img${t}` : '';
+    const tex = pbr.baseColorTexture && json.textures[pbr.baseColorTexture.index], t = tex?.extensions?.EXT_texture_webp?.source ?? tex?.source, key = t !== undefined ? `glb:${assetId}:img${t}` : '';
     return { type: 'MeshRenderer', enabled: true, props: {
       mesh: `glb:${assetId}:${mi}:${pi}`, color: hex(base), texture: textures.has(key) ? key : '', uvMode: 'UV', bump: 0,
       // Sem textura de metal/aspereza, o padrão do glTF (metal = 1) ficaria preto: usa valores neutros.

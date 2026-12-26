@@ -1,8 +1,8 @@
 import '../../motor/src/engine/components';
 import { Assets } from '../../motor/src/engine/assets';
-import { Quat, Vec3, clamp } from '../../motor/src/engine/math';
+import { M4, Quat, Vec3, clamp } from '../../motor/src/engine/math';
 import { Renderer } from '../../motor/src/engine/renderer';
-import { Scene } from '../../motor/src/engine/scene';
+import { Scene, type GameObject } from '../../motor/src/engine/scene';
 
 const SIZE = 2; // o modelo é mostrado sempre deste tamanho, seja uma caneca ou um caminhão
 
@@ -24,12 +24,21 @@ export class Viewer {
     const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([glb])); });
     await this.assets.add({ id: 'm', name: 'modelo', kind: 'model', data });
     if (this.off.signal.aborted) return;
-    const m = this.assets.mesh('glb:m:0:0')!, size = m.max.sub(m.min), k = SIZE / Math.max(size.x, size.y, size.z), wide = (Math.hypot(size.x, size.z) * k) / 2;
-    const g = this.scene.instantiate(this.assets.model('m')!); g.scale = new Vec3(k, k, k);
+    const g = this.scene.instantiate(this.assets.model('m')!); this.scene.updateWorld();
+    const m = this.bounds(g), size = m.max.sub(m.min), k = SIZE / Math.max(size.x, size.y, size.z), wide = (Math.hypot(size.x, size.z) * k) / 2;
+    g.scale = new Vec3(k, k, k);
     g.position = new Vec3((-(m.min.x + m.max.x) / 2) * k, -m.min.y * k, (-(m.min.z + m.max.z) / 2) * k);
     const base = this.scene.create('Base'); base.position = new Vec3(0, -0.06, 0); base.scale = new Vec3(wide * 2.3, 0.12, wide * 2.3); base.add('MeshRenderer', { mesh: 'Cilindro', color: '#f4f0ee', roughness: 0.7 });
     this.mid = (size.y * k) / 2; this.dirty = true; this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** Caixa em volta de todas as partes: o arquivo da IA pode vir em pedaços e com a sua própria posição. */
+  private bounds(g: GameObject) {
+    let min = new Vec3(Infinity, Infinity, Infinity), max = new Vec3(-Infinity, -Infinity, -Infinity);
+    g.walk((o) => { const c = o.getComponent('MeshRenderer'), m = c && this.assets.mesh(c.props.mesh); if (m) for (let i = 0; i < 8; i++) { const p = M4.point(o.world, new Vec3(i & 1 ? m.max.x : m.min.x, i & 2 ? m.max.y : m.min.y, i & 4 ? m.max.z : m.min.z)); min = new Vec3(Math.min(min.x, p.x), Math.min(min.y, p.y), Math.min(min.z, p.z)); max = new Vec3(Math.max(max.x, p.x), Math.max(max.y, p.y), Math.max(max.z, p.z)); } });
+    if (min.x > max.x) throw new Error('O arquivo veio sem nenhum objeto.');
+    return { min, max };
   }
 
   private draw() {

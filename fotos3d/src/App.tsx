@@ -4,11 +4,13 @@ import { autoTolerance, backgroundDistance, buildMask, dropHand, type Photo } fr
 import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
 import { reconstructRound } from '../../motor/src/scan/round';
 import { cutout } from './cutout';
-import { deleteModel, download, listModels, saveModel, type Model } from './library';
+import { QuotaError, cloudReady, getKey, imagine, setKey } from './cloud';
+import { isApp, onBack } from './native';
+import { deleteModel, download, listModels, saveModel, share, type Model } from './library';
 import { Viewer } from './viewer';
 
 interface Shot extends Photo { id: number; dist: Float32Array; fix: Uint8Array; tol: number; mask: Uint8Array; ai: boolean }
-const MIN = 6;
+const MIN = 6, CLOUD = cloudReady();
 let nextId = 1;
 const rest = () => new Promise<void>((r) => setTimeout(r));
 const number = (v: number, d: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -18,11 +20,13 @@ export function App() {
   const [shots, setShots] = useState<Shot[]>([]), [cur, setCur] = useState(0), [brush, setBrush] = useState<0 | 1 | 2>(0);
   const [name, setName] = useState('Meu objeto'), [height, setHeight] = useState('10'), [elevation, setElevation] = useState<number | 'auto'>('auto'), [fine, setFine] = useState(false), [direction, setDirection] = useState<1 | -1 | 0>(0);
   const [busy, setBusy] = useState(''), [part, setPart] = useState(0), [error, setError] = useState(''), [note, setNote] = useState(''), [models, setModels] = useState<Model[]>([]), [model, setModel] = useState<Model | null>(null), [low, setLow] = useState(false), [round, setRound] = useState(false), [built, setBuilt] = useState(''), [asking, setAsking] = useState('');
-  const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), stop = useRef(false);
+  const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), stop = useRef(false);
+  const [many, setMany] = useState(false), [key, setKeyText] = useState(getKey), [askKey, setAskKey] = useState(false), [saved, setSaved] = useState('');
   const shot = shots[Math.min(cur, shots.length - 1)];
   const refresh = () => listModels().then(setModels).catch(() => {}); // sem armazenamento (janela anônima): o app funciona, só não guarda
   useEffect(() => { void refresh(); }, []);
-  useEffect(() => { scrollTo(0, 0); }, [page]);
+  useEffect(() => { scrollTo(0, 0); setSaved(''); }, [page]);
+  useEffect(() => onBack(() => { if (busy) { stop.current = true; return true; } if (page === 'inicio') return false; setError(''); setPage(page === 'modelo' && own ? 'fotos' : 'inicio'); return true; }));
 
   const tick = (t: string, f = 0) => { if (stop.current) throw new Error('cancelado'); setBusy(t); setPart(f); };
   const run = async (f: () => Promise<void>) => {
@@ -68,11 +72,20 @@ export function App() {
     setDirection(r.direction); setLow(a < 0.85);
     save(id, glb, r.mesh.size, `${number(r.mesh.indices.length / 3, 0)} triângulos. As fotos concordam em ${Math.round(a * 100)}% do contorno.`);
   });
+  /** A IA da nuvem: uma foto (a que está aberta) ou até 4 espalhadas pela volta. */
+  const dream = () => run(async () => {
+    const n = Math.min(4, shots.length), pick = many && n > 1 ? Array.from({ length: n }, (_, i) => shots[Math.floor((i * shots.length) / n)]) : [shot];
+    let r; try { r = await imagine(pick, tick); } catch (e) { if (e instanceof QuotaError) setAskKey(true); throw e; }
+    const id = crypto.randomUUID?.() ?? String(Math.random());
+    setRound(true); setLow(false); setBuilt(id); setModel({ id, name: name.trim() || 'Meu objeto', glb: r.glb, thumb: '', at: Date.now(), info: `Criado pela IA ${r.by} com ${pick.length === 1 ? '1 foto' : `${pick.length} fotos`}. O que as fotos não mostram, ela imaginou.` });
+    setPage('modelo');
+  });
   const shown = async (m: Model, thumb: string) => { if (m.thumb) return; const full = { ...m, thumb }; setModel(full); try { await saveModel(full); await refresh(); } catch { setError('O modelo está pronto, mas não coube na lista deste navegador. Baixe o arquivo para não perder.'); } };
   const own = !!model && built === model.id; // só dá para refazer o modelo que saiu das fotos abertas agora
 
   const pickers = <>
     <input ref={photos} id="fotos" type="file" hidden multiple accept="image/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; send(f, page === 'inicio'); }} />
+    <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; send(f, page === 'inicio'); }} />
     <input ref={video} id="video" type="file" hidden accept="video/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; send(f, true); }} />
   </>;
   const alert = error && <p className="bad" role="alert">{error}</p>;
@@ -83,9 +96,9 @@ export function App() {
       {page === 'inicio' && <>
         <section className="hero">
           <div>
-            <h1>Suas fotos viram um modelo 3D</h1>
-            <p>Dê uma volta no objeto tirando de 16 a 24 fotos e mande todas de uma vez. A IA tira o fundo sozinha.</p>
-            <div className="bar"><button className="go" onClick={() => photos.current!.click()}>Enviar fotos</button><button onClick={() => video.current!.click()}>Enviar vídeo</button><button className="plain" onClick={example}>Ver exemplo</button></div>
+            <h1>{CLOUD ? 'Uma foto vira um modelo 3D' : 'Suas fotos viram um modelo 3D'}</h1>
+            <p>{CLOUD ? 'A IA tira o fundo e cria o objeto inteiro, até o lado que a foto não mostra.' : 'Dê uma volta no objeto tirando de 16 a 24 fotos e mande todas de uma vez. A IA tira o fundo sozinha.'}</p>
+            <div className="bar">{CLOUD && <button className="go" onClick={() => camera.current!.click()}>Tirar foto</button>}<button className={CLOUD ? '' : 'go'} onClick={() => photos.current!.click()}>{CLOUD ? 'Escolher fotos' : 'Enviar fotos'}</button><button onClick={() => video.current!.click()}>Enviar vídeo</button><button className="plain" onClick={example}>Ver exemplo</button></div>
             {alert}
           </div>
           <Studio />
@@ -99,26 +112,29 @@ export function App() {
           <p>Ficam guardados só neste navegador. Baixe os que quiser manter.</p>
         </section>}
         <section className="how">
+          {CLOUD && <h2>Para montar só com fotos, sem internet</h2>}
           <ul>
             <li><b>Volta completa</b>Espaços iguais entre as fotos, sempre na mesma altura e distância.</li>
             <li><b>Objeto inteiro na foto</b>Com luz boa e sem cortar as pontas. O fundo a IA tira.</li>
             <li><b>Lata, garrafa ou pote</b>Pode segurar na mão: 9 fotos girando já bastam.</li>
             <li><b>O que não sai bem</b>Vidro, cromado, espelho, peças muito finas e buracos.</li>
           </ul>
-          <p>As fotos ficam no seu aparelho. Nada é enviado para fora.</p>
+          <p>{CLOUD ? 'As fotos só saem do aparelho quando você toca em Criar com IA. Aí o objeto recortado vai para o Hugging Face, onde a IA roda.' : 'As fotos ficam no seu aparelho. Nada é enviado para fora.'}</p>
         </section>
       </>}
 
       {page === 'fotos' && <section className="work">
-        <header><button className="plain" onClick={() => setPage('inicio')}>Início</button><h1>Confira o recorte</h1></header>
+        <header><button className="plain" onClick={() => setPage('inicio')}>Início</button><h1>{CLOUD ? 'Sua foto' : 'Confira o recorte'}</h1></header>
         <div>
           {shot ? <>
             <Preview shot={shot} brush={brush} onPaint={() => update(shot.id, shot.tol)} />
+            <details open={!CLOUD}><summary>Corrigir o recorte</summary>
             <div className="bar">
               <button aria-pressed={brush === 1} onClick={() => setBrush(brush === 1 ? 0 : 1)}>Pintar objeto</button><button aria-pressed={brush === 2} onClick={() => setBrush(brush === 2 ? 0 : 2)}>Apagar fundo</button>
               <button className="plain" onClick={() => { shot.fix.fill(0); update(shot.id, shot.ai ? 30 : autoTolerance(shot.dist, shot.w, shot.h)); }}>Refazer</button>
             </div>
             <label className="line" htmlFor="tol">Tirar mais fundo<input id="tol" type="range" min={3} max={60} step={0.5} value={shot.tol} onChange={(e) => update(shot.id, Number(e.target.value))} /></label>
+            </details>
             <ol className="thumbs">{shots.map((s, i) => <li key={s.id}><button aria-label={`Foto ${i + 1}`} aria-pressed={s === shot} onClick={() => setCur(i)}><Thumb shot={s} />{i + 1}</button></li>)}</ol>
             <div className="bar">
               <button className="plain" onClick={() => setShots(shots.map((x) => ({ ...x, tol: shot.tol, mask: buildMask(x.dist, x.w, x.h, shot.tol, x.fix, x.ai) })))}>Usar ajuste em todas</button>
@@ -127,15 +143,33 @@ export function App() {
             </div>
           </> : <p>Nenhuma foto ainda.</p>}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); void build(direction); }}>
-          {note ? <p className="bad">{note}</p> : <p>A IA já tirou o fundo. Dê uma olhada nas fotos: se alguma ficou errada, corrija com os botões ou remova.</p>}
+        <form onSubmit={(e) => { e.preventDefault(); if (CLOUD) void dream(); else void build(direction); }}>
+          {note ? <p className="bad">{note}</p> : <p>{CLOUD ? 'A IA já tirou o fundo.' : 'A IA já tirou o fundo. Dê uma olhada nas fotos: se alguma ficou errada, corrija com os botões ou remova.'}</p>}
           <label htmlFor="nome">Nome<input id="nome" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          {CLOUD && <>
+            {shots.length > 1 && <label htmlFor="quantas">Fotos que a IA vai usar<select id="quantas" value={many ? 'v' : 'u'} onChange={(e) => setMany(e.target.value === 'v')}><option value="u">Só a que está aberta</option><option value="v">{`${Math.min(4, shots.length)} fotos, para acertar os outros lados`}</option></select></label>}
+            <button className="go" disabled={!shot}>Criar com IA</button>
+            {alert}
+            <small>O objeto recortado é enviado ao Hugging Face, onde a IA roda. {key ? 'Usando a sua conta.' : 'Sem conta, a cota é bem pequena.'}</small>
+            {!askKey ? <button type="button" className="plain" onClick={() => setAskKey(true)}>{key ? 'Trocar a chave da conta' : 'Usar minha conta grátis'}</button> : <fieldset>
+              <legend>Sua conta do Hugging Face</legend>
+              <p>Com a conta grátis a cota é maior e a IA usada é a melhor, a TRELLIS.2. Crie uma chave do tipo Read em <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a> e cole aqui. Ela fica só neste aparelho.</p>
+              <label htmlFor="chave">Chave<input id="chave" type="password" autoComplete="off" placeholder="hf_" defaultValue={key} /></label>
+              <button type="button" onClick={() => { const k = (document.getElementById('chave') as HTMLInputElement).value.trim(); if (k && !/^hf_\w{20,}$/.test(k)) { setError('Essa chave não parece completa. Ela começa com hf_.'); return; } setKey(k); setKeyText(k); setAskKey(false); setError(''); }}>Guardar chave</button>
+            </fieldset>}
+          </>}
+          <details open={!CLOUD}><summary>{CLOUD ? 'Ou montar só com as fotos' : 'Ajustes'}</summary>
+          {CLOUD && <>
+            <p>Sem internet e sem imaginar nada. Precisa de {MIN} fotos ou mais em volta. É o melhor para lata, garrafa e pote com rótulo.</p>
+          </>}
           <label htmlFor="alt">Altura real, em cm<input id="alt" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} /></label>
           <label htmlFor="ang">Onde estava a câmera<select id="ang" value={elevation} onChange={(e) => setElevation(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}><option value="auto">Descobrir sozinho</option><option value={2}>Na altura do objeto</option><option value={8}>Um pouco acima</option><option value={20}>De cima, inclinada</option></select></label>
           <label className="check" htmlFor="fino"><input id="fino" type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} />Mais detalhe (demora mais)</label>
-          <button className="go" disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Criar modelo 3D'}</button>
+          {CLOUD && <button type="button" onClick={() => void build(direction)} disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Montar com as fotos'}</button>}
+          </details>
+          {!CLOUD && <button className="go" disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Criar modelo 3D'}</button>}
           <button type="button" onClick={() => photos.current!.click()}>Juntar mais fotos</button>
-          {alert}
+          {!CLOUD && alert}
         </form>
       </section>}
 
@@ -143,10 +177,12 @@ export function App() {
         <Stage key={model.at} glb={model.glb} onReady={(t) => void shown(model, t)} />
         <div className="info">
           <h1>{model.name}</h1><p>{model.info}</p>
+          {saved && <p role="status">{saved}</p>}
           {low && <p className="bad">Isso é pouco. Confira o recorte e a ordem das fotos.</p>}
           {alert}
           <div className="bar">
-            <button className="go" onClick={() => { setError(''); download(model.name, model.glb).catch((e) => setError(e?.message || 'O arquivo não foi salvo.')); }}>Baixar .glb</button>
+            <button className="go" onClick={() => { setError(''); download(model.name, model.glb).then(setSaved).catch((e) => setError(e?.message || 'O arquivo não foi salvo.')); }}>Baixar .glb</button>
+            {isApp && <button onClick={() => { setError(''); share(model.name, model.glb).catch((e) => setError(e?.message || 'Não consegui compartilhar.')); }}>Compartilhar</button>}
             {own && <>{!round && <button onClick={() => void build(direction === 1 ? -1 : 1)}>Saiu torto? Inverter a volta</button>}<button className="plain" onClick={() => { setError(''); setPage('fotos'); }}>Voltar às fotos</button></>}
             <button className="plain" onClick={() => { setError(''); setPage('inicio'); }}>Início</button>
           </div>
