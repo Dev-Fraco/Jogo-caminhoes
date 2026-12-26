@@ -28,6 +28,6 @@ O mesmo código dentro de um app (Capacitor), em `android/`, com o modo **Criar 
 npm run apk    # precisa de Java 21 e do Android SDK (ANDROID_HOME); sai em android/app/build/outputs/apk/debug
 ```
 
-- `android/…/Isnet.java`, `RecortePlugin.java`: recorte nativo com vários núcleos, 4x mais rápido que no navegador.
+- `android/…/Isnet.java`, `RecortePlugin.java`: recorte nativo com vários núcleos (no teste em computador, 4 núcleos levaram 1,1 s por passada e 1 núcleo, 4,4 s).
 - `src/native.ts`: salvar em Documentos, compartilhar, botão voltar.
 - `scripts/icone.cjs`: redesenha o ícone e a tela de abertura.
