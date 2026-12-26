@@ -1,5 +1,5 @@
 /** Recorte do objeto na foto e mapas de distância. Tudo em pixels da foto reduzida. */
-export interface Photo { w: number; h: number; rgba: Uint8ClampedArray }
+export interface Photo { w: number; h: number; rgba: Uint8ClampedArray; /** arquivo original, para buscar mais detalhe na hora da textura */ file?: Blob }
 
 function lab(rgba: Uint8ClampedArray, n: number) {
   const out = new Float32Array(n * 3), lin = new Float32Array(256), f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 0.1379);
@@ -37,12 +37,13 @@ export function backgroundDistance({ w, h, rgba }: Photo): Float32Array {
 }
 
 /** Fundo = tudo que se alcança a partir da borda sem sair das cores do fundo. `fix`: 1 pintado, 2 apagado à mão. */
-export function buildMask(dist: Float32Array, w: number, h: number, tolerance: number, fix?: Uint8Array): Uint8Array {
+export function buildMask(dist: Float32Array, w: number, h: number, tolerance: number, fix?: Uint8Array, holes = false): Uint8Array {
   const n = w * h, bg = new Uint8Array(n), stack: number[] = [], isBg = (i: number) => (fix?.[i] === 1 ? false : fix?.[i] === 2 || dist[i] < tolerance);
   const seed = (i: number) => { if (!bg[i] && isBg(i)) { bg[i] = 1; stack.push(i); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
   for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
   if (fix) for (let i = 0; i < n; i++) if (fix[i] === 2) seed(i);
+  if (holes) for (let i = 0; i < n; i++) seed(i); // o recorte já é confiável: um vão no meio, como a alça da caneca, também é fundo
   while (stack.length) { const i = stack.pop()!, x = i % w; if (x > 0) seed(i - 1); if (x < w - 1) seed(i + 1); if (i >= w) seed(i - w); if (i < n - w) seed(i + w); }
   // Tira fiapos de 1 pixel (abertura) e sujeira solta. Peças grandes ficam: uma roda pode parecer solta do chassi
   const er = new Uint8Array(n), mask = new Uint8Array(n);
@@ -102,4 +103,21 @@ export function signedDistance(mask: Uint8Array, w: number, h: number) {
   const sd = new Float32Array(w * h);
   for (let i = 0; i < sd.length; i++) sd[i] = mask[i] ? inside[i] - 0.5 : 0.5 - out.dist[i];
   return { sd, nearest: out.src };
+}
+
+/** Mão segurando o objeto: tira a parte com cor de pele que entra pela borda da foto. Mexe em `alpha` (0 a 255). Devolve se tirou. */
+export function dropHand({ w, h, rgba }: Photo, alpha: Uint8Array): boolean {
+  const n = w * h, skin = new Uint8Array(n), border: number[] = []; let area = 0;
+  for (let i = 0; i < n; i++) if (alpha[i] > 100) { area++; const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2]; if (r > 60 && r > g * 1.08 && r > b * 1.12 && r - Math.min(g, b) > 14) skin[i] = 1; }
+  for (let x = 0; x < w; x++) for (const y of [2, h - 3]) if (skin[y * w + x]) border.push(y * w + x);
+  for (let y = 0; y < h; y++) for (const x of [2, w - 3]) if (skin[y * w + x]) border.push(y * w + x);
+  if (border.length < w * 0.06) return false;
+  // Afina antes de seguir a pele, para não pular para uma cor parecida do objeto
+  const off = distanceTo((i) => !skin[i], w, h).dist, R = Math.max(3, w * 0.008), hand = new Uint8Array(n), stack: number[] = [], add = (i: number) => { if (!hand[i] && off[i] > R) { hand[i] = 1; stack.push(i); } };
+  for (const i of border) for (let d = -R * 2; d <= R * 2; d++) { const x = (i % w) + Math.round(d), y = Math.max(0, Math.min(h - 1, ((i / w) | 0) + (((i / w) | 0) > h / 2 ? -1 : 1) * Math.round(R * 1.5))); if (x >= 0 && x < w) add(y * w + x); }
+  while (stack.length) { const i = stack.pop()!, x = i % w; if (x > 0) add(i - 1); if (x < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < n - w) add(i + w); }
+  const near = distanceTo((i) => !!hand[i], w, h).dist; let gone = 0;
+  const out = alpha.slice(); for (let i = 0; i < n; i++) if (alpha[i] > 100 && near[i] <= R + 2 + (skin[i] ? 3 : 0)) { out[i] = 0; gone++; }
+  if (!gone || gone > area * 0.7) return false; // sobrou quase nada: era o próprio objeto
+  alpha.set(out); return true;
 }

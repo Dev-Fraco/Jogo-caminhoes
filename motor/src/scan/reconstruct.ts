@@ -1,4 +1,4 @@
-import { signedDistance, type Photo } from './mask';
+import { distanceTo, signedDistance, type Photo } from './mask';
 
 /**
  * Fotos em volta do objeto -> malha. Método: "casco visual" (shape from silhouette).
@@ -45,7 +45,8 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
     for (let i = 0; i < v.mask.length; i++) if (v.mask[i]) { const x = i % v.w, y = (i / v.w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); mx += x; n++; }
     if (n < v.mask.length * 0.004) throw new Error(`A foto ${k + 1} está sem objeto recortado. Ajuste o recorte dela.`);
     const { sd, nearest: src } = signedDistance(v.mask, v.w, v.h);
-    nearest.push(src);
+    const core = distanceTo((i) => sd[i] > 2.5, v.w, v.h).src; // recua para dentro: a borda da foto mistura objeto e fundo
+    nearest.push(sd.some((d) => d > 2.5) ? core : src);
     cams.push({ w: v.w, h: v.h, sd, box: [x0, x1 + 1, y0, y1 + 1], R: [Math.cos(a), 0, -Math.sin(a)], U: [0, 1, 0], F: [Math.sin(a), 0, Math.cos(a)], d: 4, cx: mx / n, cy: (y0 + y1) / 2, s: y1 - y0 + 1 });
   }
   // Um recorte ruim não pode furar o objeto: com 10 fotos ou mais ignora a pior, com 20 ou mais as duas piores.
@@ -254,7 +255,7 @@ async function texture(pos: Float32Array, tri: Uint32Array, cams: Cam[], tick: (
     for (let t = 0; t < nt; t++) for (let k = 0; k < N; k++) { let s = 0; for (let e = 0; e < 3; e++) { const v = tri[t * 3 + e]; s += vs[v * N + k] / cnt[v]; } score[t * N + k] = score[t * N + k] * 0.3 + (s / 3) * 0.7; }
   }
 
-  const grid = Math.ceil(Math.sqrt(N)), atlas = 2048, size = Math.floor(atlas / grid);
+  const grid = Math.ceil(Math.sqrt(N)), atlas = 4096, size = Math.floor(atlas / grid);
   const tiles: Tile[] = cams.map((c, k) => { const m = Math.max(c.box[1] - c.box[0], c.box[3] - c.box[2]) * 1.08; return { view: k, x: (k % grid) * size, y: Math.floor(k / grid) * size, size, sx: (c.box[0] + c.box[1] - m) / 2, sy: (c.box[2] + c.box[3] - m) / 2, scale: size / m }; });
   const map = new Map<number, number>(), P: number[] = [], NO: number[] = [], UV: number[] = [], I = new Uint32Array(tri.length);
   for (let t = 0; t < nt; t++) {
@@ -276,9 +277,7 @@ async function texture(pos: Float32Array, tri: Uint32Array, cams: Cam[], tick: (
 export function bleed(v: ScanView, nearest: Int32Array): Uint8ClampedArray {
   const out = new Uint8ClampedArray(v.rgba.length);
   for (let i = 0; i < v.mask.length; i++) {
-    // recua 2 px para dentro: a borda da foto mistura objeto e fundo
-    let j = nearest[i]; const x = j % v.w, y = (j / v.w) | 0, dx = Math.sign(x - (i % v.w)), dy = Math.sign(y - ((i / v.w) | 0));
-    if (j !== i) for (const s of [3, 2, 1]) { const X = x + dx * s, Y = y + dy * s; if (X >= 0 && Y >= 0 && X < v.w && Y < v.h && v.mask[Y * v.w + X]) { j = Y * v.w + X; break; } }
+    const j = nearest[i];
     out[i * 4] = v.rgba[j * 4]; out[i * 4 + 1] = v.rgba[j * 4 + 1]; out[i * 4 + 2] = v.rgba[j * 4 + 2]; out[i * 4 + 3] = 255;
   }
   return out;

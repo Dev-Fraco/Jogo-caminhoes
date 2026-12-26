@@ -7,12 +7,12 @@ import { bleed, type ScanView, type Tile } from './reconstruct';
 import type { Photo } from './mask';
 
 export const MAX_PHOTOS = 36;
-const SIDE = 640;
+const SIDE = 800;
 const pause = () => new Promise<void>((r) => setTimeout(r));
 export function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })!] as const; }
 
-function shrink(src: CanvasImageSource, w: number, h: number): Photo {
-  const k = Math.min(1, SIDE / Math.max(w, h)), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k)), [, ctx] = canvas(W, H);
+function shrink(src: CanvasImageSource, w: number, h: number, side = SIDE): Photo {
+  const k = Math.min(1, side / Math.max(w, h)), W = Math.max(16, Math.round(w * k)), H = Math.max(16, Math.round(h * k)), [, ctx] = canvas(W, H);
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, W, H);
   return { w: W, h: H, rgba: ctx.getImageData(0, 0, W, H).data };
 }
@@ -25,9 +25,20 @@ export async function readPhotos(files: File[], tick: (t: string) => void): Prom
     tick(`Abrindo foto ${i + 1} de ${list.length}`); await pause();
     let b: ImageBitmap;
     try { b = await createImageBitmap(f); } catch { throw new Error(`Não consegui abrir ${f.name}. Use JPG, PNG ou WebP.`); }
-    out.push(shrink(b, b.width, b.height)); b.close();
+    out.push({ ...shrink(b, b.width, b.height), file: f }); b.close();
   }
   return out;
+}
+
+/** A mesma foto em tamanho maior, para a textura. Abre uma de cada vez para caber na memória do celular. */
+export async function fullPhoto(p: Photo): Promise<Photo> {
+  if (!p.file) return p;
+  const b = await createImageBitmap(p.file); try { return shrink(b, b.width, b.height, 1800); } finally { b.close(); }
+}
+export async function toJPEG(i: { w: number; h: number; rgba: Uint8ClampedArray }): Promise<Uint8Array> {
+  const [cv, ctx] = canvas(i.w, i.h); ctx.putImageData(new ImageData(i.rgba as any, i.w, i.h), 0, 0);
+  const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', 0.92)); if (!blob) throw new Error('Faltou memória para montar a textura.');
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 /** Uma volta filmada vira fotos em intervalos iguais. */
