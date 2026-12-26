@@ -59,6 +59,24 @@ export function buildMask(dist: Float32Array, w: number, h: number, tolerance: n
   return mask;
 }
 
+/** Quanto o recorte é cheio: área dividida pela do menor contorno convexo em volta. -1 se o fundo entrou no recorte. */
+function solidity(mask: Uint8Array, w: number, h: number) {
+  const p: [number, number][] = []; let area = 0, edge = 0;
+  for (let y = 0; y < h; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if (mask[y * w + x]) { if (a < 0) a = x; b = x; area++; if (x < 3 || y < 3 || x > w - 4 || y > h - 4) edge++; } if (a >= 0) p.push([a, y], [b + 1, y], [a, y + 1], [b + 1, y + 1]); }
+  if (!area || edge > (w + h) * 0.1) return -1;
+  p.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (q: [number, number][]) => { const o: [number, number][] = []; for (const c of q) { while (o.length > 1) { const [a, b] = o.slice(-2); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break; o.pop(); } o.push(c); } return o.slice(0, -1); };
+  const hull = [...half(p), ...half(p.reverse())];
+  return area / Math.abs(hull.reduce((t, a, i) => { const b = hull[(i + 1) % hull.length]; return t + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0));
+}
+/** Tolerância inicial. Se apertar menos deixa o objeto bem mais cheio, o fundo estava vazando para dentro dele. */
+export function autoTolerance(dist: Float32Array, w: number, h: number) {
+  const area = (m: Uint8Array) => m.reduce((a, b) => a + b, 0), first = buildMask(dist, w, h, 14), most = area(first) * 1.6; // cresceu demais: entrou a mesa ou o prato, não o objeto
+  let tol = 14, top = solidity(first, w, h);
+  for (const t of [10, 7, 4.5]) { const m = buildMask(dist, w, h, t), s = solidity(m, w, h); if (s > top + 0.03 && area(m) < most) { tol = t; top = s; } }
+  return tol;
+}
+
 /** Distância euclidiana exata (Felzenszwalb) até o pixel ligado mais próximo, e qual é ele. */
 export function distanceTo(on: (i: number) => boolean, w: number, h: number) {
   const n = w * h, INF = 1e12, d = new Float64Array(n), src = new Int32Array(n), m = Math.max(w, h), v = new Int32Array(m), z = new Float64Array(m + 1), f = new Float64Array(m), s = new Int32Array(m);

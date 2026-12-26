@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_PHOTOS, drawAtlas, readPhotos, readVideo, samplePhotos } from '../scan/capture';
-import { backgroundDistance, buildMask, type Photo } from '../scan/mask';
+import { autoTolerance, backgroundDistance, buildMask, type Photo } from '../scan/mask';
 import { reconstruct, writeGLB } from '../scan/reconstruct';
 import { Icon } from './Icon';
 import { exportFile } from './storage';
 import { editor } from './store';
 
 interface Shot extends Photo { id: number; dist: Float32Array; fix: Uint8Array; tol: number; mask: Uint8Array }
-const TOL = 14;
 let nextId = 1;
 
 /** Várias fotos do mesmo objeto -> modelo 3D na cena. */
@@ -25,7 +24,7 @@ export function ScanDialog({ onClose }: { onClose: () => void }) {
     for (const [i, p] of list.entries()) {
       if (!alive.current) return;
       setBusy(`Recortando o objeto, foto ${i + 1} de ${list.length}`); await new Promise((r) => setTimeout(r));
-      const dist = backgroundDistance(p); out.push({ ...p, id: nextId++, dist, fix: new Uint8Array(p.w * p.h), tol: TOL, mask: buildMask(dist, p.w, p.h, TOL) });
+      const dist = backgroundDistance(p), tol = autoTolerance(dist, p.w, p.h); out.push({ ...p, id: nextId++, dist, fix: new Uint8Array(p.w * p.h), tol, mask: buildMask(dist, p.w, p.h, tol) });
     }
     setShots((s) => [...(replace ? [] : s), ...out].slice(0, MAX_PHOTOS)); setDone(null); if (replace) setCur(0);
   });
@@ -58,9 +57,9 @@ export function ScanDialog({ onClose }: { onClose: () => void }) {
           {shot && <>
             <div className="bar">
               <button aria-pressed={brush === 1} onClick={() => setBrush(brush === 1 ? 0 : 1)}>Pintar objeto</button><button aria-pressed={brush === 2} onClick={() => setBrush(brush === 2 ? 0 : 2)}>Apagar fundo</button>
-              <button onClick={() => { shot.fix.fill(0); update(shot.id, TOL); }}>Refazer</button>
+              <button onClick={() => { shot.fix.fill(0); update(shot.id, autoTolerance(shot.dist, shot.w, shot.h)); }}>Refazer</button>
             </div>
-            <div className="field"><label htmlFor="tol">Tirar mais fundo</label><div><input id="tol" type="range" min={3} max={60} step={1} value={shot.tol} onChange={(e) => update(shot.id, Number(e.target.value))} /><button onClick={() => setShots(shots.map((x) => ({ ...x, tol: shot.tol, mask: buildMask(x.dist, x.w, x.h, shot.tol, x.fix) })))}>Usar em todas</button></div></div>
+            <div className="field"><label htmlFor="tol">Tirar mais fundo</label><div><input id="tol" type="range" min={3} max={60} step={0.5} value={shot.tol} onChange={(e) => update(shot.id, Number(e.target.value))} /><button onClick={() => setShots(shots.map((x) => ({ ...x, tol: shot.tol, mask: buildMask(x.dist, x.w, x.h, shot.tol, x.fix) })))}>Usar em todas</button></div></div>
             <ol className="thumbs">{shots.map((s, i) => <li key={s.id}><button aria-label={`Foto ${i + 1}`} aria-pressed={s === shot} onClick={() => setCur(i)}><Thumb shot={s} /><span>{i + 1}</span></button></li>)}</ol>
             <div className="bar"><button disabled={cur === 0} onClick={() => move(-1)}>Mover antes</button><button disabled={cur >= shots.length - 1} onClick={() => move(1)}>Mover depois</button><button onClick={() => { setShots(shots.filter((s) => s !== shot)); setCur(Math.max(0, cur - 1)); setDone(null); }}>Remover foto</button></div>
           </>}

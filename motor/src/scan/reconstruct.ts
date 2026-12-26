@@ -7,10 +7,10 @@ import { signedDistance, type Photo } from './mask';
  */
 export interface ScanView extends Photo { mask: Uint8Array }
 export interface ScanOptions {
-  /** 1: a pessoa andou para a direita entre as fotos; -1: para a esquerda. */
-  direction: 1 | -1;
-  /** Inclinação aproximada da câmera para baixo, em graus. É refinada em alguns graus. */
-  elevation: number;
+  /** 1: a pessoa andou para a direita entre as fotos; -1: para a esquerda; 0: descobre sozinho. */
+  direction: 1 | -1 | 0;
+  /** Inclinação aproximada da câmera para baixo, em graus. É refinada em alguns graus. 'auto': descobre sozinho. */
+  elevation: number | 'auto';
   /** Voxels no maior lado. */
   resolution: number;
   /** Altura final do objeto, em metros. */
@@ -34,13 +34,13 @@ function sample(c: Cam, px: number, py: number) {
   return ((d[i] * (1 - fx) + d[i + 1] * fx) * (1 - fy) + (d[i + c.w] * (1 - fx) + d[i + c.w + 1] * fx) * fy - Math.hypot(px - x, py - y)) / c.s;
 }
 
-export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[] }> {
+export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<{ mesh: ScanMesh; tiles: Tile[]; atlas: number; nearest: Int32Array[]; direction: 1 | -1 }> {
   if (views.length < 6) throw new Error('Use pelo menos 6 fotos em volta do objeto.');
   const step = async (f: number, s: string) => { await opt.onProgress?.(f, s); };
   let cams: Cam[] = []; const nearest: Int32Array[] = [];
   for (let k = 0; k < views.length; k++) {
     await step((k / views.length) * 0.15, 'Lendo os contornos');
-    const v = views[k], a = (opt.direction * 2 * Math.PI * k) / views.length;
+    const v = views[k], a = ((opt.direction || 1) * 2 * Math.PI * k) / views.length;
     let x0 = v.w, x1 = -1, y0 = v.h, y1 = -1, mx = 0, n = 0;
     for (let i = 0; i < v.mask.length; i++) if (v.mask[i]) { const x = i % v.w, y = (i / v.w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); mx += x; n++; }
     if (n < v.mask.length * 0.004) throw new Error(`A foto ${k + 1} está sem objeto recortado. Ajuste o recorte dela.`);
@@ -84,7 +84,8 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   };
 
   // Distância e inclinação da câmera: testa hipóteses e fica com a que mais concorda com os contornos
-  const base = cams, mid = base.map((c) => c.s).sort((a, b) => a - b)[base.length >> 1];
+  let base = cams;
+  const mid = base.map((c) => c.s).sort((a, b) => a - b)[base.length >> 1];
   type Mode = 'fixa' | 'mesma distância' | 'livre';
   // Numa volta completa, a média dos centros dos contornos cai exatamente no eixo de rotação
   const mean = (f: (c: Cam) => number) => base.reduce((t, c) => t + f(c), 0) / base.length, axis = mean((c) => (c.box[0] + c.box[1]) / 2), midY = mean((c) => (c.box[2] + c.box[3]) / 2);
@@ -92,17 +93,28 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
     const e = (elev * Math.PI) / 180;
     return base.map((c) => { const sa = c.F[0], ca = c.F[2]; return { ...c, d, s: mode === 'livre' ? c.s : mid, ...(mode === 'fixa' ? { cx: axis, cy: midY } : {}), U: [-sa * Math.sin(e), Math.cos(e), -ca * Math.sin(e)], F: [sa * Math.cos(e), Math.sin(e), ca * Math.cos(e)] }; });
   };
-  let best = { score: -1, cams: base, d: 4, mode: 'fixa' as Mode }, tries = 0;
-  const attempt = async (e: number, d: number, mode: Mode, margin = 0.002) => {
-    await step(0.15 + Math.min(0.24, tries++ * 0.018), 'Descobrindo a posição da câmera');
-    cams = pose(e, d, mode); const score = align(mode === 'fixa' ? 0 : 5, 22, mode !== 'livre');
-    if (score > best.score + margin) best = { score, cams, d, mode };
-  };
   // Distância = foco / escala. Celular na lente principal fica perto de 0,75 do lado maior; vídeo e zoom, acima disso
-  const E = opt.elevation, side = Math.max(base[0].w, base[0].h) / mid;
-  for (const m of ['fixa', 'mesma distância', 'livre'] as const) await attempt(E, 0.85 * side, m, 0.01);
-  for (const f of [0.7, 1, 1.23, 1.7]) await attempt(E, f * side, best.mode);
-  for (const de of [-6, 6]) await attempt(Math.max(0, E + de), best.d, best.mode, 0.01); // só troca a inclinação informada se melhorar de verdade
+  const angles = opt.elevation === 'auto' ? [3, 11, 20, 30] : [opt.elevation], total = (angles.length * 3 + 6) * (opt.direction ? 1 : 2), side = Math.max(base[0].w, base[0].h) / mid;
+  let best = { score: -1, cams: base, d: 4, mode: 'fixa' as Mode, e: 0 }, tries = 0;
+  const attempt = async (e: number, d: number, mode: Mode, margin = 0.002) => {
+    await step(0.15 + Math.min(0.24, tries++ * 0.24 / total), 'Descobrindo a posição da câmera');
+    cams = pose(e, d, mode); const score = align(mode === 'fixa' ? 0 : 5, 22, mode !== 'livre');
+    if (score > best.score + margin) best = { score, cams, d, mode, e };
+  };
+  const search = async () => {
+    best = { ...best, score: -1 };
+    for (const e of angles) for (const m of ['fixa', 'mesma distância', 'livre'] as const) await attempt(e, 0.85 * side, m, 0.01);
+    for (const f of [0.7, 1, 1.23, 1.7]) await attempt(best.e, f * side, best.mode);
+    const near = best.e, step = angles.length > 1 ? 4 : 6;
+    for (const de of [-step, step]) await attempt(Math.max(0, near + de), best.d, best.mode, angles.length > 1 ? 0.002 : 0.01); // só troca a inclinação informada se melhorar de verdade
+  };
+  await search();
+  let direction: 1 | -1 = opt.direction || 1;
+  if (!opt.direction) { // na volta errada os contornos brigam entre si
+    const right = best; base = base.map((c) => ({ ...c, R: [c.R[0], 0, -c.R[2]], F: [-c.F[0], 0, c.F[2]] }));
+    await search();
+    if (best.score > right.score + 0.005) direction = -1; else best = right;
+  }
   cams = best.cams; await step(0.39, 'Alinhando as fotos');
   if (best.mode !== 'fixa') align(8, 30, best.mode !== 'livre');
 
@@ -115,6 +127,7 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
       vol[at(i, j, k)] = i && j && k && i < nx - 1 && j < ny - 1 && k < nz - 1 ? field(-H + (i - 0.5) * h, -Y + (j - 0.5) * h, -H + (k - 0.5) * h) : -1;
   }
   await step(0.76, 'Criando a malha');
+  flatBase(vol, nx, ny, nz, h, Math.asin(cams[0].F[1]));
   keepLargest(vol, nx, nz);
   const { pos, tri } = surfaceNets(vol, nx, ny, nz);
   if (!tri.length) throw new Error('Os contornos não combinam entre si. Confira a ordem das fotos e o recorte de cada uma.');
@@ -132,7 +145,7 @@ export async function reconstruct(views: ScanView[], opt: ScanOptions): Promise<
   for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
   const k = opt.height / (hi[1] - lo[1]);
   for (let i = 0; i < P.length; i++) P[i] = (P[i] - (i % 3 === 1 ? lo[1] : (lo[i % 3] + hi[i % 3]) / 2)) * k;
-  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest };
+  return { mesh: { ...out, size: [0, 1, 2].map((a) => (hi[a] - lo[a]) * k) as [number, number, number], agreement }, tiles: out.tiles, atlas: out.atlas, nearest, direction };
 }
 
 /** Quanto do recorte de cada foto o volume cobre, de 0 a 1. */
@@ -147,6 +160,21 @@ function coverage(cams: Cam[], views: ScanView[], pts: number[][], cell: number)
     for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) if (views[ci].mask[Math.floor(c.box[2] + ((y + 0.5) / G) * bh) * c.w + Math.floor(c.box[0] + ((x + 0.5) / G) * bw)]) { tot++; hit += seen[y * G + x]; }
   });
   return tot ? hit / tot : 0;
+}
+
+/**
+ * De cima a câmera não vê a base, e as fotos deixam um bico embaixo do objeto. Dentro do bico cada fatia encolhe no
+ * ritmo exato da inclinação da câmera; acima dele, não. O corte reto fica nessa virada.
+ */
+function flatBase(vol: Float32Array, nx: number, ny: number, nz: number, h: number, elevation: number) {
+  if (elevation < 0.07) return;
+  const slope = 1 / Math.tan(elevation), r = new Float32Array(ny);
+  for (let j = 0; j < ny; j++) { let n = 0; for (let i = j * nz * nx; i < (j + 1) * nz * nx; i++) if (vol[i] > 0) n++; r[j] = Math.sqrt(n / Math.PI); }
+  const first = r.findIndex((v) => v > 0), limit = first + Math.max(...r) / slope * 1.3;
+  let j = first;
+  while (j < limit && j + 2 < ny && (r[j + 2] - r[j]) / 2 > slope * 0.5) j++;
+  if (j <= first) return;
+  for (let k = 0; k <= j; k++) for (let i = k * nz * nx; i < (k + 1) * nz * nx; i++) vol[i] = Math.min(vol[i], (k - j + 0.5) * h);
 }
 
 /** Apaga pedaços soltos pequenos. */

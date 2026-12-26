@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState } from 'react';
+import { MAX_PHOTOS, drawAtlas, readPhotos, readVideo, samplePhotos } from '../../motor/src/scan/capture';
+import { autoTolerance, backgroundDistance, buildMask, type Photo } from '../../motor/src/scan/mask';
+import { reconstruct, writeGLB } from '../../motor/src/scan/reconstruct';
+import { deleteModel, download, listModels, saveModel, type Model } from './library';
+import { Viewer } from './viewer';
+
+interface Shot extends Photo { id: number; dist: Float32Array; fix: Uint8Array; tol: number; mask: Uint8Array }
+const MIN = 6;
+let nextId = 1;
+const rest = () => new Promise<void>((r) => setTimeout(r));
+const number = (v: number, d: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: d });
+
+export function App() {
+  const [page, setPage] = useState<'inicio' | 'fotos' | 'modelo'>('inicio');
+  const [shots, setShots] = useState<Shot[]>([]), [cur, setCur] = useState(0), [brush, setBrush] = useState<0 | 1 | 2>(0);
+  const [name, setName] = useState('Meu objeto'), [height, setHeight] = useState('10'), [elevation, setElevation] = useState<number | 'auto'>('auto'), [fine, setFine] = useState(false), [direction, setDirection] = useState<1 | -1 | 0>(0);
+  const [busy, setBusy] = useState(''), [part, setPart] = useState(0), [error, setError] = useState(''), [models, setModels] = useState<Model[]>([]), [model, setModel] = useState<Model | null>(null), [low, setLow] = useState(false), [built, setBuilt] = useState(''), [asking, setAsking] = useState('');
+  const photos = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null), stop = useRef(false);
+  const shot = shots[Math.min(cur, shots.length - 1)];
+  const refresh = () => listModels().then(setModels).catch(() => {}); // sem armazenamento (janela anônima): o app funciona, só não guarda
+  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { scrollTo(0, 0); }, [page]);
+
+  const tick = (t: string, f = 0) => { if (stop.current) throw new Error('cancelado'); setBusy(t); setPart(f); };
+  const run = async (f: () => Promise<void>) => {
+    stop.current = false; setError(''); setPart(0); setBusy('Preparando');
+    try { await f(); } catch (e) { if (!stop.current) setError((e as Error).message); } finally { setBusy(''); }
+  };
+  const add = (get: () => Promise<Photo[]>, replace: boolean) => run(async () => {
+    const list = await get(), out: Shot[] = [];
+    for (const [i, p] of list.entries()) {
+      tick(`Separando o objeto do fundo, foto ${i + 1} de ${list.length}`, i / list.length); await rest();
+      const dist = backgroundDistance(p), tol = autoTolerance(dist, p.w, p.h); out.push({ ...p, id: nextId++, dist, fix: new Uint8Array(p.w * p.h), tol, mask: buildMask(dist, p.w, p.h, tol) });
+    }
+    if (!replace && shots.length + out.length > MAX_PHOTOS) throw new Error(`O máximo é ${MAX_PHOTOS} fotos. Remova algumas antes de juntar mais.`);
+    setBuilt(''); setShots(replace ? out : [...shots, ...out]); if (replace) { setCur(0); setDirection(0); } setPage('fotos');
+  });
+  const send = (files: File[], replace: boolean) => {
+    const film = files.find((f) => f.type.startsWith('video/')), pics = files.filter((f) => !f.type.startsWith('video/'));
+    if (film) void add(() => readVideo(film, 24, tick), true); else if (pics.length) void add(() => readPhotos(pics, tick), replace);
+  };
+  const example = () => { setName('Caminhão'); setHeight('320'); setElevation('auto'); void add(() => samplePhotos(tick), true); };
+  const update = (id: number, tol: number) => setShots((s) => s.map((x) => (x.id === id ? { ...x, tol, mask: buildMask(x.dist, x.w, x.h, tol, x.fix) } : x)));
+  const move = (d: number) => { const j = cur + d, s = [...shots]; [s[cur], s[j]] = [s[j], s[cur]]; setShots(s); setCur(j); };
+
+  const build = (dir: 1 | -1 | 0) => run(async () => {
+    const cm = parseFloat(height.replace(',', '.'));
+    if (!(cm > 0 && cm <= 100000)) throw new Error('Escreva a altura real do objeto em centímetros, por exemplo 10.');
+    const r = await reconstruct(shots, { direction: dir, elevation, height: cm / 100, resolution: fine ? 128 : 88, onProgress: async (f, s) => { tick(s, f); await rest(); } });
+    tick('Colando as fotos no modelo', 0.97); await rest();
+    const glb = writeGLB(r.mesh, await drawAtlas(shots, r.nearest, r.tiles, r.atlas), 'image/jpeg', name), a = r.mesh.agreement;
+    setDirection(r.direction); setLow(a < 0.85);
+    const id = own ? model!.id : crypto.randomUUID?.() ?? String(Math.random()); // inverter troca o modelo na lista, não cria outro
+    setBuilt(id); setModel({ id, name: name.trim() || 'Meu objeto', glb, thumb: '', at: Date.now(), info: `${r.mesh.size.map((v) => number(v * 100, 1)).join(' x ')} cm, ${number(r.mesh.indices.length / 3, 0)} triângulos. As fotos concordam em ${Math.round(a * 100)}% do contorno.` });
+    setPage('modelo');
+  });
+  const shown = async (m: Model, thumb: string) => { if (m.thumb) return; const full = { ...m, thumb }; setModel(full); try { await saveModel(full); await refresh(); } catch { setError('O modelo está pronto, mas não coube na lista deste navegador. Baixe o arquivo para não perder.'); } };
+  const own = !!model && built === model.id; // só dá para refazer o modelo que saiu das fotos abertas agora
+
+  const pickers = <>
+    <input ref={photos} id="fotos" type="file" hidden multiple accept="image/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; send(f, page === 'inicio'); }} />
+    <input ref={video} id="video" type="file" hidden accept="video/*" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; send(f, true); }} />
+  </>;
+  const alert = error && <p className="bad" role="alert">{error}</p>;
+
+  return (
+    <main data-page={page} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) send([...e.dataTransfer.files], page !== 'fotos'); }}>
+      {pickers}
+      {page === 'inicio' && <>
+        <section className="hero">
+          <div>
+            <h1>Suas fotos viram um modelo 3D</h1>
+            <p>Dê uma volta no objeto tirando de 16 a 24 fotos e mande todas de uma vez.</p>
+            <div className="bar"><button className="go" onClick={() => photos.current!.click()}>Enviar fotos</button><button onClick={() => video.current!.click()}>Enviar vídeo</button><button className="plain" onClick={example}>Ver exemplo</button></div>
+            {alert}
+          </div>
+          <Studio />
+        </section>
+        {models.length > 0 && <section className="mine">
+          <h2>Meus modelos</h2>
+          <ul>{models.map((m) => <li key={m.id}>
+            <button className="card" onClick={() => { setModel(m); setLow(false); setError(''); setPage('modelo'); }}><img src={m.thumb} alt="" /><span>{m.name}</span></button>
+            <button className="plain" onClick={async () => { if (asking !== m.id) { setAsking(m.id); return; } await deleteModel(m.id); setAsking(''); await refresh(); }}>{asking === m.id ? 'Apagar mesmo?' : 'Apagar'}</button>
+          </li>)}</ul>
+          <p>Ficam guardados só neste navegador. Baixe os que quiser manter.</p>
+        </section>}
+        <section className="how">
+          <ul>
+            <li><b>Volta completa</b>Espaços iguais entre as fotos, sempre na mesma altura e distância.</li>
+            <li><b>Fundo liso e luz suave</b>Cor bem diferente do objeto, sem sombra forte e com ele inteiro na foto.</li>
+            <li><b>Objeto pequeno</b>Deixe o celular parado e gire o objeto.</li>
+            <li><b>O que não sai bem</b>Vidro, cromado, espelho, peças muito finas e buracos.</li>
+          </ul>
+          <p>As fotos ficam no seu aparelho. Nada é enviado para fora.</p>
+        </section>
+      </>}
+
+      {page === 'fotos' && <section className="work">
+        <header><button className="plain" onClick={() => setPage('inicio')}>Início</button><h1>Confira o recorte</h1></header>
+        <div>
+          {shot ? <>
+            <Preview shot={shot} brush={brush} onPaint={() => update(shot.id, shot.tol)} />
+            <div className="bar">
+              <button aria-pressed={brush === 1} onClick={() => setBrush(brush === 1 ? 0 : 1)}>Pintar objeto</button><button aria-pressed={brush === 2} onClick={() => setBrush(brush === 2 ? 0 : 2)}>Apagar fundo</button>
+              <button className="plain" onClick={() => { shot.fix.fill(0); update(shot.id, autoTolerance(shot.dist, shot.w, shot.h)); }}>Refazer</button>
+            </div>
+            <label className="line" htmlFor="tol">Tirar mais fundo<input id="tol" type="range" min={3} max={60} step={0.5} value={shot.tol} onChange={(e) => update(shot.id, Number(e.target.value))} /></label>
+            <ol className="thumbs">{shots.map((s, i) => <li key={s.id}><button aria-label={`Foto ${i + 1}`} aria-pressed={s === shot} onClick={() => setCur(i)}><Thumb shot={s} />{i + 1}</button></li>)}</ol>
+            <div className="bar">
+              <button className="plain" onClick={() => setShots(shots.map((x) => ({ ...x, tol: shot.tol, mask: buildMask(x.dist, x.w, x.h, shot.tol, x.fix) })))}>Usar ajuste em todas</button>
+              <button className="plain" disabled={cur === 0} onClick={() => move(-1)}>Mover antes</button><button className="plain" disabled={cur >= shots.length - 1} onClick={() => move(1)}>Mover depois</button>
+              <button className="plain" onClick={() => { setShots(shots.filter((s) => s !== shot)); setCur(Math.max(0, cur - 1)); }}>Remover foto</button>
+            </div>
+          </> : <p>Nenhuma foto ainda.</p>}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); void build(direction); }}>
+          <p>O objeto deve aparecer inteiro e o fundo, apagado. Se uma foto pegou fundo ou cortou o objeto, corrija com os botões.</p>
+          <label htmlFor="nome">Nome<input id="nome" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label htmlFor="alt">Altura real, em cm<input id="alt" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} /></label>
+          <label htmlFor="ang">Onde estava a câmera<select id="ang" value={elevation} onChange={(e) => setElevation(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}><option value="auto">Descobrir sozinho</option><option value={2}>Na altura do objeto</option><option value={8}>Um pouco acima</option><option value={20}>De cima, inclinada</option></select></label>
+          <label className="check" htmlFor="fino"><input id="fino" type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} />Mais detalhe (demora mais)</label>
+          <button className="go" disabled={shots.length < MIN}>{shots.length < MIN ? `Faltam ${MIN - shots.length} fotos` : 'Criar modelo 3D'}</button>
+          <button type="button" onClick={() => photos.current!.click()}>Juntar mais fotos</button>
+          {alert}
+        </form>
+      </section>}
+
+      {page === 'modelo' && model && <section className="result">
+        <Stage key={model.at} glb={model.glb} onReady={(t) => void shown(model, t)} />
+        <div className="info">
+          <h1>{model.name}</h1><p>{model.info}</p>
+          {low && <p className="bad">Isso é pouco. Confira o recorte e a ordem das fotos.</p>}
+          {alert}
+          <div className="bar">
+            <button className="go" onClick={() => { setError(''); download(model.name, model.glb).catch((e) => setError(e?.message || 'O arquivo não foi salvo.')); }}>Baixar .glb</button>
+            {own && <><button onClick={() => void build(direction === 1 ? -1 : 1)}>Saiu torto? Inverter a volta</button><button className="plain" onClick={() => { setError(''); setPage('fotos'); }}>Voltar às fotos</button></>}
+            <button className="plain" onClick={() => { setError(''); setPage('inicio'); }}>Início</button>
+          </div>
+        </div>
+      </section>}
+
+      {busy && <div className="wait" role="status"><div><p>{busy}</p><progress max={1} value={part} /><button onClick={() => { stop.current = true; setBusy('Cancelando'); }}>Cancelar</button></div></div>}
+    </main>
+  );
+}
+
+function Stage({ glb, onReady }: { glb: ArrayBuffer; onReady: (thumb: string) => void }) {
+  const r = useRef<HTMLCanvasElement>(null), [error, setError] = useState('');
+  useEffect(() => {
+    let v: Viewer | null = null, on = true;
+    try { v = new Viewer(r.current!, setError); v.show(glb).then(() => { if (on) onReady(v!.thumb()); }).catch((e) => setError((e as Error).message)); } catch (e) { setError((e as Error).message); }
+    return () => { on = false; v?.dispose(); };
+  }, [glb]);
+  return <div className="stage"><canvas ref={r} tabIndex={0} aria-label="Modelo 3D. Arraste para girar, use dois dedos para aproximar." />{error && <p className="bad" role="alert">{error}</p>}</div>;
+}
+
+/** O desenho da capa é a própria instrução: o celular dá a volta no objeto. */
+function Studio() {
+  const phones = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2 + 0.26; return { x: 300 + Math.cos(a) * 236, y: 318 + Math.sin(a) * 96, k: 0.8 + Math.sin(a) * 0.28, flip: Math.cos(a) }; }).sort((a, b) => a.y - b.y);
+  const draw = (back: boolean) => phones.filter((p) => p.y < 318 === back).map((p) => <g key={p.x} transform={`translate(${p.x} ${p.y}) scale(${p.k}) skewY(${p.flip * -14})`} opacity={back ? 0.75 : 1}>
+    <ellipse cx="0" cy="46" rx="22" ry="6" fill="var(--shade)" /><rect x="-19" y="-38" width="38" height="78" rx="8" fill="#2b0b16" /><rect x="-15" y="-33" width="30" height="68" rx="4" fill="#ffd9dd" />
+    <path d="M-7 -4h11v13a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4z M5 -1h3a3 3 0 0 1 0 8h-3" fill="#1c3fd6" /></g>);
+  return <svg viewBox="0 0 600 470" role="img" aria-label="Caneca sobre uma base, com celulares em volta mostrando as posições das fotos">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stopColor="#4a6cff" /><stop offset=".55" stopColor="#1c3fd6" /><stop offset="1" stopColor="#102a9c" /></linearGradient></defs>
+    <ellipse cx="300" cy="318" rx="236" ry="96" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeDasharray="3 11" strokeLinecap="round" opacity=".55" />
+    {draw(true)}
+    <path d="M168 318v20a132 46 0 0 0 264 0v-20z" fill="#d9c9c9" /><ellipse cx="300" cy="318" rx="132" ry="46" fill="#fff6f4" /><path d="M224 322a76 24 0 0 0 150 8l46 -12a122 42 0 0 0-60-30z" fill="#e3c9cb" />
+    <path d="M372 178c62-14 82 26 70 66s-46 52-78 48l3-24c24 2 42-8 48-32s-8-38-41-32z" fill="#1732b4" />
+    <path d="M222 146v150a78 27 0 0 0 156 0V146z" fill="url(#g)" /><ellipse cx="300" cy="146" rx="78" ry="26" fill="#5f7dff" /><ellipse cx="300" cy="149" rx="67" ry="20" fill="#0b1c66" /><path d="M238 158a67 20 0 0 0 124 0a72 16 0 0 0-124 0z" fill="#5a2b1c" />
+    <path d="M240 184v104" stroke="#a9b9ff" strokeWidth="8" strokeLinecap="round" opacity=".7" />
+    {draw(false)}
+  </svg>;
+}
+
+function paint(cv: HTMLCanvasElement, s: Shot, step: number) {
+  const w = Math.floor(s.w / step), h = Math.floor(s.h / step), img = new ImageData(w, h); cv.width = w; cv.height = h;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * step * s.w + x * step, o = (y * w + x) * 4, on = s.mask[i];
+    for (let c = 0; c < 3; c++) img.data[o + c] = on ? s.rgba[i * 4 + c] : [250, 214, 219][c] * 0.86 + s.rgba[i * 4 + c] * 0.12;
+    img.data[o + 3] = 255;
+  }
+  cv.getContext('2d')!.putImageData(img, 0, 0);
+}
+function Thumb({ shot }: { shot: Shot }) { const r = useRef<HTMLCanvasElement>(null); useEffect(() => paint(r.current!, shot, 5), [shot]); return <canvas ref={r} />; }
+function Preview({ shot, brush, onPaint }: { shot: Shot; brush: 0 | 1 | 2; onPaint: () => void }) {
+  const r = useRef<HTMLCanvasElement>(null), on = useRef(false);
+  useEffect(() => paint(r.current!, shot, 1), [shot]);
+  const dab = (e: React.PointerEvent) => {
+    if (!on.current || !brush) return;
+    const b = r.current!.getBoundingClientRect(), k = shot.w / b.width, cx = (e.clientX - b.left) * k, cy = (e.clientY - b.top) * k, R = 11 * k, ctx = r.current!.getContext('2d')!;
+    for (let y = Math.max(0, Math.floor(cy - R)); y < Math.min(shot.h, cy + R); y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(shot.w, cx + R); x++) if ((x - cx) ** 2 + (y - cy) ** 2 < R * R) shot.fix[y * shot.w + x] = brush;
+    ctx.fillStyle = brush === 1 ? 'rgb(28 63 214 / .5)' : 'rgb(250 214 219 / .8)'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+  };
+  const end = () => { if (on.current) { on.current = false; onPaint(); } };
+  return <canvas ref={r} className="photo" data-brush={brush || undefined} onPointerDown={(e) => { if (!brush) return; on.current = true; e.currentTarget.setPointerCapture(e.pointerId); dab(e); }} onPointerMove={dab} onPointerUp={end} onPointerCancel={end} />;
+}

@@ -19,7 +19,8 @@ function shrink(src: CanvasImageSource, w: number, h: number): Photo {
 
 /** Fotos na ordem do nome do arquivo, que é a ordem em que a câmera tirou. */
 export async function readPhotos(files: File[], tick: (t: string) => void): Promise<Photo[]> {
-  const out: Photo[] = [], list = files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).slice(0, MAX_PHOTOS);
+  const out: Photo[] = [], all = files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), n = Math.min(all.length, MAX_PHOTOS);
+  const list = Array.from({ length: n }, (_, i) => all[Math.floor((i * all.length) / n)]); // passou do limite: pula fotos por igual, sem cortar o fim da volta
   for (const [i, f] of list.entries()) {
     tick(`Abrindo foto ${i + 1} de ${list.length}`); await pause();
     let b: ImageBitmap;

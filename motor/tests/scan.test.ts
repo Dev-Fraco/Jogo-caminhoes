@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { backgroundDistance, buildMask, distanceTo } from '../src/scan/mask';
+import { autoTolerance, backgroundDistance, buildMask, distanceTo } from '../src/scan/mask';
 import { reconstruct, writeGLB, type ScanView } from '../src/scan/reconstruct';
 import { parseGLB } from '../src/engine/assets';
 
@@ -47,3 +47,14 @@ it('separa o objeto de um fundo com sombra e tira sujeira', () => {
 });
 it('distância euclidiana', () => { const { dist, src } = distanceTo((i) => i === 0, 5, 5); expect(dist[4 * 5 + 3]).toBeCloseTo(5); expect(src[24]).toBe(0); });
 it('avisa quando faltam fotos', async () => { await expect(reconstruct(photos(4, 1), opt)).rejects.toThrow('6 fotos'); });
+it.each([1, -1] as const)('descobre sozinho o lado da volta (%i)', async (dir) => { expect((await reconstruct(photos(16, dir, 15), { ...opt, elevation: 'auto', resolution: 32, direction: 0 })).direction).toBe(dir); }, 30000);
+it('câmera de cima não deixa bico embaixo do objeto', async () => {
+  const { mesh } = await reconstruct(photos(16, 1, 20), { ...opt, elevation: 20 }), P = mesh.positions; let x0 = 9, x1 = -9;
+  for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 0.1) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); }
+  expect(x1 - x0).toBeGreaterThan(mesh.size[0] * 0.75);
+}, 30000);
+it('aperta o recorte quando o fundo vaza para um objeto de cor parecida', () => {
+  const w = 100, h = 100, rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0, v = x > 25 && x < 75 && y > 25 && y < 75 ? (y < 50 || x < 42 || x > 58 ? 150 : Math.max(48, 150 - (y - 50) * 6)) : 24; rgba.set([v, v, v, 255], i * 4); }
+  const d = backgroundDistance({ w, h, rgba }), t = autoTolerance(d, w, h); expect(t).toBeLessThan(14); expect(buildMask(d, w, h, 14)[70 * w + 50]).toBe(0); expect(buildMask(d, w, h, t)[70 * w + 50]).toBe(1);
+});
